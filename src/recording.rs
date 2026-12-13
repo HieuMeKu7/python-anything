@@ -128,7 +128,7 @@ pub fn ran_files(crate_dir: &Path, m: &Manifest) -> Option<Vec<std::path::PathBu
 }
 
 /// The files of the original that V8 coverage in `dir` (`NODE_V8_COVERAGE`) shows code ran in:
-/// under the repository root, not under `node_modules` or in a Rust crate (the driver `record`
+/// under the repository root, not under `node_modules` or in a port (the driver `record`
 /// writes, another unit's bindings), in the unit's language. Real paths, sorted.
 pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
     let root = m.root.canonical().unwrap_or_else(|_| m.root.clone());
@@ -170,7 +170,9 @@ pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
                 .ancestors()
                 .skip(1)
                 .take_while(|a| *a != root && a.starts_with(&root))
-                .any(|a| a.join("Cargo.toml").is_file());
+                .any(|a| {
+                    a.join("Cargo.toml").is_file() || a.join(crate::bridge::MANIFEST).is_file()
+                });
             let language = path
                 .extension()
                 .and_then(|e| e.to_str())

@@ -254,16 +254,13 @@ pub fn port_py(m: &Manifest) -> String {
          `pyjs` has JS semantics where\nPython differs (string length in UTF-16 units, `undefined`, \
          JS error classes): raise\n`pyjs.TypeError(...)` where the original throws a `TypeError`.\n\
          Never edit `bridge/worker.py`, `index.cjs` or `_pyjs/`.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
-         from typing import Any\n\nfrom . import _pyjs as pyjs\n\n__all__ = [{all}]\n",
+         from typing import Any\n\nfrom . import _pyjs as pyjs\n\n{all}",
         unit = m.unit,
         all = {
             let mut names = exported_names(m);
             names.sort_by_key(|n| isort_key(n));
-            names
-                .iter()
-                .map(|n| format!("\"{n}\""))
-                .collect::<Vec<_>>()
-                .join(", ")
+            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+            formatted("__all__ = [", &quoted, "]")
         }
     );
     // Silences "unused import" for ports that never name these.
@@ -486,15 +483,33 @@ fn init_py(m: &Manifest) -> String {
     let mut all = names.clone();
     all.push("port".into());
     all.sort_by_key(|n| isort_key(n));
+    let quoted: Vec<String> = all.iter().map(|n| format!("\"{n}\"")).collect();
     format!(
-        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [{}]\n",
+        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\n{}\n{}",
         m.unit,
-        names.join(", "),
-        all.iter()
-            .map(|n| format!("\"{n}\""))
-            .collect::<Vec<_>>()
-            .join(", ")
+        formatted("from .port import (", &names, ")"),
+        formatted("__all__ = [", &quoted, "]"),
     )
+}
+
+/// `open items close` as ruff format writes it: on one line when it fits in 88 columns, else one
+/// item a line with a trailing comma. An import that fits loses its parentheses.
+fn formatted(open: &str, items: &[String], close: &str) -> String {
+    let line = format!("{open}{}{close}", items.join(", "));
+    if line.chars().count() <= 88 {
+        return if open.ends_with("import (") {
+            format!("{}{}\n", open.trim_end_matches('('), items.join(", "))
+        } else {
+            format!("{line}\n")
+        };
+    }
+    let mut out = format!("{open}\n");
+    for item in items {
+        out.push_str(&format!("    {item},\n"));
+    }
+    out.push_str(close);
+    out.push('\n');
+    out
 }
 
 /// The order ruff's isort and `__all__` sorting want: CONSTANTS, then Classes, then the rest.

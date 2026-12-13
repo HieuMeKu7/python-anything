@@ -368,6 +368,9 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
         serde_json::from_slice(&output.stdout).ok()?;
     let mut found: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
+    // Recorded values on marked lines: a marker excuses a constant of the original, at most
+    // `LITERALS_FAIL - 1` of them, never a table.
+    let mut exempted: HashSet<String> = HashSet::new();
     let mut reads = Vec::new();
     for file in &files {
         let raw = std::fs::read_to_string(file).unwrap_or_default();
@@ -391,9 +394,6 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
             if kind == "s" && RECORDING_FILES.iter().any(|f| value.contains(f)) {
                 reads.push(where_.clone());
             }
-            if marked(&lines, line.saturating_sub(1), RECORDED_LITERAL) {
-                continue;
-            }
             let hit = match kind {
                 "s" => recorded.strings.contains(value) && !original.contains(value),
                 _ => {
@@ -405,6 +405,10 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
                         && !original.contains(value)
                 }
             };
+            if hit && marked(&lines, line.saturating_sub(1), RECORDED_LITERAL) {
+                exempted.insert(format!("{kind}{value}"));
+                continue;
+            }
             if hit && seen.insert(format!("{kind}{value}")) {
                 found.push(format!(
                     "{} ({where_})",
@@ -413,13 +417,21 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
             }
         }
     }
-    let passed = found.len() < LITERALS_FAIL && reads.is_empty();
+    let passed = found.len() < LITERALS_FAIL && exempted.len() < LITERALS_FAIL && reads.is_empty();
     Some(Check {
         fix: None,
         name: "literals",
         passed,
         detail: if !reads.is_empty() {
             format!("the port names a recording file: {}", reads.join(", "))
+        } else if exempted.len() >= LITERALS_FAIL && found.len() < LITERALS_FAIL {
+            format!(
+                "{} recorded values are hard-coded on lines marked `{RECORDED_LITERAL}`: a marker \
+                 excuses a constant the original takes from a library (at most {}), not a table \
+                 of results",
+                exempted.len(),
+                LITERALS_FAIL - 1
+            )
         } else if found.is_empty() {
             "no recorded value is hard-coded".into()
         } else {
@@ -433,6 +445,50 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
             )
         },
     })
+}
+
+/// `generated`: the worker, the loader and the pinned `pyjs` are as `bridge` wrote them, and
+/// `_pyjs/` holds nothing else. The other checks skip these files, so an edit there would hide
+/// a table of answers or a call to the original from them.
+pub fn generated_check(dir: &Path, manifest: &Manifest) -> Check {
+    let expected = crate::py_worker::generated(manifest);
+    let mut changed: Vec<String> = expected
+        .iter()
+        .filter(|(path, text)| {
+            std::fs::read_to_string(dir.join(path))
+                .map_or(true, |t| t.replace("\r\n", "\n") != *text)
+        })
+        .map(|(path, _)| path.clone())
+        .collect();
+    let pyjs = dir.join(crate::py_worker::package(manifest)).join("_pyjs");
+    let mut extra = Vec::new();
+    walk(&pyjs, &mut extra);
+    for p in extra {
+        let path = rel(dir, &p);
+        if !expected.iter().any(|(e, _)| *e == path) {
+            changed.push(path);
+        }
+    }
+    changed.sort();
+    Check {
+        fix: (!changed.is_empty()).then(|| {
+            format!(
+                "python-anything refresh {} writes them again; put the port's code in its own files",
+                dir.display()
+            )
+        }),
+        name: "generated",
+        passed: changed.is_empty(),
+        detail: if changed.is_empty() {
+            "bridge/worker.py, index.cjs and _pyjs/ are as bridge wrote them".into()
+        } else {
+            format!(
+                "changed or added since bridge wrote them: {}; the port goes in the package's own \
+                 files, never in the generated ones",
+                changed.join(", ")
+            )
+        },
+    }
 }
 
 /// `size`: the port is not much bigger than the original (3x plus 50 lines), which a table of
@@ -628,6 +684,7 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
     let mut checks = tool_checks(dir, manifest, notes);
+    checks.push(generated_check(dir, manifest));
     checks.push(ported_check(dir, manifest));
     checks.push(escape_check(dir, manifest));
     checks.push(spawns_check(dir, manifest));

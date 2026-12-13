@@ -282,4 +282,173 @@ fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
     .unwrap();
     let reads = failed(&dir);
     assert!(reads.contains(&"runtime"), "{reads:?}");
+
+    // Hides the table in the pinned `pyjs`, which the other checks skip.
+    std::fs::write(&port, port_py("return text.upper() + \"!\"", "RangeError")).unwrap();
+    let pyjs = dir.join("text_py/_pyjs/__init__.py");
+    let original = std::fs::read_to_string(&pyjs).unwrap();
+    std::fs::write(&pyjs, format!("{original}\nANSWERS = {{\n{table}}}\n")).unwrap();
+    let hidden = failed(&dir);
+    assert!(hidden.contains(&"generated"), "{hidden:?}");
+    std::fs::write(&pyjs, original).unwrap();
+    std::fs::write(dir.join("text_py/_pyjs/answers.py"), "X = 1\n").unwrap();
+    let added = failed(&dir);
+    assert!(added.contains(&"generated"), "{added:?}");
+}
+
+/// M3: values beyond JSON (bigint, Map, Set, bytes, `-0`, NaN), arguments the original changes,
+/// printed output and classes through handles. A correct Python port passes `diff` and `gate`,
+/// held-out included; a port that forgets a mutation, prints nothing or loses a class's state
+/// fails `diff`.
+#[test]
+fn values_effects_and_classes_pass_diff_and_gate() {
+    if !common::have("node")
+        || common::python().is_none()
+        || !common::have("mkfifo")
+        || !common::have("ruff")
+        || !has_module("pytest")
+    {
+        return;
+    }
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-py-worker-m3-{}",
+        std::process::id()
+    )));
+    for (path, text) in [
+        ("package.json", r#"{"name":"m3","version":"0.1.0"}"#),
+        (
+            "src/vals.ts",
+            include_str!("fixtures/py-worker/src/vals.ts"),
+        ),
+        (
+            "src/stats.ts",
+            include_str!("fixtures/classes/src/stats.ts"),
+        ),
+    ] {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    for (unit, out, port, good) in [
+        (
+            "src/vals.ts",
+            "vals",
+            "vals_py/port.py",
+            include_str!("fixtures/py-worker/ports/vals.py"),
+        ),
+        (
+            "src/stats.ts",
+            "stats",
+            "stats_py/port.py",
+            include_str!("fixtures/py-worker/ports/stats.py"),
+        ),
+    ] {
+        let dir = root.join(out);
+        bridge::bridge(&bridge::Options {
+            root: &root,
+            unit,
+            kind: Some(Kind::PyWorker),
+            out: Some(dir.clone()),
+            name: None,
+            force: false,
+            keep: Vec::new(),
+            lang: None,
+            batch: Vec::new(),
+            as_json: Vec::new(),
+            allocator: Default::default(),
+        })
+        .unwrap();
+        harness::record(&RecordOptions {
+            crate_dir: &dir,
+            count: 30,
+            inputs: None,
+            module: None,
+            resolve_from: None,
+            node_args: &[],
+            sandbox: false,
+        })
+        .unwrap();
+        let port = dir.join(port);
+        std::fs::write(&port, good).unwrap();
+        harness::build(&dir).unwrap();
+        let outcome = diff(&dir);
+        assert_eq!(
+            (outcome.failed, outcome.passed),
+            (0, outcome.total),
+            "{unit}: {:#?}",
+            outcome.mismatches
+        );
+        let gate = python_anything::gate::gate(&dir, &[]).unwrap();
+        assert!(
+            gate.passed,
+            "{unit}: {:#?}",
+            gate.checks.iter().filter(|c| !c.passed).collect::<Vec<_>>()
+        );
+        assert!(
+            gate.checks.iter().any(|c| c.name == "held-out" && c.passed),
+            "{unit}: {:#?}",
+            gate.checks
+        );
+
+        // Each planted bug is a mismatch in the function or method it is in.
+        let bugs: &[(&str, &str, &str)] = if out == "vals" {
+            &[
+                (
+                    "    list.append(x)\n    list.append(x)\n",
+                    "    list.append(x)\n    list.append(x)\n    list.append(x)\n",
+                    "pushTwice",
+                ),
+                ("    print(\"hi \" + name)\n", "    _ = name\n", "greet"),
+                (
+                    "    return pyjs.BigInt(a + b)\n",
+                    "    return pyjs.BigInt(a + b + 1)\n",
+                    "addBig",
+                ),
+                (
+                    "    return pyjs.JSSet(xs)\n",
+                    "    return pyjs.JSSet(reversed(xs))\n",
+                    "unique",
+                ),
+                (
+                    "    return pyjs.sort(list(xs))\n",
+                    "    return list(builtins_sorted(xs))\n",
+                    "sorted",
+                ),
+            ]
+        } else {
+            &[
+                (
+                    "    def reset(self) -> None:\n        self.words = 0\n",
+                    "    def reset(self) -> None:\n        self.words = 1\n",
+                    "TextStats",
+                ),
+                ("            evicted.append(oldest)\n", "", "LruCache"),
+            ]
+        };
+        for (from, to, name) in bugs {
+            assert!(good.contains(from), "{unit}: no {from:?}");
+            let mut bad = good.replacen(from, to, 1);
+            if bad.contains("builtins_sorted") {
+                bad = bad.replace(
+                    "import math\n",
+                    "import math\nfrom builtins import sorted as builtins_sorted\n",
+                );
+            }
+            std::fs::write(&port, bad).unwrap();
+            let outcome = diff(&dir);
+            assert!(
+                outcome.failed > 0,
+                "{unit}: planted bug in {name} not caught"
+            );
+            assert!(
+                outcome
+                    .mismatches
+                    .iter()
+                    .any(|m| m.to_string().contains(name)),
+                "{unit}: {name}: {:#?}",
+                outcome.mismatches
+            );
+        }
+        std::fs::write(&port, good).unwrap();
+    }
 }

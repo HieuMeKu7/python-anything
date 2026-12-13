@@ -54,6 +54,8 @@ __all__ = [
     "from_units",
     "index_of",
     "length",
+    "math_max",
+    "math_min",
     "math_round",
     "number_to_string",
     "slice",
@@ -281,6 +283,30 @@ def math_round(x: float) -> float:
     floor = math.floor(x)
     r = float(floor + 1 if x - floor >= 0.5 else floor)
     return -0.0 if r == 0 and x < 0 else r
+
+
+def math_max(*xs: float) -> float:
+    """``Math.max``: NaN if any argument is NaN, and ``+0`` beats ``-0``; ``-Infinity`` for none."""
+    best = -math.inf
+    for x in xs:
+        x = float(x)
+        if math.isnan(x):
+            return math.nan
+        if x > best or (x == best == 0 and math.copysign(1.0, x) > 0):
+            best = x
+    return best
+
+
+def math_min(*xs: float) -> float:
+    """``Math.min``: NaN if any argument is NaN, and ``-0`` beats ``+0``; ``Infinity`` for none."""
+    best = math.inf
+    for x in xs:
+        x = float(x)
+        if math.isnan(x):
+            return math.nan
+        if x < best or (x == best == 0 and math.copysign(1.0, x) < 0):
+            best = x
+    return best
 
 
 def to_string(v: Any) -> str:
