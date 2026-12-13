@@ -588,6 +588,7 @@ fn record_generates_bigint_arguments_that_do_not_throw() {
         .arg("bridge")
         .arg(&*root)
         .arg("big.ts")
+        .args(["--kind", "napi"])
         .output()
         .unwrap();
     assert!(bridged.status.success(), "{bridged:?}");

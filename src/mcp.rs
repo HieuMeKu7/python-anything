@@ -4375,7 +4375,7 @@ mod tests {
             skill["frontmatter"]["description"]
                 .as_str()
                 .unwrap()
-                .starts_with("Port or migrate")
+                .starts_with("Port TypeScript/JavaScript to pure Python")
         );
         let files = skill["resources"].as_array().unwrap();
         let python = files
@@ -4458,7 +4458,7 @@ mod tests {
             .as_str()
             .unwrap();
         assert!(text.contains("`src/slug.ts`") && text.contains("/repo"));
-        assert!(text.contains("# Migration to Rust with python-anything"));
+        assert!(text.contains("# Porting with python-anything"));
         assert!(!text.starts_with("---"));
         let whole = get(4, "port_whole_app", json!({ "path": "/repo" }));
         let text = whole["result"]["messages"][0]["content"]["text"]

@@ -1,9 +1,30 @@
 ---
 name: python-anything
-description: Port or migrate TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift to Rust with the python-anything CLI or MCP tools, from one hot function up to a whole app rewritten as a pure Rust app - profile, plan, bridge one unit at a time, record the original's behavior, port, diff, bench, shadow and gate; batch hot loops so they run in Rust on all cores. Also writes a new CLI app in Rust spec first, checked against cases the user approved. Use when asked to rewrite, port or migrate code or an app to Rust, to plan such a migration, to make slow code faster with Rust, or to build a new command-line tool in Rust.
+description: Port TypeScript/JavaScript to pure Python with the python-anything CLI or MCP tools, one verified unit at a time - plan, bridge a unit as a Python package, record the original's behavior, write the port, diff and gate it. It keeps rust-anything's Rust targets for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift (TS/JS with --kind napi or wasm), whole apps and new CLI apps included. Use when asked to port, rewrite or migrate code to Python or to Rust, or to plan such a migration.
 ---
 
-# Migration to Rust with python-anything
+# Porting with python-anything
+
+**TS/JS to Python** is what this fork of rust-anything is for. `bridge` makes each TS/JS unit a
+pure-Python package (`--kind py-worker`, the default): the original's API stays in JS
+(`index.cjs`), each call goes to a Python worker that runs your port. The loop:
+
+1. `python-anything analyze <repo>`, then `python-anything bridge <repo> <unit>`: writes
+   `python/<unit>-py/` with `<name>_py/port.py` (typed stubs), `_pyjs/` (JS semantics in Python:
+   UTF-16 lengths, number printing, sort, `undefined`, JS error classes, `JSMap`/`JSSet`) and the
+   generated `bridge/worker.py` and `index.cjs`. Never edit those three.
+2. `python-anything record <port>`: runs the original on generated and given inputs.
+3. Fill in `port.py`, raising `pyjs.TypeError(...)` (not Python's `TypeError`) where the original
+   throws one; then `python-anything build <port>` and `python-anything diff <port>`.
+4. `python-anything gate <port>`: ruff, pytest, no recorded values in the port, no spawning or
+   reading the original, held-out inputs.
+
+Values the worker cannot carry yet are refused by name, not passed on changed: arrays with
+holes, typed arrays other than `Uint8Array`, `Date`, `RegExp`, functions; a result that must be
+the caller's own object fails `diff`. Leave those exports in the original (`--keep`).
+
+**Everything below is rust-anything's Rust workflow**, kept as it was: TS/JS with `--kind napi` or
+`wasm`, every other source language, whole apps and new apps.
 
 python-anything gives you ground truth; you write the Rust. Port one unit at a time, even when the
 goal is the whole app, and call a unit's port done only when `gate` passes. A whole app is done

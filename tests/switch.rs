@@ -46,7 +46,10 @@ fn bridged(root: &Path, unit: &str, name: &str, keep: &[&str]) -> PathBuf {
     bridge::bridge(&bridge::Options {
         root,
         unit,
-        kind: None,
+        kind: [".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx"]
+            .iter()
+            .any(|e| unit.ends_with(e))
+            .then_some(bridge::Kind::Napi),
         out: Some(out.clone()),
         name: Some(name.into()),
         force: false,
@@ -595,7 +598,7 @@ fn disable_after_enable_only_sum_sum_does_not_report_sum() {
     bridge::bridge(&bridge::Options {
         root: &root,
         unit: "math.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: Some("math-rs".into()),
         force: false,
@@ -648,7 +651,7 @@ fn disable_after_enable_only_a_multibyte_name_restores_the_file() {
     bridge::bridge(&bridge::Options {
         root: &root,
         unit: "math.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: Some("math-rs".into()),
         force: false,

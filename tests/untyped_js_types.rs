@@ -22,7 +22,7 @@ fn bridged(root: &Path) -> anyhow::Result<(PathBuf, String)> {
     bridge::bridge(&bridge::Options {
         root,
         unit: "m.mjs",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(out.clone()),
         name: Some("m-proof".into()),
         force: false,

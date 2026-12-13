@@ -46,7 +46,8 @@ fn bridged(repo: &Path, unit: &str) -> PathBuf {
     bridge::bridge(&bridge::Options {
         root: repo,
         unit,
-        kind: None,
+        // The library front door wires Rust crates, so a TS/JS unit is bridged as napi.
+        kind: (unit.ends_with(".ts") || unit.ends_with(".js")).then_some(bridge::Kind::Napi),
         out: None,
         name: None,
         force: false,

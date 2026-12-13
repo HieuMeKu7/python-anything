@@ -46,7 +46,7 @@ fn bridged(name: &str) -> (PathBuf, PathBuf) {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,

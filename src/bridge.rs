@@ -2737,6 +2737,48 @@ fn validate_crate_name(name: &str) -> Result<&str> {
     Ok(name)
 }
 
+/// Marks `<root>/python/` as the folder python-anything writes ports into.
+pub const PYTHON_DIR_MARKER: &str = ".python-anything-ports";
+
+/// Makes sure `bridge` may put a port in `dir` (`<root>/python/`, D7): a repository can have its
+/// own `python/` folder. The folder is ours when it holds [`PYTHON_DIR_MARKER`], when it does not
+/// exist yet, or when everything in it is a port (a folder with a manifest), from before the
+/// marker. Anything else is refused, with `--out` as the way through. Writes the marker.
+fn claim_python_dir(dir: &Path) -> Result<()> {
+    let marker = dir.join(PYTHON_DIR_MARKER);
+    if marker.is_file() {
+        return Ok(());
+    }
+    if dir.exists() {
+        let foreign: Vec<String> = std::fs::read_dir(dir)
+            .with_context(|| format!("reading {}", dir.display()))?
+            .flatten()
+            .filter(|e| !e.path().join(MANIFEST).is_file())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        if !foreign.is_empty() {
+            bail!(
+                "{} is not a folder python-anything made (it holds {}), so bridge does not write \
+                 ports into it; pass --out with another folder, such as --out python-ports/<name>",
+                dir.display(),
+                foreign
+                    .iter()
+                    .take(3)
+                    .map(|f| format!("`{f}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    std::fs::write(
+        &marker,
+        "Ports written by python-anything live in this folder. Keep this file: without it,\n\
+         `python-anything bridge` treats the folder as the repository's own.\n",
+    )
+    .with_context(|| format!("writing {}", marker.display()))
+}
+
 /// The crate folder `bridge` creates for a unit when `--out` and `--name` are not given.
 pub(crate) fn default_crate_dir(root: &Path, unit_id: &str) -> PathBuf {
     root.join("rust").join(default_unit_crate_name(unit_id))
@@ -2847,7 +2889,10 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             Bridge::for_lang(lang).label()
         );
     }
+    // A TS/JS unit becomes a Python port unless `--kind napi` or `--kind wasm` asks for the Rust
+    // targets this tool was forked from.
     let kind = opts.kind.unwrap_or(match unit.bridge {
+        _ if lang == crate::lang::Lang::Ts => Kind::PyWorker,
         Bridge::WasmBindgen => Kind::Wasm,
         Bridge::Pyo3 => Kind::Pyo3,
         Bridge::CAbi => Kind::CAbi,
@@ -3141,6 +3186,9 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             default_unit_crate_name(&unit.id)
         }
     });
+    if opts.out.is_none() && kind == Kind::PyWorker {
+        claim_python_dir(&root.join("python"))?;
+    }
     let crate_dir = opts.out.clone().unwrap_or_else(|| {
         root.join(if kind == Kind::PyWorker {
             "python"
@@ -3998,6 +4046,34 @@ mod tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D7: `bridge` writes ports into `python/` only when the folder is its own.
+    #[test]
+    fn python_folder_is_claimed_only_when_it_holds_ports_or_nothing() {
+        let root = std::env::temp_dir().join(format!("pa-claim-python-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // A new folder is created with the marker.
+        let fresh = root.join("fresh/python");
+        claim_python_dir(&fresh).unwrap();
+        assert!(fresh.join(PYTHON_DIR_MARKER).is_file());
+        // The repository's own `python/` (a script in it) is refused, and left as it was.
+        let own = root.join("own/python");
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("setup.py"), "").unwrap();
+        let err = claim_python_dir(&own).unwrap_err().to_string();
+        assert!(err.contains("`setup.py`") && err.contains("--out"), "{err}");
+        assert!(!own.join(PYTHON_DIR_MARKER).exists());
+        // Ports from before the marker: the folder is ours.
+        let ports = root.join("ports/python");
+        std::fs::create_dir_all(ports.join("text-py")).unwrap();
+        std::fs::write(ports.join("text-py").join(MANIFEST), "{}").unwrap();
+        claim_python_dir(&ports).unwrap();
+        assert!(ports.join(PYTHON_DIR_MARKER).is_file());
+        // Once marked, anything else may sit beside the ports.
+        std::fs::write(ports.join("notes.txt"), "").unwrap();
+        claim_python_dir(&ports).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn a_python_unit_uses_its_allocator_only_for_its_own_extension() {

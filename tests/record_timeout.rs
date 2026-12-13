@@ -27,10 +27,17 @@ fn record_stuck(
     args: &[&std::ffi::OsStr],
 ) -> (String, Vec<serde_json::Value>) {
     let crate_dir = root.join("port");
+    // These tests are about recording the original; a TS class still needs the napi bridge.
+    let kind: &[&str] = if unit.ends_with(".ts") {
+        &["--kind", "napi"]
+    } else {
+        &[]
+    };
     let bridged = common::cli()
         .arg("bridge")
         .arg(root)
         .arg(unit)
+        .args(kind)
         .arg("--out")
         .arg(&crate_dir)
         .output()
