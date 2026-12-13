@@ -1,7 +1,7 @@
 //! One line of the fallbacks journal, and the strict reader that reads it.
 //!
 //! The same reader serves the journal the front door writes and the file `--write` stores
-//! (`rust/obligations-fallbacks.jsonl`): a line it does not understand is a fault, never an
+//! (`obligations-fallbacks.jsonl`): a line it does not understand is a fault, never an
 //! ignored line. All faults are listed at once, with `file:line`, and nothing is applied if
 //! there is one: a badly read entry would make what blocks look absent.
 //!

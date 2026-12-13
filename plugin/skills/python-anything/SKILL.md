@@ -67,10 +67,10 @@ and `obligations_check` answer with a summary and `delivery` facts when the whol
 the delivery budget (32,768 bytes); `result` reads the rest of such an answer by JSON pointer,
 `match` and pages, and `detail: "complete"` asks for all of it at once.
 If the MCP tools are not available, use the CLI; if `python-anything` is not installed, ask the user
-to install it (`cargo install python-anything`) and run
+to install it (`cargo install --git https://github.com/HieuMeKu7/python-anything`) and run
 `python-anything setup`, then restart the agent. In a cloud session (Claude Code on the web, Codex
 cloud) the MCP server starts only if `python-anything` is on PATH when the session starts: put
-`npm install -g python-anything` (a prebuilt binary) or `cargo install python-anything` (in a clone of
+`cargo install --git https://github.com/HieuMeKu7/python-anything` (in a clone of
 python-anything, `cargo install --path .`) in the environment's setup script. When a step fails because a runtime, the agent
 setup or the MCP server is missing or out of date, run `python-anything doctor`: it checks each one
 and prints the command that fixes it.

@@ -174,6 +174,7 @@ struct Sibling {
 
 pub(super) struct Index<'a> {
     crates: &'a [UnitCrate],
+    workspace: &'static str,
     /// The error paths of the registry by (file, owner).
     siblings: BTreeMap<(String, String), Vec<Sibling>>,
     /// Python cases record the error in the form `Type: message`.
@@ -181,7 +182,7 @@ pub(super) struct Index<'a> {
 }
 
 impl<'a> Index<'a> {
-    pub fn new(crates: &'a [UnitCrate], ledger: &Ledger) -> Self {
+    pub fn new(crates: &'a [UnitCrate], ledger: &Ledger, workspace: &'static str) -> Self {
         let mut siblings: BTreeMap<(String, String), Vec<Sibling>> = BTreeMap::new();
         for o in ledger
             .obligations
@@ -200,6 +201,7 @@ impl<'a> Index<'a> {
         }
         Self {
             crates,
+            workspace,
             siblings,
             python: ledger.language == Lang::Python,
         }
@@ -340,7 +342,10 @@ impl<'a> Index<'a> {
     /// The export belongs to no crate.
     fn nowhere(&self, o: &Obligation) -> Verdict {
         let note = if self.crates.is_empty() {
-            "no unit crate under rust/ lists it: bridge the unit and record its cases".to_string()
+            format!(
+                "no unit crate under {}/ lists it: bridge the unit and record its cases",
+                self.workspace
+            )
         } else {
             "not an export of any bridged unit: bridge it, or bind a case".to_string()
         };

@@ -44,7 +44,7 @@ const SHOWN: usize = 50;
 pub struct Options<'a> {
     pub repo: &'a Path,
     pub journals: &'a [PathBuf],
-    /// Stores the entries outside the registry in `rust/obligations-fallbacks.jsonl`.
+    /// Stores the entries outside the registry in `obligations-fallbacks.jsonl`.
     pub write: bool,
     /// Writes the `app record --inputs` lines for the outside entries and the candidates.
     pub inputs: Option<&'a Path>,
@@ -156,29 +156,31 @@ pub(super) fn app_kind(root: &Path) -> Result<AppKind> {
 /// not open or that is wrong is an error that lists its faults: what cannot be read does not
 /// count as "nothing to block".
 pub(super) fn stored(root: &Path) -> Result<Vec<Entry>> {
-    let text = match open(root, STORED_FILE) {
+    let file = crate::workspace::source(root, STORED_FILE);
+    let text = match open(root, &file) {
         Opened::Absent => return Ok(Vec::new()),
-        Opened::Refused(why) => bail!("{STORED_FILE} is not opened: {why}"),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
         Opened::Text(text) => text,
     };
     let kind = app_kind(root).with_context(|| {
-        format!("{STORED_FILE} is there, and its lines are read as the kind of the application")
+        format!("{file} is there, and its lines are read as the kind of the application")
     })?;
-    stored_from_text(&text, kind, &Entry::id)
+    stored_from_text(&file, &text, kind, &Entry::id)
 }
 
 /// The text of the stored file read as `stored` reads it; `id_of` gives each entry's id.
 fn stored_from_text(
+    file: &str,
     text: &str,
     kind: AppKind,
     id_of: &dyn Fn(&Entry) -> String,
 ) -> Result<Vec<Entry>> {
-    let mut read = entry::read_stored(text, STORED_FILE, kind);
+    let mut read = entry::read_stored(text, file, kind);
     let merged = merge(read.entries.drain(..).map(|(_, e)| e));
     // Two identities stored under one id: it is no longer known which one a waiver covers.
     read.faults.extend(entry::collisions(&merged, id_of));
     if !read.faults.is_empty() {
-        bail!("invalid {STORED_FILE}:\n{}", bullets(&read.faults));
+        bail!("invalid {file}:\n{}", bullets(&read.faults));
     }
     Ok(merged)
 }
@@ -369,13 +371,17 @@ pub fn run(opts: &Options) -> Result<Report> {
         report.inputs = Some(out);
     }
     if let Some(plan) = stored_text {
-        if plan.added > 0 {
-            act::check_target(&world.root, STORED_FILE)?;
-            act::write(&world.root, STORED_FILE, &plan.text, act::default_names)?;
+        let path = if plan.added > 0 {
+            let path = crate::workspace::target(&world.root, STORED_FILE);
+            act::check_target(&world.root, &path)?;
+            act::write(&world.root, &path, &plan.text, act::default_names)?;
             wrote = true;
-        }
+            path
+        } else {
+            crate::workspace::source(&world.root, STORED_FILE)
+        };
         report.stored = Some(StoredOut {
-            path: STORED_FILE.to_string(),
+            path,
             total: plan.total,
             added: plan.added,
         });
@@ -509,7 +515,12 @@ fn store(world: &World, judged: &[Judged], kind: AppKind) -> Result<Plan> {
                 .map(|j| j.entry.clone()),
         ),
     );
-    let text = compose(&merged, kind, &Entry::id)?;
+    let text = compose(
+        &crate::workspace::target(&world.root, STORED_FILE),
+        &merged,
+        kind,
+        &Entry::id,
+    )?;
     Ok(Plan {
         text,
         total: merged.len(),
@@ -519,11 +530,16 @@ fn store(world: &World, judged: &[Judged], kind: AppKind) -> Result<Plan> {
 
 /// The text of the stored file for `merged`, read back by the reader that will judge it. Two
 /// entries stored under one id (`id_of`) are not written.
-fn compose(merged: &[Entry], kind: AppKind, id_of: &dyn Fn(&Entry) -> String) -> Result<String> {
+fn compose(
+    file: &str,
+    merged: &[Entry],
+    kind: AppKind,
+    id_of: &dyn Fn(&Entry) -> String,
+) -> Result<String> {
     let clashes = entry::collisions(merged, id_of);
     ensure!(
         clashes.is_empty(),
-        "the composed {STORED_FILE} holds ids that two entries share: {}; nothing was written",
+        "the composed {file} holds ids that two entries share: {}; nothing was written",
         clashes.join("; ")
     );
     let mut text = String::new();
@@ -531,10 +547,10 @@ fn compose(merged: &[Entry], kind: AppKind, id_of: &dyn Fn(&Entry) -> String) ->
         text.push_str(&e.stored_line());
         text.push('\n');
     }
-    let back = entry::read_stored(&text, STORED_FILE, kind);
+    let back = entry::read_stored(&text, file, kind);
     ensure!(
         back.faults.is_empty() && back.entries.len() == merged.len(),
-        "the composed {STORED_FILE} would not be read back as written: {}; nothing was written",
+        "the composed {file} would not be read back as written: {}; nothing was written",
         back.faults.join("; ")
     );
     Ok(text)
@@ -643,7 +659,7 @@ fn render(out: &mut String, r: &Report) -> std::fmt::Result {
     } else if !r.outside.is_empty() {
         writeln!(
             out,
-            "\n`--write` stores the entries outside the registry in {STORED_FILE}, where `app lift` stops on them."
+            "\n`--write` stores the entries outside the registry in the workspace’s obligations-fallbacks.jsonl, where `app lift` stops on them."
         )?;
     }
     Ok(())
@@ -917,7 +933,7 @@ mod tests {
                     {\"v\":1,\"kind\":\"cli\",\"args\":[\"b\"],\"status\":0}\n";
         let err = format!(
             "{:#}",
-            stored_from_text(text, AppKind::Cli, &same).unwrap_err()
+            stored_from_text(STORED_FILE, text, AppKind::Cli, &same).unwrap_err()
         );
         assert!(
             err.contains("invalid rust/obligations-fallbacks.jsonl")
@@ -925,19 +941,22 @@ mod tests {
             "{err}"
         );
         assert_eq!(
-            stored_from_text(text, AppKind::Cli, &Entry::id)
+            stored_from_text(STORED_FILE, text, AppKind::Cli, &Entry::id)
                 .unwrap()
                 .len(),
             2
         );
-        let entries = stored_from_text(text, AppKind::Cli, &Entry::id).unwrap();
-        let err = format!("{:#}", compose(&entries, AppKind::Cli, &same).unwrap_err());
+        let entries = stored_from_text(STORED_FILE, text, AppKind::Cli, &Entry::id).unwrap();
+        let err = format!(
+            "{:#}",
+            compose(STORED_FILE, &entries, AppKind::Cli, &same).unwrap_err()
+        );
         assert!(
             err.contains("ids that two entries share") && err.contains("nothing was written"),
             "{err}"
         );
         assert!(
-            compose(&entries, AppKind::Cli, &Entry::id)
+            compose(STORED_FILE, &entries, AppKind::Cli, &Entry::id)
                 .unwrap()
                 .contains("\"a\"")
         );

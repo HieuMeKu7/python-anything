@@ -5,7 +5,7 @@
 //! case to record. Nothing blocks yet (`lift` and `gate` are another step).
 //!
 //! Three states. `matched`: an automatic rule read the link in the files (its name is in
-//! `rule`). `declared`: a person bound cases in `rust/obligations-bindings.toml`. `uncovered`:
+//! `rule`). `declared`: a person bound cases in `obligations-bindings.toml`. `uncovered`:
 //! neither.
 //!
 //! The automatic rules, one line each (the detail is at the top of each module):
@@ -190,7 +190,7 @@ pub fn evidence(root: &Path, ledger: &Ledger) -> Result<Evidence> {
             .extend(cases);
     }
 
-    let units = unit::Index::new(&sources.units, ledger);
+    let units = unit::Index::new(&sources.units, ledger, crate::workspace::dir(&root));
     let cli = cli::Index::new(ledger, &sources.cli);
     let http = routes::Index::new(ledger, &sources.http, sources.config.as_ref());
 
@@ -321,15 +321,16 @@ fn totals(family: Family, entries: &[Entry]) -> FamilyTotals {
     }
 }
 
-/// Writes the evidence to `rust/OBLIGATIONS.evidence.json` of the repository `root` (indented
+/// Writes the evidence to `OBLIGATIONS.evidence.json` of the repository `root` (indented
 /// JSON, final newline) and returns the path written.
 pub fn write_evidence(root: &Path, evidence: &Evidence) -> Result<PathBuf> {
     let root = root
         .canonical()
         .with_context(|| format!("finding {}", root.display()))?;
     let json = serde_json::to_string_pretty(evidence)?;
-    crate::obligations::standing::write_in_repo(&root, EVIDENCE_FILE, &format!("{json}\n"))?;
-    Ok(root.join(EVIDENCE_FILE))
+    let file = crate::workspace::target(&root, EVIDENCE_FILE);
+    crate::obligations::standing::write_in_repo(&root, &file, &format!("{json}\n"))?;
+    Ok(root.join(file))
 }
 
 impl Evidence {

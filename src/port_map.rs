@@ -20,7 +20,7 @@ pub struct PortMap {
     pub ports: Vec<Port>,
     pub not_ported: Vec<Unported>,
     pub glue: Vec<Glue>,
-    /// Crate folders under `rust/` whose manifest could not be read. `map` has to skip them, and a
+    /// Port folders whose manifest could not be read. `map` has to skip them, and a
     /// skipped port is not a missing port: the file says so instead of listing the unit as unported.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub crate_errors: Vec<String>,
@@ -454,17 +454,19 @@ pub fn markdown_with(map: &PortMap, repo: &Path, written: bool) -> String {
     out
 }
 
-/// Write the map to `rust/PORT_MAP.md` under the mapped repository and return its path.
+/// Write `PORT_MAP.md` in the mapped repository’s workspace and return its path.
 /// A folder with nothing to map is refused before anything is created: the map would hold one
-/// line, and a `rust/` folder in a docs folder or a mistyped path looks like the start of a port.
+/// line, and a workspace in a docs folder or a mistyped path looks like the start of a port.
 /// A map written before is left as it was, and the refusal says so.
 pub fn write(map: &PortMap, repo: &Path) -> Result<PathBuf> {
-    let path = map.root.join(MAP_FILE);
+    let file = crate::workspace::target(&map.root, MAP_FILE);
+    let path = map.root.join(&file);
     if map.nothing_to_map() {
-        let kept = if path.exists() {
-            format!("left the existing {MAP_FILE} as it was")
+        let file = crate::workspace::source(&map.root, MAP_FILE);
+        let kept = if map.root.join(&file).exists() {
+            format!("left the existing {file} as it was")
         } else {
-            format!("wrote no {MAP_FILE}")
+            format!("wrote no {file}")
         };
         bail!(
             "nothing to map under `{}`: {}; {kept}",
@@ -472,10 +474,7 @@ pub fn write(map: &PortMap, repo: &Path) -> Result<PathBuf> {
             crate::analyze::NO_SOURCE
         );
     }
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(&path, markdown_with(map, repo, true))?;
+    crate::obligations::standing::write_in_repo(&map.root, &file, &markdown_with(map, repo, true))?;
     Ok(path)
 }
 
@@ -497,17 +496,28 @@ fn render(out: &mut String, map: &PortMap, repo: &Path, written: bool) -> std::f
         );
     }
     let ported = map.ported_units();
+    let target = if map.ports.iter().any(|p| p.kind == "py-worker") {
+        if map.ports.iter().all(|p| p.kind == "py-worker") {
+            "Python"
+        } else {
+            "Python or Rust"
+        }
+    } else if map.ports.is_empty() && crate::workspace::dir(&map.root) == "python" {
+        "Python"
+    } else {
+        "Rust"
+    };
     let total = ported + map.not_ported.len() + map.covered_by_broken;
     if total == 0 && map.analyze_error.is_none() {
         writeln!(
             out,
-            "`analyze` found no unit to port under `{cli_repo}`, and no unit has a Rust port: \
+            "`analyze` found no unit to port under `{cli_repo}`, and no unit has a {target} port: \
              `python-anything analyze {cli_repo}` says why.\n"
         )?;
     } else {
         write!(
             out,
-            "{} of {} {} a Rust port",
+            "{} of {} {} a {target} port",
             ported,
             if map.analyze_error.is_some() {
                 "the".to_string()
@@ -557,7 +567,7 @@ fn render(out: &mut String, map: &PortMap, repo: &Path, written: bool) -> std::f
         writeln!(out, "## Crate folders that could not be read\n")?;
         writeln!(
             out,
-            "A folder under `rust/` whose manifest does not parse: fix its `python-anything.json` and run `map` again. A unit the file still names is not listed as unported, so it does not read as work to do:\n"
+            "A port folder whose manifest does not parse: fix its `python-anything.json` and run `map` again. A unit the file still names is not listed as unported, so it does not read as work to do:\n"
         )?;
         for e in &map.crate_errors {
             writeln!(out, "- {e}")?;
@@ -698,9 +708,10 @@ fn render(out: &mut String, map: &PortMap, repo: &Path, written: bool) -> std::f
              upstream, the next map marks every port whose recording it outdated."
         )
     } else {
+        let file = crate::workspace::target(&map.root, MAP_FILE);
         writeln!(
             out,
-            "Write `{MAP_FILE}` with `{cmd}`: when the original changes \
+            "Write `{file}` with `{cmd}`: when the original changes \
              upstream, the next map marks every port whose recording it outdated."
         )
     }
@@ -1085,7 +1096,14 @@ fn details(out: &mut String, map: &PortMap, links: &Links) -> std::fmt::Result {
             p.files.iter().map(|f| links.unit(f)).collect()
         };
         writeln!(out, "- **Source:** {}", sources.join(", "))?;
-        let crate_files: Vec<String> = ["src/port.rs", CASES, MANIFEST, "report/REPORT.md"]
+        let port_file = if p.kind == "py-worker" {
+            Manifest::load(&map.root.join(&p.crate_dir))
+                .map(|m| format!("{}/port.py", crate::py_worker::package(&m)))
+                .unwrap_or_else(|_| "pyproject.toml".to_owned())
+        } else {
+            "src/port.rs".to_owned()
+        };
+        let crate_files: Vec<String> = [port_file.as_str(), CASES, MANIFEST, "report/REPORT.md"]
             .iter()
             .filter(|f| {
                 let dir = Path::new(&p.crate_dir);
@@ -1163,7 +1181,12 @@ fn details(out: &mut String, map: &PortMap, links: &Links) -> std::fmt::Result {
             },
         );
         writeln!(out, "- **Speed:** {speed}")?;
-        writeln!(out, "- **In Rust:** {}", list(&p.in_rust))?;
+        let target = if p.kind == "py-worker" {
+            "Python"
+        } else {
+            "Rust"
+        };
+        writeln!(out, "- **In {target}:** {}", list(&p.in_rust))?;
         writeln!(
             out,
             "- **Kept in the original:** {}",

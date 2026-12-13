@@ -140,7 +140,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `record` | KEEP | Records the original exactly as now. Only `--pin-clock` changes (it writes `pinned.py`, see `pin.rs`). |
 | `cases` | KEEP | |
 | `explore` | KEEP | |
-| `build` | RETARGET | No compiler. Makes or reuses a venv for the port, byte-compiles the package, checks `worker.py` starts and answers a ping. |
+| `build` | RETARGET | No compiler or per-port venv: the staged package has no third-party dependencies. Run the selected interpreter with `-I -S` as at replay, import the port and check the worker answers a ping. Avoid bytecode caches so fast edits cannot replay stale code. Revisit isolation if D5 adds dependencies. |
 | `diff` | RETARGET | The Node driver is unchanged; it loads the new `index.cjs`. Only the "is it built" step and the native-file checks change. |
 | `fuzz` | KEEP | Runs through the same driver once `diff` works. |
 | `bench` | LATER | Speed is not the goal. Possible later use: a "not more than Nx slower" budget in `gate-settings.json`. |
@@ -333,7 +333,7 @@ switch from calling a C symbol to writing a JSON line to the worker, and keep th
 
 **`harness.rs`.** Case generation, `record_cases`, recording safety, secrets checks and the JS
 drivers stay. `build`, `ensure_built`, `stale_build` and the wasm and linker helpers become
-"prepare the venv and check the worker answers". `run_diff_driver` keeps its Node path and drops
+"stage the package and check the isolated worker answers". `run_diff_driver` keeps its Node path and drops
 the `ensure_built` native checks for `py-worker`. Bench code moves out with `bench`.
 
 **`harness_py.rs`.** As a source-language harness it is LATER. Its `DRIVER_PY` (the `enc` / `dec`

@@ -35,7 +35,7 @@ const SERVER_INFO_KEY: &str = "io.modelcontextprotocol/serverInfo";
 const INSTRUCTIONS: &str = "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, \
     PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> \
     record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, \
-    and Swift) -> gate. Never mark a port done before gate passes. Read rust/RULES.md (`rules`) \
+    and Swift) -> gate. Never mark a port done before gate passes. Read python/RULES.md or rust/RULES.md (`rules`) \
     before porting; when the user corrects behavior, add it with `rules`.";
 
 pub fn serve() -> Result<()> {
@@ -1212,7 +1212,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "map",
-            "description": "Port map of a repository: each unit of the original with the crate that ports it, its functions in Rust and kept in the original, its cases and last diff, the whole app's glue (Rust only, or still handing cases to the original), the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as rust/PORT_MAP.md.",
+            "description": "Port map of a repository: each unit of the original with the crate that ports it, its ported functions and those kept in the original, its cases and last diff, the whole app's glue (Rust only, or still handing cases to the original), the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as python/PORT_MAP.md or rust/PORT_MAP.md.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root, or a crate folder made by `bridge`." },
                 "crates": { "type": "array", "items": { "type": "string" }, "description": "Folders with crates kept outside the repository." }
@@ -1220,7 +1220,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "log",
-            "description": "The audit log of a repository (rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, each unit `go` switches on, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the python-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.",
+            "description": "The audit log of a repository (python/audit.jsonl or rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, each unit `go` switches on, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the python-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root, or a crate folder made by `bridge`." }
             }, "required": ["repo"] },
@@ -1236,7 +1236,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "rules",
-            "description": "Show the port rules every agent prompt includes (rust/RULES.md, committed with the port), or add one: behavior the port must keep exactly, learned from a correction. Read them before porting; when the user corrects how the port behaves, add the correction as a rule so every later unit and agent keeps it. An exact duplicate is skipped.",
+            "description": "Show the port rules every agent prompt includes (python/RULES.md or rust/RULES.md, committed with the port), or add one: behavior the port must keep exactly, learned from a correction. Read them before porting; when the user corrects how the port behaves, add the correction as a rule so every later unit and agent keeps it. An exact duplicate is skipped.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root, or a crate folder made by `bridge`." },
                 "add": { "type": "array", "items": { "type": "string" }, "description": "Rules to append." }
@@ -1360,7 +1360,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "obligations",
-            "description": "List what the original offers, read from its source: exports, commands, flags, routes, environment variables and the places where it fails on purpose (schema python-anything/obligations@1); with `evidence`, the recorded cases linked to each obligation and the ones no case exercises, each with a candidate input (python-anything/evidence@1). Read-only: nothing is written and nothing runs. Do not conclude that the original is listed in full: only exports can be `complete`; commands, flags, routes and environment variables are what the detectors recognised, and only a person can attest them. Do not conclude that a listed obligation is ported, or that one with a case is right: the list says what to exercise, not that it was. Waiving, attesting and binding cases to an obligation by hand (rust/obligations-bindings.toml) are decisions for the user, never yours.",
+            "description": "List what the original offers, read from its source: exports, commands, flags, routes, environment variables and the places where it fails on purpose (schema python-anything/obligations@1); with `evidence`, the recorded cases linked to each obligation and the ones no case exercises, each with a candidate input (python-anything/evidence@1). Read-only: nothing is written and nothing runs. Do not conclude that the original is listed in full: only exports can be `complete`; commands, flags, routes and environment variables are what the detectors recognised, and only a person can attest them. Do not conclude that a listed obligation is ported, or that one with a case is right: the list says what to exercise, not that it was. Waiving, attesting and binding cases to an obligation by hand (python/obligations-bindings.toml or rust/obligations-bindings.toml) are decisions for the user, never yours.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "lang": { "type": "string", "enum": ["ts", "python", "c", "go", "ruby", "java", "kotlin", "php", "csharp", "powershell", "swift"], "description": "Source language; detected from the repository when omitted." },
@@ -1370,7 +1370,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "obligations_check",
-            "description": "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry entry explains. Returns the standing (python-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in rust/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and `attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be read is an error, and so is a folder with no source of a supported language, nothing listed and nothing recorded (no case, no stored fallback and no bindings file). Read-only. `clear: true` means no listed blocker is left, not that the original was listed in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: ask the user, and never run `python-anything obligations waive` or `attest`, or write a binding, on your own to make this clear.",
+            "description": "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry entry explains. Returns the standing (python-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in python/obligations-bindings.toml or rust/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and `attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be read is an error, and so is a folder with no source of a supported language, nothing listed and nothing recorded (no case, no stored fallback and no bindings file). Read-only. `clear: true` means no listed blocker is left, not that the original was listed in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: ask the user, and never run `python-anything obligations waive` or `attest`, or write a binding, on your own to make this clear.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; PYTHON_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
@@ -1378,11 +1378,11 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "obligations_fallbacks",
-            "description": "Read the fallback journals a generated front door wrote (set PYTHON_ANYTHING_FALLBACK_JOURNAL to a file when running it) and sort each distinct command line or request: refused by the original, already recorded, explained by the registry, or outside the registry (python-anything/fallbacks@1). With `write`, the entries outside the registry are stored in rust/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds command lines as typed, so the user should review it before committing. With `inputs`, a new file of app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the runs it came from did, and a stdin or a body is never in it.",
+            "description": "Read the fallback journals a generated front door wrote (set PYTHON_ANYTHING_FALLBACK_JOURNAL to a file when running it) and sort each distinct command line or request: refused by the original, already recorded, explained by the registry, or outside the registry (python-anything/fallbacks@1). With `write`, the entries outside the registry are stored in python/obligations-fallbacks.jsonl or rust/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds command lines as typed, so the user should review it before committing. With `inputs`, a new file of app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the runs it came from did, and a stdin or a body is never in it.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "journals": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Journal files (JSON lines), as the CLI takes them: absolute, or relative to the server's working directory." },
-                "write": { "type": "boolean", "description": "Store the entries outside the registry in rust/obligations-fallbacks.jsonl." },
+                "write": { "type": "boolean", "description": "Store the entries outside the registry in python/obligations-fallbacks.jsonl or rust/obligations-fallbacks.jsonl." },
                 "inputs": { "type": "string", "description": "File to create with the `app_record` inputs lines for the entries outside the registry and the ones a case would cover: absolute, or relative to the server's working directory; the folder must exist and the file must not." },
             }, "required": ["repo", "journals"] },
         },
@@ -1629,7 +1629,7 @@ fn is_clear(standing: &obligations::standing::Standing, lines: &[String]) -> boo
 /// registry is not an error.
 fn check_standing(repo: &Path, shown: &str) -> Result<Value> {
     let (standing, closed_by_binding) = obligations::standing::check_and_bound(repo)?;
-    let lines = obligations::standing::lift_blockers(&standing, shown);
+    let lines = obligations::standing::lift_blockers_at(&standing, repo, shown);
     let clear = is_clear(&standing, &lines);
     let mut out = serde_json::to_value(&standing)?;
     let object = out
@@ -2692,7 +2692,7 @@ mod tests {
         );
         assert_eq!(
             instructions,
-            "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate. Never mark a port done before gate passes. Read rust/RULES.md (`rules`) before porting; when the user corrects behavior, add it with `rules`."
+            "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate. Never mark a port done before gate passes. Read python/RULES.md or rust/RULES.md (`rules`) before porting; when the user corrects behavior, add it with `rules`."
         );
     }
 

@@ -552,7 +552,7 @@ fn size_check(crate_dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) ->
             notes.push(format!(
                 "`size` passed at {growth:.1}x on {} of {}, which allows up to {}x: {}",
                 allowed.adr,
-                crate::obligations::standing::ADR_FILE,
+                crate::workspace::source(&manifest.root, crate::obligations::standing::ADR_FILE),
                 allowed.max,
                 allowed.reason
             ));
@@ -4149,7 +4149,10 @@ fn coverage_check(crate_dir: &Path, manifest: &Manifest) -> Check {
     };
     if manifest
         .root
-        .join(crate::obligations::evidence::BINDINGS_FILE)
+        .join(crate::workspace::source(
+            &manifest.root,
+            crate::obligations::evidence::BINDINGS_FILE,
+        ))
         .exists()
     {
         match crate::obligations::standing::standing_and_bound(&manifest.root) {
