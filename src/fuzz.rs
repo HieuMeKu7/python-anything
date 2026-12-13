@@ -997,12 +997,12 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     use crate::lang::Lang;
     if matches!(
         (language, kind),
-        (Lang::Ts, Kind::Napi) | (Lang::Python, Kind::Pyo3)
+        (Lang::Ts, Kind::Napi | Kind::PyWorker) | (Lang::Python, Kind::Pyo3)
     ) {
         return None;
     }
     Some(format!(
-        "fuzz is only tested for TypeScript/JavaScript napi and Python PyO3 ports, and this one is \
+        "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),

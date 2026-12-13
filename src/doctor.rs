@@ -255,6 +255,7 @@ pub fn run() -> Report {
         let adb = s.spawn(android_adb);
         let build_tools = s.spawn(android_build_tools);
         let java_jfr = s.spawn(jfr);
+        let python_tools = s.spawn(python_tools);
         let mcp = s.spawn(|| mcp_self_test(&exe));
         let sandbox = s.spawn(sandbox);
         let project = s.spawn(|| {
@@ -281,6 +282,11 @@ pub fn run() -> Report {
         checks.push(adb.join().expect("the adb probe panicked"));
         checks.push(build_tools.join().expect("the build-tools probe panicked"));
         checks.push(java_jfr.join().expect("the jfr probe panicked"));
+        checks.extend(
+            python_tools
+                .join()
+                .expect("the Python tools probe panicked"),
+        );
         checks.push(mcp.join().expect("the MCP self-test panicked"));
         checks.push(path_check(&exe, std::env::var_os("PATH"), Platform::HERE));
         checks.extend(sandbox.join().expect("the sandbox probe panicked"));
@@ -384,7 +390,7 @@ const RUNTIMES: &[Runtime] = &[
         name: "python3",
         program: if cfg!(windows) { "python" } else { "python3" },
         args: &["--version"],
-        minimum: Some(Version(3, 9, 0)),
+        minimum: Some(Version(3, 10, 0)),
         required: false,
         java: false,
         fix: [
@@ -1461,6 +1467,64 @@ fn agent_cli_check(program: &str, found: Option<&Path>, install: &str) -> Check 
     }
 }
 
+/// ruff, pytest and mypy, which `gate` runs on a Python port (`py-worker`): ruff on `PATH` or as
+/// a module, the others as modules of the interpreter the ports run with.
+fn python_tools() -> Vec<Check> {
+    let python = crate::harness_py::python().ok();
+    let module = |name: &str| {
+        python
+            .as_ref()
+            .and_then(|py| probe(py, &["-m", name, "--version"]))
+    };
+    let ruff = probe("ruff", &["--version"]).or_else(|| module("ruff"));
+    let pytest = module("pytest");
+    let mypy = module("mypy");
+    python_tools_checks(ruff, pytest, mypy)
+}
+
+fn python_tools_checks(
+    ruff: Option<String>,
+    pytest: Option<String>,
+    mypy: Option<String>,
+) -> Vec<Check> {
+    let one = |name: &str, found: Option<String>, missing: Status, what: &str| Check {
+        name: name.into(),
+        status: if found.is_some() { Status::Ok } else { missing },
+        required: false,
+        detail: match found {
+            Some(version) => version,
+            None => format!("not installed: {what}"),
+        },
+        fix: None,
+    };
+    let mut checks = vec![
+        one(
+            "ruff",
+            ruff,
+            Status::Missing,
+            "gate runs `ruff format --check` and `ruff check` on Python ports",
+        ),
+        one(
+            "pytest",
+            pytest,
+            Status::Missing,
+            "gate runs a Python port's tests with pytest",
+        ),
+        one(
+            "mypy",
+            mypy,
+            Status::Warn,
+            "gate runs `mypy --strict` on Python ports (a warning for now)",
+        ),
+    ];
+    for check in &mut checks {
+        if check.status != Status::Ok {
+            check.fix = Some(format!("python3 -m pip install {}", check.name));
+        }
+    }
+    checks
+}
+
 fn procps_check(ps: bool, kill: bool) -> Check {
     let missing: Vec<&str> = [("`ps`", ps), ("`kill`", kill)]
         .into_iter()
@@ -1982,6 +2046,19 @@ pub fn text(r: &Report) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn python_tools_name_what_gate_needs_them_for() {
+        let checks = super::python_tools_checks(Some("ruff 0.9.0".into()), None, None);
+        assert_eq!(checks[0].status, super::Status::Ok);
+        assert_eq!(checks[1].status, super::Status::Missing);
+        assert!(checks[1].detail.contains("pytest"), "{}", checks[1].detail);
+        assert_eq!(checks[2].status, super::Status::Warn);
+        assert_eq!(
+            checks[2].fix.as_deref(),
+            Some("python3 -m pip install mypy")
+        );
+    }
+
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {

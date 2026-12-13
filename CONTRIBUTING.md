@@ -21,8 +21,8 @@ skip a part whose runtime is missing, so install the ones you touch:
 | For | Install |
 | --- | --- |
 | TypeScript/JavaScript | Node 24 (22.6+ works except for `profile`) |
-| Python | Python 3.9+ |
-| C | a C compiler (`cc`) and Python 3.9+ (the recorder calls the library through ctypes) |
+| Python | Python 3.10+ |
+| C | a C compiler (`cc`) and Python 3.10+ (the recorder calls the library through ctypes) |
 | Go | Go 1.22+ |
 | Ruby | Ruby 3.x |
 | Java | a JDK (17+) |

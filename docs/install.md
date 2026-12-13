@@ -55,7 +55,7 @@ Windows x64 only; on Linux musl (such as Alpine) or any other platform, use `car
 On Windows the plugin cannot start npm's `.cmd` shim, so use Scoop or Cargo there.
 
 `record`, `diff` and `bench` run the original in its own runtime: Node 22.6+ for TS (it runs `.ts`
-sources directly, adding `--experimental-strip-types` on 22.6 to 22.17), Python 3.9+ for Python
+sources directly, adding `--experimental-strip-types` on 22.6 to 22.17), Python 3.10+ for Python
 and C (ctypes), Go 1.22+, Ruby 3+, JDK 17+ (`javac` and `java`), `kotlinc` for Kotlin, PHP 8+
 with the FFI extension, the .NET SDK (`dotnet`) for C#, PowerShell 7.4+ (`pwsh`), and Swift 5.9+ (`swiftc`, from Xcode or a
 Swift toolchain). `profile` passes `--cpu-prof` to a `node` command as arguments when that Node refuses it in `NODE_OPTIONS` (22.14 does); through a wrapper such as `npx` or `npm run` it needs a Node that allows it there (24 does). C also needs a C compiler. wasm bridges also need `rustup target add wasm32-unknown-unknown` and

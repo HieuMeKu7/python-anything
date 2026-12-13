@@ -228,12 +228,15 @@ pub fn port_py(m: &Manifest) -> String {
          Never edit `bridge/worker.py`, `index.cjs` or `_pyjs/`.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
          from typing import Any\n\nfrom . import _pyjs as pyjs\n\n__all__ = [{all}]\n",
         unit = m.unit,
-        all = m
-            .exports
-            .iter()
-            .map(|f| format!("\"{}\"", py_name(&f.name)))
-            .collect::<Vec<_>>()
-            .join(", ")
+        all = {
+            let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+            names.sort_by_key(|n| isort_key(n));
+            names
+                .iter()
+                .map(|n| format!("\"{n}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
     );
     // Silences "unused import" for ports that never name these.
     out.push_str("_ = (Any, pyjs)\n");
@@ -347,17 +350,32 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
 }
 
 fn init_py(m: &Manifest) -> String {
-    let names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    names.sort_by_key(|n| isort_key(n));
+    let mut all = names.clone();
+    all.push("port".into());
+    all.sort_by_key(|n| isort_key(n));
     format!(
-        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [\"port\", {}]\n",
+        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [{}]\n",
         m.unit,
         names.join(", "),
-        names
-            .iter()
+        all.iter()
             .map(|n| format!("\"{n}\""))
             .collect::<Vec<_>>()
             .join(", ")
     )
+}
+
+/// The order ruff's isort and `__all__` sorting want: CONSTANTS, then Classes, then the rest.
+fn isort_key(name: &str) -> (u8, String) {
+    let group = if name.len() > 1 && name.chars().all(|c| !c.is_lowercase()) {
+        0
+    } else if name.starts_with(char::is_uppercase) {
+        1
+    } else {
+        2
+    };
+    (group, name.to_lowercase())
 }
 
 /// The files that `refresh` regenerates (never the port or the tests).

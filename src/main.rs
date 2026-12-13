@@ -363,6 +363,8 @@ enum Cmd {
     },
     /// 3d. Time the recorded cases on the original and on Rust, bridge included, with the port
     /// alone and the crossing apart, and the machine's load and Node version.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Bench {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -488,6 +490,8 @@ enum Cmd {
     /// their callers, and loops to batch. `python-anything profile <repo> -- node bench.mjs` (also
     /// `python3 x.py`, `go test -bench . ./pkg`, `java ...`, `ruby x.rb`). With `--hotpath`,
     /// time every function of a port instead: `python-anything profile --hotpath <crate>`
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Profile {
         /// Repository root (with `--hotpath`, the crate folder made by `bridge`).
         root: PathBuf,
@@ -511,6 +515,8 @@ enum Cmd {
     /// The hot-path loop in one command: profile the workload, bridge the top portable function,
     /// record it, hand the port to an agent, then build, diff and gate it, and switch it on only
     /// when everything matches. `python-anything go --agent claude -- python3 app.py`
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Go {
         /// Repository root, as `profile` takes it.
         #[arg(value_name = "ROOT", conflicts_with = "root")]
@@ -598,6 +604,8 @@ enum Cmd {
     },
     /// Remove the build cache every port and bridge shares (CARGO_TARGET_DIR when set, else
     /// python-anything/target in your cache folder). Ports rebuild on their next build.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Clean {
         /// Only print the folder and its size.
         #[arg(long)]
@@ -700,6 +708,8 @@ enum Cmd {
         json: bool,
     },
     /// 6. Lay out installable packages and a CI workflow for every platform; never publishes.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Package {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -886,6 +896,8 @@ enum Cmd {
     /// Start a new app in Rust, spec first: a binary crate with `spec/` (SPEC.md, cases the app
     /// must pass) and a `main` that fails them until the app is written.
     /// `python-anything new my-tool`
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     New {
         /// Folder for the app: empty or not there yet.
         #[arg(value_parser = absolute)]
@@ -898,6 +910,8 @@ enum Cmd {
         json: bool,
     },
     /// A new app's spec: the user approves its cases, and `check` says whether the app is done.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Spec {
         #[command(subcommand)]
         command: SpecCmd,
@@ -1236,6 +1250,8 @@ enum AppCmd {
     /// until a unit is wired; a server gets an axum app that starts the original and proxies
     /// every route no unit answers; a library gets a crate re-exporting each wired unit's port.
     /// Builds it and replays the cases (100% passed, 100% fallback).
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     FrontDoor {
         /// Repository root.
         #[arg(default_value = ".")]
@@ -1257,6 +1273,8 @@ enum AppCmd {
     /// Hand commands to a unit's `port.rs` (after it passes gate): adds the crate to `rust/app`,
     /// a glue file to write once, the routing and a kill switch
     /// (`PYTHON_ANYTHING_UNIT_<NAME>=original`), then builds and replays.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Wire {
         /// Repository root.
         repo: PathBuf,
@@ -1289,6 +1307,8 @@ enum AppCmd {
     /// obligations files. Each line names the command that unblocks it
     /// (`python-anything obligations waive`, `python-anything obligations attest`), and
     /// `python-anything obligations <repo> --check` lists them all.
+    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
+    #[command(hide = true)]
     Lift {
         /// Repository root.
         #[arg(default_value = ".")]

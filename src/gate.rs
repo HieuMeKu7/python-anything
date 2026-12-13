@@ -14,6 +14,8 @@ use crate::bridge::Manifest;
 use crate::harness::{self, CASES, DiffOptions};
 use crate::walk::Canonical;
 
+mod python;
+
 #[derive(Debug, Serialize)]
 pub struct Check {
     pub name: &'static str,
@@ -2872,22 +2874,27 @@ fn run(crate_dir: &Path, node_args: &[String], opts: &GateOptions) -> Result<Gat
     }
     let manifest = Manifest::load(crate_dir)?;
     harness::check_node_flags(None, None, node_args, &manifest)?;
-    let lockfile = lockfile_check(crate_dir);
     let mut cases = None;
     let mut notes = Vec::new();
-    let target = crate::cache::target_for(crate_dir)?.dir;
-    let pyo3_python = crate::harness_py::pyo3_python(manifest.kind)?;
-    let mut checks = crate::batch_check::without_generated_test(crate_dir, || {
-        rust_checks_with_python(crate_dir, &target, pyo3_python.as_deref())
-    });
-    checks.extend(lockfile);
-    checks.extend(advisories_check(crate_dir));
-    checks.push(ported_check(crate_dir));
-    add_anneal(crate_dir, &mut checks, &mut notes);
     let mut sent = 0;
-    emit(crate_dir, &checks, &mut sent);
-
-    static_checks(crate_dir, &manifest, opts, &mut checks, &mut notes);
+    let mut checks = if manifest.kind == crate::bridge::Kind::PyWorker {
+        // A pure-Python port: its own tools and guards in place of the Rust ones.
+        python::checks(crate_dir, &manifest, &mut notes)
+    } else {
+        let lockfile = lockfile_check(crate_dir);
+        let target = crate::cache::target_for(crate_dir)?.dir;
+        let pyo3_python = crate::harness_py::pyo3_python(manifest.kind)?;
+        let mut checks = crate::batch_check::without_generated_test(crate_dir, || {
+            rust_checks_with_python(crate_dir, &target, pyo3_python.as_deref())
+        });
+        checks.extend(lockfile);
+        checks.extend(advisories_check(crate_dir));
+        checks.push(ported_check(crate_dir));
+        add_anneal(crate_dir, &mut checks, &mut notes);
+        emit(crate_dir, &checks, &mut sent);
+        static_checks(crate_dir, &manifest, opts, &mut checks, &mut notes);
+        checks
+    };
     emit(crate_dir, &checks, &mut sent);
     let built = harness::build(crate_dir);
     let built_ok = built.is_ok();

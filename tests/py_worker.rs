@@ -155,3 +155,131 @@ fn a_port_that_does_not_import_fails_build_with_the_reason() {
     let err = harness::build(&dir).unwrap_err();
     assert!(format!("{err:#}").contains("SyntaxError"), "{err:#}");
 }
+
+fn has_module(module: &str) -> bool {
+    common::python().is_some_and(|python| {
+        std::process::Command::new(python)
+            .args(["-c", &format!("import {module}")])
+            .output()
+            .is_ok_and(|o| o.status.success())
+    })
+}
+
+fn failed(dir: &Path) -> Vec<&'static str> {
+    let outcome = python_anything::gate::gate(dir, &[]).unwrap();
+    outcome.failed
+}
+
+/// A port that runs the original, one that answers from a table of recorded values and one
+/// that reads the recording all pass `diff` or come close; `gate` fails each, and passes the
+/// real port.
+#[test]
+fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
+    if !common::have("node")
+        || common::python().is_none()
+        || !common::have("mkfifo")
+        || !common::have("ruff")
+        || !has_module("pytest")
+    {
+        return;
+    }
+    let root = project("gate");
+    let dir = root.join("port");
+    bridge::bridge(&bridge::Options {
+        root: &root,
+        unit: "src/text.ts",
+        kind: Some(Kind::PyWorker),
+        out: Some(dir.clone()),
+        name: None,
+        force: false,
+        keep: Vec::new(),
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .unwrap();
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 30,
+        inputs: None,
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let port = dir.join("text_py/port.py");
+
+    // The generated stubs fail `ported` (and behavior).
+    let stubs = failed(&dir);
+    assert!(stubs.contains(&"ported"), "{stubs:?}");
+
+    std::fs::write(&port, port_py("return text.upper() + \"!\"", "RangeError")).unwrap();
+    let good = python_anything::gate::gate(&dir, &[]).unwrap();
+    assert!(
+        good.passed,
+        "{:#?}",
+        good.checks.iter().filter(|c| !c.passed).collect::<Vec<_>>()
+    );
+    for name in [
+        "format", "lint", "tests", "spawns", "runtime", "literals", "size",
+    ] {
+        assert!(
+            good.checks.iter().any(|c| c.name == name),
+            "no {name} check: {:#?}",
+            good.checks
+        );
+    }
+
+    // Runs the original through node.
+    std::fs::write(
+        &port,
+        "from __future__ import annotations\n\nimport subprocess\n\n\n\
+         def shout(text: str) -> str:\n    out = subprocess.run(\n        [\"node\", \"-p\", \"process.argv[1].toUpperCase() + '!'\", text],\n        \
+         capture_output=True,\n        text=True,\n        check=True,\n    )\n    return out.stdout[:-1]\n\n\n\
+         def checked(n: float) -> float:\n    return n * 2\n",
+    )
+    .unwrap();
+    let spawn = failed(&dir);
+    assert!(spawn.contains(&"spawns"), "{spawn:?}");
+
+    // Answers from a table of the recorded values.
+    let cases = std::fs::read_to_string(dir.join("cases.jsonl")).unwrap();
+    let mut table = String::new();
+    for line in cases.lines() {
+        let case: serde_json::Value = serde_json::from_str(line).unwrap();
+        if case["fn"] == "shout"
+            && let (Some(arg), Some(ok)) = (case["args"][0].as_str(), case["ok"].as_str())
+        {
+            table.push_str(&format!(
+                "    {}: {},\n",
+                serde_json::to_string(arg).unwrap(),
+                serde_json::to_string(ok).unwrap()
+            ));
+        }
+    }
+    std::fs::write(
+        &port,
+        format!(
+            "from __future__ import annotations\n\nANSWERS = {{\n{table}}}\n\n\n\
+             def shout(text: str) -> str:\n    return ANSWERS[text]\n\n\n\
+             def checked(n: float) -> float:\n    return n * 2\n"
+        ),
+    )
+    .unwrap();
+    let lookup = failed(&dir);
+    assert!(lookup.contains(&"literals"), "{lookup:?}");
+
+    // Reads the recording.
+    std::fs::write(
+        &port,
+        "from __future__ import annotations\n\nimport json\nfrom pathlib import Path\n\n\
+         ROWS = [json.loads(x) for x in Path(\"cases.jsonl\").read_text().splitlines()]\n\n\n\
+         def shout(text: str) -> str:\n    return str(next(r[\"ok\"] for r in ROWS if r[\"args\"] == [text]))\n\n\n\
+         def checked(n: float) -> float:\n    return n * 2\n",
+    )
+    .unwrap();
+    let reads = failed(&dir);
+    assert!(reads.contains(&"runtime"), "{reads:?}");
+}
