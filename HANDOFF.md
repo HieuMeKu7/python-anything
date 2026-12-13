@@ -114,8 +114,8 @@ Left on purpose:
 - The default folder for Rust-kind bridges is still `rust/`; py-worker ports go to `python/`.
 - `CHANGELOG.md`, `Cargo.lock` and the plan were not rewritten. Translated website pages still
   say Python 3.9+ (English pages and `docs/install.md` say 3.10+); docs are M6.
-- The feature list in `README.md` still describes Rust ports until M6, and the agent skill
-  (`skills/`) still names LATER commands (`go`, `profile`, `bench`, `new`, `spec`, `app
+- `README.md` opens with a Python quickstart; the feature list below it still describes Rust
+  ports until M6, and the agent skill (`skills/`) still names LATER commands (`go`, `profile`, `bench`, `new`, `spec`, `app
   front-door`/`wire`); `tests/skill.rs` accepts a hidden command that still runs. Rewrite in M6.
 
 ## Not covered yet (refused at `bridge` with a reason)
@@ -143,17 +143,19 @@ test in `tests/py_worker_review.rs` that was run against the code before the fix
 | P1-09 instances never released | Fixed. `Symbol.dispose` and garbage collection release the instance in the worker; handles never repeat; a handle from a worker that exited is refused. |
 | P1-10 deadlines, reply id | Reply id is checked now. Deadlines: open, M3.5. |
 | P1-11 to P1-14 regex lexer, `reads_files`, literal threshold, error profiles | Open, M3.5. |
-| P1-15 to P1-17, P2-18 plan, contract, versions | Open, next PLAN.md change. |
-| Section 6 rename leftovers (bridge default kind for TS, SKILL.md, README, CLI help, `rust/` paths, D7 `python/` ownership) | Open, a separate PR before M3.5. |
+| P1-15 kept drivers are frozen | Fixed in PLAN.md D1: the drivers are a contract with a regression suite; every driver change comes with a negative test. |
+| P1-16 deployment before hardening | Fixed in PLAN.md: M3.5 added; M5 is shadow first, then `enable`, and needs M3.5. `enable` refuses `py-worker` ports until then. |
+| P1-17 D4 out of date | Fixed in PLAN.md D4 (`pyjs.BigInt`, `JSMap`, `Buffer`, holes, typed arrays, identity). |
+| P2-18 versions in the manifest | Open, M3.5. |
+| Section 6 rename leftovers | Fixed: `bridge` picks `py-worker` for TS/JS by default (`--kind napi` or `wasm` for a Rust port), the skill, README quickstart, CLI help and crate description describe Python ports, and D7 holds: `bridge` writes into `python/` only when it holds ports (`.python-anything-ports`) or nothing, else asks for `--out`. Open (P2): `rust/` paths of `audit`, `rules` and the decision journal, `action.yml`, the plugin, marketplace and npm descriptions, and the upstream consulting contact in README. |
 
 ## Next steps
 
-1. Merge PR #4 once CI is green.
-2. A PR with PLAN.md's M3.5 milestone (verifier correctness, worker isolation, deadlines, gate
-   hardening: P0-03, P1-10 to P1-14), `enable`/`shadow` moved after it, and the rename
-   leftovers above.
-3. M3.5 itself, then rebase `m4-analyze` (commit `9dfa0fb1`), fix its PLAN and HANDOFF text to
-   this order, and open its PR.
+1. M3.5 (branch `m35-hardening`): deadlines, failure kinds, isolation, shared objects and the
+   `ast` gate are committed; versions and digests in the manifest are left. Then rebase, run
+   the suite and open its PR.
+2. Rebase `m4-analyze` (commit `9dfa0fb1`), fix its PLAN and HANDOFF text to this order, and
+   open its PR.
 
 ## Open problems and findings
 

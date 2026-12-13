@@ -96,8 +96,8 @@ the same way a crate is today.
 
 **D6. The JS-semantics helpers ship as a small Python package, `pyjs`, copied into each port.**
 `bridge` copies a pinned version into the port's package (`text_py/_pyjs/`) and records the
-version (today in `_pyjs/VERSION`; M3.5 moves the versions and digests into the manifest), so a port has no dependencies and no install step. A newer `pyjs` reaches
-a port only through `refresh`, which says what changed; `gate` fails if the copy was edited by
+version (today in `_pyjs/VERSION`; M3.5 moves the versions and digests into the manifest), so
+a port has no dependencies and no install step. A newer `pyjs` reaches a port only through `refresh`, which says what changed; `gate` fails if the copy was edited by
 hand. It is the Python
 counterpart of `crates/js-compat` (strings as UTF-16, `String(n)`, `Math.round`, `Array.prototype.sort`
 with a comparator, `Date`, the error kinds, the JSON markers). `src/js_number.rs` and
