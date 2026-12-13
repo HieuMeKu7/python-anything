@@ -1,4 +1,4 @@
-//! The decision journal: `rust/DECISIONS.md`, where every `waive` and every `attest` leaves a
+//! The decision journal: `DECISIONS.md`, where every `waive` and every `attest` leaves a
 //! section in the project's format (`## ADR-007: title`, `Status`, `Context`, `Decision`,
 //! `Consequences`). The number is the largest `## ADR-NNN` of the file plus one, never
 //! renumbering; a decision written by hand counts like any other.
@@ -27,9 +27,10 @@ static TITLE: LazyLock<Regex> =
 /// The journal text under the repository's file guard: missing gives `None`; a link that leaves
 /// the repository, a folder or an unreadable file is an error.
 pub(super) fn read(root: &Path) -> Result<Option<String>> {
-    match open(root, ADR_FILE) {
+    let file = crate::workspace::source(root, ADR_FILE);
+    match open(root, &file) {
         Opened::Absent => Ok(None),
-        Opened::Refused(why) => bail!("{ADR_FILE} is not opened: {why}"),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
         Opened::Text(text) => Ok(Some(text)),
     }
 }
@@ -159,6 +160,7 @@ fn number_of(id: &str) -> Option<u64> {
 /// applies). Otherwise the write would produce an ADR that its own reading does not see: an
 /// error, and nothing is written.
 pub(super) fn verify(
+    file: &str,
     existing: Option<&str>,
     composed: &str,
     id: &str,
@@ -167,25 +169,25 @@ pub(super) fn verify(
     let before = Journal::parse(existing.unwrap_or_default());
     if before.unclosed {
         bail!(
-            "{ADR_FILE} ends inside a code block that is not closed: close the block (a line with ``` or ~~~), then run the command again; nothing was written"
+            "{file} ends inside a code block that is not closed: close the block (a line with ``` or ~~~), then run the command again; nothing was written"
         );
     }
     let journal = Journal::parse(composed);
     if journal.unclosed || journal.sections.len() != before.sections.len() + 1 {
         bail!(
-            "{id} would change more of {ADR_FILE} than its own section once written (a name it cites holds a line break, a title or a code fence), so it would not be read back as written: nothing was written"
+            "{id} would change more of {file} than its own section once written (a name it cites holds a line break, a title or a code fence), so it would not be read back as written: nothing was written"
         );
     }
     let lines = journal.lines_of(id);
     let Some(section) = journal.section(id) else {
         bail!(
-            "{id} would be titled {} times in {ADR_FILE} once written, so it would not be read back: fix the journal, then run the command again; nothing was written",
+            "{id} would be titled {} times in {file} once written, so it would not be read back: fix the journal, then run the command again; nothing was written",
             lines.len()
         );
     };
     if let Some(missing) = decided.iter().find(|what| !names(section, what)) {
         bail!(
-            "{id} would not name `{missing}` in {ADR_FILE} once written, so the decision would not hold: fix the journal, then run the command again; nothing was written"
+            "{id} would not name `{missing}` in {file} once written, so the decision would not hold: fix the journal, then run the command again; nothing was written"
         );
     }
     Ok(())
@@ -463,7 +465,7 @@ mod tests {
         // An unclosed block: the ADR would fall inside it.
         let open = "# D\n\n```md\n## ADR-001: example\n";
         let (id, composed) = compose(Some(open));
-        let err = verify(Some(open), &composed, &id, &[])
+        let err = verify(ADR_FILE, Some(open), &composed, &id, &[])
             .unwrap_err()
             .to_string();
         assert!(
@@ -472,14 +474,14 @@ mod tests {
         );
         // A sound journal: the ADR is seen, once.
         let (id, composed) = compose(Some("# D\n"));
-        verify(Some("# D\n"), &composed, &id, &[]).unwrap();
+        verify(ADR_FILE, Some("# D\n"), &composed, &id, &[]).unwrap();
         // A thing the decision cites and the section does not name: refused.
-        let err = verify(Some("# D\n"), &composed, &id, &["absent"])
+        let err = verify(ADR_FILE, Some("# D\n"), &composed, &id, &["absent"])
             .unwrap_err()
             .to_string();
         assert!(err.contains("would not name"), "{err}");
         // A missing journal: it starts with its title, and the ADR is seen in it.
         let (id, composed) = compose(None);
-        verify(None, &composed, &id, &[]).unwrap();
+        verify(ADR_FILE, None, &composed, &id, &[]).unwrap();
     }
 }

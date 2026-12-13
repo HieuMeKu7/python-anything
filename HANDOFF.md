@@ -20,8 +20,8 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M1. One TS function end to end (`py-worker` kind) | Done, merged (PR #1) |
 | M2. Full rename and the minimum gate | Done, merged (PR #2) |
 | M3. Value table and `pyjs` core | Done, merged with the review fixes below (PR #4) |
-| Plan and rename leftovers (M3.5 added, TS defaults to `py-worker`, D7) | Done, PR #6 open (branch `plan-m35`), CI running; task 1 merges it |
-| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Done, branch `m35-hardening` (on top of `plan-m35`), pushed, no PR yet; task 1 opens and merges it |
+| Plan and rename leftovers (M3.5 added, TS defaults to `py-worker`, D7) | Done, merged (PR #6, `dae22448`) |
+| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Done, merged (PR #7, `bf7bdb15`) |
 | M4. `analyze` for a Python target | Built on branch `m4-analyze`, parked until M3.5 merges (task 3) |
 | M4.5. Dates, regular expressions, pinned inputs | Not started (task 4) |
 | M5. Shadow, then switch over | Not started (task 5) |
@@ -163,8 +163,8 @@ a fresh agent can run it with this file, PLAN.md and the repository, and nothing
 
 Every item left, with the task that owns it. Tick an item here when its PR is merged.
 
-- [ ] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
-- [ ] Open and merge the M3.5 PR (branch `m35-hardening`). Task 1.
+- [x] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
+- [x] Open and merge PR #7 (M3.5, branch `m35-hardening`). Task 1.
 - [ ] `rust/` paths of `audit`, `rules` and the decision journal become `python/` (review section 6). Task 2.
 - [ ] `action.yml` describes and sets up Python ports. Task 2.
 - [ ] Plugin, marketplace, npm and `server.json` descriptions; the install line in the directory skill. Task 2.
@@ -459,8 +459,8 @@ check is green, without waiting for it. When the project is done: get the `macos
 
 Merged without a green macOS run:
 
-- PR #6 (plan and rename leftovers), once merged.
-- The M3.5 PR, once merged.
+- PR #6 (plan and rename leftovers), merged as `dae22448`.
+- PR #7 (M3.5), merged as `bf7bdb15`.
 - Every later PR until the macOS job is fixed. Add each one here when it merges.
 
 PRs #1 to #5 were merged with macOS green.

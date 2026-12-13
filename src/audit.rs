@@ -1,6 +1,6 @@
 //! The audit log: what runs in production, and every change to it.
 //!
-//! One JSON line per change in `<repo>/rust/audit.jsonl`, next to the port rules and the map.
+//! One JSON line per change in the workspace’s `audit.jsonl`, next to the port rules and the map.
 //! `enable`, `disable`, `app wire`, `app lift` and `go` (when it switches a unit on) append an
 //! entry, and so does every `gate`, passed or failed. The file is only ever appended to: nothing
 //! python-anything does rewrites or trims it. An entry holds the time in UTC, the command, the unit
@@ -109,7 +109,7 @@ pub fn read(root: &Path) -> Result<Log> {
     }
     let repo = crate::rules::repo_of(root);
     let repo = repo.canonical().unwrap_or(repo);
-    let file = repo.join(FILE);
+    let file = repo.join(crate::workspace::source(&repo, FILE));
     let bytes = match std::fs::read(&file) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
@@ -143,7 +143,7 @@ pub fn read(root: &Path) -> Result<Log> {
 /// stays readable; nothing already in the file changes. The file is locked from that check to the
 /// write, so another process's line cannot come between them.
 pub fn append(repo: &Path, entry: &Entry) -> Result<()> {
-    let path = repo.join(FILE);
+    let path = crate::workspace::append_path(repo, FILE)?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     }
@@ -463,6 +463,12 @@ pub fn text(log: &Log) -> String {
         if !e.functions.is_empty() {
             let label = if e.change == "off" {
                 "back in the original"
+            } else if e
+                .crate_dir
+                .as_deref()
+                .is_some_and(|d| d.starts_with("python/"))
+            {
+                "in Python"
             } else {
                 "in Rust"
             };

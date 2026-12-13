@@ -60,7 +60,7 @@ the recording's markers; `types <lang>`; `status <lang>`: what works for one lan
 Tools: the `python-anything` CLI (`python-anything --help` lists every command). `obligations waive`,
 `obligations attest` and rust/obligations-bindings.toml hold the user's decisions: do not run or
 write them yourself, see "Rules" in [whole-app.md](whole-app.md). If `python-anything` is not
-installed, ask the user to install it (`cargo install python-anything`). When a step fails because a
+installed, ask the user to install it (`cargo install --git https://github.com/HieuMeKu7/python-anything`). When a step fails because a
 runtime is missing or out of date, run `python-anything doctor`: it checks each one and prints the
 command that fixes it.
 

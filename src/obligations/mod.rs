@@ -357,7 +357,7 @@ fn package_of(lang: Lang, spec: &str) -> Option<&str> {
 pub type Detector<'a> = &'a (dyn Fn(&str, &str) -> Surface + Sync);
 
 /// The obligation registry of the repository `root`. `lang` forces the language; otherwise
-/// `rust/obligations-source.toml` does, or it is detected.
+/// `obligations-source.toml` does, or it is detected.
 pub fn ledger(root: &Path, lang: Option<Lang>) -> Result<Ledger> {
     build(root, lang, None)
 }
@@ -561,7 +561,10 @@ fn build(root: &Path, lang: Option<Lang>, injected: Option<Detector>) -> Result<
     inventory.add_gaps(gaps::find(&root, lang, &workspace, &inventoried, &read));
     inventory.add_gaps(entries.gaps);
     inventory.scan_lines(lang, &root, &units);
-    inventory.declared_source(&declared_source);
+    inventory.declared_source(
+        &declared_source,
+        &crate::workspace::source(&root, source::SOURCE_FILE),
+    );
 
     let has_cli = app.entry_points.iter().any(|e| e.kind == "cli")
         || (lang == Lang::Ts && gaps::declares_bin(&root, &workspace))
@@ -647,7 +650,7 @@ enum Depth {
     /// raises is a tool's configuration, not a function of the application; what it reads from
     /// the environment counts.
     Surface,
-    /// An executable named in `rust/obligations-source.toml`: its surface and its error paths.
+    /// An executable named in `obligations-source.toml`: its surface and its error paths.
     /// Its functions are not exports: nobody calls them from outside the program.
     Entry,
 }
@@ -988,10 +991,10 @@ impl Inventory {
         }
     }
 
-    /// What `rust/obligations-source.toml` adds: a site on the commands and the flags of an entry
+    /// What `obligations-source.toml` adds: a site on the commands and the flags of an entry
     /// where no detector saw any, unless a person listed them; then the commands and the flags
     /// that person listed, as obligations of the first entry (of the file itself without one).
-    fn declared_source(&mut self, declared: &source::Source) {
+    fn declared_source(&mut self, declared: &source::Source, source_file: &str) {
         let from_file = |family: Family, file: &str, drafts: &[Draft], sites: &[Site]| {
             drafts
                 .iter()
@@ -1011,16 +1014,13 @@ impl Inventory {
                      follow (a table of handlers, getattr, argv read by hand) hides them; list \
                      them under `{key}` in {}, or attest the family if it has none",
                     family.noun(),
-                    source::SOURCE_FILE
+                    source_file
                 );
                 self.site(family, entry, 1, &reason);
             }
         }
-        let owner = declared
-            .entries
-            .first()
-            .map_or(source::SOURCE_FILE, String::as_str);
-        let detail = Some(format!("declared in {}", source::SOURCE_FILE));
+        let owner = declared.entries.first().map_or(source_file, String::as_str);
+        let detail = Some(format!("declared in {}", source_file));
         let commands = declared.commands.iter().map(|c| Found {
             family: Family::Command,
             name: c.clone(),
@@ -1050,7 +1050,7 @@ impl Inventory {
                     found.detail.clone(),
                 ));
                 self.recognised
-                    .insert((found.family, source::SOURCE_FILE.to_string()));
+                    .insert((found.family, source_file.to_string()));
             }
         }
     }
@@ -1647,14 +1647,15 @@ fn surface_family(family: Family, e: &Evidence) -> (Completeness, Option<String>
     }
 }
 
-/// Writes the registry to `rust/OBLIGATIONS.json` of the repository `root` (indented JSON, final
+/// Writes the registry to `OBLIGATIONS.json` of the repository `root` (indented JSON, final
 /// newline) and returns the path written. A folder with nothing to list is refused before
-/// anything is written: a `rust/` folder in a docs folder or a mistyped path looks like the start
+/// anything is written: a workspace in a docs folder or a mistyped path looks like the start
 /// of a port.
 pub fn write(root: &Path, ledger: &Ledger) -> Result<std::path::PathBuf> {
     if let Some(refusal) = ledger.nothing_to("list", root) {
-        let kept = if root.join(LEDGER_FILE).exists() {
-            format!("; left the existing {LEDGER_FILE} as it was")
+        let file = crate::workspace::source(root, LEDGER_FILE);
+        let kept = if root.join(&file).exists() {
+            format!("; left the existing {file} as it was")
         } else {
             String::new()
         };
@@ -1664,8 +1665,9 @@ pub fn write(root: &Path, ledger: &Ledger) -> Result<std::path::PathBuf> {
         .canonical()
         .with_context(|| format!("finding {}", root.display()))?;
     let json = serde_json::to_string_pretty(ledger)?;
-    standing::write_in_repo(&root, LEDGER_FILE, &format!("{json}\n"))?;
-    Ok(root.join(LEDGER_FILE))
+    let file = crate::workspace::target(&root, LEDGER_FILE);
+    standing::write_in_repo(&root, &file, &format!("{json}\n"))?;
+    Ok(root.join(file))
 }
 
 /// The report for a human: one line per family, the unenumerated sites, a summary.

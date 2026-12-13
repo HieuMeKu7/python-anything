@@ -1,32 +1,32 @@
 {
   "name": "python-anything",
   "version": "5.3.1",
-  "description": "Migrate your app to Rust, one piece at a time, checked against the original's recorded behavior at every step: profile, bridge, record, diff, bench, shadow and gate, for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, with whole-app record and replay for apps in each; profile covers TypeScript/JavaScript, Python, Go, Java and Ruby, and shadow covers every language but PHP, C#, PowerShell and Swift.",
+  "description": "Port TypeScript and JavaScript to pure Python one unit at a time. Record the original's behavior, replay it against the port and check the differences.",
   "author": {
-    "name": "Erkam Yaman",
-    "email": "hello@rustanything.ai",
-    "url": "https://github.com/erkamyaman"
+    "name": "python-anything contributors",
+    "url": "https://github.com/HieuMeKu7/python-anything"
   },
-  "homepage": "https://github.com/erkamyaman/rust-anything",
-  "repository": "https://github.com/erkamyaman/rust-anything",
+  "homepage": "https://github.com/HieuMeKu7/python-anything",
+  "repository": "https://github.com/HieuMeKu7/python-anything",
   "license": "MIT",
   "keywords": [
-    "rust",
-    "performance",
+    "python",
+    "typescript",
+    "javascript",
     "migration",
-    "mcp",
-    "ffi"
+    "differential-testing",
+    "mcp"
   ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "python-anything",
-    "shortDescription": "Migrate your app to Rust one piece at a time, checked against the original.",
+    "shortDescription": "Port TypeScript and JavaScript to Python and verify recorded behavior.",
     "category": "Coding",
-    "developerName": "Erkam Yaman",
-    "websiteUrl": "https://github.com/erkamyaman/rust-anything",
-    "privacyPolicyUrl": "https://github.com/erkamyaman/rust-anything/blob/main/docs/privacy.md",
-    "termsOfServiceUrl": "https://github.com/erkamyaman/rust-anything/blob/main/README.md#license",
+    "developerName": "python-anything contributors",
+    "websiteUrl": "https://github.com/HieuMeKu7/python-anything",
+    "privacyPolicyUrl": "https://github.com/HieuMeKu7/python-anything/blob/main/docs/privacy.md",
+    "termsOfServiceUrl": "https://github.com/HieuMeKu7/python-anything/blob/main/README.md#license",
     "logo": "./.claude-plugin/icon.png"
   }
 }

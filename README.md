@@ -20,7 +20,7 @@ are refused by name instead of passed on changed. Untested inputs can still beha
 ## Python quickstart
 
 Needs Rust (to build the CLI), Node 22+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
-uses ruff and pytest. Nothing is published to crates.io, npm or PyPI; build it from this
+uses ruff, pytest and mypy. Nothing is published to crates.io, npm or PyPI; build it from this
 repository:
 
 ```sh
@@ -34,7 +34,10 @@ python-anything gate python/text-py
 ```
 
 `bridge` writes into `python/` only when the folder is new or already holds its ports; a
-repository with its own `python/` folder needs `--out`.
+repository with its own `python/` folder needs `--out`. The marked `python/` workspace also
+holds the audit log, project rules, map and obligations. Until a file exists there, the CLI
+reads its previous copy in `rust/`. The first append preserves that history and leaves the
+old file alone. A custom `--out` does not claim the repository’s `python/` folder.
 
 **Everything below is the upstream README with the names changed.** It describes the Rust targets,
 which the fork keeps (`--kind napi` or `wasm` for TS/JS, and every other source language).
@@ -51,7 +54,7 @@ python-anything analyze .
 
 `doctor` checks your tools. If it reports only missing agent setup, you can still run `analyze` and try the example below. `analyze` ranks what to port and flags risks without using a model or changing your code.
 
-[npm, Homebrew, Scoop, Debian and Nix](docs/install.md) · [Connect your coding agent](docs/install.md#agents) · [Documentation](https://rustanything.ai/) · [Agent reference](https://rustanything.ai/llms.txt)
+[Connect your coding agent](docs/install.md#agents) · [Porting guide](skills/python-anything/SKILL.md)
 
 ## Try it
 
@@ -82,7 +85,7 @@ Gate passed.
 
 For your own project, `python-anything setup` connects your agent. If you benchmark with `node bench.mjs`, for example, `python-anything go -- node bench.mjs` profiles that workload and prepares a porting task. Add `--agent codex` before `--` to [run the full workflow](docs/how-it-works.md#the-loop), which can switch callers to Rust on supported projects.
 
-[Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [Sponsors](#sponsors) · [License](#license) · [Community](#community)
+[Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [License](#license)
 
 > [!IMPORTANT]
 > **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
@@ -205,7 +208,7 @@ Shopify did not use Python Anything. It is the same approach, packaged for your 
 | `python-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
 | `python-anything map <repo>` | Every unit, its crate, cases and last diff |
 | `python-anything cases <crate>` | Per function: cases, share that threw, top errors; `--stats` adds value kinds per argument and result; `--minimize` lists cases that add nothing new |
-| `python-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `rust/audit.jsonl` |
+| `python-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `python/audit.jsonl` or `rust/audit.jsonl` |
 | `python-anything setup` / `doctor` / `mcp` | Install for agents, check runtimes, MCP server |
 
 </details>
@@ -219,74 +222,8 @@ memory limit on macOS, and the Linux path has not been run yet (see [STATUS](doc
 
 python-anything runs on your machine. The CLI, its local MCP server and the bundled skill send none of your code, recordings or results anywhere, collect no telemetry, and need no account. What reaches the network is what you or your agent run: Cargo, the package managers your original needs, and the RustSec database when `gate` runs `cargo deny` or `cargo audit`. Details: [Privacy](docs/privacy.md).
 
-## Sponsors
-
-<p align="center">
-  Made in Türkiye 🇹🇷 by <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-  X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-  Python Anything is free and open source. If it helps your work, sponsoring keeps it going.
-</p>
-
-<p align="center"><sub>Your safety comes first: sponsors get a logo and a link here, and a shout-out on social media. No paid recommendations and no setup guides for third-party AI API resellers, so nothing here steers your code, keys or data somewhere you didn't choose.</sub></p>
-
-<p align="center"><sub><b>There is no Python Anything coin or token.</b> Anyone offering or selling one is not affiliated with this project or with me, so don't trust anything shady or dodgy that uses these names.</sub></p>
-
-<p align="center">
-  <a href="https://coderabbit.link/er-kam">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/company-dark.svg">
-      <img src="docs/assets/sponsors/company-light.svg" width="800" alt="Company sponsor: CodeRabbit">
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://contextmode.ai">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/partner-dark.svg">
-      <img src="docs/assets/sponsors/partner-light.svg" width="800" alt="Partner: Context Mode">
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://www.atakdomain.com/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/domain-dark.svg">
-      <img src="docs/assets/sponsors/domain-light.svg" width="800" alt="Domain sponsor: Atak Domain">
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/sponsors/erkamyaman">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/sponsors-dark.svg">
-      <img src="docs/assets/sponsors/sponsors-light.svg" width="800" alt="Sponsors: Santosh Yadav, Hakan Soytürk, Ali Yilmaz, Ashley Hunter, Fatih Uzuntaş, bugrcvi, starwish.ing, omerrgoren">
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/sponsors/erkamyaman"><img src="https://img.shields.io/badge/Become_a_sponsor-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Become a sponsor"></a>
-  <a href="https://buymeacoffee.com/erkamyaman"><img src="https://img.shields.io/badge/Buy_me_a_coffee-%E2%98%95-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
-</p>
-
-<p align="center">Sponsoring as a company, or anything else? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
 ## License
 
 Licensed under [MIT](./LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Ports and generated code in your repository are yours.
 
 Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in python-anything is licensed under MIT, without any additional terms or conditions.
-
-## Community
-
-Questions and ideas on [Discord](https://discord.gg/FXhUEA8eBR). Bugs and requests in [issues](https://github.com/erkamyaman/rust-anything/issues).
-
-Every contributor gets a badge and share cards in their own language: [find yours](https://github.com/erkamyaman/rust-anything/discussions/1508).
-
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Daily Rust ranking on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Weekly Rust ranking on Trendshift" width="250" height="55"/></a>
-</p>
