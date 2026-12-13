@@ -1,8 +1,8 @@
 //! `enable` and `disable`: switch a ported unit in and out of the app with one command.
 //!
 //! `enable` puts one marked block in each original source file of the unit (TS/JS or Python).
-//! The block loads the built Rust module and rebinds the ported functions, so every caller gets
-//! Rust without an import changing. `disable` removes exactly the lines `enable` added. At run
+//! The block loads the port and rebinds its declarations, so every caller gets
+//! the port without an import changing. `disable` removes exactly the lines `enable` added. At run
 //! time `PYTHON_ANYTHING_MODE=old` or the unit's `PYTHON_ANYTHING_UNIT_<NAME>=original` keeps the
 //! original, and a module that fails to load falls back to it (`PYTHON_ANYTHING_MODE=new` makes
 //! that an error instead).
@@ -32,7 +32,7 @@ pub struct Switched {
     pub on: bool,
     /// Source files that changed.
     pub files: Vec<PathBuf>,
-    /// Functions that run in Rust while the unit is on.
+    /// Exports that run in the port while the unit is on.
     pub functions: Vec<String>,
     /// Exports left to the original, with why.
     pub skipped: Vec<String>,
@@ -147,6 +147,21 @@ pub fn original_only(cmd: &mut Command, manifest: &Manifest) {
     );
 }
 
+/// A worker exports both functions and classes. Switch, probe and rollback use the same list.
+fn bindings(manifest: &Manifest) -> impl Iterator<Item = (&str, &str)> {
+    manifest
+        .exports
+        .iter()
+        .map(|e| (e.name.as_str(), e.file.as_str()))
+        .chain(
+            manifest
+                .classes
+                .iter()
+                .filter(|_| manifest.kind == Kind::PyWorker)
+                .map(|c| (c.name.as_str(), c.file.as_str())),
+        )
+}
+
 pub fn enable(crate_dir: &Path) -> Result<Switched> {
     enable_only(crate_dir, None, &[])
 }
@@ -169,7 +184,7 @@ pub fn enable_only(
             let mut unknown = Vec::new();
             let mut chosen = Vec::new();
             for name in names {
-                if manifest.exports.iter().any(|e| e.name == *name) {
+                if bindings(&manifest).any(|(n, _)| n == name) {
                     if !chosen.contains(&name.as_str()) {
                         chosen.push(name.as_str());
                     }
@@ -178,8 +193,7 @@ pub fn enable_only(
                 }
             }
             if !unknown.is_empty() {
-                let available: Vec<&str> =
-                    manifest.exports.iter().map(|f| f.name.as_str()).collect();
+                let available: Vec<&str> = bindings(&manifest).map(|(name, _)| name).collect();
                 let noun = if unknown.len() == 1 {
                     "export"
                 } else {
@@ -204,8 +218,8 @@ pub fn enable_only(
     };
     let switch = crate::front_door::kill_switch(&manifest.crate_name);
     let mut by_file: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for f in &manifest.exports {
-        by_file.entry(&f.file).or_default().push(&f.name);
+    for (name, file) in bindings(&manifest) {
+        by_file.entry(file).or_default().push(name);
     }
     let mut skipped: Vec<String> = manifest
         .js_only
@@ -214,15 +228,14 @@ pub fn enable_only(
         .collect();
     skipped.extend(extra_skipped.iter().cloned());
     if let Some(chosen) = &selected {
-        for f in &manifest.exports {
-            if !chosen.contains(&f.name.as_str())
+        for (name, _) in bindings(&manifest) {
+            if !chosen.contains(&name)
                 && !extra_skipped
                     .iter()
-                    .any(|s| s.starts_with(&format!("{}:", f.name)))
+                    .any(|s| s.starts_with(&format!("{name}:")))
             {
                 skipped.push(format!(
-                    "{}: not selected (--only), kept in the original",
-                    f.name
+                    "{name}: not selected (--only), kept in the original"
                 ));
             }
         }
@@ -248,9 +261,15 @@ pub fn enable_only(
             Some(chosen) => names.into_iter().filter(|n| chosen.contains(n)).collect(),
             None => names,
         };
+        let classes = if manifest.kind == Kind::PyWorker && !manifest.classes.is_empty() {
+            crate::ts::exports::exported_classes(file, &base)
+        } else {
+            Vec::new()
+        };
+        let is_class = |n: &str| classes.iter().any(|c| c.name == n);
         let (swap, skip): (Vec<&str>, Vec<&str>) = wanted
             .into_iter()
-            .partition(|n| declared(&base, n, manifest.language));
+            .partition(|n| is_class(n) || declared(&base, n, manifest.language));
         out.skipped.extend(skip.iter().map(|n| {
             format!("{n}: not a plain function declaration in {file}, so callers keep the original")
         }));
@@ -277,7 +296,13 @@ pub fn enable_only(
                 esm(file, &base),
             ),
         };
-        let edited = insert(&base, &block, manifest.language);
+        // Class declarations, unlike functions, are not hoisted. These are named ESM
+        // exports, so their live bindings can be rebound after module initialization.
+        let edited = if swap.iter().any(|n| is_class(n)) {
+            insert_at(&base, &block, base.len())
+        } else {
+            insert(&base, &block, manifest.language)
+        };
         if edited != text {
             edits.push((path.clone(), text, edited));
             out.files.push(path);
@@ -360,9 +385,17 @@ fn write_files(edits: &[(PathBuf, String, String)]) -> Result<(), (anyhow::Error
     Ok(())
 }
 
-/// Loads the built Rust module as the switched-on block does and checks it provides each of
+/// Loads the built port as the switched-on block does and checks it provides each of
 /// `names`; PowerShell units are not probed (their wrapper is dot-sourced).
 fn probe(manifest: &Manifest, crate_dir: &Path, names: &[String]) -> Result<()> {
+    // Loading index.cjs alone does not start a lazy worker. Check the isolated import as
+    // well, including on --force, before writing anything to the original.
+    let target = if manifest.kind == Kind::PyWorker {
+        crate::py_worker::build(crate_dir, manifest)?;
+        "Python"
+    } else {
+        "Rust"
+    };
     let (mut cmd, what) = match manifest.language {
         Lang::Ts => {
             let module = crate_dir.join("index.cjs");
@@ -385,11 +418,11 @@ fn probe(manifest: &Manifest, crate_dir: &Path, names: &[String]) -> Result<()> 
     };
     cmd.env_remove("PYTHON_ANYTHING_MODE");
     let out = crate::process::output(&mut cmd, crate::process::QUICK).with_context(|| {
-        format!("loading the Rust module {what} to check it before switching on")
+        format!("loading the {target} module {what} to check it before switching on")
     })?;
     if !out.success() {
         bail!(
-            "the Rust module does not load, so every caller would keep running the original while \
+            "the {target} module does not load, so every caller would keep running the original while \
              this said it was on: {}. Build it first: `python-anything build {}`",
             out.stderr_text().trim(),
             crate::app::cli_path(crate_dir)
@@ -437,7 +470,14 @@ pub fn select_matching(
         if outcome.missing.iter().any(|m| m == name) {
             return (
                 false,
-                format!("{name}: missing from the Rust module, kept in the original"),
+                format!(
+                    "{name}: missing from the {} module, kept in the original",
+                    if manifest.kind == Kind::PyWorker {
+                        "Python"
+                    } else {
+                        "Rust"
+                    }
+                ),
             );
         }
         match counts.get(name).copied() {
@@ -458,7 +498,7 @@ pub fn select_matching(
         let mut selected = Vec::new();
         let mut failures = Vec::new();
         for name in only {
-            if !manifest.exports.iter().any(|e| e.name == *name) {
+            if !bindings(manifest).any(|(n, _)| n == name) {
                 unknown.push(name.as_str());
                 continue;
             }
@@ -473,7 +513,7 @@ pub fn select_matching(
             }
         }
         if !unknown.is_empty() {
-            let available: Vec<&str> = manifest.exports.iter().map(|f| f.name.as_str()).collect();
+            let available: Vec<&str> = bindings(manifest).map(|(name, _)| name).collect();
             let noun = if unknown.len() == 1 {
                 "export"
             } else {
@@ -497,21 +537,19 @@ pub fn select_matching(
                 failures.join("; ")
             );
         }
-        let skipped = manifest
-            .exports
-            .iter()
-            .filter(|e| !selected.contains(&e.name))
-            .map(|e| format!("{}: not selected (--only), kept in the original", e.name))
+        let skipped = bindings(manifest)
+            .filter(|(n, _)| !selected.iter().any(|s| s == n))
+            .map(|(name, _)| format!("{name}: not selected (--only), kept in the original"))
             .collect();
         return Ok((selected, skipped));
     }
 
     let mut selected = Vec::new();
     let mut skipped = Vec::new();
-    for e in &manifest.exports {
-        let (ok, reason) = status(&e.name);
+    for (name, _) in bindings(manifest) {
+        let (ok, reason) = status(name);
         if ok {
-            selected.push(e.name.clone());
+            selected.push(name.to_string());
         } else {
             skipped.push(reason);
         }
@@ -579,18 +617,14 @@ fn switched_in(text: &str, manifest: &Manifest, file: &str) -> Vec<String> {
     // `old` also stands in the block (`mode == "old"`), so an export of that name must not
     // be read as switched on from anywhere else in the block.
     let python_names = python_name_list(block);
-    manifest
-        .exports
-        .iter()
-        .filter(|f| f.file == file)
-        .filter(|f| match manifest.language {
+    bindings(manifest)
+        .filter(|(_, path)| *path == file)
+        .filter(|(name, _)| match manifest.language {
             Lang::Powershell => true,
-            Lang::Python => {
-                python_names.is_some_and(|names| names.contains(&format!("{:?}", f.name)))
-            }
-            _ => assigned(block, &format!("{} = {var}.{}", f.name, f.name)),
+            Lang::Python => python_names.is_some_and(|names| names.contains(&format!("{name:?}"))),
+            _ => assigned(block, &format!("{name} = {var}.{name}")),
         })
-        .map(|f| f.name.clone())
+        .map(|(name, _)| name.to_string())
         .collect()
 }
 
@@ -629,7 +663,7 @@ pub fn is_supported(manifest: &Manifest) -> bool {
     matches!(
         (manifest.language, manifest.kind),
         (Lang::Python, Kind::Pyo3)
-            | (Lang::Ts, Kind::Napi | Kind::Wasm)
+            | (Lang::Ts, Kind::Napi | Kind::Wasm | Kind::PyWorker)
             | (Lang::Powershell, Kind::Ffi)
     )
 }
@@ -639,13 +673,6 @@ pub fn is_supported(manifest: &Manifest) -> bool {
 pub fn supported(manifest: &Manifest) -> Result<()> {
     if is_supported(manifest) {
         return Ok(());
-    }
-    if manifest.kind == Kind::PyWorker {
-        bail!(
-            "`enable` does not switch py-worker ports yet: that comes after milestone M3.5 hardens \
-             the checks (docs/python-anything/PLAN.md). Until then, check the port with `diff` and \
-             `gate`"
-        );
     }
     let lang = manifest.language;
     // The Java and Kotlin shadow reads the JVM property, never `PYTHON_ANYTHING_MODE`, and a Ruby
@@ -685,7 +712,7 @@ pub fn supported_in(crate_dir: &Path, manifest: &Manifest) -> Result<()> {
 }
 
 fn files(manifest: &Manifest) -> Vec<&str> {
-    let mut files: Vec<&str> = manifest.exports.iter().map(|f| f.file.as_str()).collect();
+    let mut files: Vec<&str> = bindings(manifest).map(|(_, file)| file).collect();
     files.sort_unstable();
     files.dedup();
     files
@@ -748,11 +775,25 @@ fn js_block(
         "__pythonAnything_{}",
         crate::front_door::ident(&manifest.crate_name)
     );
-    let assign: Vec<String> = names.iter().map(|n| format!("{n} = {var}.{n}")).collect();
+    // A generated mirror must see the original, not compare the worker with itself.
+    let mirror = if manifest.kind == Kind::PyWorker {
+        "p.env.PYTHON_ANYTHING_MODE !== 'shadow' && "
+    } else {
+        ""
+    };
+    let assign: Vec<String> = names.iter().map(|n| {
+        // A drop-in shadow defaults to comparing even without an explicit mode. If its
+        // import was already switched, keep the original binding on the worker export.
+        if manifest.kind == Kind::PyWorker {
+            format!("{var}.{n}[globalThis.Symbol.for('python-anything.original')] = {n}; {n} = {var}.{n}")
+        } else {
+            format!("{n} = {var}.{n}")
+        }
+    }).collect();
     format!(
         "{start}\n\
          // @ts-ignore\n\
-         const {var} = ((p) => p && p.env.PYTHON_ANYTHING_MODE !== 'old' && p.env.{switch} !== 'original' && (() => {{ try {{ const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join({here}, {rel:?}); return m.createRequire(at)(at) }} catch (e) {{ if (p.env.PYTHON_ANYTHING_MODE === 'new') throw e }} }})())(globalThis.process)\n\
+         const {var} = ((p) => p && p.env.PYTHON_ANYTHING_MODE !== 'old' && {mirror}p.env.{switch} !== 'original' && (() => {{ try {{ const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join({here}, {rel:?}); return m.createRequire(at)(at) }} catch (e) {{ if (p.env.PYTHON_ANYTHING_MODE === 'new') throw e }} }})())(globalThis.process)\n\
          // @ts-ignore\n\
          if ({var}) {{ {} }}\n\
          {end}\n",
@@ -864,6 +905,10 @@ fn insert(text: &str, block: &str, lang: Lang) -> String {
             })
             .unwrap_or(text.len())
     };
+    insert_at(text, block, at)
+}
+
+fn insert_at(text: &str, block: &str, at: usize) -> String {
     let mut out = String::with_capacity(text.len() + block.len() + 1);
     out.push_str(&text[..at]);
     if at == text.len() && !text.is_empty() && !text.ends_with('\n') {
