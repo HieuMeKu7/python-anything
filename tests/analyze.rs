@@ -84,6 +84,77 @@ fn finds_risks_with_locations() {
 }
 
 #[test]
+fn python_risks_and_package_guidance_reach_the_user() {
+    let root = scratch(
+        "python-guidance",
+        &[(
+            "src/text.ts",
+            r#"import { v4 } from "uuid"
+export function words(s: string) { return s.split(/\s+/) }
+export function print(n: number) { return String(n) }
+export function keys(x: object) { return Object.keys(x) }
+export function id() { return v4() }"#,
+        )],
+    );
+    let report = analyze(&root).unwrap();
+    let plan = python_anything::report::markdown(&report, "text");
+    std::fs::remove_dir_all(&root).unwrap();
+    let text = unit(&report, "src/text.ts");
+    for risk in [
+        Risk::RegexWhitespace,
+        Risk::NumberSemantics,
+        Risk::ObjectKeyOrder,
+    ] {
+        let hit = text.risks.iter().find(|r| r.risk == risk).unwrap();
+        assert_eq!(hit.severity, python_anything::risks::Severity::High);
+    }
+    assert!(!text.risks.iter().any(|r| r.risk == Risk::RegexSyntax));
+    for expected in [
+        "Python migration plan",
+        "py-worker",
+        "pyjs.JS_SPACE",
+        "U+001C",
+        "U+001F",
+        "pyjs.number_to_string",
+        "numeric order",
+        "| `uuid` | 1 | uuid | good |",
+    ] {
+        assert!(plan.contains(expected), "{expected} missing from {plan}");
+    }
+    for legacy in ["Rust", "napi-rs", "wasm-bindgen", "js::"] {
+        assert!(!plan.contains(legacy), "{legacy} in {plan}");
+    }
+}
+
+#[test]
+fn a_ready_unit_stays_ahead_of_a_caution_fallback() {
+    let risky = format!(
+        "export function risky(x: string) {{\n{}return x\n}}",
+        "x = x.slice(1)\n".repeat(30) + &"x += 'a'\n".repeat(52)
+    );
+    let ready = format!(
+        "export function ready(x: number) {{\n{}return x\n}}",
+        "x += 1\n".repeat(20)
+    );
+    let root = scratch(
+        "fallback",
+        &[
+            ("src/risky.ts", &risky),
+            ("src/ready.ts", &ready),
+            (
+                "tests/risky.test.ts",
+                "import { risky } from '../src/risky'",
+            ),
+        ],
+    );
+    let report = analyze(&root).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(unit(&report, "src/risky.ts").status, Status::Caution);
+    assert!(unit(&report, "src/risky.ts").priority > unit(&report, "src/ready.ts").priority);
+    assert_eq!(report.start_here, ["src/ready.ts", "src/risky.ts"]);
+}
+
+#[test]
 fn risk_samples_are_distinct_lines() {
     let root = std::env::temp_dir().join(format!("ra-distinct-samples-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -267,17 +338,17 @@ fn the_exports_of_a_component_are_counted_from_its_script() {
 fn picks_status_and_bridge() {
     let report = mini();
     let fs = unit(&report, "packages/a/src/fs.ts");
-    assert_eq!((fs.status, fs.bridge), (Status::Ready, Bridge::NapiRs));
+    assert_eq!((fs.status, fs.bridge), (Status::Ready, Bridge::PyWorker));
     let view = unit(&report, "packages/a/src/view/");
     assert_eq!((view.status, view.bridge), (Status::Keep, Bridge::KeepInJs));
     assert_eq!(
         unit(&report, "packages/a/src/svelte.ts").status,
         Status::Blocked
     );
-    // `b` uses no Node API, so its code can run anywhere.
+    // Node API access no longer changes the recommended bridge.
     assert_eq!(
         unit(&report, "packages/b/src/index.ts").bridge,
-        Bridge::WasmBindgen
+        Bridge::PyWorker
     );
     let order: Vec<(&str, usize)> = report
         .packages
@@ -285,7 +356,7 @@ fn picks_status_and_bridge() {
         .map(|p| (p.name.as_str(), p.order))
         .collect();
     assert_eq!(order, [("a", 1), ("b", 2)]);
-    assert!(!report.start_here.is_empty());
+    assert_eq!(report.start_here[0], "packages/a/src/util.ts");
     assert!(
         !report
             .start_here
@@ -466,8 +537,8 @@ fn analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package() {
     );
 
     let md = python_anything::report::markdown(&report, "empty");
-    assert!(md.starts_with("# Rust migration plan: empty\n"), "{md}");
-    assert!(!md.contains("# Rust migration plan: empty ("), "{md}");
+    assert!(md.starts_with("# Python migration plan: empty\n"), "{md}");
+    assert!(!md.contains("# Python migration plan: empty ("), "{md}");
     assert!(
         md.contains(
             "no source files of a supported language (TS/JS, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell, Swift)"
@@ -484,7 +555,7 @@ fn json_output_is_versioned() {
     let json = serde_json::to_value(mini()).unwrap();
     assert_eq!(json["schema"], "python-anything/analyze@1");
     assert_eq!(json["units"][0]["status"], "ready");
-    assert_eq!(json["units"][0]["bridge"], "napi-rs");
+    assert_eq!(json["units"][0]["bridge"], "py-worker");
 }
 
 fn whole(dir: &str) -> python_anything::whole_app::WholeApp {
@@ -812,7 +883,7 @@ fn electron_apps_get_a_main_process_decision() {
         .iter()
         .find(|d| d.topic == "desktop shell")
         .unwrap_or_else(|| panic!("{:#?}", app.decisions));
-    assert!(shell.recommendation.contains("Tauri"), "{shell:?}");
+    assert!(shell.recommendation.contains("Python worker"), "{shell:?}");
 }
 
 fn php_app(name: &str, framework: &str) -> std::path::PathBuf {
@@ -2332,9 +2403,11 @@ fn the_plan_says_why_each_pick_was_chosen_and_what_it_could_not_decide() {
         .replacen("s1(", "s2(", 1)
         .replacen("s1(", "s3(", 1)
         .replacen("s1(", "s4(", 1);
+    // Same size, tests and readiness. Loops must not boost priority or break ties.
+    let plain = body.replace("for (const x of xs) { t += x }", "t += xs[0]");
     let mut files: Vec<(&str, &str)> = vec![
         ("package.json", r#"{"name":"twins"}"#),
-        ("src/a/a.ts", body.as_str()),
+        ("src/a/a.ts", plain.as_str()),
         ("src/b/b.ts", body.as_str()),
     ];
     let odd = format!(
@@ -2347,6 +2420,9 @@ fn the_plan_says_why_each_pick_was_chosen_and_what_it_could_not_decide() {
     let plan = python_anything::report::markdown(&report, "twins");
     std::fs::remove_dir_all(&root).unwrap();
 
+    let (a, b) = (unit(&report, "src/a/"), unit(&report, "src/b/"));
+    assert!(a.density < b.density);
+    assert_eq!(a.priority, b.priority);
     let first = report.next.iter().find(|n| n.about == "src/a/").unwrap();
     assert!(first.why.starts_with("Pick "), "{}", first.why);
     assert!(first.why.contains(" of 3: priority"), "{}", first.why);
