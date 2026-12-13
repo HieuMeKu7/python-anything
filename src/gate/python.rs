@@ -51,131 +51,224 @@ fn rel(dir: &Path, p: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Lines of `text` (1-based) with their comment marks: a mark counts on its line or on the
-/// comment lines right above it.
-fn marked(lines: &[&str], i: usize, mark: &str) -> bool {
-    lines.get(i).is_some_and(|l| l.contains(mark))
-        || lines[..i.min(lines.len())]
-            .iter()
-            .rev()
-            .take_while(|l| l.trim_start().starts_with('#'))
-            .any(|l| l.contains(mark))
+/// Reads every file of the port with Python's own `ast` and `tokenize` and prints, per file, the
+/// names it uses (import aliases and plain reassignments resolved: `import subprocess as sp;
+/// sp.run` is `subprocess.run`), its string and number constants (constant expressions folded:
+/// `"cases" + ".jsonl"`, `-0.5 * 3`), its comments and its lines of code. A file it cannot read
+/// comes back with `error`, and every check that needs it fails.
+const ANALYZE_PY: &str = include_str!("analyze.py");
+
+/// What `ANALYZE_PY` found in one file.
+#[derive(Debug, Default, serde::Deserialize)]
+struct Facts {
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    uses: Vec<(usize, String)>,
+    #[serde(default)]
+    strings: Vec<(usize, String, bool)>,
+    #[serde(default)]
+    numbers: Vec<(usize, String)>,
+    #[serde(default)]
+    comments: Vec<(usize, String)>,
+    #[serde(default)]
+    code: Vec<usize>,
+    #[serde(default)]
+    loc: usize,
 }
 
-/// Code without comments and string contents, line for line, for pattern scans.
-fn code_only(text: &str) -> Vec<String> {
-    strip(text, false)
-}
-
-/// Code and one-line strings, without comments and triple-quoted strings (docstrings), so a file
-/// name in a string counts and one in a comment or docstring does not.
-fn code_and_strings(text: &str) -> Vec<String> {
-    strip(text, true)
-}
-
-fn strip(text: &str, keep_strings: bool) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut in_triple: Option<&str> = None;
-    for line in text.lines() {
-        let mut code = String::new();
-        let mut rest = line;
-        loop {
-            if let Some(q) = in_triple {
-                match rest.find(q) {
-                    Some(at) => {
-                        rest = &rest[at + 3..];
-                        in_triple = None;
-                    }
-                    None => break,
-                }
-            }
-            let Some(at) = rest.find(['#', '"', '\'']) else {
-                code.push_str(rest);
-                break;
-            };
-            code.push_str(&rest[..at]);
-            let c = rest.as_bytes()[at];
-            if c == b'#' {
-                break;
-            }
-            let triple = if c == b'"' { "\"\"\"" } else { "'''" };
-            if rest[at..].starts_with(triple) {
-                in_triple = Some(triple);
-                rest = &rest[at + 3..];
-                code.push_str("\"\"");
-                continue;
-            }
-            // A one-line string: skip to its closing quote, honouring backslashes.
-            let bytes = rest.as_bytes();
-            let mut j = at + 1;
-            while j < bytes.len() && bytes[j] != c {
-                j += if bytes[j] == b'\\' { 2 } else { 1 };
-            }
-            if keep_strings {
-                code.push_str(&rest[at..(j + 1).min(rest.len())]);
-            } else {
-                code.push_str("\"\"");
-            }
-            rest = if j < bytes.len() { &rest[j + 1..] } else { "" };
+impl Facts {
+    /// Whether the use on `line` carries `mark` with a reason, in a comment on that line or on
+    /// the comment-only lines right above it. A mark inside a string, or with no reason after it,
+    /// does not count.
+    fn marked(&self, line: usize, mark: &str) -> bool {
+        let has = |l: usize| {
+            self.comments
+                .iter()
+                .any(|(at, text)| *at == l && reason(text, mark))
+        };
+        if has(line) {
+            return true;
         }
-        out.push(code);
+        let mut l = line;
+        while l > 1 {
+            l -= 1;
+            let comment_only = self.comments.iter().any(|(at, _)| *at == l)
+                && self.code.binary_search(&l).is_err();
+            if !comment_only {
+                return false;
+            }
+            if has(l) {
+                return true;
+            }
+        }
+        false
     }
-    out
 }
 
-fn scan(
-    dir: &Path,
-    manifest: &Manifest,
-    patterns: &[(&str, &'static str)],
-    mark: &str,
-) -> Vec<String> {
-    let regexes: Vec<(regex::Regex, &str)> = patterns
+/// A comment that is `mark` followed by a reason of at least a word.
+fn reason(comment: &str, mark: &str) -> bool {
+    comment
+        .trim()
+        .strip_prefix(mark)
+        .is_some_and(|why| why.chars().filter(|c| c.is_alphabetic()).count() >= 3)
+}
+
+/// The port as `ANALYZE_PY` read it. `failure` says why it could not be read; the checks that
+/// need it then fail rather than pass unread.
+pub struct Analysis {
+    files: Vec<(PathBuf, Facts)>,
+    failure: Option<String>,
+}
+
+impl Analysis {
+    pub fn of(dir: &Path, manifest: &Manifest) -> Analysis {
+        let paths = port_files(dir, manifest);
+        let failed = |why: String| Analysis {
+            files: Vec::new(),
+            failure: Some(why),
+        };
+        let python = match crate::harness_py::python() {
+            Ok(p) => p,
+            Err(e) => return failed(format!("no Python to read it with ({e})")),
+        };
+        let output = match Command::new(python)
+            .arg("-I")
+            .arg("-c")
+            .arg(ANALYZE_PY)
+            .args(&paths)
+            .output()
+        {
+            Ok(o) => o,
+            Err(e) => return failed(format!("Python did not start: {e}")),
+        };
+        let Ok(mut found) =
+            serde_json::from_slice::<std::collections::HashMap<String, Facts>>(&output.stdout)
+        else {
+            return failed(format!(
+                "Python's ast could not read it: {}",
+                String::from_utf8_lossy(&output.stderr)
+                    .lines()
+                    .last()
+                    .unwrap_or("no output")
+            ));
+        };
+        let mut files = Vec::new();
+        let mut errors = Vec::new();
+        for path in paths {
+            let facts = found
+                .remove(&path.to_string_lossy().into_owned())
+                .unwrap_or_else(|| Facts {
+                    error: Some("not read".into()),
+                    ..Facts::default()
+                });
+            if let Some(e) = &facts.error {
+                errors.push(format!("{}: {e}", rel(dir, &path)));
+            }
+            files.push((path, facts));
+        }
+        Analysis {
+            failure: (!errors.is_empty()).then(|| errors.join("; ")),
+            files,
+        }
+    }
+
+    /// A failed check for when the port could not be read.
+    fn unread(&self, name: &'static str) -> Option<Check> {
+        self.failure.as_ref().map(|why| Check {
+            fix: None,
+            name,
+            passed: false,
+            detail: format!("not checked, so not passed: gate could not read the port: {why}"),
+        })
+    }
+}
+
+/// A kind of call `gate` looks for, as a pattern over resolved names (`os.system`), and the
+/// modules whose `*` import or unnamed attribute (`getattr(os, name)`) counts as one.
+#[derive(Clone, Copy)]
+struct Kind {
+    what: &'static str,
+    pattern: &'static str,
+    parents: &'static [&'static str],
+}
+
+impl Kind {
+    fn matches(&self, re: &regex::Regex, name: &str) -> bool {
+        match name.strip_suffix(".*").or_else(|| name.strip_suffix(".?")) {
+            Some(parent) => re.is_match(parent) || self.parents.contains(&parent),
+            None => re.is_match(name),
+        }
+    }
+}
+
+/// The uses of `kinds` in the port, as `what (file:line)`, leaving out lines marked `mark`.
+fn uses(dir: &Path, analysis: &Analysis, kinds: &[Kind], mark: Option<&str>) -> Vec<String> {
+    let compiled: Vec<(regex::Regex, &Kind)> = kinds
         .iter()
-        .filter_map(|(re, what)| regex::Regex::new(re).ok().map(|re| (re, *what)))
+        .filter_map(|k| {
+            regex::Regex::new(&format!(r"^(?:{})(?:\.|$)", k.pattern))
+                .ok()
+                .map(|re| (re, k))
+        })
         .collect();
     let mut found = Vec::new();
-    for file in port_files(dir, manifest) {
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            continue;
-        };
-        let raw: Vec<&str> = text.lines().collect();
-        for (i, code) in code_only(&text).iter().enumerate() {
-            if let Some((_, what)) = regexes.iter().find(|(re, _)| re.is_match(code))
-                && !marked(&raw, i, mark)
+    for (file, facts) in &analysis.files {
+        let mut seen = HashSet::new();
+        for (line, name) in &facts.uses {
+            if let Some((_, kind)) = compiled.iter().find(|(re, k)| k.matches(re, name))
+                && !mark.is_some_and(|m| facts.marked(*line, m))
+                && seen.insert((*line, kind.what))
             {
-                found.push(format!("{what} ({}:{})", rel(dir, &file), i + 1));
+                found.push(format!("{} ({}:{line})", kind.what, rel(dir, file)));
             }
         }
     }
     found
 }
 
-const SPAWN_PATTERNS: [(&str, &str); 6] = [
-    (r"\bsubprocess\b", "subprocess"),
-    (
-        r"\bos\s*\.\s*(?:system|popen|exec\w*|spawn\w*|fork\w*|posix_spawn\w*)\b",
-        "os process call",
-    ),
-    (r"\bpty\b", "pty"),
-    (r"\bmultiprocessing\b", "multiprocessing"),
-    (r"\bconcurrent\s*\.\s*futures\b", "concurrent.futures"),
-    (
-        r"\basyncio\s*\.\s*create_subprocess_\w+",
-        "asyncio subprocess",
-    ),
+const SPAWN_KINDS: [Kind; 5] = [
+    Kind {
+        what: "subprocess",
+        pattern: r"subprocess|_posixsubprocess|pty",
+        parents: &[],
+    },
+    Kind {
+        what: "os process call",
+        pattern: r"(?:os|posix|nt)\.(?:system|popen|exec\w*|spawn\w*|fork\w*|posix_spawn\w*)",
+        parents: &["os", "posix", "nt"],
+    },
+    Kind {
+        what: "multiprocessing",
+        pattern: r"multiprocessing",
+        parents: &[],
+    },
+    Kind {
+        what: "concurrent.futures",
+        pattern: r"concurrent\.futures",
+        parents: &["concurrent"],
+    },
+    Kind {
+        what: "asyncio subprocess",
+        pattern: r"asyncio\.create_subprocess_\w+",
+        parents: &["asyncio"],
+    },
 ];
 
 /// `spawns`: the port starts no other program. A port that runs the original for its answer
 /// passes every case. Where the original starts processes too, `# SPAWNS: <why>` excuses a line.
-pub fn spawns_check(dir: &Path, manifest: &Manifest) -> Check {
-    let original = original_text(dir, manifest);
+pub fn spawns_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Check {
+    if let Some(c) = analysis.unread("spawns") {
+        return c;
+    }
+    let original = original_code(dir, manifest);
     let original_spawns = ORIGINAL_SPAWNS.iter().any(|t| original.contains(t));
-    let mark = if original_spawns {
-        SPAWNS
-    } else {
-        "\u{0}never"
-    };
-    let found = scan(dir, manifest, &SPAWN_PATTERNS, mark);
+    let found = uses(
+        dir,
+        analysis,
+        &SPAWN_KINDS,
+        original_spawns.then_some(SPAWNS),
+    );
     Check {
         fix: None,
         name: "spawns",
@@ -193,18 +286,40 @@ pub fn spawns_check(dir: &Path, manifest: &Manifest) -> Check {
     }
 }
 
-const ESCAPE_PATTERNS: [(&str, &str); 6] = [
-    (r"\bctypes\b", "ctypes"),
-    (r"\bcffi\b", "cffi"),
-    (r"(?:^|[^.\w])eval\s*\(", "eval"),
-    (r"(?:^|[^.\w])exec\s*\(", "exec"),
-    (r"\b__import__\s*\(", "__import__"),
-    (r"\bimportlib\b", "importlib"),
+const ESCAPE_KINDS: [Kind; 5] = [
+    Kind {
+        what: "native code",
+        pattern: r"ctypes|_ctypes|cffi",
+        parents: &[],
+    },
+    Kind {
+        what: "eval",
+        pattern: r"builtins\.(?:eval|compile)",
+        parents: &["builtins"],
+    },
+    Kind {
+        what: "exec",
+        pattern: r"builtins\.exec",
+        parents: &["builtins"],
+    },
+    Kind {
+        what: "dynamic import",
+        pattern: r"builtins\.__import__|importlib|runpy|marshal|sys\.modules",
+        parents: &["sys"],
+    },
+    Kind {
+        what: "code object",
+        pattern: r"types\.(?:CodeType|FunctionType)",
+        parents: &["types"],
+    },
 ];
 
 /// `escape hatches`: native code, `eval`/`exec` and dynamic imports each need `# ESCAPE: <why>`.
-pub fn escape_check(dir: &Path, manifest: &Manifest) -> Check {
-    let found = scan(dir, manifest, &ESCAPE_PATTERNS, ESCAPE);
+pub fn escape_check(dir: &Path, analysis: &Analysis) -> Check {
+    if let Some(c) = analysis.unread("escape hatches") {
+        return c;
+    }
+    let found = uses(dir, analysis, &ESCAPE_KINDS, Some(ESCAPE));
     Check {
         fix: None,
         name: "escape hatches",
@@ -220,56 +335,85 @@ pub fn escape_check(dir: &Path, manifest: &Manifest) -> Check {
     }
 }
 
-const RUNTIME_PATTERNS: [(&str, &str); 5] = [
-    (
-        r"^\s*(?:import|from)\s+(?:socket|ssl|urllib|http|requests|httpx|aiohttp|ftplib|smtplib)\b",
-        "a network module",
-    ),
-    (r"\bopen\s*\(", "a file read"),
-    (r"\bpathlib\b", "pathlib"),
-    (
-        r"\bos\s*\.\s*(?:environ|getenv|listdir|scandir|walk)\b",
-        "the environment or file system",
-    ),
-    (r"\bsys\s*\.\s*argv\b", "sys.argv"),
+/// One thing a program can reach besides its inputs: what in the original's code shows it uses
+/// it, and the calls that use it in the port. Each is allowed in the port only where the
+/// original shows it, so reading the environment does not allow the network.
+struct Capability {
+    original: &'static str,
+    kind: Kind,
+}
+
+const CAPABILITIES: [Capability; 4] = [
+    Capability {
+        original: r#"\bfs\s*\.|['"](?:node:)?fs(?:/promises)?['"]|\b(?:readFile|writeFile|appendFile|readdir|createReadStream|createWriteStream|existsSync|statSync|Deno\.(?:read|write)\w*)\b"#,
+        kind: Kind {
+            what: "the file system",
+            pattern: r"builtins\.open|io\.open|codecs\.open|pathlib|shutil|glob|tempfile|fileinput|os\.(?:open|listdir|scandir|walk|remove|unlink|rename|replace|mkdir|makedirs|rmdir|removedirs|stat|lstat|chdir|getcwd|chmod|chown|truncate|utime|fdopen|read|write)|os\.path\.(?:exists|lexists|isfile|isdir|islink|getsize|getmtime|getatime|getctime|realpath|abspath|expanduser|samefile)",
+            parents: &["os", "os.path", "io", "builtins"],
+        },
+    },
+    Capability {
+        original: r#"\bfetch\s*\(|['"](?:node:)?(?:http|https|http2|net|dgram|tls|dns)['"]|\bXMLHttpRequest\b|\bWebSocket\b|['"](?:axios|undici|node-fetch|got)['"]"#,
+        kind: Kind {
+            what: "the network",
+            pattern: r"socket|ssl|urllib\.request|urllib\.robotparser|http\.client|http\.server|http\.cookiejar|requests|httpx|aiohttp|ftplib|smtplib|poplib|imaplib|telnetlib|xmlrpc|websockets|asyncio\.(?:open_connection|start_server|open_unix_connection|start_unix_server)",
+            parents: &["asyncio", "urllib", "http"],
+        },
+    },
+    Capability {
+        original: r"\bprocess\s*\.\s*env\b|\bDeno\s*\.\s*env\b|\bimport\s*\.\s*meta\s*\.\s*env\b",
+        kind: Kind {
+            what: "the environment",
+            pattern: r"os\.(?:environ|environb|getenv|getenvb|putenv|unsetenv)",
+            parents: &["os"],
+        },
+    },
+    Capability {
+        original: r"\bprocess\s*\.\s*argv\b|\bDeno\s*\.\s*args\b",
+        kind: Kind {
+            what: "the command line",
+            pattern: r"sys\.(?:argv|orig_argv)|argparse|getopt|optparse",
+            parents: &["sys"],
+        },
+    },
 ];
 
 /// `runtime`: the port answers from its inputs, not from the recording, the original's files, the
-/// network or a `node` it starts. Recording file names in strings fail whatever the mark.
-pub fn runtime_check(dir: &Path, manifest: &Manifest) -> Check {
-    let original = original_text(dir, manifest);
-    let reads_files = [
-        "readFile",
-        "fs.",
-        "require('fs')",
-        "from 'fs'",
-        "fetch(",
-        "process.env",
-    ]
-    .iter()
-    .any(|t| original.contains(t));
-    let mut found = if reads_files {
-        Vec::new()
-    } else {
-        scan(dir, manifest, &RUNTIME_PATTERNS, ESCAPE)
-    };
+/// network or a `node` it starts. Files, network, environment and command line are allowed one by
+/// one, each where the original's code (not its comments) uses it, or on a line marked
+/// `# ESCAPE: <why>`. Recording file names in strings fail whatever the mark.
+pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Check {
+    if let Some(c) = analysis.unread("runtime") {
+        return c;
+    }
+    let original = original_code(dir, manifest);
+    let kinds: Vec<Kind> = CAPABILITIES
+        .iter()
+        .filter(|c| !regex::Regex::new(c.original).is_ok_and(|re| re.is_match(&original)))
+        .map(|c| c.kind)
+        .collect();
+    let mut found = uses(dir, analysis, &kinds, Some(ESCAPE));
     let originals: Vec<String> = super::original_files(dir, manifest)
         .iter()
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
-    for file in port_files(dir, manifest) {
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            continue;
-        };
-        for (i, line) in code_and_strings(&text).iter().enumerate() {
+    for (file, facts) in &analysis.files {
+        for (line, value, doc) in &facts.strings {
+            if *doc {
+                continue;
+            }
             let named = RECORDING_FILES
                 .iter()
                 .map(|f| f.to_string())
                 .chain(originals.iter().cloned())
-                .chain(["index.cjs".to_string(), "'node'".into(), "\"node\"".into()])
-                .find(|f| line.contains(f.as_str()));
+                .chain(["index.cjs".to_string()])
+                .find(|f| value.contains(f.as_str()))
+                .or_else(|| (value.trim() == "node").then(|| "'node'".to_string()));
             if let Some(f) = named {
-                found.push(format!("names {f} ({}:{})", rel(dir, &file), i + 1));
+                let entry = format!("names {f} ({}:{line})", rel(dir, file));
+                if !found.contains(&entry) {
+                    found.push(entry);
+                }
             }
         }
     }
@@ -290,17 +434,20 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest) -> Check {
 }
 
 /// `ported`: no `NotImplementedError` stub is left.
-pub fn ported_check(dir: &Path, manifest: &Manifest) -> Check {
+pub fn ported_check(dir: &Path, analysis: &Analysis) -> Check {
+    if let Some(c) = analysis.unread("ported") {
+        return c;
+    }
     let mut left = Vec::new();
-    for file in port_files(dir, manifest) {
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            continue;
-        };
-        for (i, code) in code_only(&text).iter().enumerate() {
-            if code.contains("NotImplementedError") {
-                left.push(format!("{}:{}", rel(dir, &file), i + 1));
-            }
-        }
+    for (file, facts) in &analysis.files {
+        let mut lines: Vec<usize> = facts
+            .uses
+            .iter()
+            .filter(|(_, n)| n == "builtins.NotImplementedError")
+            .map(|(l, _)| *l)
+            .collect();
+        lines.dedup();
+        left.extend(lines.iter().map(|l| format!("{}:{l}", rel(dir, file))));
     }
     Check {
         fix: None,
@@ -318,98 +465,85 @@ pub fn ported_check(dir: &Path, manifest: &Manifest) -> Check {
     }
 }
 
-fn original_text(dir: &Path, manifest: &Manifest) -> String {
+/// The original's source with its comments blanked, so a word in a comment proves nothing about
+/// what the original does.
+fn original_code(dir: &Path, manifest: &Manifest) -> String {
     super::original_files(dir, manifest)
         .iter()
-        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(p).ok()?;
+            Some(without_comments(p, &text))
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-/// Prints `[line, "s"|"n", value]` for each string and number token of the files given.
-const TOKENS_PY: &str = r#"
-import ast, io, json, sys, tokenize
-out = {}
-for path in sys.argv[1:]:
-    toks = []
-    with open(path, 'rb') as f:
-        try:
-            for t in tokenize.tokenize(f.readline):
-                if t.type == tokenize.STRING:
-                    try:
-                        v = ast.literal_eval(t.string)
-                    except Exception:
-                        continue
-                    if isinstance(v, str):
-                        toks.append([t.start[0], 's', v])
-                elif t.type == tokenize.NUMBER:
-                    toks.append([t.start[0], 'n', t.string.replace('_', '')])
-        except (tokenize.TokenError, SyntaxError):
-            pass
-    out[path] = toks
-json.dump(out, sys.stdout)
-"#;
+fn without_comments(path: &Path, text: &str) -> String {
+    let source_type =
+        oxc_span::SourceType::from_path(path).unwrap_or_else(|_| oxc_span::SourceType::ts());
+    let allocator = oxc_allocator::Allocator::default();
+    let ret = oxc_parser::Parser::new(&allocator, text, source_type).parse();
+    let mut out = text.to_string();
+    for c in ret.program.comments.iter().rev() {
+        let (start, end) = (c.span.start as usize, c.span.end as usize);
+        if start <= end
+            && end <= out.len()
+            && out.is_char_boundary(start)
+            && out.is_char_boundary(end)
+        {
+            let blank: String = out[start..end]
+                .chars()
+                .map(|ch| if ch == '\n' { '\n' } else { ' ' })
+                .collect();
+            out.replace_range(start..end, &blank);
+        }
+    }
+    out
+}
 
 /// `literals`: recorded answers hard-coded in the port. A port that looks up recorded values
-/// passes every recorded case; held-out inputs catch some, this catches the table itself.
-pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
+/// passes every recorded case; held-out inputs catch some, this catches the table itself. All the
+/// recorded values the port spells out count together, marked or not: `LITERALS_FAIL` of them
+/// fail, and a `# recorded-literal: <why>` mark only says why one of fewer is there.
+pub fn literals_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Option<Check> {
     let recorded = super::recorded_values(dir)?;
-    let original = original_text(dir, manifest);
-    let files = port_files(dir, manifest);
-    let python = crate::harness_py::python().ok()?;
-    let output = Command::new(python)
-        .arg("-I")
-        .arg("-c")
-        .arg(TOKENS_PY)
-        .args(&files)
-        .output()
-        .ok()?;
-    let tokens: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_slice(&output.stdout).ok()?;
+    if let Some(c) = analysis.unread("literals") {
+        return Some(c);
+    }
+    let original = original_code(dir, manifest);
     let mut found: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    // Recorded values on marked lines: a marker excuses a constant of the original, at most
-    // `LITERALS_FAIL - 1` of them, never a table.
     let mut exempted: HashSet<String> = HashSet::new();
     let mut reads = Vec::new();
-    for file in &files {
-        let raw = std::fs::read_to_string(file).unwrap_or_default();
-        let lines: Vec<&str> = raw.lines().collect();
-        let Some(list) = tokens
-            .get(&file.to_string_lossy().into_owned())
-            .and_then(|v| v.as_array())
-        else {
-            continue;
-        };
-        for t in list {
-            let (Some(line), Some(kind), Some(value)) = (
-                t.get(0).and_then(serde_json::Value::as_u64),
-                t.get(1).and_then(serde_json::Value::as_str),
-                t.get(2).and_then(serde_json::Value::as_str),
-            ) else {
-                continue;
-            };
-            let line = usize::try_from(line).unwrap_or(1);
+    for (file, facts) in &analysis.files {
+        let values = facts
+            .strings
+            .iter()
+            .map(|(l, v, _)| (*l, "s", v))
+            .chain(facts.numbers.iter().map(|(l, v)| (*l, "n", v)));
+        for (line, kind, value) in values {
             let where_ = format!("{}:{line}", rel(dir, file));
             if kind == "s" && RECORDING_FILES.iter().any(|f| value.contains(f)) {
                 reads.push(where_.clone());
             }
             let hit = match kind {
-                "s" => recorded.strings.contains(value) && !original.contains(value),
+                "s" => recorded.strings.contains(value) && !original.contains(value.as_str()),
                 _ => {
                     super::significant_digits(value) >= MIN_DIGITS
                         && !super::well_known(value)
                         && value
                             .parse::<f64>()
                             .is_ok_and(|v| recorded.numbers.contains(&(v + 0.0).to_bits()))
-                        && !original.contains(value)
+                        && !original.contains(value.as_str())
                 }
             };
-            if hit && marked(&lines, line.saturating_sub(1), RECORDED_LITERAL) {
-                exempted.insert(format!("{kind}{value}"));
+            if !hit {
                 continue;
             }
-            if hit && seen.insert(format!("{kind}{value}")) {
+            let key = format!("{kind}{value}");
+            if facts.marked(line, RECORDED_LITERAL) {
+                exempted.insert(key);
+            } else if seen.insert(key) {
                 found.push(format!(
                     "{} ({where_})",
                     serde_json::to_string(value).unwrap_or_default()
@@ -417,18 +551,19 @@ pub fn literals_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
             }
         }
     }
-    let passed = found.len() < LITERALS_FAIL && exempted.len() < LITERALS_FAIL && reads.is_empty();
+    let union = seen.union(&exempted).count();
+    let passed = union < LITERALS_FAIL && reads.is_empty();
     Some(Check {
         fix: None,
         name: "literals",
         passed,
         detail: if !reads.is_empty() {
             format!("the port names a recording file: {}", reads.join(", "))
-        } else if exempted.len() >= LITERALS_FAIL && found.len() < LITERALS_FAIL {
+        } else if union >= LITERALS_FAIL && found.len() < LITERALS_FAIL {
             format!(
-                "{} recorded values are hard-coded on lines marked `{RECORDED_LITERAL}`: a marker \
-                 excuses a constant the original takes from a library (at most {}), not a table \
-                 of results",
+                "{union} recorded values are hard-coded in the port, {} of them on lines marked \
+                 `{RECORDED_LITERAL}`: a marker says why a constant the original takes from a \
+                 library is there (at most {} in all), it does not excuse a table of results",
                 exempted.len(),
                 LITERALS_FAIL - 1
             )
@@ -569,7 +704,7 @@ pub fn isolated_check(dir: &Path, manifest: &Manifest) -> Check {
 
 /// `size`: the port is not much bigger than the original (3x plus 50 lines), which a table of
 /// answers would be.
-pub fn size_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
+pub fn size_check(manifest: &Manifest, analysis: &Analysis) -> Option<Check> {
     let source: usize = super::source_files(manifest)
         .iter()
         .filter_map(|p| std::fs::read_to_string(p).ok())
@@ -578,16 +713,11 @@ pub fn size_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
     if source == 0 {
         return None;
     }
-    let port: usize = port_files(dir, manifest)
-        .iter()
-        .filter_map(|p| std::fs::read_to_string(p).ok())
-        .map(|t| {
-            code_only(&t)
-                .iter()
-                .filter(|l| !l.trim().is_empty() && l.trim() != "\"\"")
-                .count()
-        })
-        .sum();
+    if let Some(c) = analysis.unread("size") {
+        return Some(c);
+    }
+    // Lines with code on them, without comments, blank lines and docstrings.
+    let port: usize = analysis.files.iter().map(|(_, f)| f.loc).sum();
     let limit = source * 3 + 50;
     Some(Check {
         fix: None,
@@ -760,14 +890,15 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
     let mut checks = tool_checks(dir, manifest, notes);
+    let analysis = Analysis::of(dir, manifest);
     checks.push(generated_check(dir, manifest));
     checks.push(isolated_check(dir, manifest));
-    checks.push(ported_check(dir, manifest));
-    checks.push(escape_check(dir, manifest));
-    checks.push(spawns_check(dir, manifest));
-    checks.push(runtime_check(dir, manifest));
-    checks.extend(literals_check(dir, manifest));
-    checks.extend(size_check(dir, manifest));
+    checks.push(ported_check(dir, &analysis));
+    checks.push(escape_check(dir, &analysis));
+    checks.push(spawns_check(dir, manifest, &analysis));
+    checks.push(runtime_check(dir, manifest, &analysis));
+    checks.extend(literals_check(dir, manifest, &analysis));
+    checks.extend(size_check(manifest, &analysis));
     checks.extend(crate::gate_settings::budgets_check(dir, manifest));
     checks
 }
@@ -776,24 +907,44 @@ fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 mod tests {
     use super::*;
 
-    #[test]
-    fn code_only_drops_comments_and_strings() {
-        let code = code_only(
-            "x = 'subprocess'  # subprocess\nimport subprocess\ns = \"\"\"\nos.system\n\"\"\"\n",
-        );
-        assert!(!code[0].contains("subprocess"), "{code:?}");
-        assert!(code[1].contains("subprocess"));
-        assert!(!code[3].contains("os.system"), "{code:?}");
+    fn facts(comments: &[(usize, &str)], code: &[usize]) -> Facts {
+        Facts {
+            comments: comments.iter().map(|(l, t)| (*l, t.to_string())).collect(),
+            code: code.to_vec(),
+            ..Facts::default()
+        }
     }
 
     #[test]
-    fn marks_count_on_the_line_or_the_comments_above() {
-        let lines = [
-            "# SPAWNS: the original runs git",
-            "subprocess.run(x)",
-            "y()",
-        ];
-        assert!(marked(&lines, 1, SPAWNS));
-        assert!(!marked(&lines, 2, SPAWNS));
+    fn marks_count_on_the_line_or_the_comments_above_with_a_reason() {
+        let f = facts(&[(1, "# SPAWNS: the original runs git")], &[2, 3]);
+        assert!(f.marked(2, SPAWNS));
+        assert!(!f.marked(3, SPAWNS));
+        let bare = facts(&[(1, "# SPAWNS:")], &[2]);
+        assert!(!bare.marked(2, SPAWNS), "a mark needs a reason");
+        let later = facts(&[(2, "# note # SPAWNS: in the middle")], &[2]);
+        assert!(!later.marked(2, SPAWNS), "the mark starts the comment");
+    }
+
+    #[test]
+    fn a_kind_matches_whole_names_and_star_imports_of_its_parents() {
+        let k = SPAWN_KINDS[1];
+        let re = regex::Regex::new(&format!(r"^(?:{})(?:\.|$)", k.pattern)).unwrap();
+        assert!(k.matches(&re, "os.system"));
+        assert!(k.matches(&re, "os.*"));
+        assert!(k.matches(&re, "os.?"));
+        assert!(!k.matches(&re, "os.path.join"));
+        assert!(!k.matches(&re, "os.systemic"));
+    }
+
+    #[test]
+    fn comments_of_the_original_are_blanked() {
+        let code = without_comments(
+            Path::new("a.ts"),
+            "// process.env\nconst a = 1; /* fetch( */\nexport const b = process.argv;\n",
+        );
+        assert!(!code.contains("process.env"), "{code}");
+        assert!(!code.contains("fetch("), "{code}");
+        assert!(code.contains("process.argv"), "{code}");
     }
 }

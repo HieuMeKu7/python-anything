@@ -16,6 +16,9 @@
 //!   the package nor one on `PYTHONPATH`, and `gate` fails on code it cannot read.
 //! - P1-10: a worker that never gets ready, a call that never returns and a reply too large to
 //!   hold each end in a crash within their limits, and the next call starts a fresh worker.
+//! - P1-11, P1-12, P1-13: `gate` reads the port with Python's `ast` (aliases resolved, a mark is a
+//!   comment with a reason), allows files, network, environment and command line one by one as
+//!   the original uses them, counts recorded values together and fails what it cannot read.
 
 mod common;
 
@@ -516,4 +519,146 @@ fn gate_fails_a_changed_worker() {
         "{:?}",
         outcome.failed
     );
+}
+
+/// P1-11, P1-12, P1-13: `gate` reads the port with Python's `ast`, so an alias does not hide a
+/// call, and a mark counts only as a comment with a reason; the original's capabilities count one
+/// by one, so reading the environment does not allow the network; and recorded values count
+/// together, marked or not, and a port it cannot read fails `literals` instead of skipping it.
+#[test]
+fn gate_reads_the_port_as_python_and_allows_what_the_original_does_one_by_one() {
+    if !ready() || !common::have("ruff") {
+        return;
+    }
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-py-review-caps-{}",
+        std::process::id()
+    )));
+    for (path, text) in [
+        ("package.json", r#"{"name":"caps","version":"0.1.0"}"#),
+        (
+            "src/caps.ts",
+            "// Nothing here uses fetch( or fs.readFile: they are only words in a comment.\n\
+             export function greeting(): string {\n\
+             \x20 return process.env.CAPS_GREETING ?? 'hello';\n\
+             }\n\
+             export function greet(name: string): string {\n\
+             \x20 return `hello ${name.split('').reverse().join('')}`;\n\
+             }\n",
+        ),
+        (
+            "inputs.jsonl",
+            "{\"fn\":\"greet\",\"args\":[\"alpha-one\"]}\n{\"fn\":\"greet\",\"args\":[\"bravo-two\"]}\n\
+             {\"fn\":\"greet\",\"args\":[\"charlie-three\"]}\n{\"fn\":\"greet\",\"args\":[\"delta-four\"]}\n",
+        ),
+    ] {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let dir = root.join("port");
+    bridge::bridge(&bridge::Options {
+        root: &root,
+        unit: "src/caps.ts",
+        kind: Some(Kind::PyWorker),
+        out: Some(dir.clone()),
+        name: None,
+        force: false,
+        keep: vec!["greeting".to_string()],
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .unwrap();
+    let inputs = root.join("inputs.jsonl");
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 4,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let port = dir.join("caps_py/port.py");
+    let head = "from __future__ import annotations\n\nimport os\n";
+    let good = "def greet(name: str) -> str:\n    if os.environ.get(\"CAPS_DEBUG\"):\n        print(name)\n    return f\"hello {name[::-1]}\"\n";
+    let state = |text: &str| {
+        std::fs::write(&port, text).unwrap();
+        let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+        let get = |name: &str| {
+            outcome
+                .checks
+                .iter()
+                .find(|c| c.name == name)
+                .map(|c| (c.passed, c.detail.clone()))
+        };
+        ["spawns", "escape hatches", "runtime", "literals"]
+            .map(|n| (n, get(n)))
+            .to_vec()
+    };
+
+    // The correct port may read the environment, as the original's kept `greeting` does.
+    for (name, got) in state(&format!("{head}\n\n{good}")) {
+        assert!(got.as_ref().is_some_and(|g| g.0), "{name}: {got:?}");
+    }
+
+    // Aliases, a mark in a string, the network next to an original that reads only the
+    // environment, and four recorded values of which two are marked.
+    let planted = format!(
+        "{head}from os import system as run_it\nfrom builtins import eval as ev\nfrom urllib import request as web\n\n\
+         NOTE = \"# ESCAPE: only a string\"\n\n\n\
+         def greet(name: str) -> str:\n\
+         \x20   if name == \"~\":\n\
+         \x20       run_it(\"true\")\n\
+         \x20       return str(ev(\"1\"))  # ESCAPE:\n\
+         \x20   if name == \"!\":\n\
+         \x20       return str(web.urlopen(\"http://localhost\").read())\n\
+         \x20   if name.startswith(\"al\"):\n\
+         \x20       return \"hello eno-ahpla\"  # recorded-literal: the original's greeting\n\
+         \x20   if name.startswith(\"br\"):\n\
+         \x20       return \"hello owt-ovarb\"  # recorded-literal: the original's greeting\n\
+         \x20   if name.startswith(\"ch\"):\n\
+         \x20       return \"hello eerht-eilrahc\"\n\
+         \x20   if name.startswith(\"de\"):\n\
+         \x20       return \"hello ruof-atled\"\n\
+         \x20   return NOTE\n"
+    );
+    let found = state(&planted);
+    for (name, got) in &found {
+        assert!(
+            got.as_ref().is_some_and(|g| !g.0),
+            "{name} passed: {found:#?}"
+        );
+    }
+    let detail = |n: &str| {
+        found
+            .iter()
+            .find(|f| f.0 == n)
+            .unwrap()
+            .1
+            .clone()
+            .unwrap()
+            .1
+    };
+    assert!(detail("spawns").contains("os process call"), "{found:#?}");
+    assert!(detail("escape hatches").contains("eval"), "{found:#?}");
+    assert!(detail("runtime").contains("the network"), "{found:#?}");
+    assert!(
+        !detail("runtime").contains("the environment ("),
+        "{found:#?}"
+    );
+
+    // A file gate cannot read fails the checks that read it, rather than dropping them.
+    std::fs::write(dir.join("caps_py/broken.py"), "def (:\n").unwrap();
+    let unread = state(&format!("{head}\n\n{good}"));
+    for (name, got) in &unread {
+        assert!(
+            got.as_ref()
+                .is_some_and(|g| !g.0 && g.1.contains("could not read")),
+            "{name}: {unread:#?}"
+        );
+    }
 }
