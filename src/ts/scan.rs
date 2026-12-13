@@ -42,6 +42,9 @@ pub struct Import {
 
 #[derive(Debug, Default, Serialize)]
 pub struct FileFacts {
+    /// Static regular expressions for the py-worker bridge, not part of the scan report.
+    #[serde(skip)]
+    pub regexps: Vec<(u32, String, String)>,
     pub loc: usize,
     pub imports: Vec<Import>,
     /// Lines (1-based) where each risk shows up.
@@ -280,6 +283,10 @@ impl Collector {
         if flags.contains('d') {
             self.add(Risk::StringOffsets, span);
         }
+        let line = self.line(span);
+        self.facts
+            .regexps
+            .push((line, pattern.to_owned(), flags.to_owned()));
     }
 }
 

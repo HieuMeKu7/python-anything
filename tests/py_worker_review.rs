@@ -9,7 +9,7 @@
 //!   that are one object are refused by the wrapper.
 //! - P1-05: `true`, `1` and `1n` stay three keys of a Set.
 //! - P1-06: an array hole is refused, not read as `null`.
-//! - P1-07: a typed array other than `Uint8Array` is refused.
+//! - P1-07: a typed array retains its kind.
 //! - P1-09: a disposed instance is dropped in the worker, and a handle from a worker that exited
 //!   is refused.
 //! - P0-03: the worker imports the package and the standard library only: not a module next to
@@ -117,8 +117,6 @@ fn expected_refusals(all: &[Value]) {
     for m in all {
         let text = m.to_string();
         let explained = match name(m) {
-            // P1-07: the port cannot return an Int16Array.
-            "halves" => m["expected"]["ok"]["$typed"]["kind"] == "Int16Array",
             // P0-04: the port returns a copy of its argument.
             "bump" => m["actual"]["returns_arg"] == "a copy, not the argument",
             // P0-04: the result shares objects a copy splits: the argument, one object twice.
@@ -132,20 +130,11 @@ fn expected_refusals(all: &[Value]) {
             }
             // P1-06: the hole is refused before the call.
             "present" => text.contains("array with holes"),
-            // P0-01: the Date never reaches the port; a crash, not the original's TypeError.
-            "shout" => text.contains("$date") && text.contains("does not reach the port"),
             _ => false,
         };
         assert!(explained, "unexpected mismatch: {m:#}");
     }
-    for (unit, at_least) in [
-        ("halves", 1),
-        ("bump", 1),
-        ("present", 1),
-        ("shout", 1),
-        ("wrap", 1),
-        ("twice", 1),
-    ] {
+    for (unit, at_least) in [("bump", 1), ("present", 1), ("wrap", 1), ("twice", 1)] {
         assert!(
             all.iter().filter(|m| name(m) == unit).count() >= at_least,
             "{unit} should be refused: {all:#?}"
@@ -168,6 +157,13 @@ fn review_findings_are_refused_by_diff() {
 
     // Each planted bug adds a mismatch in the unit it is in, with the text that tells why.
     let bugs: &[(&str, &str, &str, &str)] = &[
+        // P1-07: a plain list must not pass for a typed array.
+        (
+            "    return pyjs.TypedArray(\"Int16Array\", [n, -n])",
+            "    return [n, -n]",
+            "halves",
+            "$typed",
+        ),
         // P0-01: a Python TypeError is not the original's JS TypeError.
         (
             "        raise pyjs.TypeError(\"want a string\")\n",
@@ -248,7 +244,7 @@ const t = new m.Tally(0)
 try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.failure} ${e.message}` }
 try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}` }
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
-try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
+try { m.shout(new DataView(new ArrayBuffer(4))) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
 try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
 const one = { n: 1 }
 try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.code} ${e.failure} ${e.message}` }
@@ -290,7 +286,7 @@ process.stdout.write(JSON.stringify(out))
     );
     assert_eq!(out["fresh"], 6, "{out:#}");
     assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
-    assert!(text("typed").contains("an Int16Array"), "{out:#}");
+    assert!(text("typed").contains("a DataView"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
     assert!(
         text("shared").starts_with("RUST_PANIC bridge")
@@ -680,8 +676,8 @@ fn the_manifest_pins_the_runtime_a_port_was_written_with() {
         serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
     };
     let m = read();
-    assert_eq!(m["py_runtime"]["protocol"], 2, "{m:#}");
-    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    assert_eq!(m["py_runtime"]["protocol"], 3, "{m:#}");
+    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
     let digests = m["py_runtime"]["digests"].as_object().unwrap();
     for path in [
         "bridge/worker.py",
@@ -741,10 +737,280 @@ fn the_manifest_pins_the_runtime_a_port_was_written_with() {
         refreshed.notes
     );
     let m = read();
-    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
     assert_eq!(
         m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"],
         python_anything::py_worker::digest(std::fs::read_to_string(&pyjs).unwrap().as_bytes()),
         "{m:#}"
     );
+}
+
+/// M4.5: generate a bridge from the fixture, not a hand-written stand-in for either codec.
+fn modern(root: &Path, source: &str) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("package.json"),
+        r#"{"name":"modern","version":"0.1.0"}"#,
+    )
+    .unwrap();
+    std::fs::write(root.join("src/modern.ts"), source).unwrap();
+    let dir = root.join("port");
+    bridge::bridge(&bridge::Options {
+        root,
+        unit: "src/modern.ts",
+        kind: Some(Kind::PyWorker),
+        out: Some(dir.clone()),
+        name: None,
+        force: false,
+        keep: Vec::new(),
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .map_err(|err| format!("{err:#}"))?;
+    Ok(dir)
+}
+
+#[test]
+fn bridge_refuses_unsupported_regexp_syntax_before_writing_a_port() {
+    if common::python().is_none() {
+        return;
+    }
+    for (i, (expr, reason)) in [
+        ("/(?<=x)y/", "lookbehind"),
+        ("new RegExp('x', 'd')", "flags"),
+        (r"/\p{Emoji}/u", "escape"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let root = common::Scratch::new(
+            std::env::temp_dir().join(format!("python-anything-regexp-{i}-{}", std::process::id())),
+        );
+        let source =
+            format!("export function matches(s: string): boolean {{ return {expr}.test(s); }}");
+        let err = modern(&root, &source).unwrap_err();
+        assert!(
+            err.contains("src/modern.ts:1") && err.contains(reason),
+            "{err}"
+        );
+        assert!(!root.join("port/modern_py/port.py").exists());
+    }
+}
+
+#[test]
+fn modern_values_and_async_pass_diff_and_gate_and_wrong_ports_do_not() {
+    if !ready() {
+        return;
+    }
+    let root = common::Scratch::new(
+        std::env::temp_dir().join(format!("python-anything-modern-{}", std::process::id())),
+    );
+    let dir = modern(&root, include_str!("fixtures/py-worker/src/modern.ts")).unwrap();
+    let port = dir.join("modern_py/port.py");
+    let stub = std::fs::read_to_string(&port).unwrap();
+    for hint in [
+        "pyjs.JSDate",
+        "pyjs.RegExp",
+        "pyjs.TypedArray",
+        "async def twice(n: float) -> float:",
+    ] {
+        assert!(stub.contains(hint), "missing {hint}: {stub}");
+    }
+    let helper = python_anything::pin::set(&dir, true).unwrap().unwrap();
+    assert!(helper.ends_with("modern_py/pinned.py"));
+    let inputs = root.join("inputs.jsonl");
+    std::fs::write(
+        &inputs,
+        r#"{"fn":"shift","args":[{"$date":"Invalid"}]}
+{"fn":"shift","args":[{"$date":"+275760-09-13T00:00:00.000Z"}]}
+{"fn":"accepts","args":[{"$regexp":{"source":"a","flags":"g","lastIndex":1}},"a"]}
+{"fn":"searchAt","args":[7]}
+{"fn":"copyWords","args":[{"$typed":{"kind":"Int16Array","values":[1,-32768,32767]}}]}
+{"fn":"twice","args":[5]}
+{"fn":"twice","args":[-5]}
+"#,
+    )
+    .unwrap();
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 24,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let good = include_str!("fixtures/py-worker/ports/modern.py");
+    std::fs::write(&port, good).unwrap();
+    harness::build(&dir).unwrap();
+    let all = mismatches(&dir);
+    assert!(all.is_empty(), "{all:#?}");
+    if common::have("ruff")
+        && common::python().is_some_and(|python| {
+            std::process::Command::new(python)
+                .args(["-c", "import pytest"])
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
+    {
+        let gate = python_anything::gate::gate(&dir, &[]).unwrap();
+        assert!(
+            gate.passed && gate.checks.iter().any(|c| c.name == "held-out" && c.passed),
+            "{:#?}",
+            gate.checks
+        );
+    }
+
+    for (from, to, unit) in [
+        ("get_time() + 1", "get_time() + 2", "shift"),
+        (
+            "return pattern.test(text)",
+            "return not pattern.test(text)",
+            "accepts",
+        ),
+        // Matching source and flags used to hide a different lastIndex.
+        (r#""gy", n"#, r#""gy", 0"#, "searchAt"),
+        ("Int16Array", "Uint16Array", "copyWords"),
+        ("float(n) * 2", "float(n) * 3", "twice"),
+        ("pinned.now_ms()", "pinned.now_ms() + 1", "draw"),
+        ("pinned.random()", "0.0", "draw"),
+    ] {
+        assert!(good.contains(from));
+        std::fs::write(&port, good.replacen(from, to, 1)).unwrap();
+        let all = mismatches(&dir);
+        assert!(all.iter().any(|m| name(m) == unit), "{unit}: {all:#?}");
+    }
+}
+
+/// Check host JS behavior directly as well as recorded cases. Node can inspect view
+/// bytes, a Promise and mutation of the original argument, not just serialized JSON.
+#[test]
+fn views_dates_regex_and_promises_survive_the_generated_loader() {
+    if !ready() {
+        return;
+    }
+    let root = common::Scratch::new(
+        std::env::temp_dir().join(format!("python-anything-direct-{}", std::process::id())),
+    );
+    let dir = modern(&root, r#"
+export function echo(a: unknown): unknown { return a; }
+export function touch(a: unknown): boolean { return true; }
+export function check(r: RegExp, s: string): boolean { return r.test(s); }
+export function local(d: Date): number[] { return [d.getMonth(), d.getHours(), d.getTimezoneOffset()]; }
+export async function increment(n: number): Promise<number> { return n + 1; }
+"#).unwrap();
+    std::fs::write(
+        dir.join("modern_py/port.py"),
+        r#"from . import _pyjs as pyjs
+
+def echo(a):
+    return a
+
+def touch(a):
+    if isinstance(a, pyjs.JSDate):
+        a.set_time(a.get_time() + 1)
+    else:
+        a[0] = pyjs.BigInt(23) if a.kind.startswith("Big") else 23
+    return True
+
+def check(r, s):
+    return r.test(s)
+
+def local(d):
+    return [d.get_month(), d.get_hours(), d.get_timezone_offset()]
+
+async def increment(n):
+    return n + 1
+"#,
+    )
+    .unwrap();
+    let script = root.join("checks.cjs");
+    std::fs::write(&script, r#"
+const assert = require('node:assert/strict'), m = require(process.argv[2])
+for (const n of [NaN, -8640000000000000, 8640000000000000, -1, 0, 1719878400000]) {
+  const d = new Date(n)
+  assert.ok(Object.is(+m.echo(d), n))
+  if (Math.abs(n) < 2000000000000) {
+    assert.deepStrictEqual(m.local(d), [d.getMonth(), d.getHours(), d.getTimezoneOffset()])
+  }
+  m.touch(d)
+  assert.ok(Object.is(+d, +new Date(n + 1)))
+}
+for (const T of [Int8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
+                 Float32Array, Float64Array, BigInt64Array, BigUint64Array,
+                 ...(typeof Float16Array === 'function' ? [Float16Array] : [])]) {
+  const a = T.from(T.name.startsWith('Big') ? [1n, 2n**63n+9n, -1n] : [1, NaN, -0, Infinity, -1]).subarray(1)
+  const copy = m.echo(a)
+  assert.strictEqual(copy.constructor, T)
+  assert.deepStrictEqual([...new Uint8Array(copy.buffer)], [...new Uint8Array(a.buffer, a.byteOffset, a.byteLength)])
+  m.touch(a)
+  assert.strictEqual(Number(a[0]), 23)
+}
+for (const r of [/\b\w+\b/g, /\s+$/, /\d+/y, /./gu, /^.$/ms, /a$/]) {
+  for (const s of ['a\n', '\u001c', '\ufeff', '😀', 'a1', '٣', 'é', '\u2028']) {
+    r.lastIndex = 1
+    const copy = m.echo(r)
+    assert.strictEqual(copy.lastIndex, 1)
+    assert.strictEqual(m.check(r, s), copy.test(s))
+    assert.strictEqual(r.lastIndex, copy.lastIndex)
+  }
+}
+assert.throws(() => m.echo(/(?<=x)y/), /lookbehind/)
+assert.throws(() => m.echo(new DataView(new ArrayBuffer(4))), /DataView/)
+const p = m.increment(4)
+assert.ok(p instanceof Promise)
+p.then(n => assert.strictEqual(n, 5))
+"#).unwrap();
+    let run = std::process::Command::new("node")
+        .arg(&script)
+        .arg(dir.join("index.cjs"))
+        .env("TZ", "America/New_York")
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+#[test]
+fn lazy_variadic_and_derived_exports_stay_in_js_with_reasons() {
+    let root = common::Scratch::new(
+        std::env::temp_dir().join(format!("python-anything-shapes-{}", std::process::id())),
+    );
+    let dir = modern(
+        &root,
+        r#"
+export function count(n: number): number { return n; }
+export function* yields(n: number): Generator<number> { yield n; }
+export function rest(...ns: number[]): number { return ns.length; }
+class Base {}
+export class Child extends Base { answer(): number { return 42; } }
+export class WithTail { constructor(...ns: number[]) {} answer(): number { return 42; } }
+"#,
+    )
+    .unwrap();
+    let manifest = bridge::Manifest::load(&dir).unwrap();
+    assert_eq!(manifest.exports.len(), 1);
+    assert_eq!(manifest.exports[0].name, "count");
+    assert!(manifest.classes.is_empty());
+    for (export, reason) in [
+        ("yields", "lazy iterator"),
+        ("rest", "rest parameter"),
+        ("Child", "extends"),
+        ("WithTail", "rest parameter"),
+    ] {
+        assert!(
+            manifest
+                .js_only
+                .iter()
+                .any(|x| x.name == export && x.reason.contains(reason)),
+            "{export}: {:?}",
+            manifest.js_only
+        );
+    }
 }

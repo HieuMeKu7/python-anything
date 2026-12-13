@@ -14,7 +14,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::bridge::{JsOnly, Manifest, Outcome};
-use crate::ts::exports::{ExportedFn, Param};
+use crate::ts::exports::{ExportedClass, ExportedFn, Param};
 
 /// The generated worker; `__PACKAGE__` and `__FUNCTIONS__` are filled in per port.
 const WORKER_PY: &str = include_str!("py_worker/worker.py");
@@ -23,10 +23,11 @@ const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
 /// `pyjs`, copied pinned into each port as `<pkg>/_pyjs/`.
 pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
 /// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
-pub const PYJS_VERSION: &str = "0.3.0";
+pub const PYJS_VERSION: &str = "0.4.0";
 /// The version of the line protocol between `index.cjs` and `worker.py`. 2: the worker writes a
 /// ready line first, and replies name a failure kind (`failure`).
-pub const PROTOCOL: u32 = 2;
+/// 3: typed-array bytes, RegExp lastIndex and per-request case identifiers.
+pub const PROTOCOL: u32 = 3;
 
 /// What a port's generated files were written with (`python-anything.json`, `py_runtime`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,32 +115,36 @@ pub fn default_name(unit_id: &str) -> String {
     }
 }
 
+pub(crate) fn function_reason(f: &ExportedFn, method: bool) -> Option<&'static str> {
+    if f.is_generator {
+        Some("it is a generator")
+    } else if method && crate::codegen::is_async(f) {
+        Some("it is an async method")
+    } else if f.params.iter().any(|p| p.rest) {
+        Some("it takes a rest parameter")
+    } else {
+        None
+    }
+}
+
+pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
+    if c.constructor.iter().any(|p| p.rest) {
+        return Some("its constructor takes a rest parameter");
+    }
+    c.blocker
+        .as_deref()
+        .or_else(|| c.methods.iter().find_map(|f| function_reason(f, true)))
+}
+
 /// What the worker cannot carry yet, as a reason to refuse the bridge.
 fn unsupported(m: &Manifest) -> Option<String> {
     for c in &m.classes {
-        if let Some(why) = &c.blocker {
+        if let Some(why) = class_reason(c) {
             return Some(format!("class `{}` ({}:{}): {why}", c.name, c.file, c.line));
         }
-        if c.constructor.iter().any(|p| p.rest) {
-            return Some(format!(
-                "class `{}` ({}:{}): its constructor takes a rest parameter, which the py-worker \
-                 bridge does not carry yet",
-                c.name, c.file, c.line
-            ));
-        }
     }
-    let methods = m.classes.iter().flat_map(|c| c.methods.iter());
-    for f in m.exports.iter().chain(methods) {
-        let why = if f.is_async {
-            Some("it is async")
-        } else if f.is_generator {
-            Some("it is a generator")
-        } else if f.params.iter().any(|p| p.rest) {
-            Some("it takes a rest parameter")
-        } else {
-            None
-        };
-        if let Some(why) = why {
+    for f in &m.exports {
+        if let Some(why) = function_reason(f, false) {
             return Some(format!(
                 "`{}` ({}:{}): {why}, which the py-worker bridge does not carry yet",
                 f.name, f.file, f.line
@@ -147,6 +152,70 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
     }
     None
+}
+
+/// Compile static patterns with *the same* translator that will run in the staged
+/// port. Pattern text is JSON data, never Python source. Dynamic patterns are checked
+/// on the wire. Do not require a Python interpreter for a unit with no static regexps.
+fn check_regexps(m: &Manifest) -> Result<()> {
+    let files: std::collections::BTreeSet<_> = m
+        .exports
+        .iter()
+        .map(|f| &f.file)
+        .chain(m.classes.iter().map(|c| &c.file))
+        .collect();
+    let mut patterns = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(m.root.join(file))
+            .with_context(|| format!("reading {file} for regular expressions"))?;
+        for (line, source, flags) in
+            crate::ts::scan::scan(file, &crate::ts::script_of(file, &text)).regexps
+        {
+            patterns.push((file, line, source, flags));
+        }
+    }
+    if patterns.is_empty() {
+        return Ok(());
+    }
+    const CHECK: &str = r#"
+import json, sys
+for filename, line, source, flags in json.loads(sys.argv[1]):
+    try:
+        RegExp(source, flags)
+    except (ValueError, RecursionError) as e:
+        sys.exit(f"{filename}:{line}: /{source}/{flags}: {e}")
+"#;
+    let out = crate::process::output(
+        Command::new(crate::harness_py::python()?)
+            .args(["-I", "-S", "-c"])
+            .arg(format!("{PYJS_INIT}\n{CHECK}"))
+            .arg(serde_json::to_string(&patterns)?),
+        crate::process::QUICK,
+    )?;
+    if !out.success() {
+        bail!(
+            "py-worker cannot translate this regular expression: {}",
+            out.stderr_text().trim()
+        );
+    }
+    Ok(())
+}
+
+pub(crate) fn typed_kind(t: &str) -> bool {
+    matches!(
+        t,
+        "Int8Array"
+            | "Uint8ClampedArray"
+            | "Int16Array"
+            | "Uint16Array"
+            | "Int32Array"
+            | "Uint32Array"
+            | "Float16Array"
+            | "Float32Array"
+            | "Float64Array"
+            | "BigInt64Array"
+            | "BigUint64Array"
+    )
 }
 
 /// The indexes of the parameters a function changes in place.
@@ -216,6 +285,9 @@ pub fn py_type(ts: &str) -> String {
         "bigint" => "pyjs.BigInt".into(),
         "Uint8Array" => "bytearray".into(),
         "Buffer" => "pyjs.Buffer".into(),
+        "Date" => "pyjs.JSDate".into(),
+        "RegExp" => "pyjs.RegExp".into(),
+        _ if typed_kind(t) => "pyjs.TypedArray".into(),
         "string" => "str".into(),
         "number" | "float" => "float".into(),
         "int" | "integer" => "int".into(),
@@ -351,6 +423,24 @@ fn class_stub(c: &crate::ts::exports::ExportedClass) -> String {
     out
 }
 
+fn resolved_type(f: &ExportedFn) -> &str {
+    let ts = f.returns.trim();
+    ts.strip_prefix("Promise<")
+        .and_then(|r| r.strip_suffix('>'))
+        .unwrap_or(ts)
+        .trim()
+}
+
+fn async_json(m: &Manifest) -> String {
+    let names: Vec<_> = m
+        .exports
+        .iter()
+        .filter(|f| crate::codegen::is_async(f))
+        .map(|f| &f.name)
+        .collect();
+    serde_json::to_string(&names).unwrap_or_else(|_| "[]".into())
+}
+
 fn stub(f: &ExportedFn) -> String {
     let params: Vec<String> = f
         .params
@@ -360,10 +450,15 @@ fn stub(f: &ExportedFn) -> String {
     let mut out = String::new();
     let _ = write!(
         out,
-        "\n\ndef {}({}) -> {}:\n    \"\"\"`{}` in {}:{}.\"\"\"\n    raise NotImplementedError(\"{} is not ported yet\")\n",
+        "\n\n{}def {}({}) -> {}:\n    \"\"\"`{}` in {}:{}.\"\"\"\n    raise NotImplementedError(\"{} is not ported yet\")\n",
+        if crate::codegen::is_async(f) {
+            "async "
+        } else {
+            ""
+        },
         py_name(&f.name),
         params.join(", "),
-        py_type(&f.returns),
+        py_type(resolved_type(f)),
         f.name,
         f.file,
         f.line,
@@ -404,13 +499,14 @@ pub fn worker_py(m: &Manifest) -> String {
         .replace("__PACKAGE__", &package(m))
         .replace("__FUNCTIONS__", &functions_json(m))
         .replace("__CLASSES__", &classes_json(m))
+        .replace("__ASYNC__", &async_json(m))
         .replace("__VOID__", &void_json(m))
 }
 
 /// Functions and methods declared `void` (or `undefined`): a Python `None` from them is JS
 /// `undefined`, not `null`.
 fn void_json(m: &Manifest) -> String {
-    let void = |f: &ExportedFn| matches!(f.returns.trim(), "void" | "undefined");
+    let void = |f: &ExportedFn| matches!(resolved_type(f), "void" | "undefined");
     let names: Vec<String> = m
         .exports
         .iter()
@@ -446,6 +542,7 @@ pub fn index_cjs(m: &Manifest) -> String {
         })
         .collect();
     INDEX_CJS
+        .replace("__ASYNC__", &async_json(m))
         .replace("__CODEC__", crate::codegen::CODEC_CJS)
         .replace(
             "__PACKAGE_JSON__",
@@ -628,6 +725,7 @@ pub fn bridge(
     if let Some(why) = unsupported(manifest) {
         bail!("{why}. Bridge the other exports on their own, or wait for a later milestone.");
     }
+    check_regexps(manifest)?;
     for (path, text) in files(manifest, on_disk)? {
         let target = dir.join(&path);
         if let Some(parent) = target.parent() {

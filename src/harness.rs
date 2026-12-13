@@ -3743,9 +3743,14 @@ fn args_for(
     args
 }
 
+fn typed_ref(name: &str, args: &[Shape], types: &[LocalType]) -> bool {
+    args.is_empty() && crate::py_worker::typed_kind(name) && types.iter().all(|t| t.name != name)
+}
+
 fn built_in_class(s: &Shape, types: &[LocalType], depth: usize) -> bool {
     match s {
         Shape::Date | Shape::RegExp | Shape::Set(_) | Shape::Map(..) => true,
+        Shape::Ref(name, args) if typed_ref(name, args, types) => true,
         Shape::Ref(name, args) => {
             depth < 6 && built_in_class(&shape::resolve(name, args, types), types, depth + 1)
         }
@@ -3943,6 +3948,17 @@ pub(crate) fn shaped(s: &Shape, types: &[LocalType], rng: &mut Rng, depth: usize
                 }
             }
             Value::Object(out)
+        }
+        Shape::Ref(name, args) if typed_ref(name, args, types) => {
+            let item = if name.starts_with("Big") {
+                Shape::BigInt
+            } else {
+                Shape::Num
+            };
+            let values: Vec<_> = (0..rng.below(6))
+                .map(|_| shaped(&item, types, rng, depth + 1))
+                .collect();
+            json!({ "$typed": { "kind": name, "values": values } })
         }
         Shape::Ref(name, args) if depth < 6 => {
             shaped(&shape::resolve(name, args, types), types, rng, depth + 1)
@@ -5112,6 +5128,10 @@ export async function resolve(specifier, context, next) {
 /// Encoding shared by the record, diff and shadow scripts. Lossless for what a JS caller
 /// can observe: `undefined`, `NaN`, `-0`, BigInt, Map/Set order, key order, lone surrogates.
 pub const CODEC_JS: &str = r#"
+const typedBytes = (bytes, width) => {
+  if (new Uint8Array(new Uint16Array([1]).buffer)[0] === 1) return bytes
+  return bytes.map((_, i) => bytes[i + width - 1 - (i % width) * 2])
+}
 const enc = (v, stack = []) => {
   if (v === undefined) return { $undefined: true }
   if (typeof v === 'number') {
@@ -5133,11 +5153,20 @@ const enc = (v, stack = []) => {
   if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i) => i in v ? enc(v[i], next) : { $hole: true })
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return { $buffer: [...v] }
   if (v instanceof Uint8Array) return { $bytes: [...v] }
-  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return { $typed: { kind: v.constructor.name, values: [...v].map(x => enc(x, next)) } }
+  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) {
+    const kind = v.constructor.name
+    // Reading a float as a Number can quiet a signalling NaN or lose its payload.
+    // Keep the words as little-endian bytes in that case, not host-endian JSON.
+    if (kind.startsWith('Float') && v.some(Number.isNaN)) {
+      return { $typed: { kind, littleEndian: typedBytes([...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)], v.BYTES_PER_ELEMENT) } }
+    }
+    return { $typed: { kind, values: [...v].map(x => enc(x, next)) } }
+  }
   if (v instanceof Map) return { $map: [...v].map(([k, x]) => [enc(k, next), enc(x, next)]) }
   if (v instanceof Set) return { $set: [...v].map(x => enc(x, next)) }
   if (v instanceof Date) return { $date: Number.isNaN(v.getTime()) ? 'Invalid' : v.toISOString() }
-  if (v instanceof RegExp) return { $regexp: { source: v.source, flags: v.flags } }
+  if (v instanceof RegExp) return { $regexp: { source: v.source, flags: v.flags,
+    ...(!Object.is(v.lastIndex, 0) ? { lastIndex: enc(v.lastIndex, next) } : {}) } }
   if (v instanceof Error) return { $error: v.message }
   const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
   return looksLikeMarker(plain) ? { $object: plain } : plain
@@ -5172,12 +5201,23 @@ const dec = (v) => {
   if ('$date' in v) return new Date(v.$date)
   if ('$regexp' in v) {
     const r = v.$regexp
-    if (typeof r !== 'string') return new RegExp(r.source, r.flags)
+    if (typeof r !== 'string') return Object.assign(new RegExp(r.source, r.flags), { lastIndex: 'lastIndex' in r ? dec(r.lastIndex) : 0 })
     const end = r.lastIndexOf('/')
     return new RegExp(r.slice(1, end), r.slice(end + 1))
   }
   if ('$bytes' in v) return Uint8Array.from(v.$bytes)
-  if ('$typed' in v) return globalThis[v.$typed.kind].from(v.$typed.values.map(dec))
+  if ('$typed' in v) {
+    const { kind, values, littleEndian } = v.$typed
+    if (!/^(?:Int(?:8|16|32)|Uint(?:8Clamped|16|32)|Float(?:16|32|64)|Big(?:Int|Uint)64)Array$/.test(kind)
+      || typeof globalThis[kind] !== 'function') throw new TypeError('unsupported typed array ' + kind)
+    const C = globalThis[kind]
+    if (littleEndian !== undefined) {
+      if (!kind.startsWith('Float') || !Array.isArray(littleEndian) || littleEndian.length % C.BYTES_PER_ELEMENT !== 0
+        || !littleEndian.every(x => Number.isInteger(x) && x >= 0 && x <= 255)) throw new TypeError('invalid typed array bytes')
+      return new C(Uint8Array.from(typedBytes(littleEndian, C.BYTES_PER_ELEMENT)).buffer)
+    }
+    return C.from(values.map(dec))
+  }
   return Buffer.from(v.$buffer)
 }
 const canon = (v, sort) => {
@@ -6670,6 +6710,13 @@ for (const v of plain) assert(JSON.stringify(round(v)) === JSON.stringify(v), 'p
 const wide = dec({ $date: '2024-01-01T00:00:00.000Z', tz: 'UTC' })
 assert(wide.tz === 'UTC' && typeof wide.$date === 'string', 'sibling keys are data')
 assert(round(new Date(0)) instanceof Date, 'dates still decode')
+const a = /x/g, b = /x/g
+b.lastIndex = 3
+assert(JSON.stringify(enc(a)) !== JSON.stringify(enc(b)), 'RegExp state differs')
+assert(round(b).lastIndex === 3 && round(a).lastIndex === 0, 'RegExp state round trips')
+const words = [0x7fa00003, 0xffa00003]
+const f = new Float32Array(Uint32Array.from(words).buffer)
+assert(new Uint32Array(round(f).buffer).every((x, i) => x === words[i]), 'float NaN payloads')
 for (const T of [Float64Array, Float32Array, Int32Array, Uint8ClampedArray, BigInt64Array]) {
   const v = T === BigInt64Array ? new T([1n, -2n]) : new T([1, 2])
   const back = round(v)

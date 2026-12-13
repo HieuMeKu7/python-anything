@@ -944,7 +944,8 @@ fn ts_defs(
     let mut out = Vec::new();
     for f in crate::bridge::ts_functions(root, file, &code, &types) {
         out.push(seam::Def {
-            reason: crate::bridge::js_only_reason(&f, &types),
+            reason: crate::bridge::js_only_reason(&f, &types)
+                .or_else(|| crate::py_worker::function_reason(&f, false).map(String::from)),
             warnings: f.warnings,
             name: f.name,
             kind: "function",
@@ -953,7 +954,8 @@ fn ts_defs(
     }
     for class in crate::ts::exports::exported_classes(file, &code) {
         out.push(seam::Def {
-            reason: crate::bridge::class_reason(&class, &types, true),
+            reason: crate::bridge::class_reason(&class, &types, true)
+                .or_else(|| crate::py_worker::class_reason(&class).map(String::from)),
             warnings: Vec::new(),
             name: class.name.clone(),
             kind: "class",

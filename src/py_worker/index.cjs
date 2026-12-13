@@ -12,6 +12,7 @@ __CODEC__
 const PACKAGE = __PACKAGE_JSON__
 // Function name -> indexes of the arguments it changes in place.
 const FUNCTIONS = __FUNCTIONS__
+const ASYNC = new Set(__ASYNC__)
 // Class name -> { method name -> indexes of the arguments it changes in place }.
 const CLASSES = __CLASSES__
 const JS_ERRORS = /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError): ([\s\S]*)$/
@@ -102,14 +103,14 @@ const start = () => {
     wk.pid = child.pid
     // The write end of a pipe opens only once the worker holds the read end: poll for it, so a
     // worker that never starts is an error, not a hang.
-    const deadline = Date.now() + START_MS
+    const deadline = performance.now() + START_MS
     for (;;) {
       try {
         wk.w = fs.openSync(req, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)
         break
       } catch (e) {
         if (e.code !== 'ENXIO') throw e
-        if (Date.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`, 'start')
+        if (performance.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`, 'start')
         pause(5)
       }
     }
@@ -133,7 +134,7 @@ const writeAll = (wk, data, deadline, late, kind) => {
       at += fs.writeSync(wk.w, data, at)
     } catch (e) {
       if (e.code !== 'EAGAIN') throw stop(wk, `sending the call: ${e.message}`, 'exited')
-      if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
+      if (deadline && performance.now() > deadline) throw stop(wk, late, kind)
       pause(1)
     }
   }
@@ -162,14 +163,14 @@ const readLine = (wk, deadline, late, kind) => {
       wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
       continue
     }
-    if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
+    if (deadline && performance.now() > deadline) throw stop(wk, late, kind)
     pause(1)
   }
 }
 // What the port changed in an argument is written back into the caller's own object, so
 // nested objects keep their identity where the shape did not change.
 const kindOf = v => Array.isArray(v) ? 'array' : v instanceof Map ? 'map' : v instanceof Set ? 'set'
-  : ArrayBuffer.isView(v) ? 'typed' : v !== null && typeof v === 'object' ? 'object' : 'value'
+  : v instanceof Date ? 'date' : v instanceof RegExp ? 'regexp' : ArrayBuffer.isView(v) ? 'typed' : v !== null && typeof v === 'object' ? 'object' : 'value'
 const merge = (old, fresh) => kindOf(old) !== 'value' && kindOf(old) === kindOf(fresh) && copyBack(old, fresh) ? old : fresh
 const copyBack = (target, source) => {
   switch (kindOf(target)) {
@@ -196,15 +197,23 @@ const copyBack = (target, source) => {
       target.clear()
       for (const v of source) target.add(v)
       return true
+    case 'date':
+      target.setTime(source.getTime())
+      return true
+    case 'regexp':
+      if (target.source !== source.source || target.flags !== source.flags) return false
+      target.lastIndex = source.lastIndex
+      return true
     case 'typed':
-      if (target.length !== source.length) return false
-      for (let i = 0; i < source.length; i++) target[i] = source[i]
+      if (target.constructor !== source.constructor || target.length !== source.length) return false
+      new Uint8Array(target.buffer, target.byteOffset, target.byteLength)
+        .set(new Uint8Array(source.buffer, source.byteOffset, source.byteLength))
       return true
   }
   return false
 }
 // Values the worker has no form for are refused here, as a crash: sent as JSON they would
-// arrive as something else (a hole as `null`, an Int16Array as an object, a function as nothing).
+// arrive as something else (a hole as `null`, a DataView as an object, a function as nothing).
 // So is one object reached twice, within an argument or across two: the worker gets two copies,
 // and what the port does to one would not show in the other.
 const unsupported = (v, seen, stack = []) => {
@@ -227,8 +236,12 @@ const unsupported = (v, seen, stack = []) => {
     return each(v)
   }
   const article = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`
-  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return article(v.constructor.name)
-  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
+  if (ArrayBuffer.isView(v)) {
+    if (v instanceof Uint8Array || typedKinds.get(v.constructor.name) === v.constructor) return null
+    return article(v.constructor.name)
+  }
+  if (v instanceof RegExp && typeof v.lastIndex !== 'number') return 'a RegExp with non-numeric lastIndex'
+  if (v instanceof Date || v instanceof RegExp) return null
   if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return article(v.constructor.name)
   return each(v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v))
 }
@@ -241,8 +254,8 @@ const send = (request, args, changed) => {
   if (worker === null) worker = start()
   const wk = worker
   const id = ++wk.id
-  const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
-  const deadline = CALL_MS ? Date.now() + CALL_MS : 0
+  const line = JSON.stringify({ id, ...request, case: process.env.PYTHON_ANYTHING_CASE, args: args.map(a => enc(a)), after: changed }) + '\n'
+  const deadline = CALL_MS ? performance.now() + CALL_MS : 0
   const late = `the port did not answer within ${seconds(CALL_MS)} (PYTHON_ANYTHING_CALL_MS)`
   writeAll(wk, Buffer.from(line), deadline, late, 'timeout')
   const text = readLine(wk, deadline, late, 'timeout')
@@ -255,9 +268,19 @@ const send = (request, args, changed) => {
   if (reply === null || typeof reply !== 'object' || reply.id !== id) {
     throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`, 'protocol')
   }
-  if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
-  if (reply.stdout) process.stdout.write(reply.stdout)
-  if ('ok' in reply) return revive(reply.ok)
+  try {
+    if (reply.after) for (const [i, v] of Object.entries(reply.after)) {
+      const arg = args[Number(i)]
+      const fresh = revive(v)
+      if (kindOf(arg) !== 'value' && (kindOf(arg) !== kindOf(fresh) || !copyBack(arg, fresh))) {
+        throw new Error('incompatible mutation of argument ' + (Number(i) + 1))
+      }
+    }
+    if (reply.stdout) process.stdout.write(reply.stdout)
+    if ('ok' in reply) return revive(reply.ok)
+  } catch (e) {
+    throw crash('decoding the worker reply: ' + e.message, 'bridge')
+  }
   if ('error' in reply) {
     const typed = JS_ERRORS.exec(reply.error)
     throw typed ? new globalThis[typed[1]](typed[2]) : new Error(reply.error)
@@ -265,7 +288,9 @@ const send = (request, args, changed) => {
   throw crash(reply.panic, reply.failure || 'port')
 }
 for (const [name, changed] of Object.entries(FUNCTIONS)) {
-  module.exports[name] = { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
+  module.exports[name] = ASYNC.has(name)
+    ? { [name]: async function (...a) { return send({ fn: name }, a, changed) } }[name]
+    : { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
 }
 // A class keeps its instance in the worker; the JS object holds its handle and the worker's
 // generation. The worker drops the instance once the JS object is collected, or at once on

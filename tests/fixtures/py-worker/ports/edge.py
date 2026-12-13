@@ -45,8 +45,8 @@ def twice(n: float) -> list[dict[str, Any]]:
     return [x, x]
 
 
-def halves(n: float) -> Any:
-    return [n, -n]
+def halves(n: float) -> pyjs.TypedArray:
+    return pyjs.TypedArray("Int16Array", [n, -n])
 
 
 class Tally:

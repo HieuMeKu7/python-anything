@@ -213,14 +213,14 @@ enum Cmd {
         /// Android device serial; picked automatically when only one is connected.
         #[arg(long)]
         device: Option<String>,
-        /// Pin the clock and random numbers while recording and diffing (TS/JS with napi,
+        /// Pin the clock and random numbers while recording and diffing (TS/JS with napi or py-worker,
         /// Python): sets `TZ=UTC` for the original and the port (so naive `datetime.now()`/
         /// `today()` and `date.today()` record in UTC), and pins `Date.now()`, `new Date()` and
         /// `Math.random` in JS, and `time.time()`, `time.time_ns()`, `datetime.now()`/`today()`,
         /// `datetime.utcnow()`, `date.today()` and `random` (`pinned::random()` for
         /// `random.random()`, `pinned::randbelow()` / `getrandbits()` for `randint`, `randrange`,
         /// `choice` and `shuffle`) in Python, saved in `pinned.json` and read by the port from
-        /// `src/port/pinned.rs`. Kept for later runs until `--no-pin-clock`.
+        /// `src/port/pinned.rs` or `pinned.py`. Kept for later runs until `--no-pin-clock`.
         #[arg(long, conflicts_with = "no_pin_clock")]
         pin_clock: bool,
         /// Stop pinning the clock and random numbers.
@@ -1951,11 +1951,18 @@ fn run() -> Result<ExitCode> {
                 if (pin_clock || no_pin_clock)
                     && let Some(helper) = python_anything::pin::set(&crate_dir, pin_clock)?
                 {
-                    say!(
-                        "Wrote {}: add `mod pinned;` to port.rs and call `pinned::now_ms()` and \
+                    if helper.extension().is_some_and(|ext| ext == "py") {
+                        say!(
+                            "Wrote {}: add `from . import pinned` to port.py and use `pinned.now_ms()` and `pinned.random()`",
+                            helper.display()
+                        );
+                    } else {
+                        say!(
+                            "Wrote {}: add `mod pinned;` to port.rs and call `pinned::now_ms()` and \
                          `pinned::random()` where the original reads the clock or draws a number",
-                        helper.display()
-                    );
+                            helper.display()
+                        );
+                    }
                 }
                 let opts = harness::RecordOptions {
                     crate_dir: &crate_dir,

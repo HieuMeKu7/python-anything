@@ -16,6 +16,7 @@
 # {"ready": 1}; with none it uses stdin and stdout (`--ping` answers one ping and exits).
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import io
 import json
@@ -27,6 +28,7 @@ from typing import Any
 PACKAGE = "__PACKAGE__"
 # JS export name -> Python function name in the port.
 FUNCTIONS: dict[str, str] = __FUNCTIONS__
+ASYNC: list[str] = __ASYNC__
 # JS class name -> [Python class name, {JS method name: Python method name}].
 CLASSES: dict[str, list[Any]] = __CLASSES__
 # Handle -> (JS class name, instance), until `index.cjs` releases it (or the worker exits).
@@ -47,6 +49,8 @@ MARKERS = (
     "$buffer",
     "$map",
     "$set",
+    "$typed",
+    "$hole",
     "$object",
 )
 NUMBERS = {"NaN": math.nan, "Infinity": math.inf, "-Infinity": -math.inf, "-0": -0.0}
@@ -71,7 +75,9 @@ def main() -> None:
     # is checked by modification time in whole seconds and by size, so an edit of the same
     # length within the second would run the old code. No cache is read or written.
     sys.dont_write_bytecode = True
-    sys.pycache_prefix = os.path.join(os.path.dirname(os.path.abspath(__file__)), "__no_cache__")
+    sys.pycache_prefix = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "__no_cache__"
+    )
     try:
         port = __import__(PACKAGE + ".port", fromlist=["port"])
         pyjs = __import__(PACKAGE + "._pyjs", fromlist=["_pyjs"])
@@ -112,14 +118,20 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         method = request.get("method")
         names = CLASSES[js_class][1] if js_class in CLASSES else {}
         if instance is None or not isinstance(method, str) or method not in names:
-            return {"panic": f"no method {method!r} on this instance", "failure": "protocol"}
+            return {
+                "panic": f"no method {method!r} on this instance",
+                "failure": "protocol",
+            }
         target = getattr(instance, names[method], None)
         void = f"{js_class}.{method}"
     else:
         name = request.get("fn")
         py = FUNCTIONS.get(name) if isinstance(name, str) else None
         if py is None:
-            return {"panic": f"no exported function {name!r} in the port", "failure": "protocol"}
+            return {
+                "panic": f"no exported function {name!r} in the port",
+                "failure": "protocol",
+            }
         target = getattr(port, py, None)
         void = name
     if target is None:
@@ -130,6 +142,11 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
     printed = io.StringIO()
     reply: dict[str, Any] = {}
     try:
+        pyjs._pin_case(
+            os.getenv("PYTHON_ANYTHING_NOW_MS"),
+            os.getenv("PYTHON_ANYTHING_SEED"),
+            request.get("case"),
+        )
         args = [decode(pyjs, a) for a in request.get("args", [])]
     except BaseException as e:  # noqa: BLE001 - the port was never called
         return {
@@ -139,6 +156,8 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
     try:
         with contextlib.redirect_stdout(printed):
             result = target(*args)
+            if request.get("fn") in ASYNC:
+                result = asyncio.run(result)
     except pyjs.JSError as e:
         reply = {"error": f"{e.js_name}: {e.message}"}
     except (KeyboardInterrupt, GeneratorExit):
@@ -168,7 +187,17 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         after = {}
         for i, arg in enumerate(args):
             if i not in declared and not isinstance(
-                arg, (list, dict, bytearray, pyjs.JSMap, pyjs.JSSet)
+                arg,
+                (
+                    list,
+                    dict,
+                    bytearray,
+                    pyjs.JSMap,
+                    pyjs.JSSet,
+                    pyjs.JSDate,
+                    pyjs.RegExp,
+                    pyjs.TypedArray,
+                ),
             ):
                 continue
             now = encode(pyjs, arg)
@@ -204,13 +233,23 @@ def decode(pyjs: Any, v: Any) -> Any:
                 return pyjs.JSMap((decode(pyjs, k), decode(pyjs, x)) for k, x in inner)
             if key == "$set":
                 return pyjs.JSSet(decode(pyjs, x) for x in inner)
+            if key == "$date":
+                return pyjs.JSDate.from_wire(inner)
+            if key == "$regexp":
+                return pyjs.RegExp(
+                    inner["source"],
+                    inner["flags"],
+                    decode(pyjs, inner.get("lastIndex", 0)),
+                )
+            if key == "$typed":
+                return pyjs.TypedArray.from_bytes(inner["kind"], inner["bytes"])
             if key == "$bytes":
                 return bytearray(inner)
             if key == "$buffer":
                 return pyjs.Buffer(inner)
             if key == "$object" and isinstance(inner, dict):
                 return {k: decode(pyjs, x) for k, x in inner.items()}
-            if key in MARKERS or key in ("$typed", "$hole"):
+            if key in MARKERS:
                 raise ValueError(f"{key} values do not reach the Python worker yet")
         return {k: decode(pyjs, x) for k, x in v.items()}
     return v
@@ -241,6 +280,15 @@ def encode(pyjs: Any, v: Any) -> Any:
         return v
     if isinstance(v, (list, tuple)):
         return [encode(pyjs, x) for x in v]
+    if isinstance(v, pyjs.JSDate):
+        return {"$date": v.to_wire()}
+    if isinstance(v, pyjs.RegExp):
+        regexp = {"source": v.source, "flags": v.flags}
+        if v.last_index != 0 or math.copysign(1.0, v.last_index) < 0:
+            regexp["lastIndex"] = encode(pyjs, v.last_index)
+        return {"$regexp": regexp}
+    if isinstance(v, pyjs.TypedArray):
+        return {"$typed": {"kind": v.kind, "bytes": list(v.to_bytes())}}
     if isinstance(v, pyjs.Buffer):
         return {"$buffer": list(v)}
     if isinstance(v, (bytes, bytearray)):

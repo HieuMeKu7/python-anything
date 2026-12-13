@@ -84,9 +84,11 @@ worker's decoder and the docs. It replaces `docs/types.md`'s Rust column for the
 | plain object | `dict` | Python keeps insertion order. JS puts integer-like keys first: the worker's encoder reorders them, so the port need not care. |
 | `Map` | `pyjs.JSMap` | Keys compare by SameValueZero, as in JS: `true`, `1` and `1n` are three keys, `NaN` is one, an object key is matched by identity. A plain `dict` cannot hold that. |
 | `Set` | `pyjs.JSSet` (ordered) | Same keys as `JSMap`. Python's `set` has no order and is refused on the way back. |
-| `Date` | `pyjs.JSDate` | Holds the time value in ms; `datetime` loses JS's invalid date and local-time rules. |
-| `RegExp` | `pyjs.RegExp` | Python `re` differs from JS on `\d`, `\w`, `\b`, `$`, lookbehind and `lastIndex`; v1 translates the common subset and refuses the rest at `bridge`. |
-| `Uint8Array` / `Buffer` | `bytearray` / `pyjs.Buffer` | Other typed arrays are refused by the wrapper by name until `pyjs` has a matching type. |
+| `Date` | `pyjs.JSDate` | Clipped Unix milliseconds or NaN. `get_time()`, `set_time(ms)`, `to_iso_string()` (raises `pyjs.RangeError` if invalid). Calendar getters such as `get_month()` use the worker's local timezone; pass `utc=True` for UTC. Only canonical ISO wire dates are parsed. |
+| `RegExp` | `pyjs.RegExp` | `test(text)`, `exec(text)` (list of captures including the full match, or `None`), `source`, `flags`, numeric `last_index` in UTF-16 units. State crosses back even on a failed sticky/global match. See the subset below. |
+| `Uint8Array` / `Buffer` | `bytearray` / `pyjs.Buffer` | Distinct from other views. |
+| other typed arrays | `pyjs.TypedArray(kind, values)` | Fixed length, numeric indexing, `kind` such as `"Int16Array"`; use `pyjs.BigInt` for signed/unsigned 64-bit bigints. View bytes survive the worker including NaN payloads. Float16 needs Node support. `DataView` and shared backing-store identity are not carried. |
+| top-level `Promise<T>` | `async def` returning the mapped `T` | The worker awaits a coroutine and JS gets a Promise (including rejections). Calls still use a synchronous, serial pipe, not concurrent or nonblocking I/O. |
 | object identity | not kept | Every value crosses as a copy. A result that is one of the original's arguments, holds one, or holds one object twice is recorded (`returns_arg`, `shares`) and a port's copies fail `diff`. The wrapper refuses two arguments that are one object, and a value that holds itself. |
 | `Error` thrown | `raise pyjs.TypeError(...)` etc. | The worker sends `"TypeError: message"`; the wrapper throws that JS class, as the napi glue does for `Err("TypeError: ...")`. |
 
@@ -515,6 +517,23 @@ start-here list a person agrees with, and `tests/risks_doc.rs` passes against th
 **M4.5. Dates, regular expressions and pinned inputs.** `pyjs` `Date` and the regex subset,
 `pin.rs` (`pinned.py`) for the clock and randomness, and the dependency policy (D5) enforced by
 `gate`.
+
+- For py-worker, `record --pin-clock` writes `<pkg>/pinned.py`. Use `from . import pinned`,
+  then `pinned.now_ms()` and `pinned.random()`. The driver sets UTC and restarts mulberry32 for
+  each case, not each method in a class trace. `--no-pin-clock` restores real time and randomness;
+  an existing helper is never overwritten. Worker deadlines always use a monotonic clock.
+  Pinning does not change export selection: a zero-argument function reading only the clock
+  or randomness still stays in JS because its single recorded input cannot test variability.
+- Static regex literals and constant constructors in bridged source files are checked at
+  `bridge`; a dynamic pattern crossing the wire is checked at call time. Supported: common
+  groups, lookahead, ASCII `\d`, `\w`, `\b`, JS whitespace, JS line endings and anchors, flags
+  `gimsuy`, and `\p{L}` with `u` using Python's Unicode database. Lookbehind, named groups,
+  Unicode case folding, other Unicode properties, `d` and `v` are refused. This is not a JS
+  regexp engine: use differential cases for capture/backreference and Unicode edge cases.
+- Still refused: generators (no replay protocol for lazy `next`, `throw` or `return`), rest
+  parameters including class constructors (the fixed argument/mutation schema does not bind
+  a variadic tail), async methods (class traces do not model suspension), and derived classes
+  (no representation of prototype identity, inherited state or `super`). Keep these exports in JS.
 
 **M5. Shadow, then switch over.** `shadow` first, then `enable` / `disable` for TS units, with
 rollback. Needs M3.5. Done when: `shadow` logs a planted mismatch, a fixture app calls the Python
