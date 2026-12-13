@@ -27,9 +27,9 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Initial Ruby verification candidate; other languages pending (task 7) |
+| M7. More source languages | Ruby verification and PHP candidate; other languages pending (task 7) |
 
-## Ruby verification candidate
+## Ruby verification
 
 The first M7 slice uses `bridge . lib/arithmetic.rb --kind py-worker` for supported
 Ruby module functions. Without that option the bridge remains native. See
@@ -37,6 +37,15 @@ Ruby module functions. Without that option the bridge remains native. See
 `tests/ruby_worker.rs`. The worker uses standard input/output without Node or
 `mkfifo`. Check `selftest --lang ruby --strict --json` for five caught rows, one
 passing port and an empty `not_run` list. This is verification, not automatic rollout.
+
+## PHP verification candidate
+
+The next slice adds opt-in `bridge . src/totals.php --kind py-worker` for typed
+top-level functions. Omit the flag for native FFI. See the
+[PHP example](docs/python-anything/worker.md#typed-php-functions) and
+`tests/php_worker.rs`. Check `selftest --lang php --strict --json` for eight
+caught rows, one passing port and an empty `not_run` list. There is no automatic
+switch. PowerShell and the other M7 sources are still pending.
 
 ## What works
 

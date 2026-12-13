@@ -13,7 +13,7 @@ analyze: analyze silent_skips state_through_calls unobserved_effects untyped_js_
 bridge: loop end_state pyo3_name overloads error_resolution security_regressions types_doc untyped_js_types error_classes_jvm_php_ruby_cs
 record: recording record_cwd record_timeout recording_races error_messages post_call_state float_files sandbox explore
 diff: loop diff_before_build diff_missing_folder missing_crate float_files error_messages
-gate: held_out selftest end_state known_failures py_worker py_worker_review ruby_worker ruby_worker_transport
+gate: held_out selftest end_state known_failures py_worker py_worker_review ruby_worker ruby_worker_transport php_worker
 fuzz: fuzz explore held_out
 switch: switch py_shadow audit package card report
 app: app app_fresh app_stale http effects mime library app_error_text
@@ -22,14 +22,14 @@ cli: cli_help json_output delivery doctor rules spec port_map workspace profile 
 docs: skill plugin cli_help tools types_doc risks_doc printers_doc
 native: native android_device
 ts: untyped_js_types obligations_ts obligations_ts_leaks js_compat js_error_classes
-python: py_worker py_worker_review ruby_worker ruby_worker_transport py_shadow pyo3_name obligations_python obligations_python_entries obligations_python_leaks
+python: py_worker py_worker_review ruby_worker ruby_worker_transport php_worker py_shadow pyo3_name obligations_python obligations_python_entries obligations_python_leaks
 go: go_internal_packages go_mod_directives go_module_paths go_record_cgo go_shadow go_unsigned
 java: java_lone_surrogate java_package_declaration java_replay overloads
 kotlin: overloads android_device
 csharp: error_resolution overloads
 ruby: ruby_recording ruby_unsigned ruby_worker ruby_worker_transport
 c: c_pointers c_structs
-php: php_record_autoload error_resolution
+php: php_record_autoload php_worker error_resolution
 powershell: powershell
 swift: swift
 '

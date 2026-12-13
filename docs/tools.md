@@ -49,7 +49,7 @@ Read-only.
 
 Tool `bridge` · CLI `python-anything bridge`
 
-Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
+Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions or typed PHP functions, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
 
 Runs rustfmt and gofmt on the generated code.
 
@@ -57,7 +57,7 @@ Runs rustfmt and gofmt on the generated code.
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
 | `unit` | string | yes | Unit id from analyze, or a source file inside a unit to bridge on its own. |
-| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. Ruby: py-worker for Python; omit for native magnus. |
+| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. Ruby and PHP: py-worker for Python; omit for native magnus or PHP FFI. |
 | `out` | string |  | Output folder: <root>/python/<name> for py-worker, otherwise <root>/rust/<name>. |
 | `name` | string |  | Port name: <unit>-py for py-worker, otherwise <unit>-rs. |
 | `force` | boolean |  | Bridge a unit the plan marks blocked or keep. |
@@ -399,13 +399,13 @@ Runs the original's code or commands.
 
 Tool `selftest` · CLI `python-anything selftest`
 
-Check the checking: bridge and record tiny built-in originals in a scratch folder. Ruby to Python tests arithmetic, integer precision, exception text, worker failures and strict typing; it needs Ruby 3 and Python gate tools, not Node or mkfifo. Unavailable toolchains and other languages are listed as `not_run`. TS/JS and Python plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.
+Check the checking: bridge and record tiny built-in originals in a scratch folder. Ruby to Python tests arithmetic, integer precision, exception text, worker failures and strict typing; it needs Ruby 3 and Python gate tools, not Node or mkfifo. PHP to Python checks ordered arrays, exact integers, overflow, exceptions and typing with 64-bit PHP 8+ CLI and the Python gate tools. Unavailable toolchains and other languages are listed as `not_run`. TS/JS and Python plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `lang` | string[] |  | Languages to test (`ts`, `python`, `ruby`); every supported one whose toolchain is on PATH when omitted. |
+| `lang` | string[] |  | Languages to test (`ts`, `python`, `ruby`, `php`); every supported one whose toolchain is on PATH when omitted. |
 | `keep` | boolean |  | Leave the scratch folder in place and return where it is. |
 | `strict` | boolean |  | Fail on a documented known gap too, not only on a bug that should have been caught. |
 | `only` | string[] |  | Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted. |

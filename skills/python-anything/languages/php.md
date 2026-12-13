@@ -1,6 +1,20 @@
 # PHP ports
 
-The bridge is a JSON dispatcher over PHP's FFI extension: a unit's top-level functions with scalar,
+## Python verification (opt in)
+
+Use `bridge ROOT UNIT --kind py-worker` for supported typed top-level functions.
+Record from PHP with `--messages`, implement `<package>/port.py`, then run
+`build`, `diff` and `gate`. Check `selftest --lang php --strict`. The worker
+uses 64-bit PHP 8+ CLI with `proc_open` and Python gate tools, not PHP FFI.
+
+Keep key order and scalar types. PHP binds omitted arguments and passes null
+as `None`. A PHPDoc map is distinct from a list. Raise `ValueError` for
+`InvalidArgumentException`. Classes, references, variadics, computed defaults
+and printing stay in PHP. Verify without switching callers or benchmarking.
+
+## Native Rust bridge (default)
+
+Without `--kind` the bridge is a JSON dispatcher over PHP's FFI extension: a unit's top-level functions with scalar,
 string, list and assoc-array parameters, and parameters taken by reference (`int &$n`), which the
 port takes as `&mut`. Classes, `public static` methods, `callable` and class parameters, `...$args`
 and generators stay in PHP. Each call costs about 1 µs, so

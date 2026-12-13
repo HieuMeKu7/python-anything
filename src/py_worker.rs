@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS or Ruby unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby or PHP unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby uses standard input and output, with no Node process.
+//! language. JS uses named pipes; Ruby and PHP use standard input and output, with no Node process.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -138,6 +138,11 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
         .or_else(|| c.methods.iter().find_map(|f| function_reason(f, true)))
 }
 
+/// These source runtimes bind arguments before sending a call over standard I/O.
+pub(crate) fn stdio(language: Lang) -> bool {
+    matches!(language, Lang::Ruby | Lang::Php)
+}
+
 /// Ruby binds the defaults before calling the worker. A call, constant or interpolation in a
 /// default would otherwise need the original module loaded during replay. Accept literals only.
 fn ruby_literal(value: &str) -> bool {
@@ -199,16 +204,21 @@ pub(crate) fn ruby_reason(f: &ExportedFn) -> Option<String> {
 
 /// What the worker cannot carry yet, as a reason to refuse the bridge.
 fn unsupported(m: &Manifest) -> Option<String> {
-    if m.language == Lang::Ruby {
+    if stdio(m.language) {
+        let language = m.language.name();
         if !m.classes.is_empty() {
-            return Some("the Ruby worker supports module functions only".into());
+            return Some(format!("the {language} worker does not bridge classes"));
         }
         let mut names = std::collections::HashSet::new();
         for f in &m.exports {
             if !names.insert(py_name(&f.name)) {
-                return Some("two Ruby methods have the same Python name".into());
+                return Some(format!("two {language} exports have the same Python name"));
             }
-            if let Some(reason) = ruby_reason(f) {
+            let reason = match m.language {
+                Lang::Php => crate::codegen_php::py_reason(f),
+                _ => ruby_reason(f),
+            };
+            if let Some(reason) = reason {
                 return Some(format!("`{}`: {reason}", f.name));
             }
         }
@@ -430,7 +440,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Ruby {
+    let mut out = if m.language == Lang::Php {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nPHP supplies defaults and binds named arguments before each call.\n\
+             Use None for null and raise ValueError for InvalidArgumentException.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
+             from typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Ruby {
         format!(
             "\"\"\"The Python port of `{}`.\n\nRuby supplies defaults and binds keyword arguments before each call.\n\
              Use None for nil and raise ValueError for ArgumentError.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
@@ -452,7 +469,7 @@ pub fn port_py(m: &Manifest) -> String {
     let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
     out.push_str(&formatted("__all__ = [", &quoted, "]"));
     // Silences "unused import" for ports that never name these.
-    out.push_str(if m.language == Lang::Ruby {
+    out.push_str(if stdio(m.language) {
         "_ = Any\n"
     } else {
         "_ = (Any, pyjs)\n"
@@ -527,9 +544,9 @@ fn async_json(m: &Manifest) -> String {
     serde_json::to_string(&names).unwrap_or_else(|_| "[]".into())
 }
 
-// The common type dialect uses `undefined` for Ruby nil. The Ruby wrapper has already
-// bound optional and keyword arguments, so the Python implementation receives all of them.
-fn ruby_hint(t: &str) -> String {
+// The shared type dialect uses `undefined` for Ruby nil and PHP null. Both wrappers have
+// bound optional and named arguments, so the Python implementation receives all of them.
+fn bound_hint(t: &str) -> String {
     py_type(&t.replace("undefined", "null"))
 }
 
@@ -538,8 +555,8 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         .params
         .iter()
         .map(|p| {
-            let hint = if language == Lang::Ruby {
-                ruby_hint(&p.ts_type)
+            let hint = if stdio(language) {
+                bound_hint(&p.ts_type)
             } else {
                 param_hint(p)
             };
@@ -557,8 +574,8 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         },
         py_name(&f.name),
         params.join(", "),
-        if language == Lang::Ruby {
-            ruby_hint(&f.returns)
+        if stdio(language) {
+            bound_hint(&f.returns)
         } else {
             py_type(resolved_type(f))
         },
@@ -597,27 +614,27 @@ fn classes_json(m: &Manifest) -> String {
 
 /// `bridge/worker.py`, generated from the manifest.
 pub fn worker_py(m: &Manifest) -> String {
-    if m.language == Lang::Ruby {
-        crate::codegen_ruby::py_worker(m)
-    } else {
-        render_worker(m, WORKER_PY, PROTOCOL)
+    match m.language {
+        Lang::Ruby => crate::codegen_ruby::py_worker(m),
+        Lang::Php => crate::codegen_php::py_worker(m),
+        _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
 }
 
 /// The loader is part of the generated, pinned runtime and the port's replay fingerprint.
 pub(crate) fn loader_path(m: &Manifest) -> String {
-    if m.language == Lang::Ruby {
-        crate::harness_ruby::wrapper_path(m)
-    } else {
-        "index.cjs".into()
+    match m.language {
+        Lang::Ruby => crate::harness_ruby::wrapper_path(m),
+        Lang::Php => crate::codegen_php::wrapper_path(m),
+        _ => "index.cjs".into(),
     }
 }
 
 fn loader(m: &Manifest) -> (String, String) {
-    let text = if m.language == Lang::Ruby {
-        crate::codegen_ruby::py_wrapper(m)
-    } else {
-        index_cjs(m)
+    let text = match m.language {
+        Lang::Ruby => crate::codegen_ruby::py_wrapper(m),
+        Lang::Php => crate::codegen_php::py_wrapper(m),
+        _ => index_cjs(m),
     };
     (loader_path(m), text)
 }
@@ -720,7 +737,7 @@ fn tests_py(m: &Manifest) -> String {
 }
 
 fn readme(m: &Manifest) -> String {
-    if m.language == Lang::Ruby {
+    if stdio(m.language) {
         return format!(
             "# {}\n\nPython port of `{}`. Implement `{}/port.py`. Run `python-anything record .` once, \
              then `python-anything build .`, `python-anything diff .` and `python-anything gate .`.\n\n\
@@ -875,9 +892,9 @@ pub fn bridge(
     dir: &Path,
     kept: &[JsOnly],
 ) -> Result<Outcome> {
-    if !matches!(manifest.language, Lang::Ts | Lang::Ruby) {
+    if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS or Ruby units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby or PHP units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -902,10 +919,12 @@ pub fn bridge(
         crate::app::cli_path(dir)
     )];
     for j in kept {
-        if manifest.language == Lang::Ruby {
+        if stdio(manifest.language) {
             notes.push(format!(
-                "`{}` stays in Ruby: {}. It is not exported by this worker.",
-                j.name, j.reason
+                "`{}` stays in {}: {}. It is not exported by this worker.",
+                j.name,
+                manifest.language.name(),
+                j.reason
             ));
             continue;
         }
@@ -964,11 +983,11 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     std::fs::create_dir_all(worker.parent().unwrap_or(&staged))?;
     std::fs::copy(dir.join(WORKER), &worker)
         .with_context(|| format!("copying {}", dir.join(WORKER).display()))?;
-    if manifest.language == Lang::Ruby {
+    if stdio(manifest.language) {
         let path = loader_path(manifest);
-        std::fs::create_dir_all(staged.join("ruby"))?;
-        std::fs::copy(dir.join(&path), staged.join(&path))
-            .with_context(|| format!("staging {path}"))?;
+        let target = staged.join(&path);
+        std::fs::create_dir_all(target.parent().unwrap_or(&staged))?;
+        std::fs::copy(dir.join(&path), target).with_context(|| format!("staging {path}"))?;
     }
     Ok(staged)
 }
@@ -1001,7 +1020,7 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
                 String::from_utf8_lossy(&output.stderr).trim()
             )
         })?;
-    if (manifest.language == Lang::Ruby
+    if (stdio(manifest.language)
         && (!output.status.success()
             || text.lines().count() != 1
             || reply.get("id") != Some(&serde_json::json!(0))))
@@ -1067,8 +1086,8 @@ mod tests {
         ] {
             assert!(!ruby_literal(default), "{default}");
         }
-        assert_eq!(ruby_hint("int | undefined"), "int | None");
-        assert_eq!(ruby_hint("Array<string | undefined>"), "list[str | None]");
+        assert_eq!(bound_hint("int | undefined"), "int | None");
+        assert_eq!(bound_hint("Array<string | undefined>"), "list[str | None]");
     }
 
     #[test]

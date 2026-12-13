@@ -27,7 +27,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
 | Java | a JDK (17+) |
 | Kotlin | the Kotlin compiler (`kotlinc`) and a JDK 17+ |
-| PHP | PHP 8 |
+| PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
 | C# | the .NET SDK |
 | PowerShell | PowerShell 7.4+ (`pwsh`) |
 | Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`) |
@@ -177,6 +177,8 @@ container. While you work, and when a port you are making needs a fix in python-
     strict selftest with real Ruby, and the unchanged native default.
   - `tests/ruby_worker_transport.rs`: argument binding, worker transport and error classes
     without a native extension.
+  - `tests/php_worker.rs`: opt-in PHP to Python, typed and ordered arrays, intentional
+    exceptions, strict selftest and held-out checks with FFI disabled.
   - `tests/php_record_autoload.rs`: a PHP unit whose functions use the project's other classes is recorded with the same class map `diff` uses;
   - `tests/powershell.rs`: a PowerShell module bridged, recorded, diffed, gated and enabled;
     skipped without `pwsh` 7.4+.
@@ -307,14 +309,14 @@ cargo test
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo,
-Python 3.13, ruff, pytest, mypy, Ruby 3.4 and (for TS/JS workers only) `mkfifo`.
+Python 3.13, ruff, pytest, mypy, Ruby 3.4, PHP 8+ and (for TS/JS workers only) `mkfifo`.
 The macOS job also requires Go, Java, `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
 `doctor` suites (the debug CLI on Windows' 1 MB main-thread stack) and the `native` bridge suite; the
 rest of `cargo test` runs only on Ubuntu and macOS, so check a change to CLI code on Windows yourself
 if you can. The `powershell` job runs the PowerShell tests on
-Ubuntu and Windows, and the Ubuntu and macOS images have `pwsh` too. PHP, .NET and Kotlin are installed only on macOS, so their
+Ubuntu and Windows, and the Ubuntu and macOS images have `pwsh` too. The .NET SDK and Kotlin are installed only on macOS, so their
 tests run there and skip on Ubuntu and Windows
 (`docs/STATUS.md`, "Where the tests run", has the same split). For a first-time contributor, GitHub
 waits for a maintainer to approve the CI run, so expect a short delay before the checks start.

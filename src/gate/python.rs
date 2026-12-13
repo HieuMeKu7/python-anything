@@ -398,9 +398,15 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
         .iter()
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
-    let ruby = manifest.language == crate::lang::Lang::Ruby;
-    if ruby {
-        originals.push(format!("{}.rb", manifest.lib_name()));
+    let interpreter = match manifest.language {
+        crate::lang::Lang::Ruby => Some("ruby"),
+        crate::lang::Lang::Php => Some("php"),
+        _ => None,
+    };
+    if interpreter.is_some()
+        && let Some(file) = Path::new(&crate::py_worker::loader_path(manifest)).file_name()
+    {
+        originals.push(file.to_string_lossy().into_owned());
     }
     for (file, facts) in &analysis.files {
         for (line, value, doc) in &facts.strings {
@@ -414,7 +420,11 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
                 .chain(["index.cjs".to_string()])
                 .find(|f| value.contains(f.as_str()))
                 .or_else(|| (value.trim() == "node").then(|| "'node'".to_string()))
-                .or_else(|| (ruby && value.trim() == "ruby").then(|| "'ruby'".to_string()));
+                .or_else(|| {
+                    interpreter
+                        .filter(|name| value.trim() == *name)
+                        .map(|name| format!("'{name}'"))
+                });
             if let Some(f) = named {
                 let entry = format!("names {f} ({}:{line})", rel(dir, file));
                 if !found.contains(&entry) {
@@ -485,9 +495,14 @@ fn original_code(dir: &Path, manifest: &Manifest) -> String {
 }
 
 fn without_comments(path: &Path, text: &str) -> String {
-    if path.extension().is_some_and(|ext| ext == "rb") {
+    let language = match path.extension().and_then(|s| s.to_str()) {
+        Some("rb") => Some(tree_sitter_ruby::LANGUAGE.into()),
+        Some("php") => Some(tree_sitter_php::LANGUAGE_PHP.into()),
+        _ => None,
+    };
+    if let Some(language) = language {
         use crate::lang::syntax;
-        return syntax::parse(&tree_sitter_ruby::LANGUAGE.into(), text)
+        return syntax::parse(&language, text)
             .map(|tree| syntax::text_without_comments(tree.root_node(), text))
             .unwrap_or_default();
     }
@@ -613,13 +628,25 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
              files, then run `python-anything diff` and `python-anything gate` again"
         )),
     };
-    // There was no unversioned Ruby worker. A missing pin cannot claim JS compatibility.
-    if manifest.language == crate::lang::Lang::Ruby {
+    // Only JS ever had unversioned workers. Each stdio adapter owns exactly its own loader.
+    if crate::py_worker::stdio(manifest.language) {
+        let language = manifest.language.name();
         if manifest.py_runtime.is_none() {
-            return fail("the Ruby worker needs a py_runtime pin in python-anything.json".into());
+            return fail(format!(
+                "the {language} worker needs a py_runtime pin in python-anything.json"
+            ));
         }
-        if dir.join("index.cjs").exists() {
-            return fail("a Ruby worker must not contain the JS loader index.cjs".into());
+        let own = crate::py_worker::loader_path(manifest);
+        for path in [
+            "index.cjs".to_owned(),
+            crate::harness_ruby::wrapper_path(manifest),
+            crate::codegen_php::wrapper_path(manifest),
+        ] {
+            if path != own && dir.join(&path).exists() {
+                return fail(format!(
+                    "a {language} worker must not contain another loader: {path}"
+                ));
+            }
         }
     }
     let expected = match releases::expected(manifest) {

@@ -1,12 +1,12 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Ruby module functions. Work in progress: see
+> but writes pure Python for TS/JS and, on request, supported Ruby and PHP functions. Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS or Ruby.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Ruby or PHP.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -47,6 +47,15 @@ Use Ruby 3+, Python 3.10+ and the same Python gate tools. Request
 input and output, not Node or `mkfifo`. Try `python-anything selftest --lang ruby`.
 This first slice verifies supported functions; it does not switch callers. See the
 [Ruby example and limits](docs/python-anything/worker.md#ruby-module-functions).
+
+## Check a typed PHP function
+
+For a typed top-level function, use
+`python-anything bridge . src/totals.php --kind py-worker`. This verifies the
+Python port without switching callers. You need 64-bit PHP 8+ CLI with
+`proc_open`, Python 3.10+ and the Python gate tools. PHP FFI is only needed
+for the native default. Try `python-anything selftest --lang php --strict`
+or follow the [PHP example](docs/python-anything/worker.md#typed-php-functions).
 
 ## Choose how to roll out a TS/JS Python port
 

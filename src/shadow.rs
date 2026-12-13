@@ -31,6 +31,14 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
                 .display(),
             kept_first(manifest)
         ),
+        Lang::Php if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a PHP Python worker; verify with `diff` and \
+             `gate`. If integrating manually, require {} instead of the original definitions. \
+             PHP cannot redefine functions in the same process.",
+            crate_dir
+                .join(crate::codegen_php::wrapper_path(manifest))
+                .display()
+        ),
         Lang::Php => format!(
             "PHP cannot redefine a function once the original is loaded, so there is no shadow \
              module for PHP yet; once `diff` passes, require {} in place of the original files{}",

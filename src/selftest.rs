@@ -23,9 +23,11 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 3] = [Lang::Ts, Lang::Python, Lang::Ruby];
+const SUPPORTED: [Lang; 4] = [Lang::Ts, Lang::Python, Lang::Ruby, Lang::Php];
 
+mod php;
 mod ruby;
+mod worker;
 
 /// Every language `python-anything` can bridge, for the `not run` lines.
 const ALL: [Lang; 11] = [
@@ -330,16 +332,18 @@ struct Spec {
 }
 
 fn spec(lang: Lang) -> Spec {
-    match lang {
-        Lang::Ruby => Spec {
+    if let Some(suite) = worker::suite(lang) {
+        return Spec {
             lang,
-            label: ruby::LABEL,
+            label: suite.label,
             py: true,
-            dir: "ruby-python",
+            dir: suite.dir,
             num: "i64",
-            error_prefix: "ArgumentError: ",
-            unit: ruby::UNIT,
-        },
+            error_prefix: "",
+            unit: suite.unit,
+        };
+    }
+    match lang {
         Lang::Python => Spec {
             lang,
             label: lang.name(),
@@ -391,11 +395,11 @@ impl Spec {
             }
             std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
         };
+        if let Some(suite) = worker::suite(self.lang) {
+            write("inputs.jsonl", suite.inputs)?;
+            return write(self.unit, suite.original);
+        }
         match self.lang {
-            Lang::Ruby => {
-                write("inputs.jsonl", ruby::INPUTS)?;
-                write(self.unit, ruby::ORIGINAL)
-            }
             Lang::Python => {
                 write(
                     "pyproject.toml",
@@ -1004,7 +1008,8 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     })
     .context("bridging the built-in original")?;
     let inputs = root.join("inputs.jsonl");
-    if spec.lang == Lang::Ruby {
+    let custom = worker::suite(spec.lang).is_some();
+    if custom {
         // Same comparison policy as record --messages, set before fingerprinting.
         let mut manifest = Manifest::load(&dir)?;
         manifest.messages = true;
@@ -1013,7 +1018,7 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     let outcome = harness::record(&RecordOptions {
         crate_dir: &dir,
         count: 20,
-        inputs: (spec.lang == Lang::Ruby).then_some(inputs.as_path()),
+        inputs: custom.then_some(inputs.as_path()),
         module: None,
         resolve_from: None,
         node_args: &[],
@@ -1297,8 +1302,8 @@ fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
 }
 
 fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> {
-    if lang == Lang::Ruby {
-        return ruby::run(scratch, opts);
+    if let Some(suite) = worker::suite(lang) {
+        return worker::run(suite, scratch, opts);
     }
     run_spec(&spec(lang), scratch, opts)
 }
@@ -1369,12 +1374,12 @@ fn py_missing(lang: Lang) -> Option<String> {
             .output()
             .is_ok_and(|o| o.status.success())
     };
-    let (label, source) = if lang == Lang::Ruby {
-        let ruby = std::process::Command::new("ruby")
-            .args(["-e", "exit(RUBY_VERSION.to_i >= 3 ? 0 : 1)"])
+    let (label, source) = if let Some(suite) = worker::suite(lang) {
+        let ready = std::process::Command::new(tool(lang))
+            .args(suite.probe)
             .output()
             .is_ok_and(|o| o.status.success());
-        (ruby::LABEL, vec![("ruby 3+", ruby)])
+        (suite.label, vec![(suite.runtime, ready)])
     } else {
         (
             PY_LABEL,
@@ -1413,8 +1418,12 @@ pub fn selftest(opts: &Options) -> Result<Report> {
     if native {
         ids.extend(native_ids);
     }
-    if wanted.contains(&Lang::Ruby) {
-        ids.extend(ruby::ids().filter(|id| !native || !native_ids.contains(id)));
+    for suite in wanted.iter().copied().filter_map(worker::suite) {
+        for t in suite.trials {
+            if !ids.contains(&t.id) {
+                ids.push(t.id);
+            }
+        }
     }
     for id in opts.only {
         anyhow::ensure!(
@@ -1425,7 +1434,6 @@ pub fn selftest(opts: &Options) -> Result<Report> {
     }
     let native_rows =
         opts.only.is_empty() || opts.only.iter().any(|id| native_ids.contains(&id.as_str()));
-    let ruby_rows = opts.only.is_empty() || opts.only.iter().any(|id| ruby::ids().any(|r| r == id));
     let mut not_run = Vec::new();
     let mut to_run = Vec::new();
     let have_cargo = native && native_rows && on_path("cargo");
@@ -1445,11 +1453,16 @@ pub fn selftest(opts: &Options) -> Result<Report> {
                     lang.name()
                 )
             }
-        } else if lang == Lang::Ruby {
-            if ruby_rows {
+        } else if let Some(suite) = worker::suite(lang) {
+            if opts.only.is_empty()
+                || suite
+                    .trials
+                    .iter()
+                    .any(|t| opts.only.iter().any(|id| id == t.id))
+            {
                 if let Some(reason) = py_missing(lang) {
                     not_run.push(NotRun {
-                        language: ruby::LABEL,
+                        language: suite.label,
                         reason,
                     });
                 } else {

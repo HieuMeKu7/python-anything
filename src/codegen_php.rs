@@ -103,6 +103,205 @@ pub fn wrapper_path(m: &Manifest) -> String {
     format!("php/{}.php", m.lib_name())
 }
 
+/// The first PHP worker accepts explicitly typed functions. PHPdoc distinguishes
+/// an array of values from a string-keyed map, including at the empty-array boundary.
+fn worker_type(ts: &str) -> Option<String> {
+    let part = ts.strip_suffix(" | undefined").unwrap_or(ts);
+    let scalar = |s: &str| matches!(s, "int" | "string" | "boolean" | "number");
+    let ty = if part.strip_suffix("[]").is_some_and(scalar)
+        || part
+            .strip_prefix("Record<string, ")
+            .and_then(|s| s.strip_suffix('>'))
+            .is_some_and(scalar)
+    {
+        "array"
+    } else {
+        match part {
+            "int" => "int",
+            "string" => "string",
+            "boolean" => "bool",
+            "number" => "float",
+            _ => return None,
+        }
+    };
+    Some(if part == ts {
+        ty.into()
+    } else {
+        format!("?{ty}")
+    })
+}
+
+/// Check the portion of the PHP worker contract available in a saved manifest.
+pub fn py_reason(f: &ExportedFn) -> Option<String> {
+    static LITERAL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r#"^(?:null|true|false|[+-]?[0-9]+(?:\.[0-9]+)?|\[\s*\]|'(?:[^'\\]|\\.)*'|"(?:[^"\\$]|\\.)*")$"#).unwrap()
+    });
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    if method_class(f).is_some() || f.prototype.is_none() {
+        return Some("the PHP worker needs a top-level function".into());
+    }
+    if f.prints || !f.mutates.is_empty() || f.is_generator || f.is_async {
+        return Some(
+            "the PHP worker needs a synchronous function without reference or output effects"
+                .into(),
+        );
+    }
+    let mut names = std::collections::HashSet::new();
+    for p in &f.params {
+        if p.rest
+            || worker_type(&p.ts_type).is_none()
+            || !names.insert(crate::py_worker::py_name(&p.name))
+        {
+            return Some(format!("unsupported PHP worker parameter `{}`", p.name));
+        }
+        if p.optional != p.default.is_some()
+            || p.default
+                .as_ref()
+                .is_some_and(|v| !LITERAL.is_match(v.trim()))
+        {
+            return Some(format!(
+                "the PHP worker needs a literal default for `{}`",
+                p.name
+            ));
+        }
+    }
+    worker_type(&f.returns)
+        .is_none()
+        .then(|| "unsupported PHP worker result type".into())
+}
+
+/// The ordinary PHP manifest preserves parameters but not reference returns or
+/// raw return syntax. Check those once against source, without changing FFI ports.
+pub fn py_source(functions: &mut [ExportedFn], source: &str) {
+    use crate::lang::syntax::{line, named_children, parse, text, walk};
+    let tree = parse(&tree_sitter_php::LANGUAGE_PHP.into(), source);
+    let mut safe = std::collections::HashSet::new();
+    if let Some(tree) = tree.filter(|t| !t.root_node().has_error()) {
+        walk(tree.root_node(), |node| {
+            if node.kind() != "function_definition"
+                || named_children(node)
+                    .iter()
+                    .any(|n| n.kind() == "reference_modifier")
+            {
+                return;
+            }
+            let Some(name) = node.child_by_field_name("name") else {
+                return;
+            };
+            let Some(ret) = node.child_by_field_name("return_type") else {
+                return;
+            };
+            let Some(params) = node.child_by_field_name("parameters") else {
+                return;
+            };
+            if named_children(params).iter().any(|p| {
+                p.kind() != "comment"
+                    && (p.kind() != "simple_parameter" || p.child_by_field_name("type").is_none())
+            }) {
+                return;
+            }
+            let mut reads_arity = false;
+            walk(node, |n| {
+                if n.kind() == "function_call_expression"
+                    && let Some(callee) = n.child_by_field_name("function")
+                {
+                    let name = text(callee, source)
+                        .trim_start_matches('\\')
+                        .to_ascii_lowercase();
+                    reads_arity |= matches!(
+                        name.as_str(),
+                        "func_num_args" | "func_get_arg" | "func_get_args"
+                    );
+                }
+            });
+            if !reads_arity {
+                safe.insert((
+                    line(node),
+                    text(name, source).to_string(),
+                    text(ret, source).to_ascii_lowercase(),
+                ));
+            }
+        });
+    }
+    for f in functions {
+        if let Some(reason) = py_reason(f) {
+            f.blocker = Some(reason);
+        } else if !safe.contains(&(
+            f.line,
+            f.name.clone(),
+            worker_type(&f.returns).unwrap_or_default(),
+        )) {
+            f.blocker = Some("the PHP worker needs native parameter and return types, no reference return and no argument-count inspection".into());
+        }
+    }
+}
+
+/// Keep the worker's protocol 4 import isolation, ping and JSON Lines loop
+/// identical to the JS/Ruby runtime; use PHP-specific values and exceptions.
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            let types: Vec<_> = f.params.iter().map(|p| &p.ts_type).collect();
+            (
+                f.name.clone(),
+                serde_json::json!([crate::py_worker::py_name(&f.name), types, f.returns]),
+            )
+        })
+        .collect();
+    include_str!("py_worker/php_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+/// Reflection sees the same parameter names, types and optionality as the original.
+/// Bind in PHP, then send all values in declaration order, including explicit null.
+pub fn py_wrapper(m: &Manifest) -> String {
+    let class = format!("Worker{}", crate::codegen_ruby::camel(&m.lib_name()));
+    let mut out = include_str!("py_worker/php_wrapper.php").replace("__BRIDGE__", &class);
+    for f in &m.exports {
+        let (ns, _) = qualified(f);
+        let Some(ret) = worker_type(&f.returns).filter(|_| py_reason(f).is_none()) else {
+            return "<?php throw new \\LogicException('unsupported PHP worker signature');\n"
+                .into();
+        };
+        let args: Vec<_> = f.params.iter().map(|p| format!("${}", p.name)).collect();
+        if ns.is_empty() {
+            out.push_str("\nnamespace {\n");
+        } else {
+            let _ = writeln!(out, "\nnamespace {ns} {{");
+        }
+        write_entry(
+            &mut out,
+            &Entry {
+                signature: format!("function {}({}): {ret}", f.name, signature(f)),
+                body: format!(
+                    "{{\n    return \\PythonAnything\\{class}::call('{}', [{}]);\n}}",
+                    f.name,
+                    args.join(", ")
+                ),
+            },
+            "    ",
+        );
+        out.push_str("}\n");
+    }
+    out
+}
+
 fn library_names(m: &Manifest) -> (String, String, String) {
     let lib = m.lib_name();
     (
@@ -508,7 +707,9 @@ const DRIVER_PHP: &str = r#"namespace {
             $result = ['ok' => Codec::enc($target(...$args))];
         } catch (\Throwable $e) {
             $result = ['error' => $e->getMessage(), 'error_type' => \get_class($e)];
-            if (($e->pythonAnythingFailure ?? null) === 'native') {
+            if (\getenv('PYTHON_ANYTHING_PHP_WRAPPER') !== false && $e instanceof \PythonAnything\PhpWorkerFailure) {
+                $result['failure'] = $e->kind;
+            } elseif (($e->pythonAnythingFailure ?? null) === 'native') {
                 $result['failure'] = 'native';
             }
         } finally {
@@ -550,7 +751,8 @@ const DRIVER_PHP: &str = r#"namespace {
     // case is compared on. What the call printed is post-call state, compared with the rest of it.
     function python_anything_same(array $expected, array $got): bool
     {
-        if (isset($got['failure']) || \str_starts_with((string) ($got['error'] ?? ''), 'Rust panic:')) {
+        if (isset($got['failure']) || (\getenv('PYTHON_ANYTHING_PHP_WRAPPER') === false
+            && \str_starts_with((string) ($got['error'] ?? ''), 'Rust panic:'))) {
             return false;
         }
         if (\array_key_exists('error', $expected)) {
@@ -559,6 +761,18 @@ const DRIVER_PHP: &str = r#"namespace {
         }
         return !\array_key_exists('error', $got)
             && python_anything_json($expected['ok']) === python_anything_json($got['ok']);
+    }
+
+    // PHP functions cannot be redeclared. During worker replay only the
+    // staged wrapper may supply a target, never Composer or a project file.
+    $workerWrapper = \getenv('PYTHON_ANYTHING_PHP_WRAPPER');
+    if ($workerWrapper !== false) {
+        foreach ($targets as $target) {
+            if (!\function_exists($target)
+                || (new \ReflectionFunction($target))->getFileName() !== $workerWrapper) {
+                throw new \RuntimeException("PHP worker does not define $target in the staged wrapper");
+            }
+        }
     }
 
     switch ($mode) {
@@ -708,6 +922,52 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn php_worker_keeps_typed_parameters_and_rejects_nonportable_functions() {
+        let source = r#"<?php namespace Fx;
+            /** @param array<string,int> $counts
+             * @return array<string,int> */
+            function totals(array $counts, ?int $base, int $step=1, string $key='z'): array {
+                $counts[$key] = ($base ?? 0) + $step;
+                return $counts;
+            }
+            /** @param list<int> $items @return list<int> */
+            function values(array $items): array { return $items; }
+            function &ref(int $value): int { return $value; }
+            function mutation(int &$value): int { return ++$value; }
+            function arity(int $value = 1): int { return func_num_args(); }
+            function computed(int $value = 1 + 2): int { return $value; }
+            function unspecified(array $values): array { return $values; }
+            function untyped($value): int { return $value; }
+            class NativeOnly { public static function sample(int $value): int { return $value; } }
+        "#;
+        let mut m = manifest();
+        m.kind = crate::bridge::Kind::PyWorker;
+        m.exports = crate::lang::php::exports("src/functions.php", source);
+        py_source(&mut m.exports, source);
+        assert_eq!(m.exports.len(), 9);
+        for f in &m.exports {
+            assert_eq!(
+                py_reason(f).is_none(),
+                matches!(f.name.as_str(), "totals" | "values"),
+                "{f:?}"
+            );
+        }
+        m.exports.retain(|f| py_reason(f).is_none());
+        let wrapper = py_wrapper(&m);
+        assert!(wrapper.contains(
+            "function totals(array $counts, ?int $base, int $step=1, string $key='z'): array"
+        ));
+        assert!(wrapper.contains("::call('totals', [$counts, $base, $step, $key])"));
+        assert!(wrapper.contains("function values(array $items): array"));
+        assert!(wrapper.contains("namespace Fx {"));
+        assert!(!wrapper.contains("FFI::") && !wrapper.contains("mkfifo"));
+        let worker = py_worker(&m);
+        assert!(worker.contains(r#""totals":["totals",["Record<string, int>","int | undefined","int","string"],"Record<string, int>"]"#));
+        assert!(worker.contains(r#""values":["values",["int[]"],"int[]"]"#));
+        assert!(!worker.contains("__SHARED_MAIN__"));
     }
 
     #[test]

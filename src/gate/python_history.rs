@@ -29,12 +29,14 @@ fn historical_templates_match_their_port_and_nothing_else() {
         ),
     ] {
         let m: Manifest = serde_json::from_str(manifest).unwrap();
-        let mut ruby = m.clone();
-        ruby.language = crate::lang::Lang::Ruby;
-        assert!(
-            py_worker::releases::expected(&ruby).is_err(),
-            "JS-only historical release"
-        );
+        for language in [crate::lang::Lang::Ruby, crate::lang::Lang::Php] {
+            let mut other = m.clone();
+            other.language = language;
+            assert!(
+                py_worker::releases::expected(&other).is_err(),
+                "JS-only historical release"
+            );
+        }
         let pin = m.py_runtime.as_ref().unwrap();
         let pkg = py_worker::package(&m);
         let worker = worker
@@ -127,4 +129,44 @@ fn historical_templates_match_their_port_and_nothing_else() {
         assert!(!check(&edited).passed, "wrong export shape");
         fs::remove_dir_all(dir).unwrap();
     }
+}
+
+#[test]
+fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
+    let dir = crate::app::temp_dir("php-runtime").unwrap();
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema": "python-anything/bridge@1", "root": dir, "unit": "src/total.php",
+        "language": "php", "kind": "py-worker", "crate_name": "total-py",
+        "exports": crate::lang::php::exports("src/total.php", "<?php function total(?int $n): int {return $n ?? 0;}")
+    })).unwrap();
+    assert_eq!(m.exports.len(), 1);
+    py_worker::refresh(&dir, &m).unwrap();
+    let pinned = Manifest::load(&dir).unwrap();
+    let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
+    assert!(check(&pinned).passed);
+    assert!(
+        !check(&m).passed,
+        "a PHP runtime has never been unversioned"
+    );
+
+    let version = crate::state::port_version(&dir);
+    let loader = dir.join(crate::codegen_php::wrapper_path(&pinned));
+    fs::write(&loader, "<?php // replaced").unwrap();
+    assert_ne!(version, crate::state::port_version(&dir));
+    assert!(!check(&pinned).passed);
+    py_worker::refresh(&dir, &pinned).unwrap();
+    assert_eq!(version, crate::state::port_version(&dir));
+    assert!(check(&pinned).passed);
+
+    for path in [
+        "index.cjs".to_owned(),
+        crate::harness_ruby::wrapper_path(&pinned),
+    ] {
+        let foreign = dir.join(path);
+        fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+        fs::write(&foreign, "unused").unwrap();
+        assert!(!check(&pinned).passed, "foreign loader: {foreign:?}");
+        fs::remove_file(foreign).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
