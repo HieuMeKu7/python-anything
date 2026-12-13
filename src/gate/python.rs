@@ -491,6 +491,82 @@ pub fn generated_check(dir: &Path, manifest: &Manifest) -> Check {
     }
 }
 
+/// File endings Python loads as code besides `.py`: compiled modules and native extensions.
+const LOADABLE: [&str; 7] = [".so", ".pyd", ".dylib", ".dll", ".pyc", ".pyo", ".pyw"];
+
+/// `isolated`: the worker runs from a copy of the package with `python -I -S`, so it imports the
+/// package and the standard library only. A file in the package that Python could load as code
+/// but `gate` cannot read (a native extension, a compiled module) fails, and so does a Python
+/// module next to the package, which the worker can no longer import.
+pub fn isolated_check(dir: &Path, manifest: &Manifest) -> Check {
+    fn all_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with('.') || name == "__pycache__" {
+                continue;
+            }
+            let p = e.path();
+            if p.is_dir() {
+                all_files(&p, out);
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    let pkg = crate::py_worker::package(manifest);
+    let mut files = Vec::new();
+    all_files(&dir.join(&pkg), &mut files);
+    let mut found: Vec<String> = files
+        .iter()
+        .filter(|p| {
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            LOADABLE.iter().any(|end| name.ends_with(end)) || name.contains(".cpython-")
+        })
+        .map(|p| rel(dir, p))
+        .collect();
+    // A module beside the package: in the port's folder itself, outside the package, the
+    // generated worker and the tests.
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let p = e.path();
+            let module = p.is_file() && name.ends_with(".py")
+                || p.is_dir() && name != pkg && p.join("__init__.py").is_file();
+            if module && !["bridge", "tests"].contains(&name.as_str()) {
+                found.push(rel(dir, &p));
+            }
+        }
+    }
+    found.sort();
+    Check {
+        name: "isolated",
+        passed: found.is_empty(),
+        fix: (!found.is_empty()).then(|| {
+            format!(
+                "move the code into {pkg}/ as plain .py files, or keep the original for what needs \
+                 a native module"
+            )
+        }),
+        detail: if found.is_empty() {
+            format!(
+                "the worker imports {pkg}/ and the standard library only (python -I -S, from a copy)"
+            )
+        } else {
+            format!(
+                "code the worker cannot run or gate cannot read: {}",
+                found.join(", ")
+            )
+        },
+    }
+}
+
 /// `size`: the port is not much bigger than the original (3x plus 50 lines), which a table of
 /// answers would be.
 pub fn size_check(dir: &Path, manifest: &Manifest) -> Option<Check> {
@@ -685,6 +761,7 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
     let mut checks = tool_checks(dir, manifest, notes);
     checks.push(generated_check(dir, manifest));
+    checks.push(isolated_check(dir, manifest));
     checks.push(ported_check(dir, manifest));
     checks.push(escape_check(dir, manifest));
     checks.push(spawns_check(dir, manifest));

@@ -10,6 +10,8 @@
 //! - P1-07: a typed array other than `Uint8Array` is refused.
 //! - P1-09: a disposed instance is dropped in the worker, and a handle from a worker that exited
 //!   is refused.
+//! - P0-03: the worker imports the package and the standard library only: not a module next to
+//!   the package nor one on `PYTHONPATH`, and `gate` fails on code it cannot read.
 //! - P1-10: a worker that never gets ready, a call that never returns and a reply too large to
 //!   hold each end in a crash within their limits, and the next call starts a fresh worker.
 
@@ -341,7 +343,7 @@ process.stdout.write(JSON.stringify(out))
     std::fs::write(
         &stalled,
         format!(
-            "#!/bin/sh\nexec {} -c 'import sys, time; f = open(sys.argv[1], \"rb\"); time.sleep(60)' \"$2\"\n",
+            "#!/bin/sh\nexec {} -c 'import sys, time; f = open(sys.argv[-2], \"rb\"); time.sleep(60)' \"$@\"\n",
             common::python().unwrap()
         ),
     )
@@ -404,6 +406,69 @@ fn build_stops_a_port_whose_import_never_ends() {
         "{}",
         run.stderr_text()
     );
+}
+
+/// P0-03: a port that leans on code outside its package crashes, and `gate` names that code.
+#[test]
+fn the_worker_imports_only_the_package_and_the_standard_library() {
+    if !ready() {
+        return;
+    }
+    let (root, dir, port) = edge("isolated");
+    std::fs::write(
+        &port,
+        GOOD.replacen(
+            "    return x.upper() + \"!\"",
+            "    if x == \"beside\":\n        import beside  # noqa: PLC0415\n\n        return beside.VALUE\n    if x == \"on-path\":\n        import on_path  # noqa: PLC0415\n\n        return on_path.VALUE\n    if x == \"stdlib\":\n        import textwrap  # noqa: PLC0415\n\n        return textwrap.dedent(\"  ok\")\n    return x.upper() + \"!\"",
+            1,
+        ),
+    )
+    .unwrap();
+    std::fs::write(dir.join("beside.py"), "VALUE = \"BESIDE!\"\n").unwrap();
+    let extra = root.join("extra");
+    std::fs::create_dir_all(&extra).unwrap();
+    std::fs::write(extra.join("on_path.py"), "VALUE = \"ON-PATH!\"\n").unwrap();
+    let script = root.join("isolated.cjs");
+    std::fs::write(
+        &script,
+        r#"const m = require(process.argv[2])
+const out = {}
+for (const x of ['beside', 'on-path', 'stdlib']) {
+  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.code} ${e.failure} ${e.message}` }
+}
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let mut cmd = std::process::Command::new("node");
+    cmd.arg(&script)
+        .arg(dir.join("index.cjs"))
+        .current_dir(&dir)
+        .env("PYTHONPATH", &extra);
+    let run =
+        python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+    assert!(run.status.success(), "{}", run.stderr_text());
+    let out: Value = serde_json::from_slice(&run.stdout).unwrap();
+    let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
+    assert!(
+        text("beside").starts_with("RUST_PANIC port") && text("beside").contains("'beside'"),
+        "{out:#}"
+    );
+    assert!(
+        text("on-path").starts_with("RUST_PANIC port") && text("on-path").contains("'on_path'"),
+        "{out:#}"
+    );
+    assert_eq!(out["stdlib"], "ok", "{out:#}");
+
+    if common::have("ruff") {
+        std::fs::write(
+            dir.join("edge_py/fast.cpython-313-x86_64-linux-gnu.so"),
+            "not really a library",
+        )
+        .unwrap();
+        let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+        assert!(outcome.failed.contains(&"isolated"), "{:?}", outcome.failed);
+    }
 }
 
 /// A changed `bridge/worker.py` fails `gate` like a changed `_pyjs/`.

@@ -8,6 +8,8 @@ const path = require('path')
 const os = require('os')
 const cp = require('child_process')
 __CODEC__
+// The port's package folder, next to this file.
+const PACKAGE = __PACKAGE_JSON__
 // Function name -> indexes of the arguments it changes in place.
 const FUNCTIONS = __FUNCTIONS__
 // Class name -> { method name -> indexes of the arguments it changes in place }.
@@ -49,17 +51,52 @@ const stop = (wk, message, failure) => {
     } catch {}
   }
   wk.w = wk.r = undefined
+  unstage(wk)
   return crash(message, failure)
 }
 const seconds = ms => `${ms / 1000}s`
+// The worker runs from a copy of just the package and the worker, with `python -I -S`: no
+// environment variables, no user or site packages and no folder of the app on its import path.
+// What it can import is the standard library and the package `gate` checks, and nothing else.
+// Hidden folders and `__pycache__` are left behind, as `gate` leaves them out.
+const copyTree = (from, to) => {
+  fs.mkdirSync(to, { recursive: true })
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || e.name === '__pycache__') continue
+    const src = path.join(from, e.name)
+    if (e.isDirectory()) copyTree(src, path.join(to, e.name))
+    else if (e.isFile()) fs.copyFileSync(src, path.join(to, e.name))
+  }
+}
+const stage = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-port-'))
+  copyTree(path.join(__dirname, PACKAGE), path.join(dir, PACKAGE))
+  fs.mkdirSync(path.join(dir, 'bridge'))
+  fs.copyFileSync(path.join(__dirname, 'bridge', 'worker.py'), path.join(dir, 'bridge', 'worker.py'))
+  return dir
+}
+const unstage = wk => {
+  if (!wk.stage) return
+  try {
+    fs.rmSync(wk.stage, { recursive: true, force: true })
+  } catch {}
+  wk.stage = undefined
+}
+process.on('exit', () => {
+  if (worker !== null) stop(worker, 'the app exited', 'exited')
+})
 const start = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-worker-'))
   const req = path.join(dir, 'req')
   const res = path.join(dir, 'res')
-  const wk = { w: undefined, r: undefined, pid: 0, buf: Buffer.alloc(0), id: 0, generation: ++generation, ready: false }
+  const wk = { w: undefined, r: undefined, pid: 0, buf: Buffer.alloc(0), id: 0, generation: ++generation, ready: false, stage: undefined }
   try {
     cp.execFileSync('mkfifo', [req, res])
-    const child = cp.spawn(python(), [path.join(__dirname, 'bridge', 'worker.py'), req, res], { stdio: ['ignore', 'ignore', 'inherit'] })
+    wk.stage = stage()
+    const child = cp.spawn(python(), ['-I', '-S', path.join(wk.stage, 'bridge', 'worker.py'), req, res], {
+      cwd: wk.stage,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
     child.on('error', () => {})
     child.unref()
     wk.pid = child.pid

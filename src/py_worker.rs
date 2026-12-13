@@ -414,6 +414,10 @@ pub fn index_cjs(m: &Manifest) -> String {
     INDEX_CJS
         .replace("__CODEC__", crate::codegen::CODEC_CJS)
         .replace(
+            "__PACKAGE_JSON__",
+            &serde_json::to_string(&package(m)).unwrap_or_else(|_| "\"\"".into()),
+        )
+        .replace(
             "__FUNCTIONS__",
             &serde_json::to_string(&functions).unwrap_or_else(|_| "{}".into()),
         )
@@ -608,17 +612,62 @@ pub fn bridge(
     })
 }
 
+/// A copy of what the worker may import, as `index.cjs` makes it: the package (without hidden
+/// folders and `__pycache__`) and `bridge/worker.py`, in a new temporary folder.
+pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
+    fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from).with_context(|| format!("reading {}", from.display()))? {
+            let e = e?;
+            let name = e.file_name();
+            let text = name.to_string_lossy();
+            if text.starts_with('.') || text == "__pycache__" {
+                continue;
+            }
+            let kind = e.file_type()?;
+            if kind.is_dir() {
+                copy_tree(&e.path(), &to.join(&name))?;
+            } else if kind.is_file() {
+                std::fs::copy(e.path(), to.join(&name))?;
+            }
+        }
+        Ok(())
+    }
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let staged = std::env::temp_dir().join(format!(
+        "py-port-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&staged);
+    let pkg = package(manifest);
+    copy_tree(&dir.join(&pkg), &staged.join(&pkg))?;
+    let worker = staged.join(WORKER);
+    std::fs::create_dir_all(worker.parent().unwrap_or(&staged))?;
+    std::fs::copy(dir.join(WORKER), &worker)
+        .with_context(|| format!("copying {}", dir.join(WORKER).display()))?;
+    Ok(staged)
+}
+
 /// `build` for a py-worker port: no compiler; the worker must start, import the port and answer.
 pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     ensure_built(dir, manifest)?;
     let python = crate::harness_py::python()?;
     let worker = dir.join(WORKER);
-    // Under a deadline: a port whose import never ends fails `build` instead of hanging it.
+    // Run as `index.cjs` runs it: from a copy of the package alone, with `python -I -S`, and under
+    // a deadline, so a port whose import never ends fails `build` instead of hanging it.
+    let staged = stage(dir, manifest)?;
     let output = crate::process::output(
-        Command::new(&python).arg(&worker).arg("--ping"),
+        Command::new(&python)
+            .args(["-I", "-S"])
+            .arg(staged.join(WORKER))
+            .arg("--ping")
+            .current_dir(&staged),
         crate::process::QUICK,
-    )
-    .with_context(|| format!("starting the Python worker in {}", dir.display()))?;
+    );
+    let _ = std::fs::remove_dir_all(&staged);
+    let output =
+        output.with_context(|| format!("starting the Python worker in {}", dir.display()))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let reply: serde_json::Value = serde_json::from_str(text.lines().next().unwrap_or(""))
         .with_context(|| {
