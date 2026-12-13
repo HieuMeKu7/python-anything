@@ -2209,7 +2209,9 @@ mod tests {
         assert!(unsupported(Lang::Ts, Kind::Wasm).is_some());
         let why = unsupported(Lang::Python, Kind::Ffi).unwrap();
         assert!(
-            why.contains("only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3"),
+            why.contains(
+                "only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3"
+            ),
             "{why}"
         );
         assert!(why.contains("Python"), "{why}");

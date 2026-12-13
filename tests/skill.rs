@@ -31,6 +31,16 @@ fn subcommands(args: &[&str]) -> BTreeSet<String> {
     names
 }
 
+/// A command hidden from `--help` that still runs: python-anything hides the commands its plan
+/// marks LATER (docs/python-anything/PLAN.md) and keeps them working until they are retargeted.
+fn hidden(command: &[&str]) -> bool {
+    common::cli()
+        .args(command)
+        .arg("--help")
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
 /// The code in a markdown file: fenced lines whole, and inline backtick spans.
 fn code_snippets(markdown: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -211,10 +221,12 @@ fn every_command_the_skill_names_exists() {
                 };
                 let sub = word(words.get(i + 2)).filter(|_| cmd == "app");
                 match sub {
-                    Some(sub) if top.contains(&cmd) && !app.contains(&sub) => {
+                    Some(sub)
+                        if top.contains(&cmd) && !app.contains(&sub) && !hidden(&["app", &sub]) =>
+                    {
                         missing.push(format!("{file}: python-anything app {sub}"));
                     }
-                    _ if !top.contains(&cmd) => {
+                    _ if !top.contains(&cmd) && !hidden(&[&cmd]) => {
                         missing.push(format!("{file}: python-anything {cmd}"));
                     }
                     _ => {}

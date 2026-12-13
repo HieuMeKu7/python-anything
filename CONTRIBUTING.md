@@ -89,6 +89,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/analyze.rs`: language detection, units, risks, dependencies, `--whole-app`, and the
     warnings for a folder whose source is missing or excluded by ignore rules.
   - `tests/loop.rs`: bridge, record, diff and shadow per language, with stand-ins instead of builds.
+  - `tests/py_worker.rs`: Python ports (`py-worker`): bridge, record, diff, a planted bug, and
+    `gate` passing a real port and failing ports that run, table or read the original.
   - `tests/native.rs`: bridges built for real, then loaded and replayed.
   - `tests/end_state.rs`: `bridge --end-state` kept in the manifest, and no end state without the
     flag.

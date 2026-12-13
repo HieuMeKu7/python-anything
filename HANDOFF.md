@@ -16,7 +16,7 @@ Read this first if you pick the work up. It is kept current after every mileston
 | Milestone | State |
 | --- | --- |
 | M1. One TS function end to end (`py-worker` kind) | Done, merged (PR #1) |
-| M2. Full rename and the minimum gate | Done (branch `m2-gate`, PR #2) |
+| M2. Full rename and the minimum gate | Done, merged (PR #2) |
 | M3. Value table and `pyjs` core | Next |
 | M4. `analyze` for a Python target | Not started |
 | M5. Switch over and watch | Not started |
@@ -89,7 +89,9 @@ Left on purpose:
 - The default folder for Rust-kind bridges is still `rust/`; py-worker ports go to `python/`.
 - `CHANGELOG.md`, `Cargo.lock` and the plan were not rewritten. Translated website pages still
   say Python 3.9+ (English pages and `docs/install.md` say 3.10+); docs are M6.
-- The feature list in `README.md` still describes Rust ports until M6.
+- The feature list in `README.md` still describes Rust ports until M6, and the agent skill
+  (`skills/`) still names LATER commands (`go`, `profile`, `bench`, `new`, `spec`, `app
+  front-door`/`wire`); `tests/skill.rs` accepts a hidden command that still runs. Rewrite in M6.
 
 ## Not covered yet (refused at `bridge` with a reason)
 
