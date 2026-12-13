@@ -87,7 +87,7 @@ worker's decoder and the docs. It replaces `docs/types.md`'s Rust column for the
 | `Date` | `pyjs.JSDate` | Holds the time value in ms; `datetime` loses JS's invalid date and local-time rules. |
 | `RegExp` | `pyjs.RegExp` | Python `re` differs from JS on `\d`, `\w`, `\b`, `$`, lookbehind and `lastIndex`; v1 translates the common subset and refuses the rest at `bridge`. |
 | `Uint8Array` / `Buffer` | `bytearray` / `pyjs.Buffer` | Other typed arrays are refused by the wrapper by name until `pyjs` has a matching type. |
-| object identity | not kept | Every value crosses as a copy. A result that is one of the original's arguments is recorded (`returns_arg`) and the copy fails `diff`. Two arguments that are one object, and shared objects inside a value, are not detected yet (M3.5). |
+| object identity | not kept | Every value crosses as a copy. A result that is one of the original's arguments, holds one, or holds one object twice is recorded (`returns_arg`, `shares`) and a port's copies fail `diff`. The wrapper refuses two arguments that are one object, and a value that holds itself. |
 | `Error` thrown | `raise pyjs.TypeError(...)` etc. | The worker sends `"TypeError: message"`; the wrapper throws that JS class, as the napi glue does for `Err("TypeError: ...")`. |
 
 **D5. Python floor and dependencies.** Python 3.10 or newer, stdlib only by default. A third-party
@@ -96,7 +96,7 @@ the same way a crate is today.
 
 **D6. The JS-semantics helpers ship as a small Python package, `pyjs`, copied into each port.**
 `bridge` copies a pinned version into the port's package (`text_py/_pyjs/`) and records the
-version (today in `_pyjs/VERSION`; M3.5 moves the versions and digests into the manifest), so
+version, the protocol and a digest of each generated file in the manifest (`py_runtime`), so
 a port has no dependencies and no install step. A newer `pyjs` reaches a port only through `refresh`, which says what changed; `gate` fails if the copy was edited by
 hand. It is the Python
 counterpart of `crates/js-compat` (strings as UTF-16, `String(n)`, `Math.round`, `Array.prototype.sort`
@@ -459,31 +459,40 @@ classes through handles. `pyjs` strings, number printing (from `js_number.rs`) a
 `js_sort.rs`). Done when: `clamp`, `initials` and a small class from `tests/fixtures/classes` pass
 `diff` and `gate`, including held-out, and `selftest` catches every planted bug.
 
-**M3.5. Verifier correctness, worker isolation and lifecycle, gate hardening.** Added after the
-review of 2026-12-13, and required before anything switches a real caller to a Python port
-(M5). The review's numbers are in brackets; `HANDOFF.md` keeps each one's state.
-- Isolation [P0-03]: run the worker from a staging folder holding only the port's package, the
-  verified generated files and declared dependencies, with `python -I` and a fixed import path;
-  `gate` fails on any other executable file the worker could import (a module next to the
-  package, a native extension).
-- Identity [P0-04, P1-08]: detect two arguments that are one object and shared objects inside a
-  value, and refuse them at record time by name until reference ids cross the bridge.
-- Deadlines and protocol [P1-10]: startup and per-call deadlines in `index.cjs`, a bound on reply
-  size, the child killed and its pipes closed on any failure. Structured failure kinds instead of
-  the `Rust panic:` text prefix, in one protocol version bump.
-- Gate analysis [P1-11, P1-12, P1-13]: the Python checks read an `ast`, not a hand lexer, and
-  resolve import aliases; an exemption marker must be a comment with a reason. The original's
-  capabilities (files, network, environment, processes, command line) are tracked one by one, so
-  one of them no longer switches off every runtime check. The literal check counts the union of
-  recorded values and fails when it cannot read the port.
-- Error profiles [P1-14]: `strict` (class and message), `compatible` (class only, today's
-  default) and `legacy`; new Python recordings default to `strict` and `gate` prints the profile.
-- Versions [P1-15, P2-18]: the manifest records the bridge protocol, codec and `pyjs` versions
-  and their digests; an upgrade that changes runtime semantics asks for `refresh` and a new
-  `diff` instead of failing `generated` silently.
-- Done when: each item has a negative test that fails against the code before it, the review's
-  regression table passes in full (including an undeclared executable dependency failing
-  `gate`), and the value table in D4 matches the code.
+**M3.5. Verifier correctness, worker isolation and lifecycle, gate hardening.** (Done, except
+the error profile, see P1-14.) Added after the review of 2026-12-13, and required before anything
+switches a real caller to a Python port (M5). The review's numbers are in brackets; `HANDOFF.md`
+keeps each one's state, and `tests/py_worker_review.rs` holds a planted wrong port for each item.
+- Isolation [P0-03]: `index.cjs` and `build` copy the package and `bridge/worker.py` to a new
+  temporary folder and run `python -I -S` there, so the worker imports the package and the
+  standard library only. `gate`'s `isolated` check fails on a native extension or compiled module
+  in the package and on a module next to it. Third-party dependencies wait for D5 (M4.5).
+- Identity [P0-04, P1-08]: a result that holds an argument, or one object at two places, is
+  recorded (`shares`) and a port's copies fail `diff`; the wrapper refuses two arguments that are
+  one object, and a value that holds itself, by name.
+- Deadlines and protocol [P1-10]: start (`PYTHON_ANYTHING_START_MS`, 15 s) and call
+  (`PYTHON_ANYTHING_CALL_MS`, 120 s) deadlines and a reply bound
+  (`PYTHON_ANYTHING_MAX_REPLY_BYTES`, 128 MiB) in `index.cjs`; on any failure the worker is killed
+  and its pipes closed, and the next call starts a new one. `build` runs under the command
+  timeout. Protocol 2: the worker writes a ready line, and every crash names its kind (`port`,
+  `bridge`, `import`, `start`, `timeout`, `reply-size`, `exited`, `protocol`, `handle`) in
+  `err.failure`. The `Rust panic:` prefix stays beside it: the drivers of every source language
+  key on it, and it can only fail a port, never pass one.
+- Gate analysis [P1-11, P1-12, P1-13]: `src/gate/analyze.py` reads each file with Python's `ast`
+  and `tokenize`: import aliases and reassignments resolved, constant expressions folded, a mark
+  counted only as a comment that starts with it and gives a reason. Files, network, environment
+  and command line are allowed one by one where the original's code (its comments blanked) uses
+  them. Recorded values count as one set, marked or not, and a file `gate` cannot read fails the
+  checks that read it.
+- Error profiles [P1-14]: kept as they are, by decision. Class-only matching stays the default
+  and `record --messages` compares the text too; `gate` says how many errors were checked by
+  class only (`comparison` in `--json`). A `strict` default would fail correct ports: V8's own
+  messages name the original's variables and print numbers its own way (`bytes is not iterable`,
+  `-1e-7`), which a Python port cannot reproduce without copying V8.
+- Versions [P1-15, P2-18]: `python-anything.json` records `py_runtime` (protocol, `pyjs` version,
+  a SHA-256 of each generated file). `gate` checks a port written with other versions against
+  those digests and says that `refresh` and a new `diff` would update it; `refresh` asks for
+  `diff` again when the versions change.
 
 **M4. `analyze` for a Python target.** Retargeted risks, package table, readiness and priority
 without speed terms. Done when: `analyze` on `tests/fixtures/mini` and one real repository gives a
