@@ -779,6 +779,7 @@ fn bridge_refuses_unsupported_regexp_syntax_before_writing_a_port() {
     }
     for (i, (expr, reason)) in [
         ("/(?<=x)y/", "lookbehind"),
+        (r"/(?<=\$)\w+/g", "lookbehind"),
         ("new RegExp('x', 'd')", "flags"),
         (r"/\p{Emoji}/u", "escape"),
     ]
