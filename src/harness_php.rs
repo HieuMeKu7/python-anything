@@ -5,7 +5,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 use crate::lang::php;
 use crate::ts::discover::FileKind;
@@ -52,6 +52,14 @@ fn project_types(m: &Manifest, ported: &HashSet<&str>) -> Result<BTreeMap<String
     Ok(types)
 }
 
+// Keep the driver's call site fixed for PHP's own binding errors, whose text
+// includes the absolute caller file and line. Only the worker target is staged.
+enum Target<'a> {
+    Original,
+    Native,
+    Worker(&'a Path),
+}
+
 fn driver_command(
     crate_dir: &Path,
     m: &Manifest,
@@ -59,7 +67,7 @@ fn driver_command(
     cases: &Path,
     out: &Path,
     min_ms: u64,
-    rust: bool,
+    target: Target<'_>,
 ) -> Result<Command> {
     let work = crate_dir.join(WORK_DIR);
     std::fs::create_dir_all(&work)?;
@@ -75,9 +83,43 @@ fn driver_command(
         .collect();
     let mut cmd = Command::new("php");
     cmd.args(["-d", "memory_limit=-1", "-d", "display_errors=stderr"]);
+    cmd.env_remove("PYTHON_ANYTHING_PHP_WRAPPER");
+    if let Target::Worker(stage) = target {
+        // No Composer files, project autoloader or native extension at replay:
+        // a PHP function and its replacement cannot coexist in one process.
+        let wrapper = stage
+            .join(crate::codegen_php::wrapper_path(m))
+            .canonical()?;
+        let selected = crate::harness_py::python()?;
+        let interpreter = if Path::new(&selected).is_absolute() {
+            PathBuf::from(selected)
+        } else {
+            crate::process::find_on_path(
+                &selected,
+                &std::env::var_os("PATH").unwrap_or_default(),
+                None,
+            )
+            .context("cannot find the Python interpreter for the PHP worker")?
+        };
+        cmd.args(["-d", "ffi.enable=0"])
+            .env_remove("PYTHON_ANYTHING_PHP_AUTOLOAD")
+            .env_remove("PYTHON_ANYTHING_PHP_PORTED")
+            .env_remove("PYTHON_ANYTHING_PHP_CLASSMAP")
+            .env("PYTHON_ANYTHING_PHP_WRAPPER", &wrapper)
+            .env("PYTHON_ANYTHING_PYTHON", interpreter)
+            .arg(&script)
+            .arg(mode)
+            .arg(&targets)
+            .arg(cases)
+            .arg(out)
+            .arg(min_ms.to_string())
+            .arg(wrapper);
+        return Ok(cmd);
+    }
     // The unit's own files are loaded from `$argv`; every other class of the project resolves
     // through this class map, in both modes: PHP finds a class the unit calls no other way, and
     // without it `record` records "Class not found" as if it were the original's behavior.
+    let rust = matches!(target, Target::Native);
     let ported: HashSet<&str> = originals.iter().copied().collect();
     let types = project_types(m, &ported)?;
     let classmap = work.join(if rust {
@@ -128,9 +170,9 @@ fn driver(
     cases: &Path,
     out: &Path,
     min_ms: u64,
-    rust: bool,
+    target: Target<'_>,
 ) -> Result<()> {
-    let mut cmd = driver_command(crate_dir, m, mode, cases, out, min_ms, rust)?;
+    let mut cmd = driver_command(crate_dir, m, mode, cases, out, min_ms, target)?;
     crate::harness::pass_error_text(&mut cmd, m);
     run(&mut cmd, &format!("php driver ({mode})"))
 }
@@ -149,7 +191,7 @@ pub fn record(
         &pending,
         "php driver (record)",
         sandbox,
-        |inputs, part| driver_command(crate_dir, m, "record", inputs, part, 0, false),
+        |inputs, part| driver_command(crate_dir, m, "record", inputs, part, 0, Target::Original),
     )?;
     let recorded: std::collections::HashSet<String> = std::fs::read_to_string(&pending)?
         .lines()
@@ -208,6 +250,28 @@ pub(crate) fn diff_from(
             crate_dir.display()
         );
     }
+    if m.kind == Kind::PyWorker {
+        for f in &m.exports {
+            if let Some(why) = crate::codegen_php::py_reason(f) {
+                bail!("unsupported PHP worker export {}: {why}", f.name);
+            }
+        }
+        crate::py_worker::ensure_built(crate_dir, m)?;
+        let out = crate::harness::fresh_result(crate_dir, "diff")?;
+        let staged = crate::py_worker::stage(crate_dir, m)?;
+        let run = driver(
+            crate_dir,
+            m,
+            "diff",
+            &cases,
+            &out,
+            0,
+            Target::Worker(&staged),
+        );
+        let _ = std::fs::remove_dir_all(&staged);
+        run?;
+        return crate::harness::read_result(crate_dir, &out, "PHP worker (diff)");
+    }
     if built_file(crate_dir, m).is_none() {
         bail!(
             "no built library in {} (run `python-anything build {}` first)",
@@ -216,11 +280,14 @@ pub(crate) fn diff_from(
         );
     }
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
-    driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    driver(crate_dir, m, "diff", &cases, &out, 0, Target::Native)?;
     crate::harness::read_result(crate_dir, &out, "php driver (diff)")
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    if m.kind == Kind::PyWorker {
+        bail!("bench is not available for a PHP py-worker port");
+    }
     let cases = need_cases(crate_dir)?;
     let mut timings = Vec::new();
     for rust in [false, true] {
@@ -230,7 +297,19 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
             "bench-original.json"
         });
         timings.push(crate::harness_c::timings(&out, || {
-            driver(crate_dir, m, "bench", &cases, &out, min_ms, rust)
+            driver(
+                crate_dir,
+                m,
+                "bench",
+                &cases,
+                &out,
+                min_ms,
+                if rust {
+                    Target::Native
+                } else {
+                    Target::Original
+                },
+            )
         })?);
     }
     Ok(crate::harness::bench_rows(m, &timings[0], &timings[1]))
@@ -281,6 +360,117 @@ mod tests {
         let path = root.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn php_worker_cannot_count_a_transport_failure_as_a_recorded_exception() {
+        for tools in [&["php"][..], &["python3", "python"][..]] {
+            if !tools.iter().any(|t| crate::setup::on_path(t)) {
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
+                assert!(
+                    !required.split(',').any(|name| tools.contains(&name.trim())),
+                    "missing required runtime: {tools:?}"
+                );
+                eprintln!("skipped: {tools:?} unavailable");
+                return;
+            }
+        }
+        let root = crate::app::temp_dir("php-worker-source").unwrap();
+        let stage = crate::app::temp_dir("php-worker-stage").unwrap();
+        let source = r#"<?php
+            namespace PythonAnything { final class PhpWorkerFailure extends \Error {} }
+            namespace App {
+                function measure(?int $n, int $step=1, int $factor=2): int {
+                    if ($n === -1) throw new \PythonAnything\PhpWorkerFailure('RuntimeError: same');
+                    if ($n === -2) throw new \InvalidArgumentException('Rust panic: expected');
+                    return (($n ?? 0) + $step) * $factor;
+                }
+            }
+        "#;
+        let mut m = manifest(&root);
+        m.kind = Kind::PyWorker;
+        m.messages = true;
+        m.exports = php::exports(&m.unit, source);
+        crate::codegen_php::py_source(&mut m.exports, source);
+        assert_eq!(m.exports.len(), 1);
+        assert!(crate::codegen_php::py_reason(&m.exports[0]).is_none());
+        write(&root, &m.unit, source);
+        // Composer is needed by original PHP. Replay must not load it again.
+        write(
+            &root,
+            "vendor/autoload.php",
+            r#"<?php require_once __DIR__ . '/../src/Text.php';"#,
+        );
+        write(
+            &root,
+            "inputs.json",
+            r#"[
+            {"fn":"measure","args":[null,{"$undefined":true},3]},
+            {"fn":"measure","args":[-1]},
+            {"fn":"measure","args":[-2]},
+            {"fn":"measure","args":[[]]}
+        ]"#,
+        );
+        let cases = root.join(CASES);
+        driver(
+            &root,
+            &m,
+            "record",
+            &root.join("inputs.json"),
+            &cases,
+            0,
+            Target::Original,
+        )
+        .unwrap();
+        let evidence = std::fs::read(&cases).unwrap();
+        let pkg = crate::py_worker::package(&m);
+        write(
+            &stage,
+            &crate::codegen_php::wrapper_path(&m),
+            &crate::codegen_php::py_wrapper(&m),
+        );
+        write(
+            &stage,
+            crate::py_worker::WORKER,
+            &crate::codegen_php::py_worker(&m),
+        );
+        write(
+            &stage,
+            &format!("{pkg}/_pyjs/__init__.py"),
+            crate::py_worker::PYJS_INIT,
+        );
+        write(
+            &stage,
+            &format!("{pkg}/port.py"),
+            r#"import sys
+def measure(n, step, factor):
+    assert sys.flags.isolated and sys.flags.no_site
+    if n == -1:
+        raise RuntimeError('same')
+    if n == -2:
+        raise ValueError('Rust panic: expected')
+    return ((n or 0) + step) * factor
+"#,
+        );
+        let verdict = root.join("verdict.json");
+        driver(
+            &root,
+            &m,
+            "diff",
+            &cases,
+            &verdict,
+            0,
+            Target::Worker(&stage),
+        )
+        .unwrap();
+        let result: Value = serde_json::from_slice(&std::fs::read(verdict).unwrap()).unwrap();
+        assert_eq!(result["total"], 4);
+        assert_eq!(result["passed"], 3, "{result}");
+        assert_eq!(result["mismatches"][0]["actual"]["failure"], "port");
+        assert_eq!(std::fs::read(&cases).unwrap(), evidence);
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(stage);
     }
 
     #[test]

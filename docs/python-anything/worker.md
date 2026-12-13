@@ -69,3 +69,43 @@ splats, mutations, printed output or computed defaults. Review what stayed in
 Ruby. Keep caller routing unchanged: this path verifies the port, it does not
 provide a Ruby Python-worker shadow or automatic switch. Never edit recorded
 answers or runtime pins to pass a check.
+
+## Typed PHP functions
+
+Use a 64-bit PHP 8+ CLI with `proc_open`, Python 3.10+, ruff, pytest and mypy.
+The PHP wrapper calls an isolated Python worker over standard input and output;
+it needs neither Node, `mkfifo` nor PHP FFI. Omitting `--kind` still selects
+the native FFI bridge.
+
+Copy only `src/` and `inputs.jsonl` from `tests/fixtures/lib/php/` to a fresh
+directory. From that directory:
+
+```sh
+python-anything bridge . src/totals.php --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement port/totals_py/port.py; see the fixture's ports/totals.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang php --strict
+```
+
+PHP binds literals and named arguments before calling Python. In this example
+`?int $base` is required but accepts null. An omitted optional step gets 1,
+even when the next argument supplies a key. Keep the order of existing keys,
+including when replacing a value. PHPDoc tells the worker whether an empty PHP
+array represents a list or a map. It does not enforce the types of the values
+already inside that array.
+
+An integer, a numerically equal float and a Boolean are distinct. Use Python
+`int` for exact PHP integers and handle overflow explicitly: the example promotes
+a sum above the signed 64-bit maximum to a float. An exact `ValueError` maps to
+`InvalidArgumentException`; `--messages` checks the text. A worker failure cannot
+stand in for a PHP exception.
+
+This first path verifies synchronous, typed top-level functions with scalar
+arguments and results or supported lists and string-keyed maps of scalars.
+Classes, references, variadics, printing and computed defaults are outside
+this scope. Do not assume mixed-key arrays, nested objects or arbitrary
+exceptions cross the bridge. Keep caller routing unchanged: no automatic
+switch, shadow or benchmark is provided.

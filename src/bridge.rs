@@ -2895,12 +2895,13 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             Bridge::for_lang(lang).label()
         );
     }
-    // Ruby keeps its native default. Only an explicit request opts in to the stdio worker.
+    // Ruby and PHP retain their native defaults. Only an explicit request selects stdio.
     if opts.kind == Some(Kind::PyWorker)
-        && !matches!(lang, crate::lang::Lang::Ts | crate::lang::Lang::Ruby)
+        && lang != crate::lang::Lang::Ts
+        && !crate::py_worker::stdio(lang)
     {
         bail!(
-            "--kind py-worker is for TS/JS or Ruby units; {wanted} is {}",
+            "--kind py-worker is for TS/JS, Ruby or PHP units; {wanted} is {}",
             lang.name()
         );
     }
@@ -2967,6 +2968,10 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
                 crate::lang::exports(lang, file, &text)
             };
             if lang == crate::lang::Lang::Php {
+                let mut functions = functions;
+                if kind == Kind::PyWorker {
+                    crate::codegen_php::py_source(&mut functions, &text);
+                }
                 php_functions.extend(functions);
             } else {
                 foreign.extend(functions.iter().cloned());

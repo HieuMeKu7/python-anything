@@ -734,9 +734,10 @@ wrong in the quiet way: it keeps passing. `python-anything selftest` tests the c
 where the refusal happens. In a scratch folder under the system's temp directory (nothing of yours is read; it writes
 only there and to the shared build cache, and the first build needs the same crates any bridged
 port does), for each language whose toolchain is on
-`PATH` (TS/JS needs `node`, Python needs `python3`, Ruby needs Ruby 3+ and Python
-gate tools; other languages are listed as `not run`), it bridges and records a tiny
-built-in original (`shout`, `grade`, `half` for TS/JS and Python; `adjust` for Ruby), plants one wrong port at a time, and asks `diff` and,
+`PATH` (TS/JS needs `node`, Python needs `python3`, Ruby and PHP workers need
+their source runtimes and Python gate tools; other languages are listed as `not run`), it bridges and records a tiny
+built-in original (`shout`, `grade`, `half` for TS/JS and Python; `adjust` for Ruby,
+`totals` for PHP), plants one wrong port at a time, and asks `diff` and,
 when `diff` passes, `gate`. A bug counts as caught only when the check meant to refuse it does:
 a hard-coded table has to fail `literals`, not merely a build. It exits 1 when a planted bug gets
 through, when the correct port is refused, or when a row ends in a way the table does not expect;
@@ -750,6 +751,12 @@ instead of an intentional exception. A wrong return annotation must fail only
 `gate: types`; the correct port must pass replay and fresh inputs. The original
 Ruby recording is left intact. This path needs neither Cargo nor Node nor
 `mkfifo` once the CLI is installed.
+
+For typed PHP functions, `python-anything selftest --lang php --strict` checks
+integer precision, promotion on overflow, integer vs float vs Boolean, map
+insertion order, exception messages and typed worker failures. A return-type
+error must fail only strict mypy. The correct port must pass replay and held-out
+checks. This opt-in worker uses a 64-bit PHP 8+ CLI with `proc_open`, not FFI.
 
 | Planted bug | Expected | Refused by (TS/JS and Python) |
 | --- | --- | --- |

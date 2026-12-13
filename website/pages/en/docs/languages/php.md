@@ -1,9 +1,25 @@
 ---
 title: PHP
-description: Bridge PHP functions and supported static methods to Rust, or record and replay a PHP CLI or server.
+description: Verify typed PHP functions in Python, use the native Rust bridge, or record and replay a PHP CLI or server.
 ---
 
 # PHP
+
+## Verify a Python port
+
+For typed top-level functions, use `python-anything bridge . src/totals.php --kind py-worker --out port`.
+Run `python-anything record port --messages` against the original, implement
+`<package>/port.py`, then run `build port`, `diff port` and `gate port` with the
+same CLI. Test the verifier with `python-anything selftest --lang php --strict`.
+
+PHP supplies literal defaults. Preserve array order, nulls and integer vs float
+types. The worker needs a 64-bit PHP 8+ CLI with `proc_open`, Python 3.10+,
+ruff, pytest and mypy. It has no FFI dependency, automatic switch, shadow or
+benchmark. Classes, variadics, references and output effects are not supported.
+
+## Native Rust bridge (default)
+
+Omit `--kind` for this path. The figures below refer only to the native bridge.
 
 | | |
 | --- | --- |
