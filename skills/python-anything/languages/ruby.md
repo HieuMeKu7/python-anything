@@ -1,6 +1,20 @@
 # Ruby ports
 
-The bridge is a magnus extension that defines the same modules. Types come from YARD tags
+## Python verification (opt in)
+
+Use `bridge ROOT UNIT --kind py-worker` for supported Ruby module functions. Ruby binds
+positional and keyword arguments and literal defaults before passing them to Python in
+declaration order. Keep `Integer` as `int` and `nil` as `None`. Raise `ValueError` for an
+intentional `ArgumentError`; `record --messages` also checks the text. Blocks, splats,
+computed defaults, printing and mutation stay in Ruby.
+
+Record from Ruby, implement `<package>/port.py`, then run `build`, `diff` and `gate`.
+Use `selftest --lang ruby --strict` to check the verifier. This path has no automatic
+shadow, switch or speed benchmark. Do not change caller routing.
+
+## Native Rust extension (default)
+
+Without `--kind` the bridge is a magnus extension that defines the same modules. Types come from YARD tags
 (`@param name [String, nil]`); an untagged parameter takes its default's type, else `f64` when the
 body does arithmetic with it, else `serde_json::Value`. `*args`, `**options`, blocks and methods
 that `yield` stay in Ruby. Building the extension needs Ruby 3.

@@ -1,12 +1,12 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes each port of TypeScript/JavaScript in pure Python. Work in progress: see
+> but writes pure Python for TS/JS and, on request, supported Ruby module functions. Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the TypeScript/JavaScript it replaces.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS or Ruby.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -17,7 +17,7 @@ passing `gate` means the port cleared the configured checks for behavior, Python
 pytest and strict mypy) and for not repeating the original or its recording. Values the bridge cannot carry yet
 are refused by name instead of passed on changed. Untested inputs can still behave differently.
 
-## Python quickstart
+## Python quickstart for TS/JS
 
 Needs Rust (to build the CLI), Node 22.6+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
 uses ruff, pytest and mypy. Nothing is published to crates.io, npm or PyPI; build it from this
@@ -39,7 +39,16 @@ holds the audit log, project rules, map and obligations. Until a file exists the
 reads its previous copy in `rust/`. The first append preserves that history and leaves the
 old file alone. A custom `--out` does not claim the repository’s `python/` folder.
 
-## Choose how to roll out a Python port
+## Check a Ruby module function
+
+Use Ruby 3+, Python 3.10+ and the same Python gate tools. Request
+`python-anything bridge . lib/arithmetic.rb --kind py-worker` explicitly. Without
+`--kind`, Ruby still builds a native magnus bridge. The Python path uses standard
+input and output, not Node or `mkfifo`. Try `python-anything selftest --lang ruby`.
+This first slice verifies supported functions; it does not switch callers. See the
+[Ruby example and limits](docs/python-anything/worker.md#ruby-module-functions).
+
+## Choose how to roll out a TS/JS Python port
 
 Run `python-anything analyze . --json` and read `start_here`. For a guided port, run
 `python-anything go .` without a workload. It creates a package, records the original

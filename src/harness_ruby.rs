@@ -1,6 +1,6 @@
 //! The Ruby side of record, build, diff and bench. A generated driver calls the module
 //! functions by name: with the original files loaded to record, and with the wrapper over the
-//! Rust magnus extension loaded to diff.
+//! Rust magnus extension or the isolated Python worker loaded to diff.
 
 use crate::walk::Canonical;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
 const WORK_DIR: &str = ".python-anything";
@@ -36,6 +36,10 @@ pub fn wrapper_path(m: &Manifest) -> String {
 
 /// The files to load: the unit's sources, followed by the wrapper when `rust` is set.
 fn files(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Vec<PathBuf>> {
+    if rust && m.kind == Kind::PyWorker {
+        // Worker replay must not load the original as a fallback.
+        return Ok(vec![crate_dir.join(wrapper_path(m)).canonical()?]);
+    }
     let mut files: Vec<PathBuf> = m
         .exports
         .iter()
@@ -84,7 +88,21 @@ fn driver_command(
     // Source and data are UTF-8 whatever the machine's locale says.
     cmd.args(["-E", "UTF-8:UTF-8"]);
     // `require "name"` finds project files (such as error modules) through each package's lib folder.
-    if let Ok(ws) = crate::lang::ruby::discover(&m.root) {
+    if rust && m.kind == Kind::PyWorker {
+        // Resolve against the caller's PATH before the driver moves into a scratch folder.
+        let selected = crate::harness_py::python()?;
+        let interpreter = if Path::new(&selected).is_absolute() {
+            PathBuf::from(selected)
+        } else {
+            crate::process::find_on_path(
+                &selected,
+                &std::env::var_os("PATH").unwrap_or_default(),
+                None,
+            )
+            .context("cannot find the Python interpreter for the Ruby worker")?
+        };
+        cmd.env("PYTHON_ANYTHING_PYTHON", interpreter);
+    } else if let Ok(ws) = crate::lang::ruby::discover(&m.root) {
         for p in &ws.packages {
             cmd.arg(format!("-I{}", m.root.join(&p.src_root).display()));
         }
@@ -156,13 +174,24 @@ pub(crate) fn diff_from(
             crate_dir.display()
         );
     }
-    need_built(crate_dir, m)?;
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
-    driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    if m.kind == Kind::PyWorker {
+        crate::py_worker::ensure_built(crate_dir, m)?;
+        let staged = crate::py_worker::stage(crate_dir, m)?;
+        let run = driver(&staged, m, "diff", &cases, &out, 0, true);
+        let _ = std::fs::remove_dir_all(&staged);
+        run?;
+    } else {
+        need_built(crate_dir, m)?;
+        driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    }
     crate::harness::read_result(crate_dir, &out, "Ruby driver (diff)")
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    if m.kind == Kind::PyWorker {
+        bail!("bench is not available for a Ruby py-worker port");
+    }
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(

@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript code in pure Python, one verified piece at a time (other sources still go to Rust, as in rust-anything)",
-    after_help = "Loop per TS/JS unit: analyze -> bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
+    about = "Rewrite TypeScript/JavaScript or supported Ruby functions in pure Python, one verified piece at a time",
+    after_help = "Python ports (TS/JS by default, Ruby with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
-    /// A pure-Python port run by a Python worker (TS/JS units).
+    /// A pure-Python port of a TS/JS unit or Ruby module functions.
     PyWorker,
 }
 
@@ -95,14 +95,14 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a port for one unit: a Python package for TS/JS, or a Rust crate (`--kind`).
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS or Ruby, or a Rust crate.
     Bridge {
         /// Repository root.
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
-        /// TS/JS units: py-worker (a pure-Python port, the default), or napi or wasm for a Rust
-        /// crate. Other languages have their own bridge.
+        /// TS/JS units: py-worker (default), napi or wasm. Ruby module functions: pass
+        /// py-worker for Python, or omit this option for a native magnus extension.
         #[arg(long, value_enum)]
         kind: Option<KindArg>,
         /// Output folder; defaults to `<root>/python/<name>` for `py-worker`, `<root>/rust/<name>` otherwise.
@@ -689,7 +689,7 @@ enum Cmd {
     /// a tiny built-in original in a scratch folder, and require `diff` or `gate` to refuse
     /// each one and to pass one correct port. Prints each planted bug and whether it was caught.
     Selftest {
-        /// Languages to test: ts or python; any other language is listed as not run.
+        /// Languages to test: ts, python or ruby; other languages are listed as not run.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Vec<python_anything::lang::Lang>,
         /// Leave the scratch folder in place and print where it is.

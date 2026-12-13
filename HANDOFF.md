@@ -29,6 +29,15 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
 | M7. More source languages | Initial Ruby verification candidate; other languages pending (task 7) |
 
+## Ruby verification candidate
+
+The first M7 slice uses `bridge . lib/arithmetic.rb --kind py-worker` for supported
+Ruby module functions. Without that option the bridge remains native. See
+[worker guide](docs/python-anything/worker.md#ruby-module-functions) and
+`tests/ruby_worker.rs`. The worker uses standard input/output without Node or
+`mkfifo`. Check `selftest --lang ruby --strict --json` for five caught rows, one
+passing port and an empty `not_run` list. This is verification, not automatic rollout.
+
 ## What works
 
 `bridge --kind py-worker` on a TS/JS unit of plain functions writes a Python port:

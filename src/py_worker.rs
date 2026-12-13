@@ -1,10 +1,8 @@
-//! The `py-worker` bridge: a TS/JS unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS or Ruby unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
-//! (`<pkg>/_pyjs/`), the generated worker (`bridge/worker.py`) and `index.cjs`, which keeps the
-//! original's API in JS and sends each call to the worker as one JSON line over a named pipe. The
-//! diff driver loads `index.cjs` as it loads a napi module, so recording, comparing and mismatch
-//! grouping are unchanged.
+//! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
+//! language. JS uses named pipes; Ruby uses standard input and output, with no Node process.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -14,6 +12,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::bridge::{JsOnly, Manifest, Outcome};
+use crate::lang::Lang;
 use crate::ts::exports::{ExportedClass, ExportedFn, Param};
 
 pub(crate) mod releases;
@@ -139,8 +138,81 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
         .or_else(|| c.methods.iter().find_map(|f| function_reason(f, true)))
 }
 
+/// Ruby binds the defaults before calling the worker. A call, constant or interpolation in a
+/// default would otherwise need the original module loaded during replay. Accept literals only.
+fn ruby_literal(value: &str) -> bool {
+    use crate::lang::syntax;
+    let Some(tree) = syntax::parse(&tree_sitter_ruby::LANGUAGE.into(), value) else {
+        return false;
+    };
+    let root = tree.root_node();
+    if root.has_error() || root.named_child_count() != 1 {
+        return false;
+    }
+    let mut literal = true;
+    syntax::walk(root, |node| {
+        if node.is_named() {
+            literal &= matches!(
+                node.kind(),
+                "program"
+                    | "string"
+                    | "string_content"
+                    | "escape_sequence"
+                    | "integer"
+                    | "float"
+                    | "true"
+                    | "false"
+                    | "nil"
+                    | "array"
+                    | "hash"
+                    | "pair"
+            ) || (node.kind() == "unary"
+                && syntax::text(node, value).starts_with(['-', '+'])
+                && node
+                    .named_child(0)
+                    .is_some_and(|n| matches!(n.kind(), "integer" | "float")));
+        }
+    });
+    literal
+}
+
+pub(crate) fn ruby_reason(f: &ExportedFn) -> Option<String> {
+    if f.prints || !f.mutates.is_empty() {
+        return Some("the Ruby worker cannot replay output or argument mutation".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for p in &f.params {
+        if !names.insert(py_name(&p.name)) {
+            return Some("two parameters have the same Python name".into());
+        }
+        if let Some(default) = &p.default
+            && !ruby_literal(default)
+        {
+            return Some(format!(
+                "the Ruby worker needs a literal default for `{}`",
+                p.name
+            ));
+        }
+    }
+    None
+}
+
 /// What the worker cannot carry yet, as a reason to refuse the bridge.
 fn unsupported(m: &Manifest) -> Option<String> {
+    if m.language == Lang::Ruby {
+        if !m.classes.is_empty() {
+            return Some("the Ruby worker supports module functions only".into());
+        }
+        let mut names = std::collections::HashSet::new();
+        for f in &m.exports {
+            if !names.insert(py_name(&f.name)) {
+                return Some("two Ruby methods have the same Python name".into());
+            }
+            if let Some(reason) = ruby_reason(f) {
+                return Some(format!("`{}`: {reason}", f.name));
+            }
+        }
+    }
     for c in &m.classes {
         if let Some(why) = class_reason(c) {
             return Some(format!("class `{}` ({}:{}): {why}", c.name, c.file, c.line));
@@ -358,24 +430,35 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = format!(
-        "\"\"\"The Python port of `{unit}`.\n\nFill in each function so it does what the original does. \
+    let mut out = if m.language == Lang::Ruby {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nRuby supplies defaults and binds keyword arguments before each call.\n\
+             Use None for nil and raise ValueError for ArgumentError.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
+             from typing import Any\n\n",
+            m.unit
+        )
+    } else {
+        format!(
+            "\"\"\"The Python port of `{unit}`.\n\nFill in each function so it does what the original does. \
          `pyjs` has JS semantics where\nPython differs (string length in UTF-16 units, `undefined`, \
          JS error classes): raise\n`pyjs.TypeError(...)` where the original throws a `TypeError`.\n\
          Never edit `bridge/worker.py`, `index.cjs` or `_pyjs/`.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
-         from typing import Any\n\nfrom . import _pyjs as pyjs\n\n{all}",
-        unit = m.unit,
-        all = {
-            let mut names = exported_names(m);
-            names.sort_by_key(|n| isort_key(n));
-            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
-            formatted("__all__ = [", &quoted, "]")
-        }
-    );
+         from typing import Any\n\nfrom . import _pyjs as pyjs\n\n",
+            unit = m.unit,
+        )
+    };
+    let mut names = exported_names(m);
+    names.sort_by_key(|n| isort_key(n));
+    let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+    out.push_str(&formatted("__all__ = [", &quoted, "]"));
     // Silences "unused import" for ports that never name these.
-    out.push_str("_ = (Any, pyjs)\n");
+    out.push_str(if m.language == Lang::Ruby {
+        "_ = Any\n"
+    } else {
+        "_ = (Any, pyjs)\n"
+    });
     for f in &m.exports {
-        out.push_str(&stub(f));
+        out.push_str(&stub(f, m.language));
     }
     for c in &m.classes {
         out.push_str(&class_stub(c));
@@ -444,11 +527,24 @@ fn async_json(m: &Manifest) -> String {
     serde_json::to_string(&names).unwrap_or_else(|_| "[]".into())
 }
 
-fn stub(f: &ExportedFn) -> String {
+// The common type dialect uses `undefined` for Ruby nil. The Ruby wrapper has already
+// bound optional and keyword arguments, so the Python implementation receives all of them.
+fn ruby_hint(t: &str) -> String {
+    py_type(&t.replace("undefined", "null"))
+}
+
+fn stub(f: &ExportedFn, language: Lang) -> String {
     let params: Vec<String> = f
         .params
         .iter()
-        .map(|p| format!("{}: {}", py_name(&p.name), param_hint(p)))
+        .map(|p| {
+            let hint = if language == Lang::Ruby {
+                ruby_hint(&p.ts_type)
+            } else {
+                param_hint(p)
+            };
+            format!("{}: {hint}", py_name(&p.name))
+        })
         .collect();
     let mut out = String::new();
     let _ = write!(
@@ -461,7 +557,11 @@ fn stub(f: &ExportedFn) -> String {
         },
         py_name(&f.name),
         params.join(", "),
-        py_type(resolved_type(f)),
+        if language == Lang::Ruby {
+            ruby_hint(&f.returns)
+        } else {
+            py_type(resolved_type(f))
+        },
         f.name,
         f.file,
         f.line,
@@ -497,7 +597,29 @@ fn classes_json(m: &Manifest) -> String {
 
 /// `bridge/worker.py`, generated from the manifest.
 pub fn worker_py(m: &Manifest) -> String {
-    render_worker(m, WORKER_PY, PROTOCOL)
+    if m.language == Lang::Ruby {
+        crate::codegen_ruby::py_worker(m)
+    } else {
+        render_worker(m, WORKER_PY, PROTOCOL)
+    }
+}
+
+/// The loader is part of the generated, pinned runtime and the port's replay fingerprint.
+pub(crate) fn loader_path(m: &Manifest) -> String {
+    if m.language == Lang::Ruby {
+        crate::harness_ruby::wrapper_path(m)
+    } else {
+        "index.cjs".into()
+    }
+}
+
+fn loader(m: &Manifest) -> (String, String) {
+    let text = if m.language == Lang::Ruby {
+        crate::codegen_ruby::py_wrapper(m)
+    } else {
+        index_cjs(m)
+    };
+    (loader_path(m), text)
 }
 
 fn render_worker(m: &Manifest, template: &str, protocol: u32) -> String {
@@ -598,6 +720,18 @@ fn tests_py(m: &Manifest) -> String {
 }
 
 fn readme(m: &Manifest) -> String {
+    if m.language == Lang::Ruby {
+        return format!(
+            "# {}\n\nPython port of `{}`. Implement `{}/port.py`. Run `python-anything record .` once, \
+             then `python-anything build .`, `python-anything diff .` and `python-anything gate .`.\n\n\
+             `{}` sends calls to `bridge/worker.py` over stdio. Both are generated: use `refresh`, \
+             then rebuild and replay. No native extension or Node is needed.\n",
+            m.crate_name,
+            m.unit,
+            package(m),
+            loader_path(m)
+        );
+    }
     format!(
         "# {name}\n\nPython port of `{unit}`, checked against the original by recording it and \
          diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `python-anything record .` once, then `python-anything \
@@ -619,7 +753,7 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
         (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
         (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
         (WORKER.into(), worker_py(m)),
-        ("index.cjs".into(), index_cjs(m)),
+        loader(m),
         ("pyproject.toml".into(), pyproject(m)),
         ("tests/test_port.py".into(), tests_py(m)),
         (
@@ -688,7 +822,7 @@ pub fn generated(m: &Manifest) -> Vec<(String, String)> {
     let pkg = package(m);
     vec![
         (WORKER.into(), worker_py(m)),
-        ("index.cjs".into(), index_cjs(m)),
+        loader(m),
         (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
         (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
     ]
@@ -741,9 +875,9 @@ pub fn bridge(
     dir: &Path,
     kept: &[JsOnly],
 ) -> Result<Outcome> {
-    if manifest.language != crate::lang::Lang::Ts {
+    if !matches!(manifest.language, Lang::Ts | Lang::Ruby) {
         bail!(
-            "--kind py-worker is for TS/JS units for now; {} is {}",
+            "--kind py-worker is for TS/JS or Ruby units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -751,7 +885,9 @@ pub fn bridge(
     if let Some(why) = unsupported(manifest) {
         bail!("{why}. Bridge the other exports on their own, or wait for a later milestone.");
     }
-    check_regexps(manifest)?;
+    if manifest.language == Lang::Ts {
+        check_regexps(manifest)?;
+    }
     for (path, text) in files(manifest, on_disk)? {
         let target = dir.join(&path);
         if let Some(parent) = target.parent() {
@@ -766,6 +902,13 @@ pub fn bridge(
         crate::app::cli_path(dir)
     )];
     for j in kept {
+        if manifest.language == Lang::Ruby {
+            notes.push(format!(
+                "`{}` stays in Ruby: {}. It is not exported by this worker.",
+                j.name, j.reason
+            ));
+            continue;
+        }
         notes.push(format!(
             "`{}` stays in {}: {}. The shadow module re-exports the original.",
             j.name,
@@ -821,6 +964,12 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     std::fs::create_dir_all(worker.parent().unwrap_or(&staged))?;
     std::fs::copy(dir.join(WORKER), &worker)
         .with_context(|| format!("copying {}", dir.join(WORKER).display()))?;
+    if manifest.language == Lang::Ruby {
+        let path = loader_path(manifest);
+        std::fs::create_dir_all(staged.join("ruby"))?;
+        std::fs::copy(dir.join(&path), staged.join(&path))
+            .with_context(|| format!("staging {path}"))?;
+    }
     Ok(staged)
 }
 
@@ -829,7 +978,7 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     ensure_built(dir, manifest)?;
     let python = crate::harness_py::python()?;
     let worker = dir.join(WORKER);
-    // Run as `index.cjs` runs it: from a copy of the package alone, with `python -I -S`, and under
+    // Run as the generated wrapper runs it: from an isolated copy with `python -I -S` and under
     // a deadline, so a port whose import never ends fails `build` instead of hanging it.
     let staged = stage(dir, manifest)?;
     let output = crate::process::output(
@@ -852,7 +1001,11 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
                 String::from_utf8_lossy(&output.stderr).trim()
             )
         })?;
-    if reply.get("ok").and_then(serde_json::Value::as_str) != Some("pong")
+    if (manifest.language == Lang::Ruby
+        && (!output.status.success()
+            || text.lines().count() != 1
+            || reply.get("id") != Some(&serde_json::json!(0))))
+        || reply.get("ok").and_then(serde_json::Value::as_str) != Some("pong")
         || reply.get("error").is_some()
         || reply.get("failure").is_some()
         || reply.get("panic").is_some()
@@ -874,7 +1027,7 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
 pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
     for path in [
         WORKER.to_string(),
-        "index.cjs".to_string(),
+        loader_path(manifest),
         format!("{}/port.py", package(manifest)),
     ] {
         if !dir.join(&path).exists() {
@@ -891,6 +1044,32 @@ pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ruby_worker_binds_literal_defaults_and_maps_nil_to_none() {
+        for default in [
+            "nil",
+            "-3.25",
+            "true",
+            r#""hello""#,
+            "[2, false]",
+            r#"{"k" => 3}"#,
+        ] {
+            assert!(ruby_literal(default), "{default}");
+        }
+        for default in [
+            "build()",
+            "DEFAULT",
+            r##""#{n}""##,
+            ":symbol",
+            "[f()]",
+            "3; f()",
+        ] {
+            assert!(!ruby_literal(default), "{default}");
+        }
+        assert_eq!(ruby_hint("int | undefined"), "int | None");
+        assert_eq!(ruby_hint("Array<string | undefined>"), "list[str | None]");
+    }
 
     #[test]
     fn maps_ts_types_to_python_hints() {

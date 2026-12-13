@@ -23,6 +23,14 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
     use crate::lang::Lang;
 
     let advice = match manifest.language {
+        Lang::Ruby if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a Ruby Python worker; after `diff` and \
+             `gate` pass, require {} for the ported methods{}",
+            crate_dir
+                .join(crate::harness_ruby::wrapper_path(manifest))
+                .display(),
+            kept_first(manifest)
+        ),
         Lang::Php => format!(
             "PHP cannot redefine a function once the original is loaded, so there is no shadow \
              module for PHP yet; once `diff` passes, require {} in place of the original files{}",

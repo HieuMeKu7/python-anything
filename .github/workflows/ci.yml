@@ -71,6 +71,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -78,9 +81,9 @@ jobs:
         run: |
           python3 -m pip install ruff==0.17.7 pytest==9.2.0 mypy==2.4.1
           python3 -I -m mypy --version
-      - name: Test including the Python gate and recording isolation
+      - name: Test both Python workers, Ruby selftest and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.

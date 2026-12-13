@@ -394,10 +394,14 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
         .map(|c| c.kind)
         .collect();
     let mut found = uses(dir, analysis, &kinds, Some(ESCAPE));
-    let originals: Vec<String> = super::original_files(dir, manifest)
+    let mut originals: Vec<String> = super::original_files(dir, manifest)
         .iter()
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
+    let ruby = manifest.language == crate::lang::Lang::Ruby;
+    if ruby {
+        originals.push(format!("{}.rb", manifest.lib_name()));
+    }
     for (file, facts) in &analysis.files {
         for (line, value, doc) in &facts.strings {
             if *doc {
@@ -409,7 +413,8 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
                 .chain(originals.iter().cloned())
                 .chain(["index.cjs".to_string()])
                 .find(|f| value.contains(f.as_str()))
-                .or_else(|| (value.trim() == "node").then(|| "'node'".to_string()));
+                .or_else(|| (value.trim() == "node").then(|| "'node'".to_string()))
+                .or_else(|| (ruby && value.trim() == "ruby").then(|| "'ruby'".to_string()));
             if let Some(f) = named {
                 let entry = format!("names {f} ({}:{line})", rel(dir, file));
                 if !found.contains(&entry) {
@@ -480,6 +485,12 @@ fn original_code(dir: &Path, manifest: &Manifest) -> String {
 }
 
 fn without_comments(path: &Path, text: &str) -> String {
+    if path.extension().is_some_and(|ext| ext == "rb") {
+        use crate::lang::syntax;
+        return syntax::parse(&tree_sitter_ruby::LANGUAGE.into(), text)
+            .map(|tree| syntax::text_without_comments(tree.root_node(), text))
+            .unwrap_or_default();
+    }
     let source_type =
         oxc_span::SourceType::from_path(path).unwrap_or_else(|_| oxc_span::SourceType::ts());
     let allocator = oxc_allocator::Allocator::default();
@@ -602,6 +613,15 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
              files, then run `python-anything diff` and `python-anything gate` again"
         )),
     };
+    // There was no unversioned Ruby worker. A missing pin cannot claim JS compatibility.
+    if manifest.language == crate::lang::Lang::Ruby {
+        if manifest.py_runtime.is_none() {
+            return fail("the Ruby worker needs a py_runtime pin in python-anything.json".into());
+        }
+        if dir.join("index.cjs").exists() {
+            return fail("a Ruby worker must not contain the JS loader index.cjs".into());
+        }
+    }
     let expected = match releases::expected(manifest) {
         Ok(expected) => expected,
         Err(pin) => {
@@ -658,7 +678,10 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
         name: "generated",
         passed: true,
         fix: None,
-        detail: format!("bridge/worker.py, index.cjs and _pyjs/ match the known {version}"),
+        detail: format!(
+            "bridge/worker.py, {} and _pyjs/ match the known {version}",
+            crate::py_worker::loader_path(manifest)
+        ),
     }
 }
 

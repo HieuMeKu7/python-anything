@@ -1,5 +1,9 @@
 ## Languages
 
+For pure Python, see the [worker guide](python-anything/worker.md). TS/JS defaults
+to Python. Supported Ruby module functions require explicit `--kind py-worker`.
+The following table describes **native Rust targets**, including Ruby's default.
+
 | Language | Unit | Bridge | Recorded and replayed by |
 | --- | --- | --- | --- |
 | <img src="https://rustanything.ai/langs/typescript.svg" width="16" height="16" alt=""> TypeScript | folder or file | napi-rs or wasm-bindgen with a generated binary wire; classes and async included | Node, running the `.ts` sources |
