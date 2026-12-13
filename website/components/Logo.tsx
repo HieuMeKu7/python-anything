@@ -14,7 +14,7 @@ export default function Logo({
         <span
           className={`font-display text-[19px] font-semibold leading-none tracking-[-0.01em] text-fg ${compact ? 'max-[370px]:hidden' : ''}`}
         >
-          <span className="text-rust">Rust</span> Anything
+          <span className="text-rust">Python</span> Anything
         </span>
       )}
     </span>

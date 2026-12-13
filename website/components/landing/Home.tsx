@@ -209,7 +209,7 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
                       {m.steps.map((_, i) => (
                         <div key={i} className={`ra-sv-${i}`}>
                           <b>
-                            <span className="rust">Rust</span> Anything <code>{STEP_CMDS[i]}</code>
+                            <span className="rust">Python</span> Anything <code>{STEP_CMDS[i]}</code>
                           </b>
                           <ul>
                             {m.howBullets[i].map((x) => (
