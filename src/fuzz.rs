@@ -2204,11 +2204,12 @@ mod tests {
         use crate::bridge::Kind;
         use crate::lang::Lang;
         assert_eq!(unsupported(Lang::Ts, Kind::Napi), None);
+        assert_eq!(unsupported(Lang::Ts, Kind::PyWorker), None);
         assert_eq!(unsupported(Lang::Python, Kind::Pyo3), None);
         assert!(unsupported(Lang::Ts, Kind::Wasm).is_some());
         let why = unsupported(Lang::Python, Kind::Ffi).unwrap();
         assert!(
-            why.contains("only tested for TypeScript/JavaScript napi and Python PyO3"),
+            why.contains("only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3"),
             "{why}"
         );
         assert!(why.contains("Python"), "{why}");
