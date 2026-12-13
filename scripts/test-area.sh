@@ -15,14 +15,14 @@ record: recording record_cwd record_timeout recording_races error_messages post_
 diff: loop diff_before_build diff_missing_folder missing_crate float_files error_messages
 gate: held_out selftest end_state known_failures py_worker py_worker_review
 fuzz: fuzz explore held_out
-switch: switch audit package card report
+switch: switch py_shadow audit package card report
 app: app app_fresh app_stale http effects mime library app_error_text
 obligations: obligations*
 cli: cli_help json_output delivery doctor rules spec port_map profile profile_hotpath tools
 docs: skill plugin cli_help tools types_doc risks_doc printers_doc
 native: native android_device
 ts: untyped_js_types obligations_ts obligations_ts_leaks js_compat js_error_classes
-python: py_worker py_worker_review pyo3_name obligations_python obligations_python_entries obligations_python_leaks
+python: py_worker py_worker_review py_shadow pyo3_name obligations_python obligations_python_entries obligations_python_leaks
 go: go_internal_packages go_mod_directives go_module_paths go_record_cgo go_shadow go_unsigned
 java: java_lone_surrogate java_package_declaration java_replay overloads
 kotlin: overloads android_device

@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use crate::analyze::{Report, Status, UnitReport};
+use crate::analyze::{Report, Status, UnitReport, target};
 
 const DETAILED_CANDIDATES: usize = 5;
 
@@ -11,12 +11,12 @@ pub fn markdown(report: &Report, title: &str) -> String {
     // Writing to a String cannot fail.
     let _ = render(&mut out, report, title);
     if let Some(w) = &report.whole_app {
-        let _ = whole_app(&mut out, w);
+        let _ = whole_app(&mut out, w, target(report.language));
     }
     out
 }
 
-fn whole_app(out: &mut String, w: &crate::whole_app::WholeApp) -> std::fmt::Result {
+fn whole_app(out: &mut String, w: &crate::whole_app::WholeApp, target: &str) -> std::fmt::Result {
     writeln!(out, "\n## Whole app\n")?;
     writeln!(out, "Shape: **{}**.\n", w.shape)?;
     writeln!(out, "| Entry point | Kind | Found from |")?;
@@ -31,7 +31,7 @@ fn whole_app(out: &mut String, w: &crate::whole_app::WholeApp) -> std::fmt::Resu
     } else {
         writeln!(
             out,
-            "| Dependency | Declared | Used by | Rust | Fit | Note |"
+            "| Dependency | Declared | Used by | {target} | Fit | Note |"
         )?;
         writeln!(out, "| --- | --- | --- | --- | --- | --- |")?;
         for d in &w.dependencies {
@@ -90,15 +90,16 @@ fn whole_app(out: &mut String, w: &crate::whole_app::WholeApp) -> std::fmt::Resu
 
 fn render(out: &mut String, r: &Report, title: &str) -> std::fmt::Result {
     let s = &r.summary;
+    let target = target(r.language);
     let names_language = r.no_source_warning().is_none();
     if names_language {
         writeln!(
             out,
-            "# Rust migration plan: {title} ({})\n",
+            "# {target} migration plan: {title} ({})\n",
             r.language.name()
         )?;
     } else {
-        writeln!(out, "# Rust migration plan: {title}\n")?;
+        writeln!(out, "# {target} migration plan: {title}\n")?;
     }
     writeln!(
         out,
@@ -188,7 +189,7 @@ fn render(out: &mut String, r: &Report, title: &str) -> std::fmt::Result {
     } else {
         writeln!(
             out,
-            "Best first ports: safe to port (readiness) and worth porting (loops and string work, tests, size).\n"
+            "Ready units first. Prefer units without workspace prerequisites, then public exports. Priority reflects readiness, tests and size.\n"
         )?;
         writeln!(
             out,
@@ -276,7 +277,7 @@ fn render(out: &mut String, r: &Report, title: &str) -> std::fmt::Result {
 
     if !r.dependencies.is_empty() {
         writeln!(out, "## {} dependencies\n", r.language.registry())?;
-        writeln!(out, "| Package | Units | Rust | Fit | Note |")?;
+        writeln!(out, "| Package | Units | {target} | Fit | Note |")?;
         writeln!(out, "| --- | ---: | --- | --- | --- |")?;
         for d in &r.dependencies {
             writeln!(
@@ -406,7 +407,7 @@ fn public_api(out: &mut String, r: &Report) -> std::fmt::Result {
     writeln!(out, "## Public API\n")?;
     writeln!(
         out,
-        "What each package exports from its entry files. Units that define one that can cross the bridge come first under Start here.\n"
+        "What each package exports from its entry files. Within the same status and workspace dependency group, Start here favors units with exports that can cross the bridge.\n"
     )?;
     let mut packages: Vec<&str> = r.seam.iter().map(|i| i.package.as_str()).collect();
     packages.dedup();
@@ -706,7 +707,7 @@ mod tests {
             Lang::Ts,
         );
         assert!(
-            entry(&ts, "Number semantics").contains("js::number_to_string"),
+            entry(&ts, "Number semantics").contains("pyjs.number_to_string"),
             "{ts}"
         );
     }
@@ -806,9 +807,10 @@ mod tests {
         let ps = Risk::OrderedCollections.guidance_for(Lang::Powershell);
         assert!(ps.contains("[ordered]") && ps.contains(".Remove("), "{ps}");
         assert!(!ps.contains("JS") && !ps.contains("V8"), "{ps}");
-        assert_eq!(
-            Risk::OrderedCollections.guidance_for(Lang::Ts),
-            Risk::OrderedCollections.guidance()
+        assert!(
+            Risk::OrderedCollections
+                .guidance_for(Lang::Ts)
+                .contains("pyjs.JSMap")
         );
     }
 }
