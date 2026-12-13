@@ -128,6 +128,16 @@ by the worker with a `TypeError` (M3, M5). Non-TS sources (M7). `refresh`, `enab
 - Two clippy warnings (`needless_range_loop` in `src/analyze/scope.rs` and `src/explore.rs`)
   come from upstream with the newer toolchain, not from this work.
 
+## Fork CI
+
+GitHub Actions on the fork runs upstream's workflows (`ci.yml`, `website.yml`, `upstream.yml`,
+`release.yml`, `ports-npm.yml`). `contributor-cards.yml` was removed: it builds cards for
+upstream's contributors on a branch only upstream has, so it failed on every push to main. The
+website deploy job is skipped without a `CLOUDFLARE_API_TOKEN` secret, and the release and npm
+workflows run only on tags, which this fork does not push. The website's accessibility test
+failed after the rename because the logo still said "Rust Anything" in split spans; fixed in #3.
+Each PR is merged once its CI is green (Hiu's request: merge PRs without waiting for them).
+
 ## How to run things
 
 - Build: `cargo build` (Rust 1.97 here). Tests: `cargo test`; just this work:
