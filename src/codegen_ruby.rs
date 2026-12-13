@@ -1271,6 +1271,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let rs = lib_rs(&m, &crate::codegen::PortApi::default()).unwrap();
         assert!(rs.contains("fn resolve_exception("), "{rs}");
@@ -1322,6 +1323,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let rb = shadow(&m, &format!("{}_native", m.lib_name()));
         let start = rb.find("Tiny::Calc.singleton_class.prepend").unwrap();
@@ -1401,6 +1403,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let rb = shadow(&m, "check_native");
         let report = &rb[rb.find("def report(").unwrap()..];
@@ -1492,6 +1495,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         if !have_ruby() {
             return;
@@ -1578,6 +1582,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let dir = std::env::temp_dir().join(format!(
             "python-anything-ruby-shadow-{name}-{}",
@@ -1667,6 +1672,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let api = crate::codegen::parse_port(
             "/// Port of `Raft::Words.append`.\npub fn append(after: &mut Vec<String>, word: String) -> \
@@ -1816,6 +1822,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let api = crate::codegen::parse_port(
             "pub fn pong() -> Result<String, String> { Ok(\"pong\".into()) }\n\
@@ -1853,6 +1860,7 @@ end)";
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let api = crate::codegen::parse_port(
             "pub fn append(after: &mut Vec<String>, word: String) -> Result<i64, String> {\n\

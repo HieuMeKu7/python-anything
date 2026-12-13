@@ -20,6 +20,16 @@ export function bump(o: { n: number }): { n: number } {
   return o;
 }
 
+// The result holds the argument itself, and one object at two places: a copy splits both.
+export function wrap(o: { n: number }): { o: { n: number } } {
+  return { o };
+}
+
+export function twice(n: number): { n: number }[] {
+  const x = { n };
+  return [x, x];
+}
+
 export function halves(n: number): Int16Array {
   return Int16Array.of(n, -n);
 }

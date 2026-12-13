@@ -311,6 +311,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let release = dir.join("target/release");
         std::fs::create_dir_all(&release).unwrap();

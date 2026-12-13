@@ -2641,6 +2641,7 @@ public class Wildcards {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(&crate::codegen::port_rs(&manifest));
         crate::bridge::match_export_names(&manifest, &mut api);
@@ -2677,6 +2678,7 @@ public class Wildcards {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let native = native_class(&m, &crate::codegen::PortApi::default());
         assert!(native.contains("throw PythonAnythingError.from(message);"));
@@ -2716,6 +2718,7 @@ public class Config {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(&crate::codegen::port_rs(&manifest));
         crate::bridge::match_export_names(&manifest, &mut api);
@@ -2777,6 +2780,7 @@ public class Sets {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(&crate::codegen::port_rs(&manifest));
         crate::bridge::match_export_names(&manifest, &mut api);
@@ -2841,6 +2845,7 @@ public class Sets {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let imports = imports_of(&manifest);
         assert_eq!(
@@ -2898,6 +2903,7 @@ public class Sets {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(&crate::codegen::port_rs(&manifest));
         crate::bridge::match_export_names(&manifest, &mut api);
@@ -2986,6 +2992,7 @@ public class Ping {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(
             "pub fn pong() -> Result<String, String> { Ok(\"pong\".into()) }\n\
@@ -3032,6 +3039,7 @@ public class Parser {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let mut api = crate::codegen::parse_port(
             "pub fn parse_int(s: String) -> Result<i64, String> { Ok(0) }\n\

@@ -8,9 +8,10 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
 
 use crate::bridge::{JsOnly, Manifest, Outcome};
 use crate::ts::exports::{ExportedFn, Param};
@@ -23,6 +24,39 @@ const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
 pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
 /// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
 pub const PYJS_VERSION: &str = "0.3.0";
+/// The version of the line protocol between `index.cjs` and `worker.py`. 2: the worker writes a
+/// ready line first, and replies name a failure kind (`failure`).
+pub const PROTOCOL: u32 = 2;
+
+/// What a port's generated files were written with (`python-anything.json`, `py_runtime`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Runtime {
+    pub protocol: u32,
+    pub pyjs: String,
+    /// The SHA-256 of each generated file, by its path in the port.
+    pub digests: std::collections::BTreeMap<String, String>,
+}
+
+/// The [`Runtime`] this version of the tool writes for `m`.
+pub fn runtime(m: &Manifest) -> Runtime {
+    Runtime {
+        protocol: PROTOCOL,
+        pyjs: PYJS_VERSION.into(),
+        digests: generated(m)
+            .into_iter()
+            .map(|(path, text)| (path, digest(text.as_bytes())))
+            .collect(),
+    }
+}
+
+pub fn digest(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
 
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";
@@ -414,6 +448,10 @@ pub fn index_cjs(m: &Manifest) -> String {
     INDEX_CJS
         .replace("__CODEC__", crate::codegen::CODEC_CJS)
         .replace(
+            "__PACKAGE_JSON__",
+            &serde_json::to_string(&package(m)).unwrap_or_else(|_| "\"\"".into()),
+        )
+        .replace(
             "__FUNCTIONS__",
             &serde_json::to_string(&functions).unwrap_or_else(|_| "{}".into()),
         )
@@ -470,10 +508,11 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
             "__pycache__/\n.python-anything/\n.venv/\n".into(),
         ),
         ("README.md".into(), readme(m)),
-        (
-            crate::bridge::MANIFEST.into(),
-            serde_json::to_string_pretty(on_disk)? + "\n",
-        ),
+        (crate::bridge::MANIFEST.into(), {
+            let mut on_disk = on_disk.clone();
+            on_disk.py_runtime = Some(runtime(m));
+            serde_json::to_string_pretty(&on_disk)? + "\n"
+        }),
     ])
 }
 
@@ -547,12 +586,28 @@ pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshe
         }
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
     }
+    let before = m.py_runtime.clone();
+    let mut m = m.clone();
+    m.py_runtime = Some(runtime(&m));
+    m.save(crate_dir)?;
+    let mut notes = Vec::new();
+    if before
+        .as_ref()
+        .is_some_and(|b| b.protocol != PROTOCOL || b.pyjs != PYJS_VERSION)
+    {
+        let b = before.unwrap_or_else(|| runtime(&m));
+        notes.push(format!(
+            "the port now runs pyjs {PYJS_VERSION} and protocol {PROTOCOL} (was pyjs {} and \
+             protocol {}): run `python-anything diff` again before you trust it",
+            b.pyjs, b.protocol
+        ));
+    }
     Ok(crate::bridge::Refreshed {
         functions: m.exports.iter().map(|f| f.name.clone()).collect(),
         files: files.into_iter().map(|(p, _)| p).collect(),
         not_exports: Vec::new(),
         allocator: None,
-        notes: Vec::new(),
+        notes,
     })
 }
 
@@ -608,24 +663,62 @@ pub fn bridge(
     })
 }
 
+/// A copy of what the worker may import, as `index.cjs` makes it: the package (without hidden
+/// folders and `__pycache__`) and `bridge/worker.py`, in a new temporary folder.
+pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
+    fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from).with_context(|| format!("reading {}", from.display()))? {
+            let e = e?;
+            let name = e.file_name();
+            let text = name.to_string_lossy();
+            if text.starts_with('.') || text == "__pycache__" {
+                continue;
+            }
+            let kind = e.file_type()?;
+            if kind.is_dir() {
+                copy_tree(&e.path(), &to.join(&name))?;
+            } else if kind.is_file() {
+                std::fs::copy(e.path(), to.join(&name))?;
+            }
+        }
+        Ok(())
+    }
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let staged = std::env::temp_dir().join(format!(
+        "py-port-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&staged);
+    let pkg = package(manifest);
+    copy_tree(&dir.join(&pkg), &staged.join(&pkg))?;
+    let worker = staged.join(WORKER);
+    std::fs::create_dir_all(worker.parent().unwrap_or(&staged))?;
+    std::fs::copy(dir.join(WORKER), &worker)
+        .with_context(|| format!("copying {}", dir.join(WORKER).display()))?;
+    Ok(staged)
+}
+
 /// `build` for a py-worker port: no compiler; the worker must start, import the port and answer.
 pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     ensure_built(dir, manifest)?;
     let python = crate::harness_py::python()?;
     let worker = dir.join(WORKER);
-    let mut child = Command::new(&python)
-        .arg(&worker)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .with_context(|| format!("starting {}", python.to_string_lossy()))?;
-    {
-        use std::io::Write;
-        let mut stdin = child.stdin.take().context("worker stdin")?;
-        stdin.write_all(b"{\"id\": 0, \"ping\": true}\n")?;
-    }
-    let output = child.wait_with_output()?;
+    // Run as `index.cjs` runs it: from a copy of the package alone, with `python -I -S`, and under
+    // a deadline, so a port whose import never ends fails `build` instead of hanging it.
+    let staged = stage(dir, manifest)?;
+    let output = crate::process::output(
+        Command::new(&python)
+            .args(["-I", "-S"])
+            .arg(staged.join(WORKER))
+            .arg("--ping")
+            .current_dir(&staged),
+        crate::process::QUICK,
+    );
+    let _ = std::fs::remove_dir_all(&staged);
+    let output =
+        output.with_context(|| format!("starting the Python worker in {}", dir.display()))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let reply: serde_json::Value = serde_json::from_str(text.lines().next().unwrap_or(""))
         .with_context(|| {

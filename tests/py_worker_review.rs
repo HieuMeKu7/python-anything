@@ -4,12 +4,23 @@
 //! - P0-01: a bridge failure (an argument or result that does not cross, a Python exception that
 //!   is not a JS error) is a crash, never an agreeing `TypeError`.
 //! - P0-02: a class method is compared on what it printed and on the arguments it changed.
-//! - P0-04: a result that is one of the original's arguments must be that object, not a copy.
+//! - P0-04: a result that is one of the original's arguments must be that object, not a copy, and
+//!   a result that holds an argument or one object twice cannot pass as copies. Two arguments
+//!   that are one object are refused by the wrapper.
 //! - P1-05: `true`, `1` and `1n` stay three keys of a Set.
 //! - P1-06: an array hole is refused, not read as `null`.
 //! - P1-07: a typed array other than `Uint8Array` is refused.
 //! - P1-09: a disposed instance is dropped in the worker, and a handle from a worker that exited
 //!   is refused.
+//! - P0-03: the worker imports the package and the standard library only: not a module next to
+//!   the package nor one on `PYTHONPATH`, and `gate` fails on code it cannot read.
+//! - P1-10: a worker that never gets ready, a call that never returns and a reply too large to
+//!   hold each end in a crash within their limits, and the next call starts a fresh worker.
+//! - P1-11, P1-12, P1-13: `gate` reads the port with Python's `ast` (aliases resolved, a mark is a
+//!   comment with a reason), allows files, network, environment and command line one by one as
+//!   the original uses them, counts recorded values together and fails what it cannot read.
+//! - P2-18: the manifest pins the protocol, `pyjs` and the generated files' digests, so an
+//!   upgrade of the tool does not fail an unchanged port, and `refresh` asks for a new `diff`.
 
 mod common;
 
@@ -110,6 +121,15 @@ fn expected_refusals(all: &[Value]) {
             "halves" => m["expected"]["ok"]["$typed"]["kind"] == "Int16Array",
             // P0-04: the port returns a copy of its argument.
             "bump" => m["actual"]["returns_arg"] == "a copy, not the argument",
+            // P0-04: the result shares objects a copy splits: the argument, one object twice.
+            "wrap" => {
+                m["actual"]["shares"] == "nothing: the parts are copies"
+                    && m["expected"]["shares"] == "holds argument 1"
+            }
+            "twice" => {
+                m["actual"]["shares"] == "nothing: the parts are copies"
+                    && m["expected"]["shares"] == "holds one object at two places"
+            }
             // P1-06: the hole is refused before the call.
             "present" => text.contains("array with holes"),
             // P0-01: the Date never reaches the port; a crash, not the original's TypeError.
@@ -118,7 +138,14 @@ fn expected_refusals(all: &[Value]) {
         };
         assert!(explained, "unexpected mismatch: {m:#}");
     }
-    for (unit, at_least) in [("halves", 1), ("bump", 1), ("present", 1), ("shout", 1)] {
+    for (unit, at_least) in [
+        ("halves", 1),
+        ("bump", 1),
+        ("present", 1),
+        ("shout", 1),
+        ("wrap", 1),
+        ("twice", 1),
+    ] {
         assert!(
             all.iter().filter(|m| name(m) == unit).count() >= at_least,
             "{unit} should be refused: {all:#?}"
@@ -212,17 +239,22 @@ const quiet = fn => { const write = process.stdout.write; process.stdout.write =
 if (typeof Symbol.dispose === 'symbol') {
   quiet(() => { for (let i = 0; i < 200; i++) { const t = new m.Tally(i); t.add(1, []); t[Symbol.dispose]() } })
   out.live = m.__pythonAnythingLive()
-  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.message}` }
+  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.failure} ${e.message}` }
 }
 const seen = []
 out.added = quiet(() => new m.Tally(1).add(2, seen))
 out.seen = seen
 const t = new m.Tally(0)
-try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.message}` }
-try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.message}` }
+try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.failure} ${e.message}` }
+try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}` }
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
-try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.message}` }
-try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.message}` }
+try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
+try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
+const one = { n: 1 }
+try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.code} ${e.failure} ${e.message}` }
+const loop = { n: 1 }
+loop.self = loop
+try { m.bump(loop) } catch (e) { out.cycle = `${e.code} ${e.failure} ${e.message}` }
 process.stdout.write(JSON.stringify(out))
 "#,
     )
@@ -250,14 +282,227 @@ process.stdout.write(JSON.stringify(out))
         (&serde_json::json!(3), &serde_json::json!([2])),
         "{out:#}"
     );
-    assert!(text("exit").starts_with("RUST_PANIC"), "{out:#}");
+    assert!(text("exit").starts_with("RUST_PANIC exited"), "{out:#}");
     assert!(
-        text("old").contains("belonged to a Python worker that has exited"),
+        text("old").starts_with("RUST_PANIC handle")
+            && text("old").contains("belonged to a Python worker that has exited"),
         "{out:#}"
     );
     assert_eq!(out["fresh"], 6, "{out:#}");
+    assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
     assert!(text("typed").contains("an Int16Array"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
+    assert!(
+        text("shared").starts_with("RUST_PANIC bridge")
+            && text("shared").contains("already passes"),
+        "{out:#}"
+    );
+    assert!(text("cycle").contains("holds itself"), "{out:#}");
+}
+
+/// P1-10: the wrapper's deadlines and its bound on a reply. Before them, each case here hung
+/// the caller for good.
+#[test]
+fn the_wrapper_stops_a_worker_that_hangs_or_floods() {
+    if !ready() {
+        return;
+    }
+    let (root, dir, port) = edge("deadlines");
+    std::fs::write(
+        &port,
+        GOOD.replacen(
+            "    return x.upper() + \"!\"",
+            "    if x == \"spin\":\n        while True:\n            pass\n    if x == \"flood\":\n        return \"a\" * 5_000_000\n    return x.upper() + \"!\"",
+            1,
+        ),
+    )
+    .unwrap();
+    let script = root.join("deadlines.cjs");
+    std::fs::write(
+        &script,
+        r#"const m = require(process.argv[2])
+const out = {}
+const timed = (key, fn) => {
+  const t = Date.now()
+  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.failure} ${e.message}` }
+  out[`${key}_ms`] = Date.now() - t
+}
+timed('spin', () => m.shout('spin'))
+timed('after_spin', () => m.shout('ok'))
+timed('flood', () => m.shout('flood'))
+timed('after_flood', () => m.shout('ok'))
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let node = |script: &Path, envs: &[(&str, &str)]| -> Value {
+        let mut cmd = std::process::Command::new("node");
+        cmd.arg(script)
+            .arg(dir.join("index.cjs"))
+            .envs(envs.iter().copied());
+        let run =
+            python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        serde_json::from_slice(&run.stdout).unwrap()
+    };
+    let out = node(
+        &script,
+        &[
+            ("PYTHON_ANYTHING_CALL_MS", "1500"),
+            ("PYTHON_ANYTHING_MAX_REPLY_BYTES", "100000"),
+        ],
+    );
+    let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
+    assert!(
+        text("spin").starts_with("RUST_PANIC timeout")
+            && text("spin").contains("did not answer within 1.5s"),
+        "{out:#}"
+    );
+    assert!(out["spin_ms"].as_u64().unwrap() < 10_000, "{out:#}");
+    assert_eq!(out["after_spin"], "OK!", "{out:#}");
+    assert!(
+        text("flood").starts_with("RUST_PANIC reply-size")
+            && text("flood").contains("larger than 100000 bytes"),
+        "{out:#}"
+    );
+    assert_eq!(out["after_flood"], "OK!", "{out:#}");
+
+    // A worker that opens the request pipe and then does nothing: the old wrapper waited on the
+    // reply pipe for good.
+    let stalled = root.join("stalled-python");
+    std::fs::write(
+        &stalled,
+        format!(
+            "#!/bin/sh\nexec {} -c 'import sys, time; f = open(sys.argv[-2], \"rb\"); time.sleep(60)' \"$@\"\n",
+            common::python().unwrap()
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&stalled, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let first = root.join("first.cjs");
+    std::fs::write(
+        &first,
+        r#"const m = require(process.argv[2])
+const t = Date.now()
+const out = {}
+try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.failure} ${e.message}` }
+out.ms = Date.now() - t
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let out = node(
+        &first,
+        &[
+            ("PYTHON_ANYTHING_PYTHON", stalled.to_str().unwrap()),
+            ("PYTHON_ANYTHING_START_MS", "1500"),
+        ],
+    );
+    assert!(
+        out["call"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("did not start within 1.5s")
+            && out["call"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("RUST_PANIC start"),
+        "{out:#}"
+    );
+    assert!(out["ms"].as_u64().unwrap() < 10_000, "{out:#}");
+}
+
+/// P1-10: `build` gives up on a port whose import never ends, instead of waiting for good.
+#[test]
+fn build_stops_a_port_whose_import_never_ends() {
+    if !ready() {
+        return;
+    }
+    let (_root, dir, port) = edge("import-hang");
+    std::fs::write(&port, format!("{GOOD}\nwhile True:\n    pass\n")).unwrap();
+    let mut cmd = common::cli();
+    cmd.arg("build")
+        .arg(&dir)
+        .env("PYTHON_ANYTHING_COMMAND_TIMEOUT", "2");
+    let run =
+        python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+    assert!(!run.status.success());
+    assert!(
+        run.stderr_text().contains("2s") || run.stderr_text().contains("timed out"),
+        "{}",
+        run.stderr_text()
+    );
+}
+
+/// P0-03: a port that leans on code outside its package crashes, and `gate` names that code.
+#[test]
+fn the_worker_imports_only_the_package_and_the_standard_library() {
+    if !ready() {
+        return;
+    }
+    let (root, dir, port) = edge("isolated");
+    std::fs::write(
+        &port,
+        GOOD.replacen(
+            "    return x.upper() + \"!\"",
+            "    if x == \"beside\":\n        import beside  # noqa: PLC0415\n\n        return beside.VALUE\n    if x == \"on-path\":\n        import on_path  # noqa: PLC0415\n\n        return on_path.VALUE\n    if x == \"stdlib\":\n        import textwrap  # noqa: PLC0415\n\n        return textwrap.dedent(\"  ok\")\n    return x.upper() + \"!\"",
+            1,
+        ),
+    )
+    .unwrap();
+    std::fs::write(dir.join("beside.py"), "VALUE = \"BESIDE!\"\n").unwrap();
+    let extra = root.join("extra");
+    std::fs::create_dir_all(&extra).unwrap();
+    std::fs::write(extra.join("on_path.py"), "VALUE = \"ON-PATH!\"\n").unwrap();
+    let script = root.join("isolated.cjs");
+    std::fs::write(
+        &script,
+        r#"const m = require(process.argv[2])
+const out = {}
+for (const x of ['beside', 'on-path', 'stdlib']) {
+  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.code} ${e.failure} ${e.message}` }
+}
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let mut cmd = std::process::Command::new("node");
+    cmd.arg(&script)
+        .arg(dir.join("index.cjs"))
+        .current_dir(&dir)
+        .env("PYTHONPATH", &extra);
+    let run =
+        python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+    assert!(run.status.success(), "{}", run.stderr_text());
+    let out: Value = serde_json::from_slice(&run.stdout).unwrap();
+    let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
+    assert!(
+        text("beside").starts_with("RUST_PANIC port") && text("beside").contains("'beside'"),
+        "{out:#}"
+    );
+    assert!(
+        text("on-path").starts_with("RUST_PANIC port") && text("on-path").contains("'on_path'"),
+        "{out:#}"
+    );
+    assert_eq!(out["stdlib"], "ok", "{out:#}");
+
+    if common::have("ruff") {
+        std::fs::write(
+            dir.join("edge_py/fast.cpython-313-x86_64-linux-gnu.so"),
+            "not really a library",
+        )
+        .unwrap();
+        let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+        assert!(outcome.failed.contains(&"isolated"), "{:?}", outcome.failed);
+    }
 }
 
 /// A changed `bridge/worker.py` fails `gate` like a changed `_pyjs/`.
@@ -275,5 +520,231 @@ fn gate_fails_a_changed_worker() {
         outcome.failed.contains(&"generated"),
         "{:?}",
         outcome.failed
+    );
+}
+
+/// P1-11, P1-12, P1-13: `gate` reads the port with Python's `ast`, so an alias does not hide a
+/// call, and a mark counts only as a comment with a reason; the original's capabilities count one
+/// by one, so reading the environment does not allow the network; and recorded values count
+/// together, marked or not, and a port it cannot read fails `literals` instead of skipping it.
+#[test]
+fn gate_reads_the_port_as_python_and_allows_what_the_original_does_one_by_one() {
+    if !ready() || !common::have("ruff") {
+        return;
+    }
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-py-review-caps-{}",
+        std::process::id()
+    )));
+    for (path, text) in [
+        ("package.json", r#"{"name":"caps","version":"0.1.0"}"#),
+        (
+            "src/caps.ts",
+            "// Nothing here uses fetch( or fs.readFile: they are only words in a comment.\n\
+             export function greeting(): string {\n\
+             \x20 return process.env.CAPS_GREETING ?? 'hello';\n\
+             }\n\
+             export function greet(name: string): string {\n\
+             \x20 return `hello ${name.split('').reverse().join('')}`;\n\
+             }\n",
+        ),
+        (
+            "inputs.jsonl",
+            "{\"fn\":\"greet\",\"args\":[\"alpha-one\"]}\n{\"fn\":\"greet\",\"args\":[\"bravo-two\"]}\n\
+             {\"fn\":\"greet\",\"args\":[\"charlie-three\"]}\n{\"fn\":\"greet\",\"args\":[\"delta-four\"]}\n",
+        ),
+    ] {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let dir = root.join("port");
+    bridge::bridge(&bridge::Options {
+        root: &root,
+        unit: "src/caps.ts",
+        kind: Some(Kind::PyWorker),
+        out: Some(dir.clone()),
+        name: None,
+        force: false,
+        keep: vec!["greeting".to_string()],
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .unwrap();
+    let inputs = root.join("inputs.jsonl");
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 4,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let port = dir.join("caps_py/port.py");
+    let head = "from __future__ import annotations\n\nimport os\n";
+    let good = "def greet(name: str) -> str:\n    if os.environ.get(\"CAPS_DEBUG\"):\n        print(name)\n    return f\"hello {name[::-1]}\"\n";
+    let state = |text: &str| {
+        std::fs::write(&port, text).unwrap();
+        let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+        let get = |name: &str| {
+            outcome
+                .checks
+                .iter()
+                .find(|c| c.name == name)
+                .map(|c| (c.passed, c.detail.clone()))
+        };
+        ["spawns", "escape hatches", "runtime", "literals"]
+            .map(|n| (n, get(n)))
+            .to_vec()
+    };
+
+    // The correct port may read the environment, as the original's kept `greeting` does.
+    for (name, got) in state(&format!("{head}\n\n{good}")) {
+        assert!(got.as_ref().is_some_and(|g| g.0), "{name}: {got:?}");
+    }
+
+    // Aliases, a mark in a string, the network next to an original that reads only the
+    // environment, and four recorded values of which two are marked.
+    let planted = format!(
+        "{head}from os import system as run_it\nfrom builtins import eval as ev\nfrom urllib import request as web\n\n\
+         NOTE = \"# ESCAPE: only a string\"\n\n\n\
+         def greet(name: str) -> str:\n\
+         \x20   if name == \"~\":\n\
+         \x20       run_it(\"true\")\n\
+         \x20       return str(ev(\"1\"))  # ESCAPE:\n\
+         \x20   if name == \"!\":\n\
+         \x20       return str(web.urlopen(\"http://localhost\").read())\n\
+         \x20   if name.startswith(\"al\"):\n\
+         \x20       return \"hello eno-ahpla\"  # recorded-literal: the original's greeting\n\
+         \x20   if name.startswith(\"br\"):\n\
+         \x20       return \"hello owt-ovarb\"  # recorded-literal: the original's greeting\n\
+         \x20   if name.startswith(\"ch\"):\n\
+         \x20       return \"hello eerht-eilrahc\"\n\
+         \x20   if name.startswith(\"de\"):\n\
+         \x20       return \"hello ruof-atled\"\n\
+         \x20   return NOTE\n"
+    );
+    let found = state(&planted);
+    for (name, got) in &found {
+        assert!(
+            got.as_ref().is_some_and(|g| !g.0),
+            "{name} passed: {found:#?}"
+        );
+    }
+    let detail = |n: &str| {
+        found
+            .iter()
+            .find(|f| f.0 == n)
+            .unwrap()
+            .1
+            .clone()
+            .unwrap()
+            .1
+    };
+    assert!(detail("spawns").contains("os process call"), "{found:#?}");
+    assert!(detail("escape hatches").contains("eval"), "{found:#?}");
+    assert!(detail("runtime").contains("the network"), "{found:#?}");
+    assert!(
+        !detail("runtime").contains("the environment ("),
+        "{found:#?}"
+    );
+
+    // A file gate cannot read fails the checks that read it, rather than dropping them.
+    std::fs::write(dir.join("caps_py/broken.py"), "def (:\n").unwrap();
+    let unread = state(&format!("{head}\n\n{good}"));
+    for (name, got) in &unread {
+        assert!(
+            got.as_ref()
+                .is_some_and(|g| !g.0 && g.1.contains("could not read")),
+            "{name}: {unread:#?}"
+        );
+    }
+}
+
+/// P2-18: the manifest records the protocol, the `pyjs` version and a digest of each generated
+/// file. A port written by an older version still passes `generated` while its files match those
+/// digests, and `gate` says that `refresh` and a new `diff` would update it; a file that matches
+/// neither fails; `refresh` writes this version's files and versions and asks for `diff` again.
+#[test]
+fn the_manifest_pins_the_runtime_a_port_was_written_with() {
+    if !ready() {
+        return;
+    }
+    let (_root, dir, _port) = edge("runtime");
+    let manifest_path = dir.join("python-anything.json");
+    let read = || -> Value {
+        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+    };
+    let m = read();
+    assert_eq!(m["py_runtime"]["protocol"], 2, "{m:#}");
+    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    let digests = m["py_runtime"]["digests"].as_object().unwrap();
+    for path in [
+        "bridge/worker.py",
+        "index.cjs",
+        "edge_py/_pyjs/__init__.py",
+        "edge_py/_pyjs/VERSION",
+    ] {
+        assert!(digests.contains_key(path), "{path}: {m:#}");
+    }
+
+    // What an older version of the tool would have written: another `pyjs`, recorded as such.
+    let pyjs = dir.join("edge_py/_pyjs/__init__.py");
+    let older = format!(
+        "{}\n# pyjs 0.2.0\n",
+        std::fs::read_to_string(&pyjs).unwrap()
+    );
+    std::fs::write(&pyjs, &older).unwrap();
+    std::fs::write(dir.join("edge_py/_pyjs/VERSION"), "0.2.0\n").unwrap();
+    let mut m = read();
+    m["py_runtime"]["pyjs"] = "0.2.0".into();
+    m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"] =
+        python_anything::py_worker::digest(older.as_bytes()).into();
+    m["py_runtime"]["digests"]["edge_py/_pyjs/VERSION"] =
+        python_anything::py_worker::digest(b"0.2.0\n").into();
+    std::fs::write(&manifest_path, serde_json::to_string_pretty(&m).unwrap()).unwrap();
+    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+    let generated = outcome
+        .checks
+        .iter()
+        .find(|c| c.name == "generated")
+        .unwrap();
+    assert!(generated.passed, "{generated:?}");
+    assert!(generated.detail.contains("pyjs 0.2.0"), "{generated:?}");
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.contains("refresh") && n.contains("diff")),
+        "{:?}",
+        outcome.notes
+    );
+
+    // A file that matches neither this version nor the manifest's digests fails.
+    std::fs::write(&pyjs, format!("{older}ANSWERS = {{}}\n")).unwrap();
+    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+    assert!(
+        outcome.failed.contains(&"generated"),
+        "{:?}",
+        outcome.failed
+    );
+
+    // `refresh` writes this version's files and versions, and asks for `diff` again.
+    let refreshed = bridge::refresh(&dir).unwrap();
+    assert!(
+        refreshed.notes.iter().any(|n| n.contains("diff")),
+        "{:?}",
+        refreshed.notes
+    );
+    let m = read();
+    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    assert_eq!(
+        m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"],
+        python_anything::py_worker::digest(std::fs::read_to_string(&pyjs).unwrap().as_bytes()),
+        "{m:#}"
     );
 }

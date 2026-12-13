@@ -1354,6 +1354,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let cs = wrapper(&m, &Default::default());
         let a = cs.find("WriteBack(a,").unwrap();
@@ -1416,6 +1417,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
 
         let single = manifest_with(vec![exp(
@@ -1496,6 +1498,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let cs = wrapper(&m, &Default::default());
         // Every parameter keeps its name; the three locals move out of their way.

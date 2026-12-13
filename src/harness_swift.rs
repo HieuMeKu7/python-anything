@@ -996,6 +996,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let crate_dir = root.join("rust/geo-rs");
         std::fs::create_dir_all(&crate_dir).unwrap();
@@ -1049,6 +1050,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         }
     }
 

@@ -6,7 +6,7 @@ from typing import Any
 
 from . import _pyjs as pyjs
 
-__all__ = ["Tally", "bump", "halves", "mixed_keys", "present", "shout"]
+__all__ = ["Tally", "bump", "halves", "mixed_keys", "present", "shout", "twice", "wrap"]
 
 
 def shout(x: str) -> str:
@@ -34,6 +34,15 @@ def bump(o: dict[str, Any]) -> dict[str, Any]:
     else:
         o["n"] = float("nan")
     return o
+
+
+def wrap(o: dict[str, Any]) -> dict[str, Any]:
+    return {"o": o}
+
+
+def twice(n: float) -> list[dict[str, Any]]:
+    x = {"n": n}
+    return [x, x]
 
 
 def halves(n: float) -> Any:

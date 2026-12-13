@@ -8,60 +8,139 @@ const path = require('path')
 const os = require('os')
 const cp = require('child_process')
 __CODEC__
+// The port's package folder, next to this file.
+const PACKAGE = __PACKAGE_JSON__
 // Function name -> indexes of the arguments it changes in place.
 const FUNCTIONS = __FUNCTIONS__
 // Class name -> { method name -> indexes of the arguments it changes in place }.
 const CLASSES = __CLASSES__
 const JS_ERRORS = /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError): ([\s\S]*)$/
-const START_MS = 15000
+// Deadlines and bounds, each overridable by the app: a worker that never starts, a call that never
+// returns and a reply too large to hold all end in a crash, and the worker is stopped.
+const limit = (name, fallback) => {
+  const raw = process.env[name]
+  const v = Number(raw)
+  return raw !== undefined && raw !== '' && Number.isFinite(v) && v >= 0 ? v : fallback
+}
+const START_MS = limit('PYTHON_ANYTHING_START_MS', 15000)
+// 0 waits for as long as the call takes.
+const CALL_MS = limit('PYTHON_ANYTHING_CALL_MS', 120000)
+const MAX_REPLY = limit('PYTHON_ANYTHING_MAX_REPLY_BYTES', 128 * 1024 * 1024)
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const python = () => process.env.PYTHON_ANYTHING_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 let worker = null
 // Each worker started gets the next generation: a handle from an earlier one names nothing.
 let generation = 0
-const crash = message => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC' })
+// A crash is never an error the original could throw. `failure` says which kind: `port` (a Python
+// exception that is not a JS error), `bridge` (a value that does not cross), `import`, `start`,
+// `timeout`, `reply-size`, `exited`, `protocol` (a reply that does not fit the call) or `handle`
+// (an instance that is gone). `code` stays `RUST_PANIC`, the name every recording and diff knows.
+const crash = (message, failure) => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC', failure })
+// Ends a worker: kills the process, closes both pipes and forgets it. Returns the crash to throw.
+const stop = (wk, message, failure) => {
+  if (worker === wk) worker = null
+  if (wk.pid) {
+    try {
+      process.kill(wk.pid, 'SIGKILL')
+    } catch {}
+  }
+  for (const fd of [wk.w, wk.r]) {
+    if (fd === undefined) continue
+    try {
+      fs.closeSync(fd)
+    } catch {}
+  }
+  wk.w = wk.r = undefined
+  unstage(wk)
+  return crash(message, failure)
+}
+const seconds = ms => `${ms / 1000}s`
+// The worker runs from a copy of just the package and the worker, with `python -I -S`: no
+// environment variables, no user or site packages and no folder of the app on its import path.
+// What it can import is the standard library and the package `gate` checks, and nothing else.
+// Hidden folders and `__pycache__` are left behind, as `gate` leaves them out.
+const copyTree = (from, to) => {
+  fs.mkdirSync(to, { recursive: true })
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || e.name === '__pycache__') continue
+    const src = path.join(from, e.name)
+    if (e.isDirectory()) copyTree(src, path.join(to, e.name))
+    else if (e.isFile()) fs.copyFileSync(src, path.join(to, e.name))
+  }
+}
+const stage = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-port-'))
+  copyTree(path.join(__dirname, PACKAGE), path.join(dir, PACKAGE))
+  fs.mkdirSync(path.join(dir, 'bridge'))
+  fs.copyFileSync(path.join(__dirname, 'bridge', 'worker.py'), path.join(dir, 'bridge', 'worker.py'))
+  return dir
+}
+const unstage = wk => {
+  if (!wk.stage) return
+  try {
+    fs.rmSync(wk.stage, { recursive: true, force: true })
+  } catch {}
+  wk.stage = undefined
+}
+process.on('exit', () => {
+  if (worker !== null) stop(worker, 'the app exited', 'exited')
+})
 const start = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-worker-'))
   const req = path.join(dir, 'req')
   const res = path.join(dir, 'res')
+  const wk = { w: undefined, r: undefined, pid: 0, buf: Buffer.alloc(0), id: 0, generation: ++generation, ready: false, stage: undefined }
   try {
     cp.execFileSync('mkfifo', [req, res])
-    const child = cp.spawn(python(), [path.join(__dirname, 'bridge', 'worker.py'), req, res], { stdio: ['ignore', 'ignore', 'inherit'] })
+    wk.stage = stage()
+    const child = cp.spawn(python(), ['-I', '-S', path.join(wk.stage, 'bridge', 'worker.py'), req, res], {
+      cwd: wk.stage,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
     child.on('error', () => {})
     child.unref()
+    wk.pid = child.pid
     // The write end of a pipe opens only once the worker holds the read end: poll for it, so a
     // worker that never starts is an error, not a hang.
     const deadline = Date.now() + START_MS
-    let w
     for (;;) {
       try {
-        w = fs.openSync(req, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)
+        wk.w = fs.openSync(req, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)
         break
       } catch (e) {
         if (e.code !== 'ENXIO') throw e
-        if (Date.now() > deadline) throw crash(`${python()} did not start within ${START_MS / 1000}s`)
+        if (Date.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`, 'start')
         pause(5)
       }
     }
-    // The worker opens its write end right after its read end.
-    const r = fs.openSync(res, fs.constants.O_RDONLY)
-    return { w, r, buf: Buffer.alloc(0), id: 0, generation: ++generation }
+    // The reply pipe is opened without waiting for the worker; its first line says it is ready.
+    wk.r = fs.openSync(res, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK)
+    const hello = readLine(wk, deadline, `${python()} did not start within ${seconds(START_MS)}`, 'start')
+    if (hello !== '{"ready": 1}') throw stop(wk, `the worker did not say it was ready: ${hello.slice(0, 200)}`, 'start')
+    wk.ready = true
+    return wk
+  } catch (e) {
+    if (e.code === 'RUST_PANIC') throw e
+    throw stop(wk, `could not start ${python()}: ${e.message}`, 'start')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
-const writeAll = (fd, data) => {
+const writeAll = (wk, data, deadline, late, kind) => {
   let at = 0
   while (at < data.length) {
     try {
-      at += fs.writeSync(fd, data, at)
+      at += fs.writeSync(wk.w, data, at)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw e
+      if (e.code !== 'EAGAIN') throw stop(wk, `sending the call: ${e.message}`, 'exited')
+      if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
       pause(1)
     }
   }
 }
-const readLine = wk => {
+// One line from the worker, by `deadline` (a time, or 0 for none). Until the worker is ready, an
+// empty read means its end is not open yet; after that, it means the worker exited.
+const readLine = (wk, deadline, late, kind) => {
   const chunk = Buffer.alloc(1 << 16)
   for (;;) {
     const nl = wk.buf.indexOf(10)
@@ -70,19 +149,21 @@ const readLine = wk => {
       wk.buf = wk.buf.subarray(nl + 1)
       return line
     }
+    if (wk.buf.length > MAX_REPLY) throw stop(wk, `the reply is larger than ${MAX_REPLY} bytes (PYTHON_ANYTHING_MAX_REPLY_BYTES)`, 'reply-size')
     let n
     try {
       n = fs.readSync(wk.r, chunk, 0, chunk.length, null)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw e
-      pause(1)
+      if (e.code !== 'EAGAIN') throw stop(wk, `reading the reply: ${e.message}`, 'exited')
+      n = -1
+    }
+    if (n === 0 && wk.ready) throw stop(wk, 'the worker exited', 'exited')
+    if (n > 0) {
+      wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
       continue
     }
-    if (n === 0) {
-      worker = null
-      throw crash('the worker exited')
-    }
-    wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
+    if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
+    pause(1)
   }
 }
 // What the port changed in an argument is written back into the caller's own object, so
@@ -124,42 +205,55 @@ const copyBack = (target, source) => {
 }
 // Values the worker has no form for are refused here, as a crash: sent as JSON they would
 // arrive as something else (a hole as `null`, an Int16Array as an object, a function as nothing).
-const unsupported = (v, seen = new Set()) => {
+// So is one object reached twice, within an argument or across two: the worker gets two copies,
+// and what the port does to one would not show in the other.
+const unsupported = (v, seen, stack = []) => {
   if (typeof v === 'function') return 'a function'
   if (typeof v === 'symbol') return 'a symbol'
-  if (v === null || typeof v !== 'object' || seen.has(v)) return null
+  if (v === null || typeof v !== 'object') return null
+  if (stack.includes(v)) return 'a value that holds itself'
+  if (seen.has(v)) return 'an object the call already passes elsewhere (shared objects cross as copies)'
   seen.add(v)
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) {
-      if (!(i in v)) return 'an array with holes'
-      const why = unsupported(v[i], seen)
+  const inner = [...stack, v]
+  const each = items => {
+    for (const x of items) {
+      const why = unsupported(x, seen, inner)
       if (why) return why
     }
     return null
   }
-  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
-  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
-  if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
-  const items = v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v)
-  for (const x of items) {
-    const why = unsupported(x, seen)
-    if (why) return why
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) if (!(i in v)) return 'an array with holes'
+    return each(v)
   }
-  return null
+  const article = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`
+  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return article(v.constructor.name)
+  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
+  if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return article(v.constructor.name)
+  return each(v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v))
 }
 const send = (request, args, changed) => {
+  const seen = new Set()
   args.forEach((a, i) => {
-    const why = unsupported(a)
-    if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`)
+    const why = unsupported(a, seen)
+    if (why) throw crash(`argument ${i + 1} is or holds ${why}, which does not cross to Python`, 'bridge')
   })
   if (worker === null) worker = start()
-  const id = ++worker.id
+  const wk = worker
+  const id = ++wk.id
   const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
-  writeAll(worker.w, Buffer.from(line))
-  const reply = JSON.parse(readLine(worker))
-  if (reply.id !== id) {
-    worker = null
-    throw crash(`the worker answered request ${reply.id} to request ${id}`)
+  const deadline = CALL_MS ? Date.now() + CALL_MS : 0
+  const late = `the port did not answer within ${seconds(CALL_MS)} (PYTHON_ANYTHING_CALL_MS)`
+  writeAll(wk, Buffer.from(line), deadline, late, 'timeout')
+  const text = readLine(wk, deadline, late, 'timeout')
+  let reply
+  try {
+    reply = JSON.parse(text)
+  } catch {
+    throw stop(wk, `the worker sent a line that is not JSON: ${text.slice(0, 200)}`, 'protocol')
+  }
+  if (reply === null || typeof reply !== 'object' || reply.id !== id) {
+    throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`, 'protocol')
   }
   if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
   if (reply.stdout) process.stdout.write(reply.stdout)
@@ -168,7 +262,7 @@ const send = (request, args, changed) => {
     const typed = JS_ERRORS.exec(reply.error)
     throw typed ? new globalThis[typed[1]](typed[2]) : new Error(reply.error)
   }
-  throw crash(reply.panic)
+  throw crash(reply.panic, reply.failure || 'port')
 }
 for (const [name, changed] of Object.entries(FUNCTIONS)) {
   module.exports[name] = { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
@@ -187,9 +281,9 @@ const release = held => {
 const registry = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(release) : null
 const handleOf = self => {
   const held = self[HANDLE]
-  if (held === undefined) throw crash('this object was not made by the class constructor')
-  if (held.released) throw crash('this instance was disposed')
-  if (worker === null || worker.generation !== held.generation) throw crash('this instance belonged to a Python worker that has exited')
+  if (held === undefined) throw crash('this object was not made by the class constructor', 'handle')
+  if (held.released) throw crash('this instance was disposed', 'handle')
+  if (worker === null || worker.generation !== held.generation) throw crash('this instance belonged to a Python worker that has exited', 'handle')
   return held.handle
 }
 for (const [cls, methods] of Object.entries(CLASSES)) {

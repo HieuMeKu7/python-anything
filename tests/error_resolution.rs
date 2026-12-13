@@ -166,6 +166,7 @@ fn php_error_resolution_matches_namespaced_throwables_and_falls_back() {
         no_messages: false,
         end_state: None,
         domain: Default::default(),
+        py_runtime: None,
     };
     std::fs::write(
         root.join("wrapper.php"),

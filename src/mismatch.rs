@@ -688,6 +688,7 @@ fn locate_result(expected: &Value, actual: &Value) -> At {
             ("stdout", "stdout"),
             ("output", "output"),
             ("returns_arg", "identity of the result"),
+            ("shares", "objects the result shares"),
         ] {
             let (e, a) = (expected.get(key), actual.get(key));
             if e != a {
