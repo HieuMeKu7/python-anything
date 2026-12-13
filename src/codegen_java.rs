@@ -539,6 +539,199 @@ public final class PythonAnythingJson {
 }
 "#;
 
+/// Opt-in JVM boundary. Java's native/JNI default is intentionally separate.
+/// Keep one public owner per loader, and concrete signatures only.
+fn py_ident(name: &str) -> bool {
+    name.as_bytes()
+        .first()
+        .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+pub fn py_reason(f: &crate::ts::exports::ExportedFn) -> Option<String> {
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    let (owner, name) = receiver(f);
+    let [p] = f.params.as_slice() else {
+        return Some("the Java worker needs exactly one String argument".into());
+    };
+    if !owner.split('.').all(py_ident)
+        || owner.starts_with("pythonanything.")
+        || owner.starts_with("java.")
+        || !py_ident(&name)
+        || !py_ident(&p.name)
+        || !py_ident(&crate::py_worker::py_name(&name))
+        || name != f.name
+        || p.keyword_only
+        || p.rest
+        || p.optional
+        || p.default.is_some()
+        || f.is_async
+        || f.is_generator
+        || !f.type_params.is_empty()
+        || !f.mutates.is_empty()
+        || !matches!(
+            p.native_type.as_deref(),
+            Some("String" | "java.lang.String")
+        )
+        || p.ts_type != "string"
+        || f.returns != "int"
+        || f.native_return.as_deref() != Some("int")
+    {
+        return Some("expected a public static Java method (String) -> int".into());
+    }
+    let expected = format!("{owner}.{name}({} {})", p.native_type.as_deref()?, p.name);
+    if f.prototype.as_deref() != Some(expected.as_str()) {
+        return Some("the declared Java prototype does not match its parameter".into());
+    }
+    None
+}
+
+/// Validate *before* collecting names into a map: a later overload must not
+/// silently replace an earlier method or alias its snake_case Python binding.
+pub fn py_check(m: &Manifest) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        m.language == crate::lang::Lang::Java
+            && m.kind == crate::bridge::Kind::PyWorker
+            && !m.exports.is_empty()
+            && m.classes.is_empty()
+            && m.batches.is_empty()
+            && py_ident(&crate::py_worker::package(m)),
+        "expected a nonempty Java worker unit"
+    );
+    let owner = receiver(&m.exports[0]).0;
+    let mut seen = BTreeSet::new();
+    for f in &m.exports {
+        if let Some(reason) = py_reason(f) {
+            anyhow::bail!("unsupported Java method {}: {reason}", f.name);
+        }
+        anyhow::ensure!(
+            receiver(f).0 == owner
+                && !m.js_only.iter().any(|j| j.name == f.name)
+                && seen.insert(crate::py_worker::py_name(&f.name)),
+            "ambiguous Java target or Python binding: {}",
+            f.name
+        );
+    }
+    Ok(())
+}
+
+pub fn wrapper_path(m: &Manifest) -> String {
+    if py_check(m).is_err() {
+        return "java/Unsupported.java".into();
+    }
+    format!("java/{}.java", receiver(&m.exports[0]).0.replace('.', "/"))
+}
+
+pub fn py_wrapper(m: &Manifest) -> String {
+    if py_check(m).is_err() {
+        return "// Unsupported Java worker unit.\n".into();
+    }
+    let owner = receiver(&m.exports[0]).0;
+    let mut out = String::new();
+    let class = if let Some((pkg, name)) = owner.rsplit_once('.') {
+        let _ = writeln!(out, "package {pkg};\n");
+        name
+    } else {
+        &owner
+    };
+    let _ = writeln!(
+        out,
+        "public final class {class} {{\n    private {class}() {{}}"
+    );
+    for f in &m.exports {
+        let name = &f.name;
+        let _ = writeln!(
+            out,
+            "    public static int {name}(java.lang.String arg0) {{\n        return pythonanything.JvmWorker.call(\"{name}\", arg0);\n    }}"
+        );
+    }
+    out.push_str("}\n");
+    out
+}
+
+/// Reuse the protocol-4 import, handshake, per-request IDs and lossless UTF-16
+/// decoding. Java int returns must not pass through a JS number or a cast.
+pub fn py_worker(m: &Manifest) -> String {
+    if py_check(m).is_err() {
+        return "raise RuntimeError('unsupported Java worker unit')\n".into();
+    }
+    let shared = include_str!("py_worker/worker.py");
+    let part = |start: &str, end: &str| {
+        let slice = &shared[shared.find(start).expect("shared worker section")..];
+        slice
+            .split_once(end)
+            .expect("shared section end")
+            .0
+            .trim_end()
+    };
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            (
+                f.name.clone(),
+                serde_json::Value::String(crate::py_worker::py_name(&f.name)),
+            )
+        })
+        .collect();
+    include_str!("py_worker/java_worker.py")
+        .replace(
+            "__SHARED_MAIN__",
+            part("def main() -> None:", "\ndef call("),
+        )
+        .replace("__SHARED_UNITS__", part("def units(", "\ndef encode("))
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+/// The normal reflection driver resolves native overloads by name. For both
+/// worker recording and replay, verify the *actual* owner and descriptor, so
+/// even a public inherited overload or a source-local String cannot be chosen.
+pub(crate) fn py_driver(m: &Manifest, replay: bool) -> anyhow::Result<String> {
+    py_check(m)?;
+    let owner = receiver(&m.exports[0]).0;
+    let (before, rest) = DRIVER_JAVA
+        .split_once("    @SuppressWarnings(\"unchecked\")\n    private static void load(")
+        .expect("Java driver load");
+    let (_, after) = rest
+        .split_once("    /** {\"ok\": v} |")
+        .expect("Java driver call");
+    let mut bind = String::new();
+    for f in &m.exports {
+        let _ = writeln!(bind, "        bind(owner, \"{}\");", f.name);
+    }
+    let load = include_str!("py_worker/java_bind.inc")
+        .replace("__OWNER__", &owner)
+        .replace("__BIND__", bind.trim_end());
+    let mut driver = format!("{before}{load}\n    /** {{\"ok\": v}} |{after}");
+    let marker = "Type[] types = m.getGenericParameterTypes();";
+    anyhow::ensure!(driver.contains(marker), "missing Java argument binding");
+    driver = driver.replacen(
+        marker,
+        &format!(
+            "if (!stringArg(args)) {{ out.put(\"invalid\", true); return out; }}\n        {marker}"
+        ),
+        1,
+    );
+    if replay {
+        let marker = "if (cause.getClass().getName().equals(\"pythonanything.PythonAnythingError$NativeFailure\")) {";
+        anyhow::ensure!(driver.contains(marker), "missing Java failure check");
+        driver = driver.replacen(marker, &format!("if (cause instanceof JvmWorker.Failure failure) {{\n                out.put(\"failure\", failure.kind);\n            }} else {marker}"), 1);
+    } else {
+        // Native recordings use simple class names. An unrelated exception
+        // with the same spelling must not masquerade as the JDK type.
+        let marker = "Throwable cause = e.getCause();";
+        anyhow::ensure!(driver.contains(marker), "missing Java exception binding");
+        driver = driver.replacen(marker, &format!("{marker}\n            if (cause.getClass() != IllegalArgumentException.class) throw new IllegalStateException(\"unsupported Java worker error\", cause);"), 1);
+    }
+    Ok(driver)
+}
+
 /// Boxes a primitive type for generics: `int` to `Integer`.
 fn boxed(t: &str) -> String {
     match t.trim() {

@@ -1,0 +1,16 @@
+{"fn":"width","args":["abc"]}
+{"fn":"width","args":["😀"]}
+{"fn":"width","args":["A😀Z"]}
+{"fn":"width","args":[{"$utf16":[55296]}]}
+{"fn":"width","args":[{"$utf16":[56320]}]}
+{"fn":"width","args":[""]}
+{"fn":"firstUnit","args":[{"$utf16":[55296]}]}
+{"fn":"firstUnit","args":[{"$utf16":[56320]}]}
+{"fn":"firstUnit","args":["😀"]}
+{"fn":"firstUnit","args":["A😀Z"]}
+{"fn":"firstUnit","args":[""]}
+{"fn":"firstUnit","args":["\u0000"]}
+{"fn":"firstUnit","args":["\uffff"]}
+{"fn":"width","args":["e\u0301"]}
+{"fn":"width","args":[{"$utf16":[55296,65,56320]}]}
+{"fn":"firstUnit","args":[{"$utf16":[56320,65]}]}

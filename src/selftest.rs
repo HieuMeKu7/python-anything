@@ -23,16 +23,18 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 6] = [
+const SUPPORTED: [Lang; 7] = [
     Lang::Ts,
     Lang::Python,
     Lang::Go,
     Lang::Ruby,
+    Lang::Java,
     Lang::Php,
     Lang::Powershell,
 ];
 
 mod go;
+mod java;
 mod php;
 mod powershell;
 mod ruby;
@@ -1378,8 +1380,8 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node and named pipes.
 fn py_missing(lang: Lang) -> Option<String> {
-    if cfg!(windows) && lang == Lang::Go {
-        return Some("Go to Python requires a Unix host".into());
+    if cfg!(windows) && matches!(lang, Lang::Go | Lang::Java) {
+        return Some(format!("{} to Python requires a Unix host", lang.name()));
     }
     let python = python();
     let module = |name: &str| {
@@ -1390,10 +1392,14 @@ fn py_missing(lang: Lang) -> Option<String> {
             .is_ok_and(|o| o.status.success())
     };
     let (label, source) = if let Some(suite) = worker::suite(lang) {
-        let ready = std::process::Command::new(tool(lang))
-            .args(suite.probe)
-            .output()
-            .is_ok_and(|o| o.status.success());
+        let ready = if lang == Lang::Java {
+            java::jdk(suite.probe)
+        } else {
+            std::process::Command::new(tool(lang))
+                .args(suite.probe)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
         (suite.label, vec![(suite.runtime, ready)])
     } else {
         (

@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell or Go unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go or Java unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP, PowerShell and Go use standard I/O without Node.
+//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go and Java use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -64,6 +64,13 @@ pub fn digest(bytes: &[u8]) -> String {
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";
 pub(crate) const GO_LOADER: &str = "go/wrapper.go";
+pub(crate) const JVM_TRANSPORT: &str = "java/pythonanything/JvmWorker.java";
+
+/// Java needs both the per-unit wrapper and its language-independent process transport.
+pub(crate) fn loader_paths(m: &Manifest) -> impl Iterator<Item = String> {
+    std::iter::once(loader_path(m))
+        .chain((m.language == Lang::Java).then(|| JVM_TRANSPORT.to_owned()))
+}
 
 const KEYWORDS: &[&str] = &[
     "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
@@ -143,7 +150,7 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
 pub(crate) fn stdio(language: Lang) -> bool {
     matches!(
         language,
-        Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go
+        Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go | Lang::Java
     )
 }
 
@@ -215,6 +222,14 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
         if m.language == Lang::Go {
             return crate::codegen_go::py_manifest_reason(m);
+        }
+        if m.language == Lang::Java {
+            if cfg!(windows) {
+                return Some("the Java worker needs a Unix host".into());
+            }
+            return crate::codegen_java::py_check(m)
+                .err()
+                .map(|e| e.to_string());
         }
         let mut names = std::collections::HashSet::new();
         for f in &m.exports {
@@ -448,7 +463,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Go {
+    let mut out = if m.language == Lang::Java {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nA Java String contains UTF-16 units, not code points.\n\
+             Return a signed 32-bit int. Raise the exact exception defined here for Java errors.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Go {
         format!(
             "\"\"\"The Python port of `{}`.\n\nReturn exact signed int64 values, using a tuple for multiple slots.\n\
              A trailing error is None or a declared sentinel name. Preserve the other slots.\n\"\"\"\n\n\
@@ -497,6 +519,9 @@ pub fn port_py(m: &Manifest) -> String {
     } else {
         "_ = (Any, pyjs)\n"
     });
+    if m.language == Lang::Java {
+        out.push_str("\n\nclass IllegalArgumentException(Exception):\n    pass\n");
+    }
     for f in &m.exports {
         out.push_str(&stub(f, m.language));
     }
@@ -512,6 +537,7 @@ fn exported_names(m: &Manifest) -> Vec<String> {
         .iter()
         .map(|f| py_name(&f.name))
         .chain(m.classes.iter().map(|c| c.name.clone()))
+        .chain((m.language == Lang::Java).then(|| "IllegalArgumentException".to_string()))
         .collect()
 }
 
@@ -648,6 +674,7 @@ pub fn worker_py(m: &Manifest) -> String {
         Lang::Php => crate::codegen_php::py_worker(m),
         Lang::Powershell => crate::codegen_powershell::py_worker(m),
         Lang::Go => crate::codegen_go::py_worker(m),
+        Lang::Java => crate::codegen_java::py_worker(m),
         _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
 }
@@ -659,6 +686,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
         Lang::Php => crate::codegen_php::wrapper_path(m),
         Lang::Powershell => crate::codegen_powershell::wrapper_path(m),
         Lang::Go => GO_LOADER.into(),
+        Lang::Java => crate::codegen_java::wrapper_path(m),
         _ => "index.cjs".into(),
     }
 }
@@ -669,6 +697,7 @@ fn loader(m: &Manifest) -> (String, String) {
         Lang::Php => crate::codegen_php::py_wrapper(m),
         Lang::Powershell => crate::codegen_powershell::py_wrapper(m),
         Lang::Go => crate::codegen_go::py_wrapper(m),
+        Lang::Java => crate::codegen_java::py_wrapper(m),
         _ => index_cjs(m),
     };
     (loader_path(m), text)
@@ -799,13 +828,12 @@ fn readme(m: &Manifest) -> String {
 /// Every file of a new port, path and text.
 pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> {
     let pkg = package(m);
-    Ok(vec![
+    let mut files = vec![
         (format!("{pkg}/__init__.py"), init_py(m)),
         (format!("{pkg}/port.py"), port_py(m)),
-        (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
-        (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
-        (WORKER.into(), worker_py(m)),
-        loader(m),
+    ];
+    files.extend(generated(m));
+    files.extend([
         ("pyproject.toml".into(), pyproject(m)),
         ("tests/test_port.py".into(), tests_py(m)),
         (
@@ -818,7 +846,8 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
             on_disk.py_runtime = Some(runtime(m));
             serde_json::to_string_pretty(&on_disk)? + "\n"
         }),
-    ])
+    ]);
+    Ok(files)
 }
 
 fn init_py(m: &Manifest) -> String {
@@ -872,12 +901,19 @@ fn isort_key(name: &str) -> (u8, String) {
 /// and the pinned `pyjs`.
 pub fn generated(m: &Manifest) -> Vec<(String, String)> {
     let pkg = package(m);
-    vec![
+    let mut files = vec![
         (WORKER.into(), worker_py(m)),
         loader(m),
         (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
         (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
-    ]
+    ];
+    if m.language == Lang::Java {
+        files.push((
+            JVM_TRANSPORT.into(),
+            include_str!("py_worker/java_transport.java").to_string(),
+        ));
+    }
+    files
 }
 
 /// `refresh` on a py-worker port: rewrites [`generated`] from the manifest. The port, its tests
@@ -929,7 +965,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell or Go units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go or Java units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -1019,10 +1055,11 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     std::fs::copy(dir.join(WORKER), &worker)
         .with_context(|| format!("copying {}", dir.join(WORKER).display()))?;
     if stdio(manifest.language) {
-        let path = loader_path(manifest);
-        let target = staged.join(&path);
-        std::fs::create_dir_all(target.parent().unwrap_or(&staged))?;
-        std::fs::copy(dir.join(&path), target).with_context(|| format!("staging {path}"))?;
+        for path in loader_paths(manifest) {
+            let target = staged.join(&path);
+            std::fs::create_dir_all(target.parent().unwrap_or(&staged))?;
+            std::fs::copy(dir.join(&path), target).with_context(|| format!("staging {path}"))?;
+        }
     }
     Ok(staged)
 }
@@ -1079,11 +1116,9 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
 
 /// A py-worker port runs from source: it only needs its generated files.
 pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
-    for path in [
-        WORKER.to_string(),
-        loader_path(manifest),
-        format!("{}/port.py", package(manifest)),
-    ] {
+    for path in
+        loader_paths(manifest).chain([WORKER.to_string(), format!("{}/port.py", package(manifest))])
+    {
         if !dir.join(&path).exists() {
             bail!(
                 "{} has no {path} (run `python-anything refresh {}` to regenerate it)",

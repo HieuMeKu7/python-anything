@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Go, Ruby, PHP and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, PHP and PowerShell functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, PHP or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, PHP or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -75,6 +75,14 @@ recording: the worker checks result slots even when the error is non-nil.
 Try `python-anything selftest --lang go --strict` or follow the
 [Go example](docs/python-anything/worker.md#go-result-tuples).
 The default bridge remains native cgo.
+
+## Check Java text methods
+
+On Unix, use `--kind py-worker` for pure public static Java methods that
+take one non-null `String` and return `int`. Java counts UTF-16 code units:
+😀 has length two. Try `python-anything selftest --lang java --strict`
+or follow the [Java example](docs/python-anything/worker.md#java-text-methods).
+Omit `--kind` to keep the native JNI bridge.
 
 ## Choose how to roll out a TS/JS Python port
 

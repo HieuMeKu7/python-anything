@@ -1,6 +1,24 @@
 # Java ports
 
-The bridge is typed JNI with a generated binary wire, in wrapper classes that keep the original
+## Python verification on Unix (opt in)
+
+Use `bridge ROOT UNIT --kind py-worker` for pure `public static` methods of one
+public class taking a non-null `String` and returning primitive `int`. Use JDK
+17+ and the Python gate tools. Record with `--messages`, implement
+`<package>/port.py`, then run `build`, `diff` and `gate`. Check the verifier
+with `selftest --lang java --strict`. Keep overloads in Java.
+
+For Java offsets and lengths, count UTF-16 units, not Python code points.
+Use `text.encode("utf-16-le", "surrogatepass")` to keep lone halves. Return
+an exact signed 32-bit integer, not a Boolean or float. For an intentional
+`java.lang.IllegalArgumentException`, raise precisely the port's
+`IllegalArgumentException`, not `ValueError`. Other exception types, nulls,
+generics, external jars, Android, Windows, automatic switching, shadow and
+benchmarking are not supported by this worker.
+
+## Native Rust bridge (default)
+
+Without `--kind`, the bridge is typed JNI with a generated binary wire, in wrapper classes that keep the original
 `public static` methods. `char`, `Object`, unordered `Set`, `BigInteger`/`BigDecimal`, functional
 interfaces, streams, generic and variadic methods stay in Java, and so does a method that reads app
 state: a singleton (`LocaleManager.instance()`, `getInstance()`), a static field that is not

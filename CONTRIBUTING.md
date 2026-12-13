@@ -25,7 +25,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | C | a C compiler (`cc`) and Python 3.10+ (the recorder calls the library through ctypes) |
 | Go | Go 1.22+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
-| Java | a JDK (17+) |
+| Java | JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Kotlin | the Kotlin compiler (`kotlinc`) and a JDK 17+ |
 | PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
 | C# | the .NET SDK |
@@ -172,6 +172,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/go_unsigned.rs`: Go `uint64`, `uint` and `uintptr` keep their range in the port.
   - `tests/java_package_declaration.rs` and `tests/java_replay.rs`: Java recording with comments in
     the package declaration, and replay that tells `null` from a rejected argument.
+  - `tests/java_worker.rs`: Java to Python on Unix, UTF-16 code units including lone
+    surrogates, intentional exceptions, overload exclusion and strict held-out verification.
   - `tests/java_lone_surrogate.rs`: Java strings holding a lone UTF-16 surrogate, recorded and
     replayed as `{"$utf16": [...]}`.
   - `tests/ruby_recording.rs`: Ruby results that cannot be encoded.
@@ -313,8 +315,8 @@ cargo test
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo,
-Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+ and (for TS/JS workers only) `mkfifo`.
-The macOS job also requires Go, Java, `cc`, `pwsh`,
+Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21 and (for TS/JS workers only) `mkfifo`.
+The macOS job also requires `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
 `doctor` suites (the debug CLI on Windows' 1 MB main-thread stack) and the `native` bridge suite; the

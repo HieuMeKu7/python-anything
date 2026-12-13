@@ -1,6 +1,7 @@
 //! The Java side of record, build, diff and bench. A generated driver calls the unit's static
 //! methods by reflection: compiled with the original sources to record, and with the JNI
-//! wrapper classes over the Rust library to diff.
+//! wrapper classes over the Rust library to diff. A Python worker replays
+//! separately: no JNI library, original classes or ambient classpath.
 
 use crate::walk::Canonical;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
 const WORK_DIR: &str = ".python-anything";
@@ -51,23 +52,51 @@ fn java_files(dir: &Path) -> Vec<PathBuf> {
 /// Compiles the driver with the original sources (`rust: false`) or the wrapper classes.
 fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
     let work = crate_dir.canonical()?.join(WORK_DIR);
-    let support = work.join("java-support/python-anything");
+    let worker = m.kind == Kind::PyWorker;
+    let driver = if worker {
+        anyhow::ensure!(!cfg!(windows), "the Java worker needs a Unix host");
+        crate::codegen_java::py_driver(m, rust)?
+    } else {
+        crate::codegen_java::DRIVER_JAVA.to_owned()
+    };
+    let support = work.join(if worker {
+        "java-worker-support"
+    } else {
+        "java-support/python-anything"
+    });
     std::fs::create_dir_all(&support)?;
     std::fs::write(
         support.join("PythonAnythingJson.java"),
         crate::codegen_java::JSON_JAVA,
     )?;
-    std::fs::write(
-        support.join("PythonAnythingDriver.java"),
-        crate::codegen_java::DRIVER_JAVA,
-    )?;
-    let classes = work.join(if rust { "java-rust" } else { "java-original" });
+    std::fs::write(support.join("PythonAnythingDriver.java"), driver)?;
+    let classes = work.join(if worker && rust {
+        "java-python"
+    } else if rust {
+        "java-rust"
+    } else {
+        "java-original"
+    });
     if classes.exists() {
         std::fs::remove_dir_all(&classes)?;
     }
     std::fs::create_dir_all(&classes)?;
-    let mut sources = java_files(&work.join("java-support"));
-    if rust {
+    let mut sources = if worker {
+        vec![
+            support.join("PythonAnythingJson.java"),
+            support.join("PythonAnythingDriver.java"),
+        ]
+    } else {
+        java_files(&work.join("java-support"))
+    };
+    if worker && rust {
+        let staged = crate_dir.canonical()?;
+        sources.extend(crate::py_worker::loader_paths(m).map(|path| staged.join(path)));
+    } else if worker {
+        // A standalone source only. Never include a generated wrapper or an
+        // unrelated class from an output directory under the source root.
+        sources.push(m.root.join(&m.exports[0].file));
+    } else if rust {
         sources.extend(
             java_files(&crate_dir.join("java"))
                 .into_iter()
@@ -86,7 +115,12 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
     let mut javac = Command::new("javac");
     javac.args(["-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "-nowarn"]);
     let user = user_classpath();
-    if !user.is_empty() {
+    if worker {
+        isolated_java(&mut javac);
+        javac
+            .args(["-proc:none", "-implicit:none", "-cp"])
+            .arg(&classes);
+    } else if !user.is_empty() {
         javac.arg("-cp").arg(std::env::join_paths(user)?);
     }
     // The sources go in an argument file: a mid-size project's paths on the command line pass
@@ -105,7 +139,7 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
     )
     .map_err(|e| {
         let text = format!("{e:#}");
-        if missing_classes(&text) {
+        if !worker && missing_classes(&text) {
             anyhow::anyhow!(
                 "{text}\n\nThe sources use classes from outside their tree (a library or another \
                  module). Set CLASSPATH to the jars and class folders the project builds against \
@@ -154,6 +188,19 @@ fn user_classpath() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+// Neither injected VM options nor CLASSPATH may add original classes to replay.
+fn isolated_java(cmd: &mut Command) {
+    for key in [
+        "CLASSPATH",
+        "_JAVA_OPTIONS",
+        "JAVA_TOOL_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "JDK_JAVAC_OPTIONS",
+    ] {
+        cmd.env_remove(key);
+    }
+}
+
 fn driver(
     crate_dir: &Path,
     m: &Manifest,
@@ -170,6 +217,7 @@ fn driver(
 /// Java class files for a dexed on-device run: support driver plus either the original Java
 /// sources (`rust: false`) or the generated JNI wrappers (`rust: true`).
 pub(crate) fn android_classes(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Vec<PathBuf>> {
+    anyhow::ensure!(m.kind != Kind::PyWorker, "Java worker replay is host-only");
     let classes = compile(crate_dir, m, rust)?;
     Ok(crate::walk::builder(&classes)
         .require_git(false)
@@ -191,10 +239,13 @@ fn driver_command(
 ) -> Result<Command> {
     let classes = compile(crate_dir, m, rust)?;
     let mut classpath = vec![classes];
-    if rust {
-        classpath.push(compile(crate_dir, m, false)?);
+    let worker = m.kind == Kind::PyWorker;
+    if !worker {
+        if rust {
+            classpath.push(compile(crate_dir, m, false)?);
+        }
+        classpath.extend(user_classpath());
     }
-    classpath.extend(user_classpath());
     let classpath = std::env::join_paths(classpath)?;
     let work = crate_dir.join(WORK_DIR);
     let targets = work.join("targets.json");
@@ -207,7 +258,26 @@ fn driver_command(
     if m.ignore_key_order {
         cmd.arg("-Dpython-anything.keyorder=sort");
     }
-    if rust {
+    if worker {
+        isolated_java(&mut cmd);
+        if rust {
+            let py = crate::harness_py::python()?;
+            let interpreter = if Path::new(&py).is_absolute() {
+                PathBuf::from(py)
+            } else {
+                crate::process::find_on_path(
+                    &py,
+                    &std::env::var_os("PATH").unwrap_or_default(),
+                    None,
+                )
+                .context("cannot find Python for Java worker")?
+            };
+            let path = crate_dir.join(crate::py_worker::WORKER).canonical()?;
+            let mut option = std::ffi::OsString::from("-Dpython-anything.worker=");
+            option.push(path);
+            cmd.env("PYTHON_ANYTHING_PYTHON", interpreter).arg(option);
+        }
+    } else if rust {
         let lib = crate::harness_c::built_library(crate_dir, m)?;
         cmd.arg(format!(
             "-Dpython-anything.lib.{}={}",
@@ -264,11 +334,40 @@ pub(crate) fn diff_from(
     }
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
-    driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    if m.kind == Kind::PyWorker {
+        crate::codegen_java::py_check(m)?;
+        crate::py_worker::ensure_built(crate_dir, m)?;
+        let staged = crate::py_worker::stage(crate_dir, m)?;
+        let result = (|| -> Result<()> {
+            // Verify the bytes javac and Python will actually read, including
+            // the transport. A self-edited manifest cannot authorize changes.
+            let expected = crate::py_worker::runtime(m);
+            anyhow::ensure!(
+                m.py_runtime.as_ref() == Some(&expected)
+                    && expected
+                        .digests
+                        .iter()
+                        .all(|(path, digest)| std::fs::read_to_string(staged.join(path))
+                            .is_ok_and(|s| crate::py_worker::digest(
+                                s.replace("\r\n", "\n").as_bytes()
+                            ) == *digest)),
+                "stale Java worker files; refresh the bridge"
+            );
+            driver(&staged, m, "diff", &cases, &out, 0, true)
+        })();
+        let _ = std::fs::remove_dir_all(staged);
+        result?;
+    } else {
+        driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    }
     crate::harness::read_result(crate_dir, &out, "Java driver (diff)")
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    anyhow::ensure!(
+        m.kind != Kind::PyWorker,
+        "Java worker does not support JNI benchmarks"
+    );
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
@@ -294,6 +393,211 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SOURCE: &str = r#"package units;
+
+public final class TextUnits {
+    public static int width(String text) {
+        if (text.isEmpty()) throw new IllegalArgumentException("empty text is not allowed");
+        return text.length();
+    }
+    public static int firstUnit(String text) { return text.charAt(0); }
+}
+"#;
+
+    fn worker(root: &Path, source: &str) -> Manifest {
+        Manifest {
+            schema: String::new(),
+            root: root.to_path_buf(),
+            root_written: None,
+            unit: "units/TextUnits.java".into(),
+            language: crate::lang::Lang::Java,
+            kind: Kind::PyWorker,
+            crate_name: "units-py".into(),
+            exports: crate::lang::java::exports("units/TextUnits.java", source),
+            classes: Vec::new(),
+            js_only: Vec::new(),
+            batches: Vec::new(),
+            allocator: Default::default(),
+            float_tolerance: None,
+            ignore_key_order: false,
+            messages: true,
+            no_messages: false,
+            end_state: None,
+            domain: Default::default(),
+            py_runtime: None,
+        }
+    }
+
+    #[test]
+    fn java_worker_rejects_ambiguous_names_and_mismatched_types() {
+        use crate::codegen_java::{py_check, wrapper_path};
+        let root = Path::new(".");
+        let mut m = worker(root, SOURCE);
+        py_check(&m).unwrap();
+        assert_eq!(wrapper_path(&m), "java/units/TextUnits.java");
+        for invalid in [
+            SOURCE.replace("firstUnit(", "width("),
+            SOURCE.replace(
+                "int firstUnit",
+                "int firstUnit(String x){ return 0; } public static int first_unit",
+            ),
+            SOURCE.replace("int width", "Integer width"),
+            SOURCE.replace("String text", "String... text"),
+        ] {
+            assert!(py_check(&worker(root, &invalid)).is_err(), "{invalid}");
+        }
+        m.exports[0].prototype = None;
+        assert!(py_check(&m).is_err());
+        let mut m = worker(root, SOURCE);
+        m.crate_name = "../units".into();
+        assert!(py_check(&m).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn java_worker_replays_utf16_and_keeps_worker_failures_distinct() -> Result<()> {
+        use crate::codegen_java::wrapper_path;
+        use serde_json::json;
+        use std::fs;
+        for tools in [&["java"][..], &["javac"][..], &["python3", "python"][..]] {
+            if !tools.iter().any(|t| crate::setup::on_path(t)) {
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
+                anyhow::ensure!(
+                    !required.split(',').any(|name| tools.contains(&name.trim())),
+                    "missing required runtime: {tools:?}"
+                );
+                eprintln!("skipped: {tools:?} unavailable");
+                return Ok(());
+            }
+        }
+        let root = crate::app::temp_dir("java-worker-source")?;
+        let dir = crate::app::temp_dir("java-worker-port")?;
+        let m = worker(&root, SOURCE);
+        fs::create_dir_all(root.join("units"))?;
+        fs::write(root.join(&m.unit), SOURCE)?;
+        let inputs = [
+            json!({"fn":"width","args":["abc"]}),
+            json!({"fn":"width","args":["😀"]}),
+            json!({"fn":"width","args":["A😀Z"]}),
+            json!({"fn":"width","args":[{"$utf16":[55296]}]}),
+            json!({"fn":"width","args":[{"$utf16":[56320]}]}),
+            json!({"fn":"width","args":[""]}),
+            json!({"fn":"firstUnit","args":[{"$utf16":[55296]}]}),
+            json!({"fn":"firstUnit","args":[{"$utf16":[56320]}]}),
+        ];
+        let cases = record(&dir, &m, &inputs, None)?;
+        let original = fs::read_to_string(&cases)?;
+        let rows: Vec<Value> = original
+            .lines()
+            .map(serde_json::from_str)
+            .collect::<serde_json::Result<_>>()?;
+        assert_eq!(rows.len(), 8);
+        for (i, n) in [
+            (0, 3),
+            (1, 2),
+            (2, 4),
+            (3, 1),
+            (4, 1),
+            (6, 55296),
+            (7, 56320),
+        ] {
+            assert_eq!(rows[i]["ok"], n);
+        }
+        assert_eq!(rows[5]["error_type"], "IllegalArgumentException");
+        assert_eq!(rows[5]["error"], "empty text is not allowed");
+
+        // Even a stale, previously valid descriptor must not silently pick a new overload.
+        fs::write(
+            root.join(&m.unit),
+            SOURCE.replace(
+                "int firstUnit",
+                "int width(int x){ return x; } public static int firstUnit",
+            ),
+        )?;
+        let input = dir.join("overload.json");
+        fs::write(&input, serde_json::to_string(&inputs)?)?;
+        let err = driver(&dir, &m, "record", &input, &dir.join("unused"), 0, false).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("ambiguous or unsupported Java method: width"),
+            "{err:#}"
+        );
+        // No source tree or compiled original exists for the replay to fall back to.
+        fs::remove_dir_all(&root)?;
+        fs::remove_dir_all(dir.join(WORK_DIR).join("java-original"))?;
+        // Use the same pinned files as a real bridge, without restoring
+        // either the source tree or the original classpath.
+        crate::py_worker::refresh(&dir, &m)?;
+        let mut m = m;
+        m.py_runtime = Some(crate::py_worker::runtime(&m));
+        let good = r#"import sys
+class IllegalArgumentException(Exception): pass
+
+def width(text):
+    assert sys.flags.isolated and sys.flags.no_site
+    if not text:
+        raise IllegalArgumentException("empty text is not allowed")
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+def first_unit(text):
+    return ord(text)
+"#;
+        let replay = |port: &str| -> Result<DiffOutcome> {
+            fs::write(dir.join("units_py/port.py"), port)?;
+            super::diff(&dir, &m)
+        };
+        let ok = replay(good)?;
+        assert_eq!(
+            (ok.total, ok.passed, ok.failed),
+            (8, 8, 0),
+            "{:?}",
+            ok.mismatches
+        );
+        let wrong = good.replace(
+            r#"len(text.encode("utf-16-le", "surrogatepass")) // 2"#,
+            "len(text)",
+        );
+        let diff = replay(&wrong)?;
+        assert_eq!((diff.passed, diff.failed), (6, 2), "{:?}", diff.mismatches);
+        let wrong_error = good
+            .replace("raise IllegalArgumentException", "raise ValueError")
+            .replace(
+                "return ord(text)",
+                r#"return True if ord(text) == 55296 else 2**31"#,
+            );
+        let diff = replay(&wrong_error)?;
+        assert_eq!((diff.passed, diff.failed), (5, 3), "{:?}", diff.mismatches);
+        assert_eq!(diff.mismatches[0]["actual"]["failure"], "port");
+        assert_eq!(diff.mismatches[1]["actual"]["failure"], "bridge");
+        assert_eq!(diff.mismatches[2]["actual"]["failure"], "bridge");
+        let bad_import = replay("raise ImportError('unavailable')")?;
+        assert_eq!((bad_import.passed, bad_import.failed), (0, 8));
+        assert!(
+            bad_import
+                .mismatches
+                .iter()
+                .all(|mm| mm["actual"]["failure"] == "import")
+        );
+        fs::write(dir.join("units_py/port.py"), good)?;
+        fs::write(dir.join(crate::py_worker::JVM_TRANSPORT), "stale")?;
+        assert!(
+            super::diff(&dir, &m)
+                .unwrap_err()
+                .to_string()
+                .contains("stale Java worker files")
+        );
+        crate::py_worker::refresh(&dir, &m)?;
+        fs::write(dir.join(wrapper_path(&m)), "stale")?;
+        assert!(
+            super::diff(&dir, &m)
+                .unwrap_err()
+                .to_string()
+                .contains("stale Java worker files")
+        );
+        assert_eq!(fs::read_to_string(&cases)?, original);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
 
     #[test]
     fn the_javac_argfile_quotes_and_escapes_each_path() {

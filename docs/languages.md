@@ -1,6 +1,9 @@
 ## Languages
 
 For pure Python, see the [worker guide](python-anything/worker.md).
+On Unix, pure public static Java methods taking one non-null `String` and
+returning primitive `int` can opt in with `--kind py-worker`; see the
+[Java example](python-anything/worker.md#java-text-methods).
 On Unix, pure Go functions with `int64` arguments and results and an optional
 trailing `error` can opt in with `--kind py-worker`; use
 [fresh result tuples](python-anything/worker.md#go-result-tuples). TS/JS defaults
@@ -8,7 +11,7 @@ to Python. Supported Ruby module functions, typed PHP functions and scalar
 PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
 PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).
 The following table describes **native Rust targets**, including the defaults
-for Ruby, PHP and PowerShell.
+for Go, Ruby, Java, PHP and PowerShell.
 
 | Language | Unit | Bridge | Recorded and replayed by |
 | --- | --- | --- | --- |
