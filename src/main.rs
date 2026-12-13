@@ -529,7 +529,8 @@ enum Cmd {
         /// Select a start_here unit ID instead of the first (with a workload: a hot function).
         #[arg(long)]
         function: Option<String>,
-        /// Source language (detected by default). The Python target currently takes TS/JS.
+        /// Source language (detected by default). Without a workload, port TS/JS to Python.
+        /// With a legacy native workload after `--`, choose ts, python, go, java or ruby.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Option<python_anything::lang::Lang>,
         /// Generated cases per function.
