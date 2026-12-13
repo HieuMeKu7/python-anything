@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time",
-    after_help = "Loop per unit: analyze -> bridge -> record -> port src/port.rs -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate\nOnly the slow part: go --agent claude -- <workload>, then enable/disable and report"
+    about = "Rewrite TypeScript/JavaScript code in pure Python, one verified piece at a time (other sources still go to Rust, as in rust-anything)",
+    after_help = "Loop per TS/JS unit: analyze -> bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -95,20 +95,20 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a Rust crate with bindings for one unit.
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS, or a Rust crate (`--kind`).
     Bridge {
         /// Repository root.
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
-        /// TS/JS units: napi, wasm or py-worker (a pure-Python port); defaults to the plan's
-        /// choice. Other languages have their own bridge.
+        /// TS/JS units: py-worker (a pure-Python port, the default), or napi or wasm for a Rust
+        /// crate. Other languages have their own bridge.
         #[arg(long, value_enum)]
         kind: Option<KindArg>,
-        /// Crate folder; defaults to `<root>/rust/<name>`.
+        /// Output folder; defaults to `<root>/python/<name>` for `py-worker`, `<root>/rust/<name>` otherwise.
         #[arg(long, short)]
         out: Option<PathBuf>,
-        /// Crate name; defaults to `<unit>-rs`.
+        /// Port name; defaults to `<unit>-py` for `py-worker`, `<unit>-rs` otherwise.
         #[arg(long)]
         name: Option<String>,
         /// Bridge a unit the plan marks blocked or keep.
@@ -280,8 +280,9 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// 3b. Build the crate's native module for its language (napi-rs `.node` or wasm-bindgen output
-    /// for TS/JS, a PyO3 extension for Python, a shared library for the others) or, with
+    /// 3b. Build the port: check that a Python port imports, or build a Rust crate's native module
+    /// (napi-rs `.node` or wasm-bindgen output for TS/JS, a PyO3 extension for Python, a shared
+    /// library for the others) or, with
     /// `--profile android`, the JNI library for Android ABIs into `jniLibs/`.
     Build {
         /// Crate folder made by `bridge`.
@@ -303,7 +304,7 @@ enum Cmd {
         #[arg(long)]
         jni_libs: Option<PathBuf>,
     },
-    /// 3c. Replay recorded cases against the Rust module.
+    /// 3c. Replay recorded cases against the port.
     Diff {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]

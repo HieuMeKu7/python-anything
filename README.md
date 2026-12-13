@@ -1,39 +1,50 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
-> by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate,
-> switch over) but writes each port in pure Python. Work in progress: see
-> [HANDOFF.md](HANDOFF.md) for what works today and [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
-> Everything below is the upstream README with the names changed; its feature list still describes
-> Rust ports until the docs are rewritten (M6).
-
-<p align="center">
-  <a href="https://rustanything.ai/">
-    <img src="docs/assets/logo.png" width="140" height="140" alt="The Python Anything crab">
-  </a>
-</p>
+> by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
+> but writes each port of TypeScript/JavaScript in pure Python. Work in progress: see
+> [HANDOFF.md](HANDOFF.md) for what works today and
+> [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Rust port against the program it replaces.</b></p>
+<p align="center"><b>Check a Python port against the TypeScript/JavaScript it replaces.</b></p>
 
-<p align="center">
-<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
-</p>
+Your coding agent writes Python. Python Anything records how the original behaves, replays the same
+inputs against the port and shows you where the two differ. It runs locally, with no account or
+telemetry.
 
-Your coding agent writes Rust. Python Anything records how the original behaves, replays the same inputs against the port and shows you where the two differ. It runs locally, with no account or telemetry.
+**What a pass means.** `diff` compares the port with the recording under the selected rules. A
+passing `gate` means the port cleared the configured checks for behavior, Python quality (ruff,
+pytest) and for not repeating the original or its recording. Values the bridge cannot carry yet
+are refused by name instead of passed on changed. Untested inputs can still behave differently.
 
-**What a pass means.** `diff` compares the port with the recording under the selected rules. A passing `gate` means the port cleared the configured checks for behavior, build quality and tests. Where supported, `gate` also tries new inputs. Check the report for [accepted differences, known failures and skipped inputs](docs/how-it-works.md#what-loosens-a-verdict). Untested inputs can still behave differently.
+## Python quickstart
+
+Needs Rust (to build the CLI), Node 22+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
+uses ruff and pytest. Nothing is published to crates.io, npm or PyPI; build it from this
+repository:
+
+```sh
+cargo install --git https://github.com/HieuMeKu7/python-anything
+python-anything doctor
+python-anything bridge . src/text.ts        # writes python/text-py/
+python-anything record python/text-py       # runs the original on generated inputs
+# fill in python/text-py/text_py/port.py
+python-anything build python/text-py && python-anything diff python/text-py
+python-anything gate python/text-py
+```
+
+`bridge` writes into `python/` only when the folder is new or already holds its ports; a
+repository with its own `python/` folder needs `--out`.
+
+**Everything below is the upstream README with the names changed.** It describes the Rust targets,
+which the fork keeps (`--kind napi` or `wasm` for TS/JS, and every other source language).
 
 ## Install
 
 With Cargo installed, run these commands one at a time in a project you trust.
 
 ```sh
-cargo install python-anything
+cargo install --git https://github.com/HieuMeKu7/python-anything
 python-anything doctor
 python-anything analyze .
 ```
@@ -71,7 +82,7 @@ Gate passed.
 
 For your own project, `python-anything setup` connects your agent. If you benchmark with `node bench.mjs`, for example, `python-anything go -- node bench.mjs` profiles that workload and prepares a porting task. Add `--agent codex` before `--` to [run the full workflow](docs/how-it-works.md#the-loop), which can switch callers to Rust on supported projects.
 
-[Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [Consulting](#consulting) · [Sponsors](#sponsors) · [License](#license) · [Community](#community)
+[Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [Sponsors](#sponsors) · [License](#license) · [Community](#community)
 
 > [!IMPORTANT]
 > **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
@@ -207,10 +218,6 @@ and a CPU limit (sandbox-exec on macOS, bubblewrap on Linux; `doctor` checks for
 memory limit on macOS, and the Linux path has not been run yet (see [STATUS](docs/STATUS.md)).
 
 python-anything runs on your machine. The CLI, its local MCP server and the bundled skill send none of your code, recordings or results anywhere, collect no telemetry, and need no account. What reaches the network is what you or your agent run: Cargo, the package managers your original needs, and the RustSec database when `gate` runs `cargo deny` or `cargo audit`. Details: [Privacy](docs/privacy.md).
-
-## Consulting
-
-Moving a codebase to Rust? I offer consulting for Rust migrations: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Sponsors
 
