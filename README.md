@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, PHP and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, Kotlin, PHP and PowerShell functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, PHP or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, Kotlin, PHP or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -83,6 +83,14 @@ take one non-null `String` and return `int`. Java counts UTF-16 code units:
 😀 has length two. Try `python-anything selftest --lang java --strict`
 or follow the [Java example](docs/python-anything/worker.md#java-text-methods).
 Omit `--kind` to keep the native JNI bridge.
+
+## Check a Kotlin nullable integer
+
+For one pure `@JvmStatic` method on a Kotlin object, a Unix host can check
+`(Int?) -> Int?` with `--kind py-worker`. An explicit null is not zero, and
+addition wraps at 32 bits. Try `python-anything selftest --lang kotlin --strict`
+or follow the [Kotlin example](docs/python-anything/worker.md#kotlin-nullable-integers).
+The default bridge remains JNI.
 
 ## Choose how to roll out a TS/JS Python port
 

@@ -2901,7 +2901,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         && !crate::py_worker::stdio(lang)
     {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go or Java units; {wanted} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java or Kotlin units; {wanted} is {}",
             lang.name()
         );
     }
@@ -2994,6 +2994,8 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
                                 crate::codegen_go::py_reason(&f)
                             } else if kind == Kind::PyWorker && lang == crate::lang::Lang::Java {
                                 crate::codegen_java::py_reason(&f)
+                            } else if kind == Kind::PyWorker && lang == crate::lang::Lang::Kotlin {
+                                crate::codegen_kotlin::py_reason(&f)
                             } else {
                                 None
                             }

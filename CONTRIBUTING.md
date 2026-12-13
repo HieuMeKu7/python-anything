@@ -26,7 +26,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | Go | Go 1.22+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
 | Java | JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
-| Kotlin | the Kotlin compiler (`kotlinc`) and a JDK 17+ |
+| Kotlin | `kotlinc` and a JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
 | C# | the .NET SDK |
 | PowerShell | PowerShell 7.4+ (`pwsh`); for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
@@ -174,6 +174,8 @@ container. While you work, and when a port you are making needs a fix in python-
     the package declaration, and replay that tells `null` from a rejected argument.
   - `tests/java_worker.rs`: Java to Python on Unix, UTF-16 code units including lone
     surrogates, intentional exceptions, overload exclusion and strict held-out verification.
+  - `tests/kotlin_worker.rs`: Kotlin to Python on Unix, boxed nullable integers, signed
+    overflow, separate JVM transport pins and strict selftest with held-out verification.
   - `tests/java_lone_surrogate.rs`: Java strings holding a lone UTF-16 surrogate, recorded and
     replayed as `{"$utf16": [...]}`.
   - `tests/ruby_recording.rs`: Ruby results that cannot be encoded.
@@ -315,7 +317,8 @@ cargo test
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo,
-Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21 and (for TS/JS workers only) `mkfifo`.
+Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21, kotlinc 2.5.0
+and (for TS/JS workers only) `mkfifo`.
 The macOS job also requires `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
@@ -323,7 +326,7 @@ Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `di
 rest of `cargo test` runs only on Ubuntu and macOS, so check a change to CLI code on Windows yourself
 if you can. The `powershell` job runs the native tests on Ubuntu and Windows.
 Its Ubuntu lane also requires the Python worker tests with Python 3.13, ruff,
-pytest and strict mypy. The .NET SDK and Kotlin are installed only on macOS, so their
+pytest and strict mypy. The .NET SDK is installed only on macOS, so its
 tests run there and skip on Ubuntu and Windows
 (`docs/STATUS.md`, "Where the tests run", has the same split). For a first-time contributor, GitHub
 waits for a maintainer to approve the CI run, so expect a short delay before the checks start.

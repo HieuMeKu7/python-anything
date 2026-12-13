@@ -22,7 +22,7 @@ language benchmarks and native-extension tables below refer to Rust targets.
 - **The checks**: `gate`'s held-out step, cheat guard and import walk were Verified on the Maskito
   port; `selftest` plants wrong TS/JS and Python ports and requires each to be refused.
 - **Not measured yet**: the skill in agent runs, and Kotlin, PowerShell and Swift on a real
-  project. Not in CI: the Android tests. C#, Kotlin and Swift run in the macOS job only. Ubuntu requires PHP as well.
+  project. Not in CI: the Android tests. C# and Swift run in the macOS job only. Ubuntu also requires PHP and Kotlin.
 
 Read one language only: `python-anything explain status <lang>` (`ts`, `python`, `go`, `ruby`,
 `java`, `kotlin`, `c`, `php`, `csharp`, `powershell`, `swift`) prints this summary, that
@@ -56,7 +56,7 @@ its source language. `System.out::println` is captured as standard output.
 | Ruby | Verified | `shellwords.rb` from Ruby 3.3 (2026-11-16) | 1,617/1,617; gate passes |
 | Java | Verified | JDK 21 behind a facade (2026-11-16) | 4,492/4,492; gate passes |
 | C | Verified | [ffmpeg](real-world.md#ffmpeg)'s libavutil n7.1 (2026-11-20), glibc behind a facade (2026-11-16) | ffmpeg: 10 units (six with libavutil's own signatures, four through one-shot wrappers over context APIs), 226,447/226,447, gate passes on each; glibc: 1,859/1,859 after dropping one undefined-behavior case |
-| Kotlin | Tested | none | `analyze`, detection, JNI-shaped exports, bridge, record and diff on a Gradle fixture (`tests/loop.rs`); same-file `typealias` declarations, including chains and nested uses, resolve to their Java wrapper types; an alias target resolves where the alias was declared while a classifier at the function's use site still shadows a directly written alias name; unsupported targets, generic aliases and cycles stay in Kotlin with a reason that names the alias (`src/lang/kotlin.rs`, `src/codegen_java.rs`); needs `kotlinc` on PATH; CI on macOS only |
+| Kotlin | Tested | none | `analyze`, detection, JNI-shaped exports, bridge, record and diff on a Gradle fixture (`tests/loop.rs`); same-file `typealias` declarations, including chains and nested uses, resolve to their Java wrapper types; an alias target resolves where the alias was declared while a classifier at the function's use site still shadows a directly written alias name; unsupported targets, generic aliases and cycles stay in Kotlin with a reason that names the alias (`src/lang/kotlin.rs`, `src/codegen_java.rs`); needs `kotlinc` on PATH; native CI on Ubuntu and macOS |
 | Kotlin for Android | Tested | none | `build --profile android` builds one installed ABI per test run into `jniLibs/` with every JNI entry point and the 16 KB alignment checked; all three ABIs were also built by hand, and the `armeabi-v7a` library was loaded on an Android 11 TV and called through JNI. `record --profile android` replayed the Kotlin unit under ART on that TV (291 cases) and `diff --profile android` matched 279/291 against the Android `.so`. Needs the NDK/device; not in CI |
 | PHP | Verified | PEAR `XML_Util` 1.4.5 behind a facade (2026-11-22) | 1,838/1,838; gate passes. Top-level functions with scalar, string, list and assoc-array parameters (the XML_Util run); public static methods of a `final` class in a single-declaration file with no top-level code, whose public members are all static and that hold no static properties, tested on a fixture (`tests/loop.rs`); a class with one kept method keeps all its methods; classes that are not `final`, with public instance methods or a non-public constructor, static properties, other public members, a method returning by reference, a default naming a class constant or an imported constant or using `__LINE__`/`__FILE__`/`__DIR__` or creating an object, objects, references, variadics, callables and generators stay in PHP with the reason; no `shadow`, no `--batch`; needs `php` with FFI for native ports; CI on Ubuntu and macOS |
 | PowerShell | Tested | none | `analyze`, bridge, record, build, diff, gate, `enable` and `disable` on a `.psm1` fixture (`tests/powershell.rs`, PowerShell 7.7 on macOS; CI runs it with `pwsh` on Linux and Windows). Functions with string, integer, double, bool/switch, array, hashtable and untyped parameters; filters, `process` blocks, pipeline input, script blocks, `[ref]` and other .NET types stay in PowerShell with the reason; no `shadow`, no `--batch`, no `profile` |
@@ -172,7 +172,7 @@ prints what to use instead.
 | Go | yes | yes | native cgo or opt-in Python for int64 tuples on Unix | yes | native only | no | yes | no |
 | Ruby | yes | yes | magnus, FFI | yes | yes | no | yes | no |
 | Java | yes | yes | native JNI or opt-in Python for (String) → int on Unix | yes | native only | no | yes | no |
-| Kotlin | yes | yes | JNI through the Java bridge | yes (`kotlinc` on PATH) | yes | no | no (JFR) | no |
+| Kotlin | yes | yes | native JNI or opt-in Python for one (Int?) → Int? object method on Unix | yes (`kotlinc` on PATH) | native only | no | no (JFR) | no |
 | PHP | yes | yes (`php -S` front door) | native JSON dispatcher over `ext-ffi`, opt-in Python for typed functions | yes (FFI only for native) | no | no | no (SPX or Xdebug) | no |
 | C# | yes | yes (ASP.NET) | JSON dispatcher over P/Invoke | yes (`dotnet` on PATH) | no | no | no (`dotnet-trace`) | no |
 | C++ | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
@@ -204,6 +204,9 @@ The Ubuntu check job requires Go for native tests and the opt-in Python worker
 The Ubuntu check job also requires JDK 21 for native Java and the opt-in Python
 worker (`tests/java_worker.rs`). The Python test uses a restricted tool path
 with no Cargo, Node or named pipe tools.
+Ubuntu also pins the JetBrains Kotlin 2.5.0 compiler archive by SHA-256.
+The required Kotlin worker test (`tests/kotlin_worker.rs`) checks nullable
+signed integers, separate JVM transports and the real Python gate.
 CI installs Node, Python, Go, Ruby and Java on macOS and Windows, and runs the PowerShell tests
 with `pwsh` on Linux, macOS and Windows (installed when the runner image lacks it). The macOS job
 also installs PHP, the .NET SDK and Kotlin when the image lacks them and lists `php`, `dotnet` and

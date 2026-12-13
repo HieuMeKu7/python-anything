@@ -23,11 +23,12 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
     use crate::lang::Lang;
 
     let advice = match manifest.language {
-        Lang::Java if manifest.kind == crate::bridge::Kind::PyWorker => format!(
-            "there is no automatic switch or shadow for a Java Python worker; verify with `diff` and \
+        Lang::Java | Lang::Kotlin if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a {} Python worker; verify with `diff` and \
              `gate`. Keep the original class in place; {} is for verification only.",
+            manifest.language.name(),
             crate_dir
-                .join(crate::codegen_java::wrapper_path(manifest))
+                .join(crate::py_worker::loader_path(manifest))
                 .display()
         ),
         Lang::Go if manifest.kind == crate::bridge::Kind::PyWorker => format!(

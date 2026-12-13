@@ -1,0 +1,5 @@
+{"fn":"increment","args":[null]}
+{"fn":"increment","args":[0]}
+{"fn":"increment","args":[-1]}
+{"fn":"increment","args":[2147483647]}
+{"fn":"increment","args":[-2147483648]}
