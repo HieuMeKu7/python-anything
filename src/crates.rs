@@ -1,4 +1,4 @@
-//! The libraries each source language imports and the Rust crates that replace them, from the
+//! The libraries each source language imports and the target packages that replace them, from the
 //! data table `crates.toml`: adding a mapping is a few lines there, not code.
 
 use std::collections::BTreeMap;
@@ -163,7 +163,10 @@ mod tests {
             let m = find(lang, name).unwrap_or_else(|| panic!("{lang}: {name}"));
             assert_eq!(
                 (m.crates, m.fit),
-                ("ffmpeg-next", Fit::Partial),
+                (
+                    if lang == "ts" { "av" } else { "ffmpeg-next" },
+                    Fit::Partial
+                ),
                 "{lang}: {name}"
             );
         }
@@ -318,38 +321,40 @@ mod tests {
     #[test]
     fn ts_libraries_a_node_service_imports_map_or_are_kept() {
         for (name, crates, fit) in [
-            ("joi", "garde, validator", Fit::Partial),
-            ("graphql", "async-graphql", Fit::Partial),
-            ("mongoose", "mongodb", Fit::Partial),
+            ("lodash", "itertools, functools", Fit::Partial),
+            ("date-fns", "datetime, pyjs", Fit::Partial),
+            ("uuid", "uuid", Fit::Good),
+            ("nanoid", "secrets", Fit::Partial),
+            ("axios", "urllib.request", Fit::Partial),
+            ("joi", "pydantic", Fit::Partial),
+            ("graphql", "graphql-core", Fit::Partial),
+            ("mongoose", "pymongo", Fit::Partial),
             ("ioredis", "redis", Fit::Good),
-            ("rxjs", "futures, tokio-stream", Fit::Partial),
-            ("socket.io", "socketioxide", Fit::Partial),
-            ("playwright", "chromiumoxide", Fit::Partial),
-            ("sharp", "image", Fit::Good),
-            ("bcrypt", "argon2, bcrypt", Fit::Good),
-            ("jsonwebtoken", "jsonwebtoken", Fit::Good),
-            ("execa", "std::process, tokio::process", Fit::Good),
-            ("pg", "tokio-postgres, sqlx", Fit::Good),
-            ("mysql2", "mysql_async, sqlx", Fit::Partial),
-            ("better-sqlite3", "rusqlite", Fit::Good),
+            ("rxjs", "reactivex", Fit::Partial),
+            ("socket.io", "python-socketio", Fit::Partial),
+            ("playwright", "playwright", Fit::Partial),
+            ("sharp", "Pillow", Fit::Partial),
+            ("bcrypt", "bcrypt", Fit::Good),
+            ("jsonwebtoken", "PyJWT", Fit::Partial),
+            ("execa", "subprocess", Fit::Good),
+            ("pg", "psycopg", Fit::Good),
+            ("mysql2", "PyMySQL", Fit::Partial),
+            ("better-sqlite3", "sqlite3", Fit::Good),
             ("papaparse", "csv", Fit::Good),
-            ("cheerio", "scraper", Fit::Partial),
-            ("marked", "pulldown-cmark, comrak", Fit::Partial),
-            ("helmet", "tower-http", Fit::Good),
-            ("multer", "multer", Fit::Partial),
-            ("inquirer", "dialoguer", Fit::Good),
-            ("@prisma/client", "sqlx, diesel, sea-orm", Fit::Partial),
+            ("cheerio", "beautifulsoup4", Fit::Partial),
+            ("marked", "markdown-it-py", Fit::Partial),
+            ("helmet", "", Fit::None),
+            ("multer", "", Fit::None),
+            ("inquirer", "prompt-toolkit", Fit::Partial),
+            ("@prisma/client", "SQLAlchemy", Fit::Partial),
+            ("zod", "pydantic", Fit::Partial),
+            ("express", "Flask", Fit::Partial),
+            ("ws", "websockets", Fit::Partial),
+            ("svelte", "", Fit::None),
         ] {
             let m = find("ts", name).unwrap_or_else(|| panic!("ts: {name}"));
             assert_eq!((m.crates, m.fit), (crates, fit), "ts: {name}");
         }
-        // Neighbours that already answered keep answering.
-        assert_eq!(find("ts", "zod").map(|m| m.crates), Some("serde, garde"));
-        assert_eq!(find("ts", "express").map(|m| m.crates), Some("axum"));
-        assert_eq!(
-            find("ts", "ws").map(|m| m.crates),
-            Some("tokio-tungstenite")
-        );
         assert!(find("ts", "left-pad-but-new").is_none());
     }
 

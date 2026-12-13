@@ -1,19 +1,19 @@
-//! npm packages and their Rust counterparts.
+//! npm packages and their Python counterparts.
 //!
-//! The table is deliberately small and opinionated: it names the crate a port should reach
+//! The table is deliberately small and opinionated: it names the module or package a port should reach
 //! for first. A package missing here is reported as `unknown`, never guessed.
 
 use serde::Serialize;
 
-/// How well a Rust crate covers what the npm package does.
+/// How well a Python counterpart covers what the npm package does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Fit {
-    /// A maintained crate does the same job.
+    /// A maintained library does the same job.
     Good,
-    /// A crate covers the common case; some behavior needs checking or extra work.
+    /// A library covers the common case; some behavior needs checking or extra work.
     Partial,
-    /// No Rust equivalent: keep this part in JS or call it across the bridge.
+    /// No Python equivalent: keep this part in JS or call it across the bridge.
     None,
 }
 
@@ -29,7 +29,7 @@ pub struct CrateMatch {
     pub tooling: bool,
 }
 
-/// The Rust counterpart of an npm package, if the table knows it.
+/// The Python counterpart of an npm package, if the table knows it.
 pub fn lookup(package: &str) -> Option<CrateMatch> {
     crate::crates::find("ts", package)
 }

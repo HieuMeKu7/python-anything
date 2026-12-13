@@ -1,4 +1,4 @@
-//! The catalog of source-language behaviors to account for when porting to Rust.
+//! The catalog of source-language behaviors to account for when porting between languages.
 
 use std::borrow::Cow;
 
@@ -6,12 +6,17 @@ use serde::Serialize;
 
 use crate::lang::Lang;
 
-/// A construct whose source-language semantics differ from the obvious Rust translation.
+/// A construct whose source-language semantics differ from the obvious translation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Risk {
     StringOffsets,
     RegexSyntax,
+    RegexWhitespace,
+    Truthiness,
+    Equality,
+    Undefined,
+    ObjectKeyOrder,
     DynamicRegex,
     DynamicCode,
     DynamicTyping,
@@ -95,45 +100,59 @@ impl Severity {
 impl Risk {
     pub fn severity(self) -> Severity {
         match self {
-            Self::StringOffsets | Self::RegexSyntax | Self::DynamicRegex | Self::DynamicCode => {
-                Severity::High
-            }
+            Self::StringOffsets
+            | Self::RegexSyntax
+            | Self::RegexWhitespace
+            | Self::DynamicRegex
+            | Self::DynamicCode
+            | Self::ObjectKeyOrder
+            | Self::NumberSemantics
+            | Self::DivisionSemantics
+            | Self::Monkeypatching
+            | Self::UnorderedIteration
+            | Self::PlatformSpecific
+            | Self::ArrayParameters
+            | Self::Intl
+            | Self::DateParsing => Severity::High,
             Self::DynamicTyping
-            | Self::OrderedCollections
+            | Self::Truthiness
+            | Self::Equality
+            | Self::Undefined
             | Self::Async
             | Self::Generators
             | Self::ClassInheritance
             | Self::Reflection
-            | Self::Callbacks => Severity::Medium,
-            Self::Exceptions | Self::NumberSemantics | Self::Json | Self::ClockAndRandom => {
-                Severity::Low
-            }
-            Self::Pointers
-            | Self::Monkeypatching
-            | Self::UnorderedIteration
-            | Self::PlatformSpecific => Severity::High,
-            Self::IntegerSemantics
-            | Self::DivisionSemantics
-            | Self::Concurrency
+            | Self::Callbacks
+            | Self::Pointers
             | Self::NullReferences
-            | Self::AlreadyCompiled => Severity::Medium,
-            Self::ArrayParameters => Severity::High,
-            Self::PipelineOutput | Self::CaseInsensitive | Self::LooseConversion => {
-                Severity::Medium
-            }
-            Self::Intl | Self::DateParsing => Severity::High,
-            Self::WebApis => Severity::Medium,
-            Self::SwiftTraps | Self::GraphemeStrings => Severity::Medium,
-            Self::DoubleFormatting => Severity::Low,
-            Self::SharedState => Severity::Medium,
-            Self::AppState => Severity::Medium,
+            | Self::AlreadyCompiled
+            | Self::PipelineOutput
+            | Self::CaseInsensitive
+            | Self::LooseConversion
+            | Self::WebApis
+            | Self::SwiftTraps
+            | Self::GraphemeStrings
+            | Self::SharedState
+            | Self::AppState => Severity::Medium,
+            Self::OrderedCollections
+            | Self::Exceptions
+            | Self::Json
+            | Self::ClockAndRandom
+            | Self::IntegerSemantics
+            | Self::Concurrency
+            | Self::DoubleFormatting => Severity::Low,
         }
     }
 
     pub fn title(self) -> &'static str {
         match self {
             Self::StringOffsets => "String offsets and slicing",
-            Self::RegexSyntax => "Regex features the `regex` crate lacks",
+            Self::RegexSyntax => "Regex engine differences",
+            Self::RegexWhitespace => "JS regex whitespace",
+            Self::Truthiness => "JS truthiness",
+            Self::Equality => "Loose and strict equality",
+            Self::Undefined => "Undefined and null",
+            Self::ObjectKeyOrder => "Integer-like object keys",
             Self::DynamicRegex => "Regexes built at runtime",
             Self::DynamicCode => "Dynamic code (eval, code built at runtime, computed import)",
             Self::DynamicTyping => "Dynamic typing",
@@ -177,6 +196,28 @@ impl Risk {
                 "Rust slices strings at UTF-8 byte offsets that fall on character boundaries. \
                  Convert offsets from the source's indexing units as needed and test with \
                  non-ASCII text."
+            }
+            Self::RegexWhitespace => {
+                "Python `re` matches U+001C to U+001F and U+0085 with `\\s`, but JS does not; \
+                 JS includes U+FEFF, which Python misses. For `split(/\\s+/)` use \
+                 `re.split(pyjs.JS_SPACE + \"+\", text)`. For `\\S`, negate the JS class."
+            }
+            Self::Truthiness => {
+                "Empty arrays and objects are truthy in JS, NaN is falsy. Use `pyjs.truthy` \
+                 in tests and preserve operand values when translating `&&` and `||`."
+            }
+            Self::Equality => {
+                "JS `==` coerces operands and `===` does not. Python `==` equates True and 1 \
+                 and compares lists by value; JS compares objects by identity. Test both kinds."
+            }
+            Self::Undefined => {
+                "Use `pyjs.UNDEFINED` for JS undefined and `None` for null. Preserve the \
+                 difference between missing and present keys. `??` falls back only for these two."
+            }
+            Self::ObjectKeyOrder => {
+                "JS enumerates array-index keys from 0 to 4294967294 in numeric order before \
+                 other string keys in insertion order. A Python dict keeps insertion order for \
+                 all keys. Test keys like `10`, `2` and `02`."
             }
             Self::RegexSyntax => {
                 "Lookaround, backreferences and the `y` flag are not in the `regex` crate. Use \
@@ -383,17 +424,79 @@ impl Risk {
         }
     }
 
-    /// The guidance for a unit of `lang`. Division and number semantics differ too much between
-    /// languages for one text, so they get one per language. Every other risk reads the same.
+    /// TS/JS ports use Python; other source languages still have their original target.
     pub fn guidance_for(self, lang: Lang) -> Cow<'static, str> {
         match (self, lang) {
+            (Self::StringOffsets, Lang::Ts) => Cow::Borrowed(
+                "JS string length and offsets count UTF-16 units, Python counts code points. \
+                 For strings use `pyjs.length`, `pyjs.slice` and `pyjs.index_of`. Test emoji \
+                 and lone surrogates; check that a `.length` is not an array length first.",
+            ),
+            (Self::RegexSyntax, Lang::Ts) => Cow::Borrowed(
+                "Python `re` differs on Unicode classes (`\\d`, `\\w`, `\\b`), case folding, \
+                 lookbehind, named groups and anchors. Preserve `lastIndex` and sticky `y` \
+                 behavior explicitly. Test repeated calls and non-ASCII text.",
+            ),
+            (Self::DynamicRegex, Lang::Ts) => Cow::Borrowed(
+                "Record real patterns and flags; do not assume Python `re` accepts JS syntax.",
+            ),
+            (Self::DynamicCode, Lang::Ts) => Cow::Borrowed(
+                "Keep JS evaluation and computed imports in JS, or use an explicit registry.",
+            ),
+            (Self::DynamicTyping, Lang::Ts) => Cow::Borrowed(
+                "Record the runtime types. Preserve JS coercion and distinguish missing keys \
+                 from keys whose values are null or undefined.",
+            ),
+            (Self::OrderedCollections, Lang::Ts) => Cow::Borrowed(
+                "Python dicts keep insertion order but sets do not. Use `pyjs.JSMap` and \
+                 `pyjs.JSSet` for JS key semantics, and `pyjs.sort` for default UTF-16 sorting.",
+            ),
+            (Self::Exceptions, Lang::Ts) => Cow::Borrowed(
+                "Raise the matching JS error, e.g. `raise pyjs.TypeError(message)`, with the \
+                 original message instead of letting a Python exception escape.",
+            ),
+            (Self::Async, Lang::Ts) => Cow::Borrowed(
+                "Keep promises and scheduling in JS; port a synchronous core to the worker.",
+            ),
+            (Self::Generators, Lang::Ts) => Cow::Borrowed(
+                "Do not send a lazy iterator across the worker boundary. Keep iteration in JS.",
+            ),
+            (Self::ClassInheritance, Lang::Ts) => Cow::Borrowed(
+                "Check constructors, inherited methods and JS prototype behavior before \
+                 translating the class to Python.",
+            ),
+            (Self::Callbacks, Lang::Ts) => Cow::Borrowed(
+                "Keep callbacks in JS. Send plain data to the worker instead of a function.",
+            ),
             (Self::NumberSemantics, Lang::Ts) => Cow::Borrowed(
-                "JS numbers are f64; bitwise ops truncate to i32; parseInt is lenient. Pick Rust \
-                 integer types deliberately. Printing differs: `${n}` gives `1e+21`, `1e-7` and `0` \
-                 for -0 where Rust's `{}` does not, so use `js::number_to_string`. `Math.round` \
-                 rounds halves up (-2.5 gives -2), Rust's `round` away from zero: use \
-                 `js::math_round`. `toFixed` rounds exact halves up ((2.5).toFixed(0) is \"3\"), \
-                 Rust's `{:.0}` to even.",
+                "JS numbers are binary64, bitwise operations use 32 bits. JS prints 1.0 as \
+                 `1`, unlike Python `str(1.0)`. Use `pyjs.number_to_string` and `pyjs.math_round` \
+                 (halves toward positive infinity); test -0, NaN and exponent notation.",
+            ),
+            (Self::DivisionSemantics, Lang::Ts) => Cow::Borrowed(
+                "JS number division by zero yields infinity or NaN, not Python's exception. \
+                 For finite operands and a nonzero divisor, use `math.fmod` for JS remainder, \
+                 not Python `%`. BigInt division truncates toward zero, not down like `//`.",
+            ),
+            (Self::Json, Lang::Ts) => Cow::Borrowed(
+                "Check key order, missing values and number printing. JSON.stringify omits \
+                 undefined object values and writes null for undefined array slots and NaN.",
+            ),
+            (Self::ClockAndRandom, Lang::Ts) => Cow::Borrowed(
+                "Record with `--pin-clock` where supported, and pass fixed time and random \
+                 inputs to Python rather than reading a second clock or generator.",
+            ),
+            (Self::Intl, Lang::Ts) => Cow::Borrowed(
+                "Record locale, Unicode and collation examples; Python string methods are \
+                 not a drop-in replacement for JS Intl.",
+            ),
+            (Self::DateParsing, Lang::Ts) => Cow::Borrowed(
+                "Check UTC vs local time, zero-based months, invalid dates and milliseconds. \
+                 Python `datetime` and JS Date do not accept the same inputs.",
+            ),
+            (Self::WebApis, Lang::Ts) => Cow::Borrowed(
+                "Test escapes, repeated query keys and malformed input. Python `urllib.parse`, \
+                 `base64` and string codecs do not implement all browser conventions.",
             ),
             (Self::NumberSemantics, Lang::Python) => Cow::Borrowed(
                 "Python ints have no width: `&`, `|`, `^` and `>>` work on any size and read a \
@@ -748,11 +851,16 @@ pub fn regex_folds_differently(pattern: &str, flags: &str) -> bool {
 /// `\d`, `\w` and `\b` are ASCII-only in JS (Unicode in Rust unless written `(?-u)`), and
 /// `\s` covers other spaces (U+FEFF; Rust's `\s` has U+0085).
 pub fn regex_classes_differ(pattern: &str) -> bool {
+    regex_has_escape(pattern, "dDwWsSbB")
+}
+
+/// Scan escape pairs so a literal backslash followed by an s is not whitespace.
+pub(crate) fn regex_has_escape(pattern: &str, escapes: &str) -> bool {
     let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
         if c == '\\'
             && let Some(next) = chars.next()
-            && matches!(next, 'd' | 'D' | 'w' | 'W' | 's' | 'S' | 'b' | 'B')
+            && escapes.contains(next)
         {
             return true;
         }

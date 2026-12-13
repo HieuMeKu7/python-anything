@@ -384,13 +384,16 @@ number printing (`str(1.0)`), integer division and modulo sign, JS integer-like 
 regex features (`lastIndex`, the `y` flag, `\d` and `\w` on non-ASCII), `Date` parsing.
 Lower: pointers and memory, integer overflow (no wraps to reproduce unless the source wraps),
 insertion-ordered maps (dicts keep order), concurrency (keep it out of v1 anyway). New: truthiness
-(`0`, `""`, `[]` and `{}` differ between JS and Python), `==` vs `===`, `undefined` vs `None`.
+(empty arrays and objects are truthy and NaN is falsy in JS), `==` vs `===`, `undefined` vs `None`.
+The separate `\s` risk points to `pyjs.JS_SPACE`: Python includes U+001C to U+001F and U+0085
+but excludes U+FEFF. This warning is part of M4, not the M4.5 regex runtime.
 `tests/risks_doc.rs` keeps the table in the docs honest, as now.
 
 **`crates.rs` + `crates.toml` and `ts/deps.rs`.** The table maps each source package to the
 Python standard library module or PyPI package a port should reach for first (`lodash` to plain
 Python, `date-fns` to `datetime` plus `pyjs`, `uuid` to `uuid`, `axios` to `urllib.request` or
-`httpx` by decision). Same format, same "unknown is reported, never guessed" rule.
+`httpx` by decision). Keep the `crates` display key for compatibility and list explicit PyPI
+counterparts separately under `pypi` for D5. Unknown packages are reported, never guessed.
 
 **`error_paths.rs`.** The original side (where the original throws, and whether a case reaches
 it) stays. The port side scans `port.py` for an error that is not the original's class, an
@@ -495,8 +498,10 @@ keeps each one's state, and `tests/py_worker_review.rs` holds a planted wrong po
   `diff` again when the versions change.
 
 **M4. `analyze` for a Python target.** Retargeted risks, package table, readiness and priority
-without speed terms. Done when: `analyze` on `tests/fixtures/mini` and one real repository gives a
-start-here list a person agrees with, and `tests/risks_doc.rs` passes against the new table.
+without speed terms. Ready units rank before caution fallbacks. Within each group, prefer units
+without workspace prerequisites, then public exports; readiness, tests and size set priority.
+Done when: `analyze` on `tests/fixtures/mini` and one real repository gives a start-here list a
+person agrees with, and `tests/analyze.rs` and `tests/risks_doc.rs` pass against the new table.
 
 **M4.5. Dates, regular expressions and pinned inputs.** `pyjs` `Date` and the regex subset,
 `pin.rs` (`pinned.py`) for the clock and randomness, and the dependency policy (D5) enforced by
