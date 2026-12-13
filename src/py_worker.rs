@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java or Kotlin unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin or C# unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java and Kotlin use standard I/O without Node.
+//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin and C# use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -154,7 +154,13 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
 pub(crate) fn stdio(language: Lang) -> bool {
     matches!(
         language,
-        Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go | Lang::Java | Lang::Kotlin
+        Lang::Ruby
+            | Lang::Php
+            | Lang::Powershell
+            | Lang::Go
+            | Lang::Java
+            | Lang::Kotlin
+            | Lang::Csharp
     )
 }
 
@@ -226,6 +232,9 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
         if m.language == Lang::Go {
             return crate::codegen_go::py_manifest_reason(m);
+        }
+        if m.language == Lang::Csharp {
+            return crate::codegen_csharp::py_manifest_reason(m);
         }
         if matches!(m.language, Lang::Java | Lang::Kotlin) {
             if cfg!(windows) {
@@ -470,7 +479,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Kotlin {
+    let mut out = if m.language == Lang::Csharp {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nC# binds defaults first. Use None for nullable inputs only.\n\
+             Return signed 32-bit integers. Raise OverflowError for checked overflow.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Kotlin {
         format!(
             "\"\"\"The Python port of `{}`.\n\nA Kotlin Int? is a signed 32-bit int or None, never omitted.\n\
              Preserve signed wraparound; bool and float results are not integers.\n\"\"\"\n\n\
@@ -607,7 +623,7 @@ fn async_json(m: &Manifest) -> String {
     serde_json::to_string(&names).unwrap_or_else(|_| "[]".into())
 }
 
-// The shared dialect uses undefined for Ruby nil, PHP null and Kotlin nullable
+// The shared dialect uses undefined for Ruby nil, PHP null and C# or Kotlin nullable
 // values. A bound argument reaches the Python implementation as a value or None.
 fn bound_hint(t: &str) -> String {
     py_type(&t.replace("undefined", "null"))
@@ -690,6 +706,7 @@ pub fn worker_py(m: &Manifest) -> String {
         Lang::Go => crate::codegen_go::py_worker(m),
         Lang::Java => crate::codegen_java::py_worker(m),
         Lang::Kotlin => crate::codegen_kotlin::py_worker(m),
+        Lang::Csharp => crate::codegen_csharp::py_worker(m),
         _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
 }
@@ -703,6 +720,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
         Lang::Go => GO_LOADER.into(),
         Lang::Java => crate::codegen_java::wrapper_path(m),
         Lang::Kotlin => crate::codegen_kotlin::wrapper_path(m),
+        Lang::Csharp => crate::codegen_csharp::PY_WRAPPER.into(),
         _ => "index.cjs".into(),
     }
 }
@@ -715,6 +733,7 @@ fn loader(m: &Manifest) -> (String, String) {
         Lang::Go => crate::codegen_go::py_wrapper(m),
         Lang::Java => crate::codegen_java::py_wrapper(m),
         Lang::Kotlin => crate::codegen_kotlin::py_wrapper(m),
+        Lang::Csharp => crate::codegen_csharp::py_wrapper(m),
         _ => index_cjs(m),
     };
     (loader_path(m), text)
@@ -987,7 +1006,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java or Kotlin units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin or C# units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -1083,9 +1102,9 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
             std::fs::copy(dir.join(&path), target).with_context(|| format!("staging {path}"))?;
         }
     }
-    // The JVM adapters compile a second loader file. Validate the staged bytes
-    // against this release, not just a digest supplied by the port's manifest.
-    if matches!(manifest.language, Lang::Java | Lang::Kotlin) {
+    // Compiled adapters must validate every staged byte against this release,
+    // not just a digest supplied by the port's manifest.
+    if matches!(manifest.language, Lang::Java | Lang::Kotlin | Lang::Csharp) {
         let expected = runtime(manifest);
         if manifest.py_runtime.as_ref() != Some(&expected)
             || !staged.join(&pkg).join("port.py").is_file()

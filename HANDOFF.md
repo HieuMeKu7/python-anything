@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java and Kotlin candidates, other languages pending (task 7) |
+| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin and C# candidates, other languages pending (task 7) |
 
 ## Ruby verification
 
@@ -88,6 +88,18 @@ zero and signed overflow separately. See the
 and `tests/kotlin_worker.rs`. Require `selftest --lang kotlin --strict --json`
 to report eight caught rows, one passing port and an empty `not_run` list.
 JNI remains the default. The worker is for verification, not Android or rollout.
+
+## C# verification candidate
+
+For pure, dependency-free static methods using `int` and `int?`, request
+`bridge . src/Scores.cs --kind py-worker` on Unix. Make a
+fresh recording with `--messages`. The original and the Python adapter
+run in separate assemblies. Check default step versus zero, nullable input
+and both bounds of checked integer addition. See the
+[C# example](docs/python-anything/worker.md#checked-integer-addition)
+and `tests/csharp_worker.rs`. Require `selftest --lang csharp --strict --json`
+to report eleven caught rows, one passing port and an empty `not_run` list.
+P/Invoke remains the default; a worker pass does not switch callers.
 
 ## What works
 

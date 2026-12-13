@@ -1,6 +1,6 @@
-//! The C# side of record, build, diff and bench. A generated console project compiles the unit's
-//! project sources with a driver that calls the static methods by reflection: the originals to
-//! record, and the P/Invoke wrapper over the Rust library to diff.
+//! C# record, build, diff and bench. The native driver uses P/Invoke to diff a Rust port.
+//! Worker recording and replay use separate assemblies and explicit roles; only the
+//! staged scalar wrapper is linked into worker replay.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -9,7 +9,8 @@ use std::sync::OnceLock;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
+use crate::codegen_csharp::Role;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
 const WORK_DIR: &str = ".python-anything";
@@ -90,10 +91,10 @@ fn sources(m: &Manifest) -> Result<(Vec<PathBuf>, Option<String>)> {
     Ok((files, project))
 }
 
-/// A built driver: its assembly, and whether it calls the Rust wrapper.
+/// The two worker roles use distinct assemblies, targets and explicit argv markers.
 struct Driver {
     dll: PathBuf,
-    rust: bool,
+    role: Role,
 }
 
 /// The C# wrapper of the crate, or an error that names the file and the crate to refresh.
@@ -109,25 +110,65 @@ fn wrapper(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
     Ok(path.canonicalize()?)
 }
 
-/// Builds the driver (with the wrapper when `rust`).
-fn prepare(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Driver> {
-    let dir = crate_dir
-        .join(WORK_DIR)
-        .join(if rust { "cs-rust" } else { "cs-original" });
+/// Replay compiles only the verified adapter and driver, never the original
+/// project, its package references, or the native Rust wrapper.
+fn prepare(crate_dir: &Path, m: &Manifest, role: Role) -> Result<Driver> {
+    let worker = matches!(role, Role::WorkerSource | Role::Worker);
+    if worker && let Some(reason) = crate::codegen_csharp::py_manifest_reason(m) {
+        bail!("unsupported C# worker: {reason}");
+    }
+    let dir = crate_dir.join(WORK_DIR).join(match role {
+        Role::Original => "cs-original",
+        Role::Rust => "cs-rust",
+        Role::WorkerSource => "cs-worker-source",
+        Role::Worker => "cs-worker",
+    });
     std::fs::create_dir_all(&dir)?;
-    let (mut files, project) = sources(m)?;
-    if rust {
+    let (mut files, project) = if role == Role::Worker {
+        (
+            vec![
+                crate_dir
+                    .join(crate::codegen_csharp::PY_WRAPPER)
+                    .canonicalize()?,
+            ],
+            None,
+        )
+    } else {
+        sources(m)?
+    };
+    if role == Role::Rust {
         files.push(wrapper(crate_dir, m)?);
     }
-    std::fs::write(dir.join("Driver.cs"), crate::codegen_csharp::driver())?;
+    if worker
+        && let Some(text) = &project
+        && !crate::codegen_csharp::package_references(text).is_empty()
+    {
+        bail!("the C# worker currently requires a dependency-free unit");
+    }
+    std::fs::write(
+        dir.join("Driver.cs"),
+        crate::codegen_csharp::role_driver(role),
+    )?;
     std::fs::write(
         dir.join("Driver.csproj"),
         crate::codegen_csharp::project(&framework()?, &files, project.as_deref()),
     )?;
     let out = dir.join("bin");
+    let mut build = Command::new("dotnet");
+    build.arg("build");
+    if worker {
+        let config = dir.join("NuGet.Config");
+        std::fs::write(
+            &config,
+            "<configuration><packageSources><clear /></packageSources></configuration>",
+        )?;
+        build
+            .arg("--configfile")
+            .arg(config)
+            .arg("-p:UseSharedCompilation=false");
+    }
     run(
-        Command::new("dotnet")
-            .arg("build")
+        build
             .arg(dir.join("Driver.csproj"))
             .args([
                 "-c",
@@ -139,23 +180,26 @@ fn prepare(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Driver> {
                 "-o",
             ])
             .arg(&out),
-        if rust {
-            "dotnet build (driver with the Rust wrapper)"
-        } else {
-            "dotnet build (driver with the original)"
+        match role {
+            Role::Worker => "dotnet build (isolated C# worker)",
+            Role::Rust => "dotnet build (driver with the Rust wrapper)",
+            _ => "dotnet build (driver with the original)",
         },
     )?;
     Ok(Driver {
         dll: out.join("PythonAnythingDriver.dll"),
-        rust,
+        role,
     })
 }
 
-fn write_targets(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
+fn write_targets(crate_dir: &Path, m: &Manifest, role: Role) -> Result<PathBuf> {
     let work = crate_dir.join(WORK_DIR);
     std::fs::create_dir_all(&work)?;
     let targets = work.join("targets.json");
-    std::fs::write(&targets, crate::codegen_csharp::targets(m).to_string())?;
+    std::fs::write(
+        &targets,
+        crate::codegen_csharp::role_targets(m, role).to_string(),
+    )?;
     Ok(targets)
 }
 
@@ -168,7 +212,7 @@ fn driver_command(
     out: &Path,
     min_ms: u64,
 ) -> Result<Command> {
-    let targets = write_targets(crate_dir, m)?;
+    let targets = write_targets(crate_dir, m, driver.role)?;
     let mut cmd = Command::new("dotnet");
     quiet(&mut cmd)
         .arg(&driver.dll)
@@ -177,7 +221,25 @@ fn driver_command(
         .arg(cases)
         .arg(out)
         .arg(min_ms.to_string());
-    if driver.rust {
+    if driver.role == Role::Worker {
+        let selected = crate::harness_py::python()?;
+        let python = if Path::new(&selected).is_absolute() {
+            PathBuf::from(selected)
+        } else {
+            crate::process::find_on_path(
+                &selected,
+                &std::env::var_os("PATH").unwrap_or_default(),
+                None,
+            )
+            .context("cannot find Python for the C# worker")?
+        };
+        cmd.arg("worker").env("PYTHON_ANYTHING_PYTHON", python).env(
+            "PYTHON_ANYTHING_CSHARP_WORKER",
+            crate_dir.join(crate::py_worker::WORKER).canonicalize()?,
+        );
+    } else if driver.role == Role::WorkerSource {
+        cmd.arg("worker-source");
+    } else if driver.role == Role::Rust {
         let lib = built_file(crate_dir, m).with_context(|| {
             format!(
                 "no built library in {} (run `python-anything build {}` first)",
@@ -190,6 +252,98 @@ fn driver_command(
     Ok(cmd)
 }
 
+/// Validate the same scalar shape the reflection driver can bind. In
+/// particular, missing or explicitly undefined is legal only with a default.
+pub(crate) fn int32(value: &Value, ty: Option<&str>) -> bool {
+    (ty == Some("int?") && value.is_null())
+        || (matches!(ty, Some("int" | "int?"))
+            && value.as_i64().is_some_and(|n| i32::try_from(n).is_ok()))
+}
+
+pub(crate) fn worker_inputs(params: &[crate::ts::exports::Param], args: &[Value]) -> bool {
+    args.len() <= params.len()
+        && params.iter().enumerate().all(|(i, p)| match args.get(i) {
+            None => p.default.is_some(),
+            Some(v) if v.is_object() => {
+                p.default.is_some() && *v == serde_json::json!({"$undefined":true})
+            }
+            Some(v) => int32(v, p.native_type.as_deref()),
+        })
+}
+
+/// Generate only signed words. The host, never Python or the generator,
+/// supplies default values to an omitted argument.
+pub(crate) fn worker_args(
+    params: &[crate::ts::exports::Param],
+    count: usize,
+    salt: u64,
+) -> Vec<Value> {
+    let mut rng = crate::harness::Rng::new(0x4353_494E_5432 ^ salt.rotate_left(1));
+    (0..count)
+        .map(|_| {
+            Value::Array(
+                params
+                    .iter()
+                    .map(|p| {
+                        if p.native_type.as_deref() == Some("int?") && rng.below(8) == 0 {
+                            Value::Null
+                        } else {
+                            let bytes = std::array::from_fn(|_| rng.below(256) as u8);
+                            Value::from(i32::from_le_bytes(bytes))
+                        }
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+pub(crate) fn worker_edges(
+    params: &[crate::ts::exports::Param],
+    base: &[Value],
+) -> Vec<Vec<Value>> {
+    if base.len() != params.len() {
+        return Vec::new();
+    }
+    let mut extra = Vec::new();
+    for (i, p) in params.iter().enumerate() {
+        let mut choices = vec![
+            Value::from(i32::MIN),
+            Value::from(i32::MAX),
+            Value::from(-1),
+            Value::from(0),
+            Value::from(1),
+        ];
+        if p.native_type.as_deref() == Some("int?") {
+            choices.push(Value::Null);
+        }
+        if p.default.is_some() {
+            choices.push(serde_json::json!({"$undefined":true}));
+            if params[i..].iter().all(|p| p.default.is_some()) {
+                extra.push(base[..i].to_vec());
+            }
+        }
+        for value in choices {
+            let mut args = base.to_vec();
+            args[i] = value;
+            extra.push(args);
+        }
+    }
+    extra
+}
+
+fn verify_worker_evidence(path: &Path, m: &Manifest) -> Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    anyhow::ensure!(!text.trim().is_empty(), "C# worker requires fresh evidence");
+    for line in text.lines() {
+        let row: Value = serde_json::from_str(line)?;
+        if let Some(problem) = crate::recording::field_problem(&row, Some(m)) {
+            bail!("{problem}");
+        }
+    }
+    Ok(())
+}
+
 pub fn record(
     crate_dir: &Path,
     m: &Manifest,
@@ -197,7 +351,12 @@ pub fn record(
     sandbox: Option<&Path>,
 ) -> Result<PathBuf> {
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
-    let driver = prepare(crate_dir, m, false)?;
+    let role = if m.kind == Kind::PyWorker {
+        Role::WorkerSource
+    } else {
+        Role::Original
+    };
+    let driver = prepare(crate_dir, m, role)?;
     let out = crate_dir.join(CASES);
     let pending = crate_dir.join(WORK_DIR).join("recording.jsonl");
     crate::harness::record_cases(
@@ -208,6 +367,16 @@ pub fn record(
         sandbox,
         |inputs, part| driver_command(crate_dir, m, &driver, "record", inputs, part, 0),
     )?;
+    if role == Role::WorkerSource
+        && (cases.is_empty() || std::fs::read_to_string(&pending)?.lines().count() != cases.len())
+    {
+        bail!(
+            "not every C# input bound to the declared parameters; refused incomplete worker evidence"
+        );
+    }
+    if role == Role::WorkerSource {
+        verify_worker_evidence(&pending, m)?;
+    }
     let recorded: std::collections::HashSet<String> = std::fs::read_to_string(&pending)?
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -265,6 +434,22 @@ pub(crate) fn diff_from(
             crate_dir.display()
         );
     }
+    if m.kind == Kind::PyWorker {
+        let _lock = crate::harness_c::driver_lock(crate_dir)?;
+        verify_worker_evidence(&cases, m)?;
+        crate::py_worker::ensure_built(crate_dir, m)?;
+        let out = crate::harness::fresh_result(crate_dir, "diff")?;
+        let stage = crate::py_worker::stage(crate_dir, m)?;
+        let replay = (|| -> Result<()> {
+            let driver = prepare(&stage, m, Role::Worker)?;
+            let mut cmd = driver_command(&stage, m, &driver, "diff", &cases, &out, 0)?;
+            crate::harness::pass_error_text(&mut cmd, m);
+            run(&mut cmd, "C# worker (diff)")
+        })();
+        let _ = std::fs::remove_dir_all(stage);
+        replay?;
+        return crate::harness::read_result(crate_dir, &out, "C# worker (diff)");
+    }
     if built_file(crate_dir, m).is_none() {
         bail!(
             "no built library in {} (run `python-anything build {}` first)",
@@ -273,7 +458,7 @@ pub(crate) fn diff_from(
         );
     }
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
-    let driver = prepare(crate_dir, m, true)?;
+    let driver = prepare(crate_dir, m, Role::Rust)?;
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
     let mut cmd = driver_command(crate_dir, m, &driver, "diff", &cases, &out, 0)?;
     crate::harness::pass_error_text(&mut cmd, m);
@@ -282,12 +467,15 @@ pub(crate) fn diff_from(
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    if m.kind == Kind::PyWorker {
+        bail!("the C# worker does not support bench");
+    }
     let cases = need_cases(crate_dir)?;
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
     let mut timings = Vec::new();
-    for rust in [false, true] {
-        let driver = prepare(crate_dir, m, rust)?;
-        let out = crate_dir.join(WORK_DIR).join(if rust {
+    for role in [Role::Original, Role::Rust] {
+        let driver = prepare(crate_dir, m, role)?;
+        let out = crate_dir.join(WORK_DIR).join(if role == Role::Rust {
             "bench-rust.json"
         } else {
             "bench-original.json"
@@ -301,6 +489,9 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
 }
 
 pub fn build(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
+    if m.kind == Kind::PyWorker {
+        bail!("use Python worker build for C# worker ports");
+    }
     let started = std::time::SystemTime::now();
     let lib = crate::harness_c::build(crate_dir, m)?;
     let name = lib.file_name().context("library has no file name")?;
@@ -432,5 +623,92 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
         assert_eq!(files, vec![root.join("Text.cs"), root.join("Zed.cs")]);
         assert_eq!(project, None);
+    }
+
+    #[test]
+    fn worker_generates_legal_required_nullable_and_default_arguments() {
+        let exports = crate::lang::csharp::exports(
+            "Scores.cs",
+            include_str!("../tests/fixtures/lib/csharp/src/Scores.cs"),
+        );
+        let params = &exports[0].params;
+        let generated = worker_args(params, 100, 7);
+        assert_ne!(generated, worker_args(params, 100, 6));
+        assert!(
+            generated
+                .iter()
+                .all(|row| worker_inputs(params, row.as_array().unwrap()))
+        );
+        let base = generated[0].as_array().unwrap();
+        let edges = worker_edges(params, base);
+        assert!(edges.iter().all(|args| worker_inputs(params, args)));
+        assert!(edges.iter().any(|args| args.len() == 1));
+        assert!(edges.iter().any(|args| args[0].is_null()));
+        assert!(
+            edges
+                .iter()
+                .any(|args| args.get(1) == Some(&Value::from(0)))
+        );
+        assert!(
+            edges
+                .iter()
+                .any(|args| args.get(1) == Some(&serde_json::json!({"$undefined":true})))
+        );
+    }
+
+    #[test]
+    fn worker_roles_never_replay_through_original_or_native() {
+        let mut m = manifest(Path::new("."), &[]);
+        m.kind = Kind::PyWorker;
+        m.exports = crate::lang::csharp::exports(
+            "Scores.cs",
+            "namespace Metrics; public static class Scores { public static int? Add(int? n, int step=1) => checked(n+step); }",
+        );
+        assert_eq!(m.exports.len(), 1);
+        assert_eq!(crate::codegen_csharp::py_reason(&m.exports[0]), None);
+        let worker = crate::codegen_csharp::role_driver(Role::Worker);
+        let source = crate::codegen_csharp::role_driver(Role::WorkerSource);
+        let native = crate::codegen_csharp::driver();
+        assert!(native.contains("NativeLibrary.SetDllImportResolver"));
+        assert!(!worker.contains("NativeLibrary") && !source.contains("NativeLibrary"));
+        assert!(worker.contains("argv[5] != \"worker\""));
+        assert!(source.contains("argv[5] != \"worker-source\""));
+        assert!(worker.contains("const string side = \"worker\""));
+        assert!(source.contains("const string side = \"original\""));
+        assert!(worker.contains("if (!p.HasDefaultValue) return null;"));
+        let targets = crate::codegen_csharp::role_targets(&m, Role::Worker);
+        assert_eq!(
+            targets["Add"]["worker"],
+            "PythonAnything.Worker.Metrics.Scores"
+        );
+        assert!(targets["Add"].get("original").is_none());
+        assert!(targets["Add"].get("rust").is_none());
+        let wrapper = crate::codegen_csharp::py_wrapper(&m);
+        assert!(wrapper.contains("public static int? Add(int? n, int step = 1)"));
+        assert!(!wrapper.contains("DllImport"));
+        let py = crate::codegen_csharp::py_worker(&m);
+        assert!(py.contains("type(e) is not OverflowError"));
+        assert!(!py.contains("__SHARED_MAIN__"));
+    }
+
+    #[test]
+    fn worker_excludes_overloads_byref_and_non_int32_results() {
+        let methods = crate::lang::csharp::exports(
+            "Scores.cs",
+            "public static class Scores {
+                public static int Add(int a) => a;
+                public static int Add(int a, int b) => a + b;
+                public static int Ref(ref int x) => ++x;
+                public static long Wide(int x) => x;
+                public static decimal Price(int x) => x;
+                public static int Generic<T>(int x) => x;
+            }",
+        );
+        assert_eq!(methods.len(), 6);
+        assert!(
+            methods
+                .iter()
+                .all(|f| crate::codegen_csharp::py_reason(f).is_some())
+        );
     }
 }

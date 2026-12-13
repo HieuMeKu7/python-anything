@@ -1,0 +1,12 @@
+{"fn":"Add","args":[null]}
+{"fn":"Add","args":[0]}
+{"fn":"Add","args":[2,0]}
+{"fn":"Add","args":[2147483647]}
+{"fn":"Add","args":[2147483647,0]}
+{"fn":"Add","args":[-2147483648,-1]}
+{"fn":"Add","args":[null,2147483647]}
+{"fn":"Add","args":[-5,{"$undefined":true}]}
+{"fn":"Add","args":[10,-5]}
+{"fn":"Add","args":[-2147483648,0]}
+{"fn":"Add","args":[2147483647,-2147483648]}
+{"fn":"Add","args":[0,0]}

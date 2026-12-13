@@ -36,6 +36,7 @@ fn historical_templates_match_their_port_and_nothing_else() {
             crate::lang::Lang::Go,
             crate::lang::Lang::Java,
             crate::lang::Lang::Kotlin,
+            crate::lang::Lang::Csharp,
         ] {
             let mut other = m.clone();
             other.language = language;
@@ -211,6 +212,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
         py_worker::GO_LOADER.to_owned(),
         py_worker::JVM_TRANSPORT.to_owned(),
         crate::codegen_kotlin::TRANSPORT.to_owned(),
+        crate::codegen_csharp::PY_WRAPPER.to_owned(),
     ] {
         let foreign = dir.join(path);
         fs::create_dir_all(foreign.parent().unwrap()).unwrap();
@@ -301,6 +303,51 @@ fn require_jvm_pins(
         fs::write(&file, "unused").unwrap();
         assert!(!check(&pinned).passed);
         fs::remove_file(file).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn csharp_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
+    let dir = crate::app::temp_dir("csharp-runtime").unwrap();
+    let unit = "src/Scores.cs";
+    let source = include_str!("../../tests/fixtures/lib/csharp/src/Scores.cs");
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema": crate::bridge::SCHEMA, "root": dir, "unit": unit,
+        "language": "csharp", "kind": "py-worker", "crate_name": "scores-py",
+        "exports": crate::lang::csharp::exports(unit, source)
+    }))
+    .unwrap();
+    assert!(crate::codegen_csharp::py_manifest_reason(&m).is_none());
+    py_worker::refresh(&dir, &m).unwrap();
+    let pinned = Manifest::load(&dir).unwrap();
+    let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
+    assert!(!check(&m).passed);
+    assert!(check(&pinned).passed);
+    fs::write(dir.join("scores_py/port.py"), "").unwrap();
+    let version = crate::state::port_version(&dir);
+    for path in [py_worker::WORKER, crate::codegen_csharp::PY_WRAPPER] {
+        let changed = "not generated";
+        fs::write(dir.join(path), changed).unwrap();
+        let mut edited = pinned.clone();
+        edited
+            .py_runtime
+            .as_mut()
+            .unwrap()
+            .digests
+            .insert(path.into(), digest(changed.as_bytes()));
+        assert_ne!(version, crate::state::port_version(&dir));
+        assert!(!check(&edited).passed);
+        assert!(
+            py_worker::stage(&dir, &edited)
+                .unwrap_err()
+                .to_string()
+                .contains("stale C# worker")
+        );
+        py_worker::refresh(&dir, &pinned).unwrap();
+        assert!(check(&pinned).passed);
+        assert_eq!(version, crate::state::port_version(&dir));
     }
     fs::remove_dir_all(dir).unwrap();
 }

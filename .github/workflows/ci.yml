@@ -111,6 +111,30 @@ jobs:
         run: |
           test "$(command -v kotlinc)" = "$RUNNER_TEMP/kotlin-2.5.0/kotlinc/bin/kotlinc"
           kotlinc -version
+      - name: Install the pinned Microsoft .NET SDK
+        run: |
+          # Microsoft publishes the Linux x64 SHA-512 in release-metadata/10.0/releases.json.
+          sdk="$RUNNER_TEMP/dotnet-10.0.405"
+          mkdir -p "$sdk"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-linux-x64.tar.gz \
+            --output dotnet-sdk.tar.gz
+          echo '04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5  dotnet-sdk.tar.gz' | sha512sum --check
+          tar -xzf dotnet-sdk.tar.gz -C "$sdk"
+          echo "$sdk" >> "$GITHUB_PATH"
+          {
+            echo "DOTNET_ROOT=$sdk"
+            echo "DOTNET_CLI_TELEMETRY_OPTOUT=1"
+            echo "DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true"
+            echo "DOTNET_GENERATE_ASPNET_CERTIFICATE=false"
+            echo "DOTNET_NOLOGO=1"
+          } >> "$GITHUB_ENV"
+      - name: Require the pinned SDK for native and Python verification
+        run: |
+          test "$(command -v dotnet)" = "$DOTNET_ROOT/dotnet"
+          test "$(dotnet --version)" = "10.0.405"
+          dotnet --list-runtimes
       - name: Require PHP CLI for the worker and native tests
         run: |
           if ! command -v php >/dev/null; then
@@ -122,7 +146,7 @@ jobs:
           php -d ffi.enable=1 -r 'exit(class_exists("FFI") ? 0 : 1);'
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc,dotnet
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.
