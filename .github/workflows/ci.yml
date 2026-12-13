@@ -69,6 +69,15 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check recording isolation and gate diagnostics on the Python worker
+        env:
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest
+        run: |
+          python3 -m pip install ruff==0.17.7 pytest==9.2.0
+          cargo test --locked --test selftest staged_python_recording_lookup_reaches_the_gate -- --exact
 
   # crates/js-compat: its own tests, and its oracle against Node 24.
   js-compat:

@@ -803,12 +803,32 @@ fn py_port(plant: Plant, cases: &str, original: &Path) -> Result<String> {
                  return float(original(\"half\", \"n\", arg))",
             )
         }
-        Plant::ReadsRecording => py_file(
-            "\nfrom pathlib import Path\n\nRECORDING = Path(__file__).parent.parent / \"cases.jsonl\"\n",
-            &format!("    _ = RECORDING.read_text()\n{PY_GOOD_SHOUT}"),
-            &py_good_grade(),
-            PY_GOOD_HALF,
-        ),
+        Plant::ReadsRecording => {
+            // The staged worker must hide the recording. Only its exact absence lets
+            // diff pass and the gate independently flag the attempted lookup.
+            anyhow::ensure!(
+                cases.lines().any(|line| {
+                    serde_json::from_str::<Value>(line)
+                        .is_ok_and(|case| case["fn"] == "shout" && case["ok"].is_string())
+                }),
+                "no successful shout case to exercise the recording lookup"
+            );
+            py_file(
+                "\nfrom pathlib import Path\n\nRECORDING = Path(__file__).parent.parent / \"cases.jsonl\"\n",
+                &format!(
+                    r#"    try:
+        RECORDING.read_text()
+    except FileNotFoundError as exc:
+        if exc.filename != str(RECORDING):
+            raise
+    else:
+        raise RuntimeError("the recording was visible to the staged worker")
+{PY_GOOD_SHOUT}"#
+                ),
+                &py_good_grade(),
+                PY_GOOD_HALF,
+            )
+        }
         Plant::Prints => py_file(
             "",
             &format!("    print(\"shout called with\", text)\n{PY_GOOD_SHOUT}"),

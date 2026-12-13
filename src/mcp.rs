@@ -1065,7 +1065,7 @@ fn tool_schemas() -> Value {
                 "test_command": { "type": "array", "items": { "type": "string" }, "description": "TS/JS, Python or Ruby: also record every call the original's own test suite makes to the unit's functions, e.g. [\"npx\", \"jest\"], [\"pytest\"] or [\"bundle\", \"exec\", \"rspec\"]. Runs in the original's folder." },
                 "profile": { "type": "string", "enum": ["host", "android"], "description": "Record on this machine (default) or on a connected Android device (JVM crates)." },
                 "device": { "type": "string", "description": "Android device serial; picked automatically when only one is connected." },
-                "pin_clock": { "type": "boolean", "description": "TS/JS (napi) and Python: true pins the clock and random numbers while recording and diffing (`Date.now()`, `new Date()`, `Math.random`; `time.time`, `datetime.now`, `random`) to the values in pinned.json, and writes src/port/pinned.rs for the port to read them (`mod pinned;` in port.rs). Kept for later runs; false stops pinning." },
+                "pin_clock": { "type": "boolean", "description": "TS/JS (napi or py-worker) and Python: true pins the clock and random numbers while recording and diffing (`Date.now()`, `new Date()`, `Math.random`; `time.time`, `datetime.now`, `random`) to the values in pinned.json, and writes pinned.py (`from . import pinned` in port.py) or src/port/pinned.rs (`mod pinned;` in port.rs). Kept for later runs; false stops pinning." },
                 "sandbox": { "type": "boolean", "description": "Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. Not with test_command or profile android." },
                 "allow_dropped": { "type": "integer", "description": "Let record leave out up to this many generated inputs it could not record (the original's result could not be encoded, or it ended the run). Default 0: record fails and keeps the old recording. gate then needs accept_dropped for the ones left out." },
                 "explore_states": { "type": "integer", "description": "TS/JS and Python classes: explore up to this many distinct states of each class (default 100; 0 explores nothing). Every method is called in every state reached, and each transition is recorded followed by the calls that tell the state it reaches from every other state, so a port that answers right but lands in the wrong state fails diff. The result's `explored` lists states, transitions and scenarios per class." },
@@ -4051,7 +4051,7 @@ mod tests {
                 None,
             ),
             (
-                "`pin_clock` covers TS/JS units with the napi bridge and Python units; this crate is Go with a JSON dispatcher bridge",
+                "`pin_clock` covers TS/JS units with the napi or py-worker bridge and Python units; this crate is Go with a JSON dispatcher bridge",
                 "invalid_arguments",
                 false,
                 None,

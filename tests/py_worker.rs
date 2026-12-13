@@ -232,6 +232,45 @@ fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
         );
     }
 
+    // D5: a lazy dependency is never reached by the recording or the worker ping.
+    // A dependency used in an uncalled path must not silently pass the gate.
+    let good_source = std::fs::read_to_string(&port).unwrap();
+    let lazy = format!(
+        "{good_source}\n\ndef optional_feature() -> object:\n    import pa_missing_dep as feature\n\n    return feature\n"
+    );
+    std::fs::write(&port, &lazy).unwrap();
+    let missing = failed(&dir);
+    assert!(missing.contains(&"dependencies"), "{missing:?}");
+
+    // A declaration alone neither approves a dependency nor exposes host packages.
+    let pyproject = dir.join("pyproject.toml");
+    let original = std::fs::read_to_string(&pyproject).unwrap();
+    let declared = original.replace(
+        "dependencies = []",
+        "dependencies = [\"pa-missing-dep==1.0\"]",
+    );
+    for (project, why) in [
+        (declared.clone(), "dependency-decisions"),
+        (
+            format!(
+                "{declared}\n[tool.python-anything.dependency-decisions]\npa_missing_dep = \"required for optional formatting\"\n"
+            ),
+            "not available under python -I -S",
+        ),
+    ] {
+        std::fs::write(&pyproject, project).unwrap();
+        let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+        assert!(
+            outcome
+                .checks
+                .iter()
+                .any(|c| c.name == "dependencies" && !c.passed && c.detail.contains(why)),
+            "{:?}",
+            outcome.checks
+        );
+    }
+    std::fs::write(&pyproject, original).unwrap();
+
     // Runs the original through node.
     std::fs::write(
         &port,
@@ -451,4 +490,57 @@ fn values_effects_and_classes_pass_diff_and_gate() {
         }
         std::fs::write(&port, good).unwrap();
     }
+}
+
+/// Exercise the isolated probe against a synthetic, preinstalled distribution. Its
+/// distribution name is intentionally different from the module import name.
+#[test]
+fn dependency_probe_requires_the_right_provider_version_and_working_import() {
+    let Some(python) = common::python() else {
+        return;
+    };
+    let root = project("dependency-probe");
+    let dist = root.join("sample_dist-1.0.dist-info");
+    std::fs::create_dir_all(&dist).unwrap();
+    std::fs::write(
+        dist.join("METADATA"),
+        "Metadata-Version: 2.1\nName: sample-dist\nVersion: 1.0\n",
+    )
+    .unwrap();
+    std::fs::write(dist.join("top_level.txt"), "sample_import\n").unwrap();
+    let module = root.join("sample_import.py");
+    std::fs::write(&module, "VALUE = 1\n").unwrap();
+    let probe = |requirement: &str, decisions: &[&str], table: &[&str]| {
+        let input =
+            serde_json::json!([{"sample_import": "port.py:5"}, [requirement], decisions, table]);
+        let script = format!(
+            "import sys\nsys.path.append(sys.argv.pop())\n{}",
+            include_str!("../src/gate/dependencies.py")
+        );
+        std::process::Command::new(python)
+            .args(["-I", "-S", "-B", "-c", &script, &input.to_string()])
+            .arg(root.as_ref())
+            .output()
+            .unwrap()
+    };
+    let good = probe("sample-dist==1.0", &[], &["Sample_Dist"]);
+    assert!(
+        good.status.success(),
+        "{}",
+        String::from_utf8_lossy(&good.stderr)
+    );
+    assert!(probe("sample-dist", &["sample-dist"], &[]).status.success());
+    assert!(
+        !probe("sample-dist==1.1", &["sample-dist"], &[])
+            .status
+            .success()
+    );
+    assert!(!probe("sample-dist", &[], &[]).status.success());
+    assert!(
+        !probe("sample-dist>=0", &["sample-dist"], &[])
+            .status
+            .success()
+    );
+    std::fs::write(module, "raise ImportError('unavailable')\n").unwrap();
+    assert!(!probe("sample-dist", &["sample-dist"], &[]).status.success());
 }

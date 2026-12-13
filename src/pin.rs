@@ -48,7 +48,7 @@ impl Default for Pin {
 pub fn supported(m: &Manifest) -> bool {
     match m.language {
         Lang::Python => true,
-        Lang::Ts => m.kind == Kind::Napi,
+        Lang::Ts => matches!(m.kind, Kind::Napi | Kind::PyWorker),
         _ => false,
     }
 }
@@ -99,7 +99,7 @@ pub fn set_as(crate_dir: &Path, on: bool, flag: &str) -> Result<Option<PathBuf>>
             Kind::Napi | Kind::Wasm | Kind::Pyo3 => format!("the {label}"),
         };
         bail!(
-            "`{flag}` covers TS/JS units with the napi bridge and Python units; this crate is {} with {} bridge",
+            "`{flag}` covers TS/JS units with the napi or py-worker bridge and Python units; this crate is {} with {} bridge",
             manifest.language.name(),
             bridge
         );
@@ -107,12 +107,21 @@ pub fn set_as(crate_dir: &Path, on: bool, flag: &str) -> Result<Option<PathBuf>>
     let pin = load(crate_dir)?.unwrap_or_default();
     write_whole(&path, &(serde_json::to_string_pretty(&pin)? + "\n"))
         .with_context(|| format!("writing {}", path.display()))?;
-    let helper = crate_dir.join(HELPER);
+    let (helper, source) = if manifest.kind == Kind::PyWorker {
+        (
+            crate_dir
+                .join(crate::py_worker::package(&manifest))
+                .join("pinned.py"),
+            include_str!("py_worker/pinned.py"),
+        )
+    } else {
+        (crate_dir.join(HELPER), HELPER_RS)
+    };
     if helper.exists() {
         return Ok(None);
     }
     std::fs::create_dir_all(helper.parent().unwrap_or(crate_dir))?;
-    write_whole(&helper, HELPER_RS).with_context(|| format!("writing {}", helper.display()))?;
+    write_whole(&helper, source).with_context(|| format!("writing {}", helper.display()))?;
     Ok(Some(helper))
 }
 

@@ -763,7 +763,10 @@ const JS_CAPTURE_ENC: &[(&str, &str)] = &[
         "if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i) => i in v ? enc(v[i], next) : { $hole: true })",
         "if (Array.isArray(v)) return Array.from(v, x => enc(x, next))",
     ),
-    ("kind: v.constructor.name,", "kind: __raTypedName.call(v),"),
+    (
+        "const kind = v.constructor.name",
+        "const kind = __raTypedName.call(v)",
+    ),
     (
         "const plain = Object.fromEntries(",
         "if (Object.prototype.toString.call(v) !== '[object Object]' || typeof v.toJSON === 'function') throw new Error('not data')\n  const plain = Object.fromEntries(",
@@ -789,6 +792,7 @@ fn js_codec() -> String {
         .replace_all(&enc, |c: &regex::Captures| {
             match c.get(1).map(|m| m.as_str()) {
                 None => c[0].to_string(),
+                Some("typedBytes") => "__raTypedBytes".to_string(),
                 Some("enc") => "__raEnc".to_string(),
                 Some("MARKERS") => "__raMarkers".to_string(),
                 Some("looksLikeMarker") => "__raLooksLikeMarker".to_string(),
@@ -799,14 +803,13 @@ fn js_codec() -> String {
 }
 
 /// The built-ins the codec uses.
-const JS_GLOBALS: &str =
-    "Array|ArrayBuffer|Buffer|DataView|Date|Error|Map|Number|Object|RegExp|Set|String|Uint8Array";
+const JS_GLOBALS: &str = "Array|ArrayBuffer|Buffer|DataView|Date|Error|Map|Number|Object|RegExp|Set|String|Uint8Array|Uint16Array";
 
 /// The codec's own names and the built-ins it uses, outside strings and `//` comments (those
 /// match whole, without a group).
 fn js_names() -> regex::Regex {
     regex::Regex::new(&format!(
-        r"'[^']*'|//[^\n]*|\b(enc|MARKERS|looksLikeMarker|{JS_GLOBALS})\b"
+        r"'[^']*'|//[^\n]*|\b(typedBytes|enc|MARKERS|looksLikeMarker|{JS_GLOBALS})\b"
     ))
     .expect("valid regex")
 }
@@ -1394,11 +1397,16 @@ mod tests {
             .filter_map(|l| l.strip_prefix("const "))
             .filter_map(|l| l.split([' ', '=']).next())
             .collect();
-        let prefixed = ["__raEnc", "__raMarkers", "__raLooksLikeMarker"];
+        let prefixed = [
+            "__raTypedBytes",
+            "__raEnc",
+            "__raMarkers",
+            "__raLooksLikeMarker",
+        ];
         assert_eq!(declared, prefixed, "{capture}");
         // Built-ins outside strings and comments are read from `globalThis`; strings stay.
         let globals = regex::Regex::new(&format!(
-            r"'[^']*'|//[^\n]*|(globalThis\.)?\b(enc|{JS_GLOBALS})\b"
+            r"'[^']*'|//[^\n]*|(globalThis\.)?\b(typedBytes|enc|{JS_GLOBALS})\b"
         ))
         .unwrap();
         for c in globals.captures_iter(&capture) {
@@ -1440,6 +1448,44 @@ mod tests {
         assert_eq!(format_bytes(2 * 1024 * 1024), "2 MiB");
         assert_eq!(format_bytes(4096), "4 KiB");
         assert_eq!(format_bytes(1500), "1500 B");
+    }
+
+    #[test]
+    fn js_hook_keeps_typed_subclass_kinds_and_nan_payloads_with_shadowed_names() {
+        if !have_node() {
+            return;
+        }
+        let source = format!("{LIB}const Uint16Array = null, typedBytes = null\n");
+        let (_, m) = unit("js-typed-subclass", &source);
+        std::fs::write(m.root.join("package.json"), r#"{"type":"module"}"#).unwrap();
+        std::fs::write(
+            m.root.join("test.ts"),
+            "import { add } from './lib.ts'\n\
+             class Floats extends Float32Array {}\n\
+             class Ints extends Int16Array {}\n\
+             const bits = new Uint32Array([0, 0x7fc01234])\n\
+             add(new Floats(bits.buffer, 4, 1), new Ints([-2, 7]))\n",
+        )
+        .unwrap();
+        let crate_dir = m.root.join("port");
+        save_manifest(&crate_dir, &m);
+        let (cap, _) = capture_with_max_bytes(
+            &crate_dir,
+            &["node".into(), "test.ts".into()],
+            DEFAULT_MAX_BYTES,
+        )
+        .unwrap();
+        let inputs = read(&cap.inputs);
+        let _ = std::fs::remove_dir_all(&m.root);
+        assert!(cap.tests_passed);
+        let call: Value = serde_json::from_str(inputs.trim()).unwrap();
+        assert_eq!(
+            call["args"],
+            serde_json::json!([
+                {"$typed": {"kind": "Float32Array", "littleEndian": [52, 18, 192, 127]}},
+                {"$typed": {"kind": "Int16Array", "values": [-2, 7]}}
+            ])
+        );
     }
 
     #[test]

@@ -1861,7 +1861,15 @@ pub(crate) const CODEC_CJS: &str = r#"
 // (`{"$undefined": true}`, `{"$num": "NaN"}`, `{"$map": [[k, v]]}`, `{"$bytes": [...]}`, a RegExp
 // as `{"$regexp": {"source": "a+", "flags": "g"}}`, ...),
 // the same markers recordings use. Plain marker-shaped objects are escaped under `$object`.
-const MARKERS = ['$undefined', '$utf16', '$num', '$bigint', '$date', '$regexp', '$bytes', '$buffer', '$map', '$set', '$object']
+const MARKERS = ['$undefined', '$utf16', '$num', '$bigint', '$date', '$regexp', '$bytes', '$buffer', '$map', '$set', '$typed', '$hole', '$object']
+const typedKinds = new Map([Int8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array,
+  Uint32Array, Float32Array, Float64Array, BigInt64Array, BigUint64Array,
+  ...(typeof Float16Array === 'function' ? [Float16Array] : [])].map(C => [C.name, C]))
+const reviveTyped = ({ kind, bytes }) => {
+  const C = typedKinds.get(kind)
+  if (!C || !Array.isArray(bytes) || bytes.length % C.BYTES_PER_ELEMENT !== 0) throw new Error('invalid typed array marker')
+  return new C(Uint8Array.from(bytes).buffer)
+}
 const single = (v, key) => Object.keys(v).length === 1 && key in v
 const looksLikeMarker = v => {
   const keys = Object.keys(v)
@@ -1875,9 +1883,13 @@ const enc = (v, key = '', skipToJson = false) => {
   if (v === null || typeof v !== 'object') return v
   if (Array.isArray(v)) return v.map((x, i) => enc(x, String(i)))
   if (v instanceof Date) return { $date: Number.isNaN(v.getTime()) ? 'Invalid' : v.toISOString() }
-  if (v instanceof RegExp) return { $regexp: { source: v.source, flags: v.flags } }
+  if (v instanceof RegExp) return { $regexp: { source: v.source, flags: v.flags,
+    ...(!Object.is(v.lastIndex, 0) ? { lastIndex: enc(v.lastIndex) } : {}) } }
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return { $buffer: Array.from(v) }
   if (v instanceof Uint8Array) return { $bytes: Array.from(v) }
+  if (ArrayBuffer.isView(v) && typedKinds.get(v.constructor.name) === v.constructor) {
+    return { $typed: { kind: v.constructor.name, bytes: [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)] } }
+  }
   if (v instanceof Map) return { $map: [...v].map(([k, x]) => [enc(k), enc(x)]) }
   if (v instanceof Set) return { $set: [...v].map(x => enc(x)) }
   if (!skipToJson && typeof v.toJSON === 'function') return enc(v.toJSON(key), key, true)
@@ -1898,7 +1910,8 @@ const revive = v => Array.isArray(v) ? v.map(revive)
       : single(v, '$num') ? Number(v.$num)
       : single(v, '$bigint') ? BigInt(v.$bigint)
       : single(v, '$date') ? new Date(v.$date)
-      : single(v, '$regexp') && v.$regexp !== null && typeof v.$regexp === 'object' ? new RegExp(v.$regexp.source, v.$regexp.flags)
+      : single(v, '$regexp') && v.$regexp !== null && typeof v.$regexp === 'object' ? Object.assign(new RegExp(v.$regexp.source, v.$regexp.flags), { lastIndex: 'lastIndex' in v.$regexp ? revive(v.$regexp.lastIndex) : 0 })
+      : single(v, '$typed') ? reviveTyped(v.$typed)
       : single(v, '$bytes') ? Uint8Array.from(v.$bytes)
       : single(v, '$buffer') ? Buffer.from(v.$buffer)
       : single(v, '$map') ? new Map(v.$map.map(([k, x]) => [revive(k), revive(x)]))

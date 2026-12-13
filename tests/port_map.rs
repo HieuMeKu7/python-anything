@@ -24,12 +24,14 @@ fn map_lists_ports_and_marks_upstream_changes() {
     let repo = std::env::temp_dir().join(format!("python-anything-map-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
+    // This Rust map fixture uses lookbehind. The default TS target is a Python
+    // worker, which must refuse that expression before writing a port.
     let unit = "packages/a/src/util.ts";
     let crate_dir = repo.join("rust/util-rs");
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit,
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -45,6 +47,7 @@ fn map_lists_ports_and_marks_upstream_changes() {
     assert_eq!(map.ports.len(), 1, "{map:#?}");
     let port = &map.ports[0];
     assert_eq!(port.unit, unit);
+    assert_eq!(port.kind, "napi");
     assert_eq!(port.crate_dir, "rust/util-rs");
     assert!(!port.in_rust.is_empty());
     assert_eq!(port.cases, 0);
@@ -75,7 +78,7 @@ fn map_lists_ports_and_marks_upstream_changes() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit,
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(outside.clone()),
         name: Some("util-outside".into()),
         force: false,
@@ -112,7 +115,7 @@ fn map_markdown_shows_the_last_gate_and_whether_it_matches_the_port() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -206,7 +209,7 @@ fn map_names_a_crate_folder_whose_manifest_does_not_parse() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -263,7 +266,7 @@ fn a_broken_manifest_with_an_unresolved_root_is_reported() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -444,7 +447,7 @@ fn unrecorded_port_is_marked_not_recorded() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit,
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -647,7 +650,7 @@ fn map_check_fails_for_a_recording_whose_fingerprint_file_is_gone() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,
@@ -713,7 +716,7 @@ fn a_crate_folder_whose_manifest_does_not_parse_still_maps_its_repository() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,

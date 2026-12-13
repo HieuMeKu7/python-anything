@@ -66,6 +66,8 @@ struct Facts {
     #[serde(default)]
     uses: Vec<(usize, String)>,
     #[serde(default)]
+    external: Vec<(usize, String)>,
+    #[serde(default)]
     strings: Vec<(usize, String, bool)>,
     #[serde(default)]
     numbers: Vec<(usize, String)>,
@@ -133,8 +135,7 @@ impl Analysis {
             Err(e) => return failed(format!("no Python to read it with ({e})")),
         };
         let output = match Command::new(python)
-            .arg("-I")
-            .arg("-c")
+            .args(["-I", "-S", "-c"])
             .arg(ANALYZE_PY)
             .args(&paths)
             .output()
@@ -656,11 +657,153 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
     }
 }
 
+/// D5: only explicit machine-readable approvals count, not a passing mention of a
+/// package in an entry's free-form notes or an example in the documentation.
+fn allowed_packages() -> &'static [String] {
+    static APPROVED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    APPROVED.get_or_init(|| {
+        let table = include_str!("../crates.toml")
+            .parse::<toml_edit::DocumentMut>()
+            .expect("embedded package table");
+        table
+            .get("ts")
+            .and_then(|rows| rows.as_array_of_tables())
+            .into_iter()
+            .flatten()
+            .filter_map(|row| row.get("pypi")?.as_array())
+            .flatten()
+            .filter_map(|package| package.as_str().map(String::from))
+            .collect()
+    })
+}
+
+/// Parse only the fields used by the worker. This is done in Rust so Python 3.10
+/// does not need tomli. Optional extras and development dependencies do not
+/// authorize a port's imports.
+fn dependency_policy(text: &str) -> anyhow::Result<(Vec<String>, Vec<String>)> {
+    use anyhow::{Context, bail};
+    let doc = text
+        .parse::<toml_edit::DocumentMut>()
+        .context("invalid TOML")?;
+    let project = doc
+        .get("project")
+        .and_then(|p| p.as_table_like())
+        .context("missing [project]")?;
+    let strings = |key: &str| -> anyhow::Result<Vec<String>> {
+        let Some(item) = project.get(key) else {
+            return Ok(Vec::new());
+        };
+        item.as_array()
+            .with_context(|| format!("project.{key} must be an array"))?
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .map(String::from)
+                    .with_context(|| format!("project.{key} must contain strings"))
+            })
+            .collect()
+    };
+    if strings("dynamic")?.iter().any(|s| s == "dependencies") {
+        bail!("dynamic project.dependencies cannot be checked");
+    }
+    let mut decisions = Vec::new();
+    if let Some(item) = doc
+        .get("tool")
+        .and_then(|t| t.get("python-anything"))
+        .and_then(|t| t.get("dependency-decisions"))
+    {
+        for (name, why) in item
+            .as_table_like()
+            .context("dependency-decisions must be a table")?
+            .iter()
+        {
+            if !why
+                .as_str()
+                .is_some_and(|s| s.chars().filter(|c| c.is_alphabetic()).count() >= 3)
+            {
+                bail!("a dependency decision for {name} needs a reason");
+            }
+            decisions.push(name.to_owned());
+        }
+    }
+    Ok((strings("dependencies")?, decisions))
+}
+
+pub fn dependencies_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Check {
+    if let Some(c) = analysis.unread("dependencies") {
+        return c;
+    }
+    let fail = |detail: String| Check {
+        name: "dependencies",
+        passed: false,
+        detail,
+        fix: Some(
+            "prefer the standard library, or declare an approved dependency in pyproject.toml \
+             and check it is available under python -I -S"
+                .into(),
+        ),
+    };
+    let Ok(text) = std::fs::read_to_string(dir.join("pyproject.toml")) else {
+        return fail("cannot read pyproject.toml".into());
+    };
+    let (requirements, decisions) = match dependency_policy(&text) {
+        Ok(policy) => policy,
+        Err(e) => return fail(format!("pyproject.toml: {e}")),
+    };
+    let pkg = crate::py_worker::package(manifest);
+    let mut sites = std::collections::BTreeMap::new();
+    for (path, facts) in &analysis.files {
+        for (line, name) in &facts.external {
+            if name.split('.').next() != Some(pkg.as_str()) {
+                sites
+                    .entry(name)
+                    .or_insert_with(|| format!("{}:{line}", rel(dir, path)));
+            }
+        }
+    }
+    if !sites.is_empty() || !requirements.is_empty() {
+        let python = match crate::harness_py::python() {
+            Ok(p) => p,
+            Err(e) => return fail(format!("cannot check dependencies: {e}")),
+        };
+        let input = serde_json::json!([sites, requirements, decisions, allowed_packages()]);
+        let output = crate::process::output(
+            Command::new(python)
+                .args(["-I", "-S", "-c", include_str!("dependencies.py")])
+                .arg(input.to_string()),
+            crate::process::QUICK,
+        );
+        match output {
+            Ok(out) if out.success() && out.stdout_text().trim() == "ok" => (),
+            Ok(out) => {
+                return fail(format!(
+                    "isolated dependency check failed: {}",
+                    out.stderr_text().lines().last().unwrap_or("no answer")
+                ));
+            }
+            Err(e) => return fail(format!("cannot check dependencies: {e}")),
+        }
+    }
+    Check {
+        name: "dependencies",
+        passed: true,
+        detail: if requirements.is_empty() {
+            format!("only {pkg}/ and Python's standard library")
+        } else {
+            format!(
+                "{} declared and approved dependencies import under python -I -S",
+                requirements.len()
+            )
+        },
+        fix: None,
+    }
+}
+
 /// File endings Python loads as code besides `.py`: compiled modules and native extensions.
 const LOADABLE: [&str; 7] = [".so", ".pyd", ".dylib", ".dll", ".pyc", ".pyo", ".pyw"];
 
 /// `isolated`: the worker runs from a copy of the package with `python -I -S`, so it imports the
-/// package and the standard library only. A file in the package that Python could load as code
+/// package and the isolated interpreter's modules. A file Python could load as code
 /// but `gate` cannot read (a native extension, a compiled module) fails, and so does a Python
 /// module next to the package, which the worker can no longer import.
 pub fn isolated_check(dir: &Path, manifest: &Manifest) -> Check {
@@ -720,9 +863,7 @@ pub fn isolated_check(dir: &Path, manifest: &Manifest) -> Check {
             )
         }),
         detail: if found.is_empty() {
-            format!(
-                "the worker imports {pkg}/ and the standard library only (python -I -S, from a copy)"
-            )
+            format!("the worker runs with python -I -S from a copy of {pkg}/")
         } else {
             format!(
                 "code the worker cannot run or gate cannot read: {}",
@@ -937,6 +1078,7 @@ pub(super) fn static_checks(
     let analysis = Analysis::of(dir, manifest);
     checks.push(generated_check(dir, manifest, notes));
     checks.push(isolated_check(dir, manifest));
+    checks.push(dependencies_check(dir, manifest, &analysis));
     checks.push(ported_check(dir, &analysis));
     checks.push(escape_check(dir, &analysis));
     checks.push(spawns_check(dir, manifest, &analysis));

@@ -7,7 +7,10 @@ import json
 import sys
 import tokenize
 
+if sys.version_info < (3, 10):  # noqa: UP036 - check the worker, not the development machine
+    sys.exit("Python ports require Python 3.10 or newer")
 BUILTINS = set(dir(builtins))
+STDLIB = sys.stdlib_module_names | set(sys.builtin_module_names)
 
 
 class NotConstant(Exception):
@@ -47,7 +50,9 @@ def fold(node, depth=0):
     if depth > 50:
         raise NotConstant
     if isinstance(node, ast.Constant):
-        if isinstance(node.value, (str, int, float)) and not isinstance(node.value, bool):
+        if isinstance(node.value, (str, int, float)) and not isinstance(
+            node.value, bool
+        ):
             return node.value
         raise NotConstant
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
@@ -99,9 +104,12 @@ def facts(path):
     tree = ast.parse(source, filename=path)
     names = {}
     imports = []
+    # An imported symbol is not necessarily itself a module (from x import f).
+    modules = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
+                modules.add((node.lineno, a.name))
                 imports.append((node.lineno, a.name))
                 if a.asname:
                     names[a.asname] = a.name
@@ -109,6 +117,7 @@ def facts(path):
                     top = a.name.split(".")[0]
                     names[top] = top
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            modules.add((node.lineno, node.module))
             imports.append((node.lineno, node.module))
             for a in node.names:
                 full = node.module + "." + a.name
@@ -123,7 +132,9 @@ def facts(path):
                 isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
                 and node.value is not None
             ):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                targets = (
+                    node.targets if isinstance(node, ast.Assign) else [node.target]
+                )
                 r = resolve(node.value, names)
                 for t in targets:
                     if r and isinstance(t, ast.Name) and names.get(t.id) != r:
@@ -146,7 +157,12 @@ def facts(path):
         if (
             isinstance(node, ast.Call)
             and resolve(node.func, names)
-            in ("builtins.getattr", "builtins.setattr", "builtins.hasattr", "builtins.delattr")
+            in (
+                "builtins.getattr",
+                "builtins.setattr",
+                "builtins.hasattr",
+                "builtins.delattr",
+            )
             and len(node.args) >= 2
         ):
             base = resolve(node.args[0], names)
@@ -156,6 +172,21 @@ def facts(path):
                 except NotConstant:
                     attr = None
                 uses.add((line, base + "." + (attr if isinstance(attr, str) else "?")))
+        if isinstance(node, ast.Call) and resolve(node.func, names) in (
+            "builtins.__import__",
+            "importlib.import_module",
+        ):
+            # A reason for dynamic loading is not a dependency declaration.
+            arg = (
+                node.args[0]
+                if node.args
+                else next((k.value for k in node.keywords if k.arg == "name"), None)
+            )
+            try:
+                module = fold(arg)
+            except NotConstant:
+                module = None
+            modules.add((line, module if isinstance(module, str) else ""))
         if isinstance(node, ast.Constant) and id(node) in docs:
             doc_lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
         try:
@@ -177,6 +208,9 @@ def facts(path):
             code.update(range(t.start[0], t.end[0] + 1))
     return {
         "uses": sorted([at, n] for at, n in uses),
+        "external": sorted(
+            [at, n] for at, n in modules if n.split(".")[0] not in STDLIB
+        ),
         "strings": strings,
         "numbers": numbers,
         "comments": comments,
