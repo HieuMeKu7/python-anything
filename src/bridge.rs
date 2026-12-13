@@ -57,6 +57,10 @@ pub enum Kind {
     CAbi,
     /// A JSON dispatcher over the port, called from a generated Go, Ruby or Java wrapper.
     Ffi,
+    /// A pure-Python port run by a long-lived Python worker; `index.cjs` sends it each call as a
+    /// JSON line over a pipe.
+    #[serde(rename = "py-worker")]
+    PyWorker,
 }
 
 impl Kind {
@@ -67,6 +71,7 @@ impl Kind {
             Kind::Pyo3 => "PyO3",
             Kind::CAbi => "the C ABI",
             Kind::Ffi => "a JSON dispatcher",
+            Kind::PyWorker => "a Python worker",
         }
     }
 
@@ -3122,13 +3127,21 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         );
     }
 
-    let crate_name = explicit_name
-        .map(str::to_string)
-        .unwrap_or_else(|| default_unit_crate_name(&unit.id));
-    let crate_dir = opts
-        .out
-        .clone()
-        .unwrap_or_else(|| root.join("rust").join(&crate_name));
+    let crate_name = explicit_name.map(str::to_string).unwrap_or_else(|| {
+        if kind == Kind::PyWorker {
+            crate::py_worker::default_name(&unit.id)
+        } else {
+            default_unit_crate_name(&unit.id)
+        }
+    });
+    let crate_dir = opts.out.clone().unwrap_or_else(|| {
+        root.join(if kind == Kind::PyWorker {
+            "python"
+        } else {
+            "rust"
+        })
+        .join(&crate_name)
+    });
     if crate_dir.exists()
         && std::fs::read_dir(&crate_dir)
             .with_context(|| format!("reading {}", crate_dir.display()))?
@@ -3184,6 +3197,10 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
     }
     if kind == Kind::CAbi {
         return bridge_c(&manifest, &on_disk, &crate_dir, &js_only)
+            .map(|outcome| with_parse_warning(outcome, unit.parse_errors));
+    }
+    if kind == Kind::PyWorker {
+        return crate::py_worker::bridge(&manifest, &on_disk, &crate_dir, &js_only)
             .map(|outcome| with_parse_warning(outcome, unit.parse_errors));
     }
     if kind == Kind::Ffi {
@@ -3829,6 +3846,7 @@ fn readme(m: &Manifest) -> String {
         Kind::Pyo3 => "PyO3 module",
         Kind::CAbi => "C library",
         Kind::Ffi => "shared library",
+        Kind::PyWorker => "Python worker",
     };
     let shadow = match m.language {
         Lang::Php | Lang::Csharp | Lang::Powershell | Lang::Swift => String::new(),

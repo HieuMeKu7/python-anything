@@ -1329,6 +1329,7 @@ fn copy_dated(built: &Path, dest: &Path, at: std::time::SystemTime) -> Result<()
 /// Confirms the port's native library exists before running diff, bench or fuzz against it.
 pub(crate) fn ensure_built(crate_dir: &Path, manifest: &Manifest) -> Result<()> {
     match manifest.kind {
+        Kind::PyWorker => crate::py_worker::ensure_built(crate_dir, manifest)?,
         Kind::Napi => {
             let node_file = crate_dir.join(format!("{}.node", manifest.lib_name()));
             if !node_file.exists() {
@@ -1675,6 +1676,7 @@ pub fn wasm_bindgen_version() -> Option<String> {
 fn build_unit(crate_dir: &Path) -> Result<PathBuf> {
     let manifest = Manifest::load(crate_dir)?;
     match manifest.kind {
+        Kind::PyWorker => crate::py_worker::build(crate_dir, &manifest),
         Kind::Pyo3 => crate::harness_py::build(crate_dir, &manifest),
         Kind::Ffi if manifest.language == crate::lang::Lang::Ruby => {
             crate::harness_ruby::build(crate_dir, &manifest)

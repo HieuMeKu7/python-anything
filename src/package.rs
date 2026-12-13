@@ -190,7 +190,7 @@ pub fn package(opts: &Options) -> Result<Outcome> {
         Kind::Napi => "napi",
         Kind::Wasm => "wasm",
         Kind::Pyo3 => "PyO3",
-        Kind::CAbi | Kind::Ffi => {
+        Kind::CAbi | Kind::Ffi | Kind::PyWorker => {
             let label = manifest
                 .kind
                 .label()
@@ -276,7 +276,7 @@ pub fn package(opts: &Options) -> Result<Outcome> {
                 crate::app::cli_path(&out)
             ));
         }
-        Kind::CAbi | Kind::Ffi => unreachable!(),
+        Kind::CAbi | Kind::Ffi | Kind::PyWorker => unreachable!(),
     }
     if matches!(manifest.kind, Kind::Pyo3 | Kind::Napi) {
         let (workflow, note) = workflow_file(&manifest, &name, &version, &crate_dir, &out)?;

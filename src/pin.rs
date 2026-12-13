@@ -95,7 +95,7 @@ pub fn set_as(crate_dir: &Path, on: bool, flag: &str) -> Result<Option<PathBuf>>
     if !supported(&manifest) {
         let label = manifest.kind.label();
         let bridge = match manifest.kind {
-            Kind::CAbi | Kind::Ffi => label.to_owned(),
+            Kind::CAbi | Kind::Ffi | Kind::PyWorker => label.to_owned(),
             Kind::Napi | Kind::Wasm | Kind::Pyo3 => format!("the {label}"),
         };
         bail!(

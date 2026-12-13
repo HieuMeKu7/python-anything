@@ -42,6 +42,8 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
+    /// A pure-Python port run by a Python worker (TS/JS units).
+    PyWorker,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -99,8 +101,8 @@ enum Cmd {
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
-        /// TS/JS units: napi or wasm; defaults to the plan's choice. Other languages have
-        /// their own bridge.
+        /// TS/JS units: napi, wasm or py-worker (a pure-Python port); defaults to the plan's
+        /// choice. Other languages have their own bridge.
         #[arg(long, value_enum)]
         kind: Option<KindArg>,
         /// Crate folder; defaults to `<root>/rust/<name>`.
@@ -1784,6 +1786,7 @@ fn run() -> Result<ExitCode> {
                 kind: kind.map(|k| match k {
                     KindArg::Napi => bridge::Kind::Napi,
                     KindArg::Wasm => bridge::Kind::Wasm,
+                    KindArg::PyWorker => bridge::Kind::PyWorker,
                 }),
                 out,
                 name,

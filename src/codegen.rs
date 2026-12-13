@@ -1010,7 +1010,7 @@ fn bind_class(out: &mut String, api: &PortApi, kind: Kind, c: &PortClass) {
             out.push_str("}\n");
         }
         // PyO3 bindings come from `codegen_py`.
-        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi => {
+        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi | Kind::PyWorker => {
             let _ = writeln!(
                 out,
                 "\nfn {snake}_new_inner({ctor_params}) -> Result<port::{name}, String> {{\n{}}}",
@@ -1271,7 +1271,7 @@ fn bind_effects(out: &mut String, kind: Kind, f: &PortFn, name: &str, none_is_nu
             }
             out.push_str("}\n");
         }
-        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi => {
+        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi | Kind::PyWorker => {
             let inner = format!("{}_inner", f.rust_name.trim_start_matches("r#"));
             let _ = writeln!(
                 out,
@@ -1340,7 +1340,7 @@ fn bind(
             out.push_str("}\n");
         }
         // PyO3 bindings come from `codegen_py`.
-        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi => {
+        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi | Kind::PyWorker => {
             // `?` needs a function boundary: the body lives in a private helper.
             let inner = format!("{}_inner", f.rust_name.trim_start_matches("r#"));
             let _ = writeln!(
@@ -1422,7 +1422,7 @@ pub fn index_cjs(m: &Manifest, api: &PortApi) -> String {
             "// Loads the native module built by `rust-anything build`.\nconst native = require('./{}.node')\n",
             m.lib_name()
         ),
-        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi => format!(
+        Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi | Kind::PyWorker => format!(
             "// Loads the wasm-bindgen (nodejs target) output built by `rust-anything build`.\nconst native = require('./pkg/{}.js')\n",
             m.lib_name()
         ),
@@ -1855,7 +1855,7 @@ for (const [name, [ctorStrings, methods]] of Object.entries(guardedClasses)) {
 }
 "#;
 
-const CODEC_CJS: &str = r#"
+pub(crate) const CODEC_CJS: &str = r#"
 // Structured values cross as JSON text. JSON has no `undefined`, NaN, -0, bigint, Date, Map, Set
 // or bytes, and Rust strings no lone surrogates: those travel as one-key marker objects
 // (`{"$undefined": true}`, `{"$num": "NaN"}`, `{"$map": [[k, v]]}`, `{"$bytes": [...]}`, a RegExp
@@ -2410,7 +2410,7 @@ pub fn required_deps(kind: Kind, api: &PortApi, js: bool) -> Vec<(&'static str, 
             ));
         }
         // The C ABI needs no binding crate.
-        Kind::CAbi | Kind::Ffi => {}
+        Kind::CAbi | Kind::Ffi | Kind::PyWorker => {}
         Kind::Wasm => {
             deps.push(("wasm-bindgen", r#""0.2""#.into()));
             if any_async {
