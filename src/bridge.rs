@@ -2895,13 +2895,13 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             Bridge::for_lang(lang).label()
         );
     }
-    // Ruby, PHP and PowerShell retain their native defaults. Only an explicit request selects stdio.
+    // Non-JS sources retain their native defaults. Only an explicit request selects stdio.
     if opts.kind == Some(Kind::PyWorker)
         && lang != crate::lang::Lang::Ts
         && !crate::py_worker::stdio(lang)
     {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP or PowerShell units; {wanted} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell or Go units; {wanted} is {}",
             lang.name()
         );
     }
@@ -2990,6 +2990,8 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
                         .or_else(|| {
                             if kind == Kind::PyWorker && lang == crate::lang::Lang::Ruby {
                                 crate::py_worker::ruby_reason(&f)
+                            } else if kind == Kind::PyWorker && lang == crate::lang::Lang::Go {
+                                crate::codegen_go::py_reason(&f)
                             } else {
                                 None
                             }

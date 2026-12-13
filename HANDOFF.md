@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby and PHP verification; PowerShell candidate, other languages pending (task 7) |
+| M7. More source languages | Ruby and PHP verification; PowerShell verification and Go candidate, other languages pending (task 7) |
 
 ## Ruby verification
 
@@ -47,7 +47,7 @@ top-level functions. Omit the flag for native FFI. See the
 caught rows, one passing port and an empty `not_run` list. There is no automatic
 switch.
 
-## PowerShell verification candidate
+## PowerShell verification
 
 On Unix, opt in with `bridge . lib/Labels.ps1 --kind py-worker`. Use a fresh
 recording, never native snapshots: each worker success has a `ps_stream` list
@@ -56,6 +56,16 @@ and `tests/powershell_worker.rs`. Require `selftest --lang powershell --strict -
 to report eleven caught rows, one passing port and an empty `not_run` list.
 The native bridge remains the default. The Python worker has no automatic
 switch or shadow; Windows worker transport and other M7 sources remain pending.
+
+## Go verification candidate
+
+For exported `int64` functions in a standalone package on Unix, use
+`bridge . arithmetic/arithmetic.go --kind py-worker`. Start a new recording:
+the worker must check all result slots, including partial values on error and
+the identity of exported sentinel errors. See the [Go example](docs/python-anything/worker.md#go-result-tuples)
+and `tests/go_worker.rs`. Require `selftest --lang go --strict --json` to show
+eleven caught rows, one passing port and an empty `not_run` list.
+Native cgo remains the default; the worker does not switch callers.
 
 ## What works
 

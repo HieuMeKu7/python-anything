@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Ruby, PHP and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported Go, Ruby, PHP and PowerShell functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Ruby, PHP or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, PHP or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -66,6 +66,15 @@ functions with typed scalar inputs. Make a **fresh** recording: a native
 recording cannot distinguish no output from one null. This path verifies
 without switching callers. Try `python-anything selftest --lang powershell --strict`
 or follow the [PowerShell example](docs/python-anything/worker.md#powershell-success-streams).
+
+## Check Go results and error identity
+
+On Unix, request `--kind py-worker` for pure exported Go functions taking
+and returning `int64` values, with an optional trailing error. Make a fresh
+recording: the worker checks result slots even when the error is non-nil.
+Try `python-anything selftest --lang go --strict` or follow the
+[Go example](docs/python-anything/worker.md#go-result-tuples).
+The default bridge remains native cgo.
 
 ## Choose how to roll out a TS/JS Python port
 

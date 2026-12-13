@@ -161,3 +161,46 @@ reference mutation and general nested .NET objects are outside this scope.
 Verification does not switch callers, generate a shadow or benchmark the port.
 Windows worker transport is not supported. Omit `--kind` to keep the native
 P/Invoke bridge and its existing switching behavior.
+
+## Go result tuples
+
+Use a standalone non-main package with a `go.mod`, a local Go toolchain
+(1.21 or newer), Unix, Python 3.10+, ruff, pytest and mypy. The Go worker
+uses standard input and output without cgo, Node or named pipes. The driver
+builds with automatic toolchain downloads and the Go module proxy disabled.
+
+Copy `go.mod`, `arithmetic/` and `inputs.jsonl` from `tests/fixtures/lib/go/`
+into a fresh directory and run:
+
+```sh
+python-anything bridge . arithmetic/arithmetic.go --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement port/arithmetic_py/port.py; see the fixture's ports/arithmetic.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang go --strict
+```
+
+The first subset supports pure exported functions with `int64` arguments,
+one or more `int64` results and an optional trailing `error`. Use an exact
+Python `int` for a single infallible result and a tuple for multiple slots.
+Do not use a Boolean, float or out-of-range integer. Go division truncates
+toward zero: `DivMod(-7, 3)` returns `(-2, -1, None)`. At the signed minimum,
+division by minus one yields the minimum again. Converting through a float
+can change integers above 2^53.
+
+A trailing error is a **return value**, not a Python exception. Use `None`
+for nil or the name of a direct exported sentinel. Preserve the other slots:
+`Split(17, -3)` returns `(17, -3, "ErrNegative")`. In the example, `ErrZero`
+and `ErrNoGroups` have identical text but are distinct to callers.
+
+Record the original afresh in the worker port; do not transfer or edit native
+evidence. Worker rows use `go_tuple: 1` and `post: true`. On error, `partial`
+holds all non-error slots, `go_error` holds the concrete type and `errors.Is`
+matches, and `sentinel` indicates direct identity. Error messages are always
+compared; `--no-messages` is not a worker option. A fresh error or a wrapped
+error cannot be replaced with a same-text sentinel. Dynamic or aliased errors,
+panic emulation, methods, generics, variadics, reference effects, output and
+other numeric types are not covered. No automatic switch, shadow, benchmark
+or Windows worker transport is provided. Omit `--kind` for native cgo.

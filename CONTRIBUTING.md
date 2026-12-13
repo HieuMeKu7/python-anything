@@ -23,7 +23,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | TypeScript/JavaScript | Node 24 (22.6+ works except for `profile`) |
 | Python | Python 3.10+ |
 | C | a C compiler (`cc`) and Python 3.10+ (the recorder calls the library through ctypes) |
-| Go | Go 1.22+ |
+| Go | Go 1.22+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
 | Java | a JDK (17+) |
 | Kotlin | the Kotlin compiler (`kotlinc`) and a JDK 17+ |
@@ -167,6 +167,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/go_internal_packages.rs`, `tests/go_mod_directives.rs`, `tests/go_module_paths.rs` and
     `tests/go_record_cgo.rs`: recording Go modules (internal packages, `go.mod` directives,
     versioned paths with spaces, cgo).
+  - `tests/go_worker.rs`: Go to Python without cgo, complete int64 tuples, partial returns,
+    sentinel identity, refusal of native recordings and strict selftest with held-out checks.
   - `tests/go_unsigned.rs`: Go `uint64`, `uint` and `uintptr` keep their range in the port.
   - `tests/java_package_declaration.rs` and `tests/java_replay.rs`: Java recording with comments in
     the package declaration, and replay that tells `null` from a rejected argument.
@@ -311,7 +313,7 @@ cargo test
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo,
-Python 3.13, ruff, pytest, mypy, Ruby 3.4, PHP 8+ and (for TS/JS workers only) `mkfifo`.
+Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+ and (for TS/JS workers only) `mkfifo`.
 The macOS job also requires Go, Java, `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and

@@ -169,7 +169,7 @@ prints what to use instead.
 | TypeScript/JavaScript | yes | yes | napi-rs, wasm-bindgen | yes | yes | yes (napi, wasm) | yes (`node` on 22.6+; `npx` and `npm run` where Node allows `--cpu-prof` in `NODE_OPTIONS`, as 24 does) | napi, wasm, CLI front door (Node CLIs) |
 | Python | yes | yes | PyO3 | yes | yes (module) | yes (PyO3) | yes | PyO3 |
 | C | yes | yes | `extern "C"` drop-in | yes | yes (`CAbi` file) | no | no (`perf record -g`) | no |
-| Go | yes | yes | dispatcher + generated driver | yes | yes | no | yes | no |
+| Go | yes | yes | native cgo or opt-in Python for int64 tuples on Unix | yes | native only | no | yes | no |
 | Ruby | yes | yes | magnus, FFI | yes | yes | no | yes | no |
 | Java | yes | yes | JNI + binary wire | yes | yes | no | yes | no |
 | Kotlin | yes | yes | JNI through the Java bridge | yes (`kotlinc` on PATH) | yes | no | no (JFR) | no |
@@ -199,6 +199,8 @@ CMake is read only as part of C project discovery. Requested in #200, where the 
 
 ## Where the tests run
 
+The Ubuntu check job requires Go for native tests and the opt-in Python worker
+(`tests/go_worker.rs`). The latter runs with cgo disabled and requires Python gate tools.
 CI installs Node, Python, Go, Ruby and Java on macOS and Windows, and runs the PowerShell tests
 with `pwsh` on Linux, macOS and Windows (installed when the runner image lacks it). The macOS job
 also installs PHP, the .NET SDK and Kotlin when the image lacks them and lists `php`, `dotnet` and

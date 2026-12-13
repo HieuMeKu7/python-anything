@@ -23,6 +23,11 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
     use crate::lang::Lang;
 
     let advice = match manifest.language {
+        Lang::Go if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a Go Python worker; verify with `diff` and \
+             `gate`. Keep the original package in place; {} is for verification only.",
+            crate_dir.join(crate::py_worker::GO_LOADER).display()
+        ),
         Lang::Ruby if manifest.kind == crate::bridge::Kind::PyWorker => format!(
             "there is no automatic switch or shadow for a Ruby Python worker; after `diff` and \
              `gate` pass, require {} for the ported methods{}",

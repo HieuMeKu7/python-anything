@@ -23,14 +23,16 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 5] = [
+const SUPPORTED: [Lang; 6] = [
     Lang::Ts,
     Lang::Python,
+    Lang::Go,
     Lang::Ruby,
     Lang::Php,
     Lang::Powershell,
 ];
 
+mod go;
 mod php;
 mod powershell;
 mod ruby;
@@ -403,6 +405,9 @@ impl Spec {
             std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
         };
         if let Some(suite) = worker::suite(self.lang) {
+            if self.lang == Lang::Go {
+                write("go.mod", go::MODULE)?;
+            }
             write("inputs.jsonl", suite.inputs)?;
             return write(self.unit, suite.original);
         }
@@ -1373,6 +1378,9 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node and named pipes.
 fn py_missing(lang: Lang) -> Option<String> {
+    if cfg!(windows) && lang == Lang::Go {
+        return Some("Go to Python requires a Unix host".into());
+    }
     let python = python();
     let module = |name: &str| {
         std::process::Command::new(&python)
@@ -1801,15 +1809,15 @@ mod tests {
                 },
             ],
             not_run: vec![NotRun {
-                language: "Go",
-                reason: "go missing (Go; no built-in original yet either)".into(),
+                language: "C",
+                reason: "cc missing (C; no built-in original yet either)".into(),
             }],
             scratch: None,
         };
         let text = text(&report);
         assert!(text.contains("no-op port"), "{text}");
         assert!(text.contains("FAILED"), "{text}");
-        assert!(text.contains("not run: go missing"), "{text}");
+        assert!(text.contains("not run: cc missing"), "{text}");
         assert!(text.contains("correct port did NOT pass"), "{text}");
         assert!(text.trim_end().ends_with("Selftest failed."), "{text}");
         assert!(!text.contains("scratch folder"), "{text}");

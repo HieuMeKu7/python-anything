@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP or PowerShell unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell or Go unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP and PowerShell use standard I/O without Node.
+//! language. JS uses named pipes; Ruby, PHP, PowerShell and Go use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -63,6 +63,7 @@ pub fn digest(bytes: &[u8]) -> String {
 
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";
+pub(crate) const GO_LOADER: &str = "go/wrapper.go";
 
 const KEYWORDS: &[&str] = &[
     "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
@@ -140,7 +141,10 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
 
 /// These source runtimes bind arguments before sending a call over standard I/O.
 pub(crate) fn stdio(language: Lang) -> bool {
-    matches!(language, Lang::Ruby | Lang::Php | Lang::Powershell)
+    matches!(
+        language,
+        Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go
+    )
 }
 
 /// Ruby binds the defaults before calling the worker. A call, constant or interpolation in a
@@ -208,6 +212,9 @@ fn unsupported(m: &Manifest) -> Option<String> {
         let language = m.language.name();
         if !m.classes.is_empty() {
             return Some(format!("the {language} worker does not bridge classes"));
+        }
+        if m.language == Lang::Go {
+            return crate::codegen_go::py_manifest_reason(m);
         }
         let mut names = std::collections::HashSet::new();
         for f in &m.exports {
@@ -441,7 +448,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Powershell {
+    let mut out = if m.language == Lang::Go {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nReturn exact signed int64 values, using a tuple for multiple slots.\n\
+             A trailing error is None or a declared sentinel name. Preserve the other slots.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Powershell {
         format!(
             "\"\"\"The Python port of `{}`.\n\nPowerShell binds switches and defaults before each call.\n\
              Return a list of success items: [] is silence, [None] emits a null,\n\
@@ -564,7 +578,9 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         .params
         .iter()
         .map(|p| {
-            let hint = if stdio(language) {
+            let hint = if language == Lang::Go {
+                "int".into()
+            } else if stdio(language) {
                 bound_hint(&p.ts_type)
             } else {
                 param_hint(p)
@@ -583,7 +599,9 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         },
         py_name(&f.name),
         params.join(", "),
-        if language == Lang::Powershell {
+        if language == Lang::Go {
+            crate::codegen_go::py_return(f)
+        } else if language == Lang::Powershell {
             "list[object]".into()
         } else if stdio(language) {
             bound_hint(&f.returns)
@@ -629,6 +647,7 @@ pub fn worker_py(m: &Manifest) -> String {
         Lang::Ruby => crate::codegen_ruby::py_worker(m),
         Lang::Php => crate::codegen_php::py_worker(m),
         Lang::Powershell => crate::codegen_powershell::py_worker(m),
+        Lang::Go => crate::codegen_go::py_worker(m),
         _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
 }
@@ -639,6 +658,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
         Lang::Ruby => crate::harness_ruby::wrapper_path(m),
         Lang::Php => crate::codegen_php::wrapper_path(m),
         Lang::Powershell => crate::codegen_powershell::wrapper_path(m),
+        Lang::Go => GO_LOADER.into(),
         _ => "index.cjs".into(),
     }
 }
@@ -648,6 +668,7 @@ fn loader(m: &Manifest) -> (String, String) {
         Lang::Ruby => crate::codegen_ruby::py_wrapper(m),
         Lang::Php => crate::codegen_php::py_wrapper(m),
         Lang::Powershell => crate::codegen_powershell::py_wrapper(m),
+        Lang::Go => crate::codegen_go::py_wrapper(m),
         _ => index_cjs(m),
     };
     (loader_path(m), text)
@@ -908,7 +929,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP or PowerShell units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell or Go units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );

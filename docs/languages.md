@@ -1,6 +1,9 @@
 ## Languages
 
-For pure Python, see the [worker guide](python-anything/worker.md). TS/JS defaults
+For pure Python, see the [worker guide](python-anything/worker.md).
+On Unix, pure Go functions with `int64` arguments and results and an optional
+trailing `error` can opt in with `--kind py-worker`; use
+[fresh result tuples](python-anything/worker.md#go-result-tuples). TS/JS defaults
 to Python. Supported Ruby module functions, typed PHP functions and scalar
 PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
 PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).

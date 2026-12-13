@@ -2772,6 +2772,9 @@ pub(crate) fn settle_replay(
         let tolerance = crate::tolerance::check(t)?;
         let any_order = ignores_key_order(opts) || !preserve_key_order;
         outcome = match manifest.as_ref() {
+            // Every Go worker slot is an int64 or an exact error observation.
+            // In particular, native Go panic parity is not a worker outcome.
+            Some(m) if crate::recording::go_worker(m) => outcome,
             Some(m) if m.language == crate::lang::Lang::Go => {
                 crate::tolerance::apply_go(outcome, tolerance, any_order, m.no_messages)
             }
