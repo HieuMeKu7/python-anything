@@ -150,6 +150,35 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
 }
 
 #[test]
+fn staged_python_recording_lookup_reaches_the_gate() {
+    if !common::have("cargo")
+        || !common::have("node")
+        || common::python().is_none()
+        || !common::have("mkfifo")
+        || !common::have("ruff")
+        || !common::have("pytest")
+    {
+        return;
+    }
+    let id = "includes-the-recording";
+    let out = selftest(&["--lang", "ts", "--only", id, "--json"]);
+    let report: Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&out.stderr)));
+    assert!(out.status.success(), "{report:#}");
+    let py = row(&report, "TS to Python", id);
+    assert_eq!(py["status"], "caught", "{py:#}");
+    assert_eq!(py["by"], "gate: runtime, literals", "{py:#}");
+    assert!(
+        py["detail"].as_str().unwrap().contains("cases.jsonl"),
+        "{py:#}"
+    );
+    assert_eq!(
+        row(&report, "TypeScript/JavaScript", id)["by"],
+        "gate: literals, runtime"
+    );
+}
+
+#[test]
 fn help_names_only_the_languages_with_a_built_in_original() {
     let out = selftest(&["--help"]);
     assert!(out.status.success(), "{out:?}");
