@@ -2,7 +2,11 @@
 #
 # Runs the Python port for `index.cjs`: one JSON line in per call, one JSON line out.
 # Request:  {"id": 1, "fn": "jsName", "args": [...]}   (values in the recording's JS markers)
+#           {"id": 2, "new": "JsClass", "args": [...]}  (answers a handle)
+#           {"id": 3, "handle": 1, "method": "jsName", "args": [...]}
+#           Any call may carry "after": [argument indexes it changes in place].
 # Reply:    {"id": 1, "ok": value} | {"id": 1, "error": "TypeError: message"} | {"id": 1, "panic": "..."}
+#           plus "after": {"index": value} and "stdout": "printed text" when there are any.
 # With two paths (named pipes) it reads the first and writes the second; with none it uses
 # stdin and stdout.
 from __future__ import annotations
@@ -18,6 +22,12 @@ from typing import Any
 PACKAGE = "__PACKAGE__"
 # JS export name -> Python function name in the port.
 FUNCTIONS: dict[str, str] = __FUNCTIONS__
+# JS class name -> [Python class name, {JS method name: Python method name}].
+CLASSES: dict[str, list[Any]] = __CLASSES__
+# Handle -> (JS class name, instance), for as long as the worker runs.
+INSTANCES: dict[int, tuple[str, Any]] = {}
+# Functions ("name") and methods ("Class.name") declared `void`: their `None` is `undefined`.
+VOID: set[str] = set(__VOID__)
 
 MARKERS = (
     "$undefined",
@@ -67,21 +77,59 @@ def main() -> None:
 
 
 def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
-    name = request.get("fn")
-    target = FUNCTIONS.get(name) if isinstance(name, str) else None
+    void = ""
+    if "new" in request:
+        spec = CLASSES.get(request["new"]) if isinstance(request["new"], str) else None
+        if spec is None:
+            return {"panic": f"no exported class {request['new']!r} in the port"}
+        target = getattr(port, spec[0], None)
+    elif "handle" in request:
+        js_class, instance = INSTANCES.get(request["handle"], ("", None))
+        method = request.get("method")
+        names = CLASSES[js_class][1] if js_class in CLASSES else {}
+        if instance is None or not isinstance(method, str) or method not in names:
+            return {"panic": f"no method {method!r} on this instance"}
+        target = getattr(instance, names[method], None)
+        void = f"{js_class}.{method}"
+    else:
+        name = request.get("fn")
+        py = FUNCTIONS.get(name) if isinstance(name, str) else None
+        if py is None:
+            return {"panic": f"no exported function {name!r} in the port"}
+        target = getattr(port, py, None)
+        void = name
     if target is None:
-        return {"panic": f"no exported function {name!r} in the port"}
+        return {"panic": "the port does not define what index.cjs calls: run `python-anything refresh`"}
+    printed = io.StringIO()
+    reply: dict[str, Any] = {}
+    args: list[Any] = []
     try:
         args = [decode(pyjs, a) for a in request.get("args", [])]
-        with contextlib.redirect_stdout(io.StringIO()):
-            result = getattr(port, target)(*args)
-        return {"ok": encode(pyjs, result)}
+        with contextlib.redirect_stdout(printed):
+            result = target(*args)
+        if "new" in request:
+            handle = len(INSTANCES) + 1
+            INSTANCES[handle] = (request["new"], result)
+            reply["ok"] = handle
+        elif result is None and void in VOID:
+            reply["ok"] = {"$undefined": True}
+        else:
+            reply["ok"] = encode(pyjs, result)
     except pyjs.JSError as e:
-        return {"error": f"{e.js_name}: {e.message}"}
+        reply = {"error": f"{e.js_name}: {e.message}"}
     except (KeyboardInterrupt, GeneratorExit):
         raise
     except BaseException as e:  # noqa: BLE001 - any other failure is a crash of the port
         return {"panic": f"{type(e).__name__}: {e}"}
+    try:
+        after = {str(i): encode(pyjs, args[i]) for i in request.get("after", []) if i < len(args)}
+    except BaseException as e:  # noqa: BLE001
+        return {"panic": f"a changed argument does not cross back: {type(e).__name__}: {e}"}
+    if after:
+        reply["after"] = after
+    if printed.getvalue():
+        reply["stdout"] = printed.getvalue()
+    return reply
 
 
 def decode(pyjs: Any, v: Any) -> Any:
@@ -96,6 +144,16 @@ def decode(pyjs: Any, v: Any) -> Any:
                 return NUMBERS[inner]
             if key == "$utf16":
                 return units(inner)
+            if key == "$bigint":
+                return pyjs.BigInt(int(inner))
+            if key == "$map":
+                return pyjs.JSMap((decode(pyjs, k), decode(pyjs, x)) for k, x in inner)
+            if key == "$set":
+                return pyjs.JSSet(decode(pyjs, x) for x in inner)
+            if key == "$bytes":
+                return bytearray(inner)
+            if key == "$buffer":
+                return pyjs.Buffer(inner)
             if key == "$object" and isinstance(inner, dict):
                 return {k: decode(pyjs, x) for k, x in inner.items()}
             if key in MARKERS:
@@ -113,8 +171,12 @@ def units(codes: list[int]) -> str:
 def encode(pyjs: Any, v: Any) -> Any:
     if v is pyjs.UNDEFINED:
         return {"$undefined": True}
-    if v is None or isinstance(v, (bool, str, int)):
+    if isinstance(v, pyjs.BigInt):
+        return {"$bigint": str(int(v))}
+    if v is None or isinstance(v, (bool, str)):
         return v
+    if isinstance(v, int):
+        return v if abs(v) <= 2**53 else encode(pyjs, float(v))
     if isinstance(v, float):
         if math.isnan(v):
             return {"$num": "NaN"}
@@ -125,6 +187,16 @@ def encode(pyjs: Any, v: Any) -> Any:
         return v
     if isinstance(v, (list, tuple)):
         return [encode(pyjs, x) for x in v]
+    if isinstance(v, pyjs.Buffer):
+        return {"$buffer": list(v)}
+    if isinstance(v, (bytes, bytearray)):
+        return {"$bytes": list(v)}
+    if isinstance(v, pyjs.JSMap):
+        return {"$map": [[encode(pyjs, k), encode(pyjs, x)] for k, x in v.items()]}
+    if isinstance(v, pyjs.JSSet):
+        return {"$set": [encode(pyjs, x) for x in v]}
+    if isinstance(v, (set, frozenset)):
+        raise pyjs.TypeError("a Python set has no order: return a pyjs.JSSet")
     if isinstance(v, dict):
         plain = {}
         for k, x in v.items():

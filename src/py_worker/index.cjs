@@ -8,7 +8,10 @@ const path = require('path')
 const os = require('os')
 const cp = require('child_process')
 __CODEC__
+// Function name -> indexes of the arguments it changes in place.
 const FUNCTIONS = __FUNCTIONS__
+// Class name -> { method name -> indexes of the arguments it changes in place }.
+const CLASSES = __CLASSES__
 const JS_ERRORS = /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError): ([\s\S]*)$/
 const START_MS = 15000
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
@@ -80,11 +83,49 @@ const readLine = wk => {
     wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
   }
 }
-const call = (name, args) => {
+// What the port changed in an argument is written back into the caller's own object, so
+// nested objects keep their identity where the shape did not change.
+const kindOf = v => Array.isArray(v) ? 'array' : v instanceof Map ? 'map' : v instanceof Set ? 'set'
+  : ArrayBuffer.isView(v) ? 'typed' : v !== null && typeof v === 'object' ? 'object' : 'value'
+const merge = (old, fresh) => kindOf(old) !== 'value' && kindOf(old) === kindOf(fresh) && copyBack(old, fresh) ? old : fresh
+const copyBack = (target, source) => {
+  switch (kindOf(target)) {
+    case 'array':
+      target.length = source.length
+      for (let i = 0; i < source.length; i++) target[i] = merge(target[i], source[i])
+      return true
+    case 'object': {
+      const keys = Object.keys(source)
+      const old = { ...target }
+      for (const k of Object.keys(target)) if (!keys.includes(k)) delete target[k]
+      for (const k of keys) target[k] = merge(old[k], source[k])
+      return true
+    }
+    case 'map': {
+      const old = new Map(target)
+      target.clear()
+      for (const [k, v] of source) target.set(k, merge(old.get(k), v))
+      return true
+    }
+    case 'set':
+      target.clear()
+      for (const v of source) target.add(v)
+      return true
+    case 'typed':
+      if (target.length !== source.length) return false
+      for (let i = 0; i < source.length; i++) target[i] = source[i]
+      return true
+  }
+  return false
+}
+const send = (request, args, changed) => {
   if (worker === null) worker = start()
   const id = ++worker.id
-  writeAll(worker.w, Buffer.from(JSON.stringify({ id, fn: name, args: args.map(a => enc(a)) }) + '\n'))
+  const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
+  writeAll(worker.w, Buffer.from(line))
   const reply = JSON.parse(readLine(worker))
+  if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
+  if (reply.stdout) process.stdout.write(reply.stdout)
   if ('ok' in reply) return revive(reply.ok)
   if ('error' in reply) {
     const typed = JS_ERRORS.exec(reply.error)
@@ -92,6 +133,16 @@ const call = (name, args) => {
   }
   throw crash(reply.panic)
 }
-for (const name of FUNCTIONS) {
-  module.exports[name] = { [name]: function (...a) { return call(name, a) } }[name]
+for (const [name, changed] of Object.entries(FUNCTIONS)) {
+  module.exports[name] = { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
+}
+// A class keeps its instance in the worker; the JS object holds its handle.
+const HANDLE = Symbol('python-anything handle')
+for (const [cls, methods] of Object.entries(CLASSES)) {
+  const C = { [cls]: class { constructor (...a) { this[HANDLE] = send({ new: cls }, a, []) } } }[cls]
+  for (const [m, changed] of Object.entries(methods)) {
+    const method = { [m] (...a) { return send({ handle: this[HANDLE], method: m }, a, changed) } }[m]
+    Object.defineProperty(C.prototype, m, { value: method, writable: true, configurable: true })
+  }
+  module.exports[cls] = C
 }

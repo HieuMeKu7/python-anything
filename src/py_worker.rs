@@ -22,7 +22,7 @@ const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
 /// `pyjs`, copied pinned into each port as `<pkg>/_pyjs/`.
 pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
 /// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
-pub const PYJS_VERSION: &str = "0.1.0";
+pub const PYJS_VERSION: &str = "0.2.0";
 
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";
@@ -82,21 +82,24 @@ pub fn default_name(unit_id: &str) -> String {
 
 /// What the worker cannot carry yet, as a reason to refuse the bridge.
 fn unsupported(m: &Manifest) -> Option<String> {
-    if let Some(c) = m.classes.first() {
-        return Some(format!(
-            "class `{}` ({}:{}): the py-worker bridge carries functions only for now",
-            c.name, c.file, c.line
-        ));
+    for c in &m.classes {
+        if let Some(why) = &c.blocker {
+            return Some(format!("class `{}` ({}:{}): {why}", c.name, c.file, c.line));
+        }
+        if c.constructor.iter().any(|p| p.rest) {
+            return Some(format!(
+                "class `{}` ({}:{}): its constructor takes a rest parameter, which the py-worker \
+                 bridge does not carry yet",
+                c.name, c.file, c.line
+            ));
+        }
     }
-    for f in &m.exports {
+    let methods = m.classes.iter().flat_map(|c| c.methods.iter());
+    for f in m.exports.iter().chain(methods) {
         let why = if f.is_async {
             Some("it is async")
         } else if f.is_generator {
             Some("it is a generator")
-        } else if !f.mutates.is_empty() {
-            Some("it changes its arguments in place")
-        } else if f.prints {
-            Some("it prints")
         } else if f.params.iter().any(|p| p.rest) {
             Some("it takes a rest parameter")
         } else {
@@ -110,6 +113,16 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
     }
     None
+}
+
+/// The indexes of the parameters a function changes in place.
+fn changed(f: &ExportedFn) -> Vec<usize> {
+    f.params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| f.mutates.contains(&p.name))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 /// A TS type from the TS-like dialect as a Python type hint.
@@ -150,10 +163,25 @@ pub fn py_type(ts: &str) -> String {
     {
         return format!("dict[str, {}]", py_type(&parts[1]));
     }
+    if let Some(inner) = t
+        .strip_prefix("Map<")
+        .or_else(|| t.strip_prefix("ReadonlyMap<"))
+        .and_then(|r| r.strip_suffix('>'))
+        && let Some(parts) = split_top(inner, ',')
+        && parts.len() == 2
+    {
+        return format!("pyjs.JSMap[{}, {}]", py_type(&parts[0]), py_type(&parts[1]));
+    }
+    if t.starts_with("Set<") || t.starts_with("ReadonlySet<") {
+        return "pyjs.JSSet".into();
+    }
     if t.starts_with('"') || t.starts_with('\'') {
         return "str".into();
     }
     match t {
+        "bigint" => "pyjs.BigInt".into(),
+        "Uint8Array" => "bytearray".into(),
+        "Buffer" => "pyjs.Buffer".into(),
         "string" => "str".into(),
         "number" | "float" => "float".into(),
         "int" | "integer" => "int".into(),
@@ -229,7 +257,7 @@ pub fn port_py(m: &Manifest) -> String {
          from typing import Any\n\nfrom . import _pyjs as pyjs\n\n__all__ = [{all}]\n",
         unit = m.unit,
         all = {
-            let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+            let mut names = exported_names(m);
             names.sort_by_key(|n| isort_key(n));
             names
                 .iter()
@@ -242,6 +270,52 @@ pub fn port_py(m: &Manifest) -> String {
     out.push_str("_ = (Any, pyjs)\n");
     for f in &m.exports {
         out.push_str(&stub(f));
+    }
+    for c in &m.classes {
+        out.push_str(&class_stub(c));
+    }
+    out
+}
+
+/// The Python names a port exports: its functions, then its classes as they are named in JS.
+fn exported_names(m: &Manifest) -> Vec<String> {
+    m.exports
+        .iter()
+        .map(|f| py_name(&f.name))
+        .chain(m.classes.iter().map(|c| c.name.clone()))
+        .collect()
+}
+
+fn class_stub(c: &crate::ts::exports::ExportedClass) -> String {
+    let params: Vec<String> = c
+        .constructor
+        .iter()
+        .map(|p| format!(", {}: {}", py_name(&p.name), param_hint(p)))
+        .collect();
+    let mut out = format!(
+        "\n\nclass {name}:\n    \"\"\"`{name}` in {}:{}. Keep its state in attributes; each JS method is a\n    \
+         method here, in snake_case.\"\"\"\n\n    def __init__(self{}) -> None:\n        \
+         raise NotImplementedError(\"{name} is not ported yet\")\n",
+        c.file,
+        c.line,
+        params.concat(),
+        name = c.name,
+    );
+    for f in &c.methods {
+        let params: Vec<String> = f
+            .params
+            .iter()
+            .map(|p| format!(", {}: {}", py_name(&p.name), param_hint(p)))
+            .collect();
+        let _ = write!(
+            out,
+            "\n    def {}(self{}) -> {}:\n        raise NotImplementedError(\"{}.{} is not ported yet\")\n",
+            py_name(&f.name),
+            params.concat(),
+            py_type(&f.returns),
+            c.name,
+            f.name
+        );
     }
     out
 }
@@ -276,22 +350,79 @@ fn functions_json(m: &Manifest) -> String {
     serde_json::to_string(&map).unwrap_or_else(|_| "{}".into())
 }
 
+fn classes_json(m: &Manifest) -> String {
+    let map: serde_json::Map<String, serde_json::Value> = m
+        .classes
+        .iter()
+        .map(|c| {
+            let methods: serde_json::Map<String, serde_json::Value> = c
+                .methods
+                .iter()
+                .map(|f| (f.name.clone(), serde_json::Value::String(py_name(&f.name))))
+                .collect();
+            (c.name.clone(), serde_json::json!([c.name, methods]))
+        })
+        .collect();
+    serde_json::to_string(&map).unwrap_or_else(|_| "{}".into())
+}
+
 /// `bridge/worker.py`, generated from the manifest.
 pub fn worker_py(m: &Manifest) -> String {
     // A JSON object is a valid Python dict literal for string keys and values.
     WORKER_PY
         .replace("__PACKAGE__", &package(m))
         .replace("__FUNCTIONS__", &functions_json(m))
+        .replace("__CLASSES__", &classes_json(m))
+        .replace("__VOID__", &void_json(m))
+}
+
+/// Functions and methods declared `void` (or `undefined`): a Python `None` from them is JS
+/// `undefined`, not `null`.
+fn void_json(m: &Manifest) -> String {
+    let void = |f: &ExportedFn| matches!(f.returns.trim(), "void" | "undefined");
+    let names: Vec<String> = m
+        .exports
+        .iter()
+        .filter(|f| void(f))
+        .map(|f| f.name.clone())
+        .chain(m.classes.iter().flat_map(|c| {
+            c.methods
+                .iter()
+                .filter(|f| void(f))
+                .map(move |f| format!("{}.{}", c.name, f.name))
+        }))
+        .collect();
+    serde_json::to_string(&names).unwrap_or_else(|_| "[]".into())
 }
 
 /// `index.cjs`, generated from the manifest.
 pub fn index_cjs(m: &Manifest) -> String {
-    let names: Vec<&str> = m.exports.iter().map(|f| f.name.as_str()).collect();
+    let functions: serde_json::Map<String, serde_json::Value> = m
+        .exports
+        .iter()
+        .map(|f| (f.name.clone(), serde_json::json!(changed(f))))
+        .collect();
+    let classes: serde_json::Map<String, serde_json::Value> = m
+        .classes
+        .iter()
+        .map(|c| {
+            let methods: serde_json::Map<String, serde_json::Value> = c
+                .methods
+                .iter()
+                .map(|f| (f.name.clone(), serde_json::json!(changed(f))))
+                .collect();
+            (c.name.clone(), serde_json::Value::Object(methods))
+        })
+        .collect();
     INDEX_CJS
         .replace("__CODEC__", crate::codegen::CODEC_CJS)
         .replace(
             "__FUNCTIONS__",
-            &serde_json::to_string(&names).unwrap_or_else(|_| "[]".into()),
+            &serde_json::to_string(&functions).unwrap_or_else(|_| "{}".into()),
+        )
+        .replace(
+            "__CLASSES__",
+            &serde_json::to_string(&classes).unwrap_or_else(|_| "{}".into()),
         )
 }
 
@@ -350,7 +481,7 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
 }
 
 fn init_py(m: &Manifest) -> String {
-    let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    let mut names = exported_names(m);
     names.sort_by_key(|n| isort_key(n));
     let mut all = names.clone();
     all.push("port".into());
@@ -378,12 +509,36 @@ fn isort_key(name: &str) -> (u8, String) {
     (group, name.to_lowercase())
 }
 
-/// The files that `refresh` regenerates (never the port or the tests).
+/// The files that `refresh` regenerates (never the port or the tests): the worker, the loader
+/// and the pinned `pyjs`.
 pub fn generated(m: &Manifest) -> Vec<(String, String)> {
+    let pkg = package(m);
     vec![
         (WORKER.into(), worker_py(m)),
         ("index.cjs".into(), index_cjs(m)),
+        (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
+        (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
     ]
+}
+
+/// `refresh` on a py-worker port: rewrites [`generated`] from the manifest. The port, its tests
+/// and `pyproject.toml` stay as they are.
+pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshed> {
+    let files = generated(m);
+    for (path, text) in &files {
+        let path = crate_dir.join(path);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+    }
+    Ok(crate::bridge::Refreshed {
+        functions: m.exports.iter().map(|f| f.name.clone()).collect(),
+        files: files.into_iter().map(|(p, _)| p).collect(),
+        not_exports: Vec::new(),
+        allocator: None,
+        notes: Vec::new(),
+    })
 }
 
 /// `bridge --kind py-worker`.
@@ -509,6 +664,10 @@ mod tests {
         assert_eq!(py_type("Record<string, number>"), "dict[str, float]");
         assert_eq!(py_type("'a' | 'b'"), "str");
         assert_eq!(py_type("Foo"), "Any");
+        assert_eq!(py_type("bigint"), "pyjs.BigInt");
+        assert_eq!(py_type("Map<string, number>"), "pyjs.JSMap[str, float]");
+        assert_eq!(py_type("Set<number>"), "pyjs.JSSet");
+        assert_eq!(py_type("Uint8Array"), "bytearray");
     }
 
     #[test]

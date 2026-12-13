@@ -3,25 +3,72 @@
 A port that python-anything checks against a JS original copies this package pinned (as
 ``_pyjs``) and never edits it: ``refresh`` brings a newer version and says what changed.
 Python 3.10 or newer, standard library only.
+
+What crosses from JS and how it arrives in Python:
+
+=================  ==========================================================
+JS                 Python
+=================  ==========================================================
+``undefined``      ``UNDEFINED`` (falsy, apart from ``None``)
+``null``           ``None``
+number             ``float`` (``int`` when JSON wrote it without a fraction)
+bigint             ``BigInt`` (an ``int``; a plain ``int`` goes back as a number)
+string             ``str`` (a lone surrogate stays a surrogate code point)
+array              ``list``
+plain object       ``dict`` with ``str`` keys
+``Map``            ``JSMap`` (a ``dict`` keeping insertion order)
+``Set``            ``JSSet`` (keeps insertion order)
+``Uint8Array``     ``bytearray``
+``Buffer``         ``Buffer`` (a ``bytearray``)
+=================  ==========================================================
 """
 
 from __future__ import annotations
 
+import functools
+import math
+from collections.abc import Callable, Iterable, Iterator, MutableSet
+from typing import Any, TypeVar
+
+K = TypeVar("K")
+V = TypeVar("V")
+
 __all__ = [
+    "JS_SPACE",
     "UNDEFINED",
-    "Undefined",
-    "JSError",
+    "VERSION",
+    "BigInt",
+    "Buffer",
     "Error",
-    "TypeError",
-    "RangeError",
-    "SyntaxError",
-    "ReferenceError",
-    "URIError",
     "EvalError",
+    "JSError",
+    "JSMap",
+    "JSSet",
+    "RangeError",
+    "ReferenceError",
+    "SyntaxError",
+    "TypeError",
+    "URIError",
+    "Undefined",
+    "char_code_at",
+    "from_units",
+    "index_of",
     "length",
+    "math_round",
+    "number_to_string",
+    "slice",
+    "sort",
+    "to_string",
+    "truthy",
+    "units",
 ]
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+
+#: JS ``\s`` as a regex class: Python's ``\s`` also matches U+001C to U+001F, JS's does not.
+JS_SPACE = (
+    "[\t\n\v\f\r    -     　﻿]"
+)
 
 
 class Undefined:
@@ -86,6 +133,218 @@ class EvalError(JSError):
     js_name = "EvalError"
 
 
+class BigInt(int):
+    """A JS ``bigint``. Arithmetic on it gives plain ``int``: wrap the result again
+    (``BigInt(a + b)``) where the original returns a bigint."""
+
+    def __repr__(self) -> str:
+        return f"BigInt({int(self)})"
+
+
+class JSMap(dict[K, V]):
+    """A JS ``Map``: a ``dict`` (insertion order, as JS keeps it) that crosses back as a Map,
+    not as a plain object. Keys must be hashable: strings, numbers, booleans, ``None``."""
+
+    def __repr__(self) -> str:
+        return f"JSMap({dict.__repr__(self)})"
+
+
+class JSSet(MutableSet[Any]):
+    """A JS ``Set``: keeps insertion order, as JS does (a Python ``set`` does not)."""
+
+    def __init__(self, items: Iterable[Any] = ()) -> None:
+        self._items: dict[Any, None] = dict.fromkeys(items)
+
+    def __contains__(self, item: object) -> bool:
+        return item in self._items
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(list(self._items))
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def add(self, value: Any) -> None:
+        self._items[value] = None
+
+    def discard(self, value: Any) -> None:
+        self._items.pop(value, None)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, JSSet):
+            return list(self._items) == list(other._items)
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return f"JSSet({list(self._items)!r})"
+
+
+class Buffer(bytearray):
+    """A Node ``Buffer`` (a ``Uint8Array`` arrives as a plain ``bytearray``)."""
+
+
+def units(s: str) -> list[int]:
+    """The UTF-16 code units of ``s``, as JS indexes a string."""
+    raw = s.encode("utf-16-le", "surrogatepass")
+    return [raw[i] | raw[i + 1] << 8 for i in range(0, len(raw), 2)]
+
+
+def from_units(codes: Iterable[int]) -> str:
+    """A string from UTF-16 code units; a lone surrogate stays a surrogate code point."""
+    raw = b"".join(c.to_bytes(2, "little") for c in codes)
+    return raw.decode("utf-16-le", "surrogatepass")
+
+
 def length(s: str) -> int:
     """``s.length`` in JS: UTF-16 code units, so a character outside the BMP counts 2."""
     return len(s) + sum(1 for c in s if ord(c) > 0xFFFF)
+
+
+def char_code_at(s: str, i: int) -> float:
+    """``s.charCodeAt(i)``: the code unit at ``i``, NaN past the end."""
+    u = units(s)
+    return float(u[i]) if 0 <= i < len(u) else math.nan
+
+
+def _clamp(i: float, n: int) -> int:
+    if math.isnan(i):
+        return 0
+    i = math.trunc(i) if math.isfinite(i) else i
+    if i < 0:
+        return int(max(n + i, 0))
+    return int(min(i, n))
+
+
+def slice(s: str, start: float = 0, end: float | None = None) -> str:  # noqa: A001
+    """``s.slice(start, end)`` counting UTF-16 code units, negatives from the end."""
+    u = units(s)
+    a = _clamp(start, len(u))
+    b = len(u) if end is None else _clamp(end, len(u))
+    return from_units(u[a:b]) if a < b else ""
+
+
+def index_of(s: str, search: str, start: float = 0) -> int:
+    """``s.indexOf(search, start)`` in UTF-16 code units; -1 when absent."""
+    u, w = units(s), units(search)
+    a = _clamp(start, len(u))
+    for i in range(a, len(u) - len(w) + 1):
+        if u[i : i + len(w)] == w:
+            return i
+    return -1
+
+
+def number_to_string(x: float) -> str:
+    """``String(x)`` for a JS number: ``1e+21``, ``5e-324``, ``0`` for ``-0``, ``NaN``,
+    ``Infinity`` and the shortest digits that read back as the same number."""
+    x = float(x)
+    if math.isnan(x):
+        return "NaN"
+    if math.isinf(x):
+        return "Infinity" if x > 0 else "-Infinity"
+    if x == 0:
+        return "0"
+    if x.is_integer() and abs(x) < 9007199254740992.0:
+        return str(int(x))
+    text = repr(x)
+    sign = ""
+    if text.startswith("-"):
+        sign, text = "-", text[1:]
+    mantissa, _, exp = text.partition("e")
+    exponent = int(exp) if exp else 0
+    whole, _, frac = mantissa.partition(".")
+    if frac == "0":
+        frac = ""
+    all_digits = whole + frac
+    lead = len(all_digits) - len(all_digits.lstrip("0"))
+    digits = all_digits[lead:].rstrip("0")
+    k = len(digits)
+    n = len(whole) - lead + exponent
+    if k <= n <= 21:
+        return sign + digits + "0" * (n - k)
+    if 0 < n <= 21:
+        return sign + digits[:n] + "." + digits[n:]
+    if -6 < n <= 0:
+        return sign + "0." + "0" * (-n) + digits
+    e = n - 1
+    rest = "." + digits[1:] if k > 1 else ""
+    return f"{sign}{digits[0]}{rest}e{'-' if e < 0 else '+'}{abs(e)}"
+
+
+def math_round(x: float) -> float:
+    """``Math.round``: halves go toward +Infinity (``-2.5`` gives ``-2``, where Python's
+    ``round`` gives ``-2`` for the wrong reason and ``round(2.5)`` gives ``2``)."""
+    x = float(x)
+    if not math.isfinite(x) or x == math.trunc(x):
+        return x
+    floor = math.floor(x)
+    r = float(floor + 1 if x - floor >= 0.5 else floor)
+    return -0.0 if r == 0 and x < 0 else r
+
+
+def to_string(v: Any) -> str:
+    """``String(v)``: what a template literal or ``+ ""`` makes of a value."""
+    if v is UNDEFINED:
+        return "undefined"
+    if v is None:
+        return "null"
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if isinstance(v, str):
+        return v
+    if isinstance(v, BigInt):
+        return str(int(v))
+    if isinstance(v, (int, float)):
+        return number_to_string(v)
+    if isinstance(v, (list, tuple)):
+        return ",".join("" if x is None or x is UNDEFINED else to_string(x) for x in v)
+    if isinstance(v, JSMap):
+        return "[object Map]"
+    if isinstance(v, JSSet):
+        return "[object Set]"
+    if isinstance(v, (bytes, bytearray)):
+        return ",".join(str(b) for b in v)
+    return "[object Object]"
+
+
+def truthy(v: Any) -> bool:
+    """JS truthiness: ``[]`` and ``{}`` are true in JS, false in Python."""
+    if v is None or v is UNDEFINED or v is False:
+        return False
+    if isinstance(v, str):
+        return v != ""
+    if isinstance(v, (int, float)):
+        return not (v == 0 or (isinstance(v, float) and math.isnan(v)))
+    return True
+
+
+def _compare_default(a: Any, b: Any) -> int:
+    ua, ub = units(to_string(a)), units(to_string(b))
+    return (ua > ub) - (ua < ub)
+
+
+def sort(
+    items: list[Any], compare: Callable[[Any, Any], float] | None = None
+) -> list[Any]:
+    """``items.sort(compare)``: in place and returned, like JS. Without ``compare``, values
+    sort as strings by UTF-16 code units (``[10, 9, 1]`` gives ``[1, 10, 9]``), with
+    ``undefined`` last. The sort is stable, as JS's is."""
+    present = [x for x in items if x is not UNDEFINED]
+    missing = len(items) - len(present)
+    if compare is None:
+        key = functools.cmp_to_key(_compare_default)
+    else:
+
+        def js_compare(a: Any, b: Any) -> int:
+            r = compare(a, b)
+            if isinstance(r, float) and math.isnan(r):
+                return 0
+            return (r > 0) - (r < 0)
+
+        key = functools.cmp_to_key(js_compare)
+    present.sort(key=key)
+    items[:] = present + [UNDEFINED] * missing
+    return items
