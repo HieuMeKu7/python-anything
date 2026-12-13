@@ -2905,6 +2905,17 @@ fn run(crate_dir: &Path, node_args: &[String], opts: &GateOptions) -> Result<Gat
         checks
     };
     emit(crate_dir, &checks, &mut sent);
+    if manifest.kind == crate::bridge::Kind::PyWorker
+        && checks.iter().any(|c| c.name == "generated" && !c.passed)
+    {
+        // Do not build or replay a worker that failed its integrity check.
+        return Ok(GateOutcome {
+            checks,
+            notes,
+            comparison: crate::recording::Loosening::read(crate_dir),
+            ..GateOutcome::default()
+        });
+    }
     let built = harness::build(crate_dir);
     let built_ok = built.is_ok();
     let (build_detail, build_fix) = match built {

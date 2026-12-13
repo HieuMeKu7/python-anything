@@ -587,73 +587,78 @@ pub fn literals_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> O
 /// `_pyjs/` holds nothing else. The other checks skip these files, so an edit there would hide
 /// a table of answers or a call to the original from them.
 ///
-/// A port written with this version's protocol and `pyjs` is checked against the files this
-/// version writes. A port written with other versions is checked against the digests its
-/// manifest records (`py_runtime`), so upgrading the tool does not fail an unchanged port; the
-/// check says so and asks for `refresh` and a new `diff`, which change the code the port runs.
+/// Both the manifest and the files must match the source-owned release. The
+/// manifest's digests are evidence of what was installed, not a trust root.
 pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Check {
-    let current = crate::py_worker::runtime(manifest);
-    let older = manifest
-        .py_runtime
-        .as_ref()
-        .filter(|r| r.protocol != current.protocol || r.pyjs != current.pyjs);
-    let expected = older.map_or(&current.digests, |r| &r.digests);
-    let mut changed: Vec<String> = current
-        .digests
-        .keys()
-        .filter(|path| {
-            let got = std::fs::read_to_string(dir.join(path))
-                .ok()
-                .map(|t| crate::py_worker::digest(t.replace("\r\n", "\n").as_bytes()));
-            got.is_none() || got.as_ref() != expected.get(*path)
-        })
-        .cloned()
-        .collect();
-    let pyjs = dir.join(crate::py_worker::package(manifest)).join("_pyjs");
-    let mut extra = Vec::new();
-    walk(&pyjs, &mut extra);
-    for p in extra {
-        let path = rel(dir, &p);
-        if !current.digests.contains_key(&path) {
+    use crate::py_worker::{PROTOCOL, PYJS_VERSION, digest, package, releases};
+
+    let refresh = format!("python-anything refresh {}", crate::app::cli_path(dir));
+    let fail = |detail| Check {
+        name: "generated",
+        passed: false,
+        detail,
+        fix: Some(format!(
+            "{refresh} rewrites the generated files and manifest; keep the port's code in its own \
+             files, then run `python-anything diff` and `python-anything gate` again"
+        )),
+    };
+    let expected = match releases::expected(manifest) {
+        Ok(expected) => expected,
+        Err(pin) => {
+            return fail(format!(
+                "unrecognized runtime: pyjs {}, protocol {}",
+                pin.pyjs, pin.protocol
+            ));
+        }
+    };
+    let mut changed = Vec::new();
+    if let Some(pin) = &manifest.py_runtime
+        && pin.digests != expected.digests
+    {
+        changed.push("python-anything.json (py_runtime.digests)".to_string());
+    }
+    for (path, sha) in &expected.digests {
+        let matches = std::fs::read_to_string(dir.join(path))
+            .is_ok_and(|t| digest(t.replace("\r\n", "\n").as_bytes()) == *sha);
+        if !matches {
+            changed.push(path.clone());
+        }
+    }
+    // Only the two pinned entries and Python's ignored bytecode cache belong here.
+    let pyjs = dir.join(package(manifest)).join("_pyjs");
+    let Ok(entries) = std::fs::read_dir(&pyjs) else {
+        return fail(format!("could not check {}", rel(dir, &pyjs)));
+    };
+    for entry in entries {
+        let Ok(entry) = entry else {
+            return fail(format!("could not check every file in {}", rel(dir, &pyjs)));
+        };
+        let path = rel(dir, &entry.path());
+        if !expected.digests.contains_key(&path) && entry.file_name() != "__pycache__" {
             changed.push(path);
         }
     }
-    changed.sort();
-    let refresh = format!("python-anything refresh {}", crate::app::cli_path(dir));
-    if changed.is_empty()
-        && let Some(r) = older
-    {
+    let version = format!("pyjs {}, protocol {}", expected.pyjs, expected.protocol);
+    if !changed.is_empty() {
+        changed.sort();
+        return fail(format!("do not match {version}: {}", changed.join(", ")));
+    }
+    if expected.protocol != PROTOCOL || expected.pyjs != PYJS_VERSION {
         notes.push(format!(
-            "this port runs pyjs {} and protocol {}, and this python-anything writes pyjs {} and \
-             protocol {}: `{refresh}` updates them, then run `python-anything diff` again",
-            r.pyjs, r.protocol, current.pyjs, current.protocol
+            "this port runs {version}; this python-anything writes pyjs {PYJS_VERSION}, \
+             protocol {PROTOCOL}: `{refresh}` updates them, then run `python-anything diff` again"
         ));
     } else if manifest.py_runtime.is_none() {
         notes.push(format!(
             "python-anything.json records no pyjs or protocol version for this port yet: \
-             `{refresh}` adds them"
+             `{refresh}` adds them, then run `python-anything diff` again"
         ));
     }
     Check {
-        fix: (!changed.is_empty())
-            .then(|| format!("{refresh} writes them again; put the port's code in its own files")),
         name: "generated",
-        passed: changed.is_empty(),
-        detail: if !changed.is_empty() {
-            format!(
-                "changed or added since bridge wrote them: {}; the port goes in the package's own \
-                 files, never in the generated ones",
-                changed.join(", ")
-            )
-        } else if let Some(r) = older {
-            format!(
-                "bridge/worker.py, index.cjs and _pyjs/ match the digests python-anything.json \
-                 records (pyjs {}, protocol {}); this version writes pyjs {}, protocol {}",
-                r.pyjs, r.protocol, current.pyjs, current.protocol
-            )
-        } else {
-            "bridge/worker.py, index.cjs and _pyjs/ are as bridge wrote them".into()
-        },
+        passed: true,
+        fix: None,
+        detail: format!("bridge/worker.py, index.cjs and _pyjs/ match the known {version}"),
     }
 }
 
@@ -1077,6 +1082,12 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 }
 
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
+    // Do not let pytest import unverified generated code. Verify again in
+    // static_checks after tools run, before handing the package to the worker.
+    let generated = generated_check(dir, manifest, &mut Vec::new());
+    if !generated.passed {
+        return vec![generated];
+    }
     let mut checks = tool_checks(dir, manifest);
     checks.extend(static_checks(dir, manifest, notes, true));
     checks.extend(crate::gate_settings::budgets_check(dir, manifest));
@@ -1106,6 +1117,10 @@ pub(super) fn static_checks(
     }
     checks
 }
+
+#[cfg(test)]
+#[path = "python_history.rs"]
+mod history;
 
 #[cfg(test)]
 mod tests {

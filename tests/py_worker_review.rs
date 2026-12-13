@@ -661,87 +661,83 @@ fn gate_reads_the_port_as_python_and_allows_what_the_original_does_one_by_one() 
     }
 }
 
-/// P2-18: the manifest records the protocol, the `pyjs` version and a digest of each generated
-/// file. A port written by an older version still passes `generated` while its files match those
-/// digests, and `gate` says that `refresh` and a new `diff` would update it; a file that matches
-/// neither fails; `refresh` writes this version's files and versions and asks for `diff` again.
+/// P2-18: neither changing the manifest with the loader nor dropping the
+/// version metadata makes a changed file an acceptable release.
 #[test]
 fn the_manifest_pins_the_runtime_a_port_was_written_with() {
+    use python_anything::{gate, py_worker};
+
     if !ready() {
         return;
     }
-    let (_root, dir, _port) = edge("runtime");
-    let manifest_path = dir.join("python-anything.json");
-    let read = || -> Value {
-        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+    let (_root, dir, port) = edge("runtime");
+    let load = || bridge::Manifest::load(&dir).unwrap();
+    let original = load();
+    let cases = std::fs::read(dir.join("cases.jsonl")).unwrap();
+    let pin = original.py_runtime.as_ref().unwrap();
+    assert_eq!(pin.protocol, py_worker::PROTOCOL);
+    assert_eq!(pin.pyjs, "0.4.0");
+    assert_eq!(pin.digests.len(), 4);
+    let loader = dir.join("index.cjs");
+    let good = std::fs::read_to_string(&loader).unwrap();
+    let edited = format!("{good}\n// drift\n");
+    std::fs::write(&loader, &edited).unwrap();
+    let mut changed = original.clone();
+    changed
+        .py_runtime
+        .as_mut()
+        .unwrap()
+        .digests
+        .insert("index.cjs".into(), py_worker::digest(edited.as_bytes()));
+    let rejected = |m: &bridge::Manifest| {
+        m.save(&dir).unwrap();
+        let out = gate::gate(&dir, &[]).unwrap();
+        assert!(!out.passed && out.failed.contains(&"generated"), "{out:#?}");
+        assert!(
+            !out.checks
+                .iter()
+                .any(|c| matches!(c.name, "tests" | "build" | "behavior"))
+        );
+        assert!(
+            gate::enable_preflight(&dir, m, true)
+                .problems
+                .iter()
+                .any(|s| s.starts_with("generated:"))
+        );
     };
-    let m = read();
-    assert_eq!(m["py_runtime"]["protocol"], 3, "{m:#}");
-    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
-    let digests = m["py_runtime"]["digests"].as_object().unwrap();
-    for path in [
-        "bridge/worker.py",
-        "index.cjs",
-        "edge_py/_pyjs/__init__.py",
-        "edge_py/_pyjs/VERSION",
-    ] {
-        assert!(digests.contains_key(path), "{path}: {m:#}");
-    }
+    rejected(&changed);
+    // The former synthesized 0.2.0 pin is not a released protocol pair.
+    changed.py_runtime.as_mut().unwrap().pyjs = "0.2.0".into();
+    rejected(&changed);
+    changed.py_runtime = None;
+    rejected(&changed);
 
-    // What an older version of the tool would have written: another `pyjs`, recorded as such.
-    let pyjs = dir.join("edge_py/_pyjs/__init__.py");
-    let older = format!(
-        "{}\n# pyjs 0.2.0\n",
-        std::fs::read_to_string(&pyjs).unwrap()
-    );
-    std::fs::write(&pyjs, &older).unwrap();
-    std::fs::write(dir.join("edge_py/_pyjs/VERSION"), "0.2.0\n").unwrap();
-    let mut m = read();
-    m["py_runtime"]["pyjs"] = "0.2.0".into();
-    m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"] =
-        python_anything::py_worker::digest(older.as_bytes()).into();
-    m["py_runtime"]["digests"]["edge_py/_pyjs/VERSION"] =
-        python_anything::py_worker::digest(b"0.2.0\n").into();
-    std::fs::write(&manifest_path, serde_json::to_string_pretty(&m).unwrap()).unwrap();
-    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
-    let generated = outcome
-        .checks
-        .iter()
-        .find(|c| c.name == "generated")
-        .unwrap();
-    assert!(generated.passed, "{generated:?}");
-    assert!(generated.detail.contains("pyjs 0.2.0"), "{generated:?}");
+    // A pre-versioning port can add a pin with refresh, not by trusting its own bytes.
+    let refreshed = bridge::refresh(&dir).unwrap();
+    assert!(refreshed.notes.iter().any(|n| n.contains("diff")));
+    assert_eq!(std::fs::read_to_string(&loader).unwrap(), good);
+    assert_eq!(std::fs::read_to_string(port).unwrap(), GOOD);
+    assert_eq!(std::fs::read(dir.join("cases.jsonl")).unwrap(), cases);
+    let repaired = load();
+    assert_eq!(repaired.py_runtime, original.py_runtime);
     assert!(
-        outcome
+        !gate::enable_preflight(&dir, &repaired, true)
+            .problems
+            .iter()
+            .any(|s| s.starts_with("generated:"))
+    );
+    let unpinned = gate::enable_preflight(&dir, &changed, true);
+    assert!(
+        !unpinned
+            .problems
+            .iter()
+            .any(|s| s.starts_with("generated:"))
+    );
+    assert!(
+        unpinned
             .notes
             .iter()
-            .any(|n| n.contains("refresh") && n.contains("diff")),
-        "{:?}",
-        outcome.notes
-    );
-
-    // A file that matches neither this version nor the manifest's digests fails.
-    std::fs::write(&pyjs, format!("{older}ANSWERS = {{}}\n")).unwrap();
-    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
-    assert!(
-        outcome.failed.contains(&"generated"),
-        "{:?}",
-        outcome.failed
-    );
-
-    // `refresh` writes this version's files and versions, and asks for `diff` again.
-    let refreshed = bridge::refresh(&dir).unwrap();
-    assert!(
-        refreshed.notes.iter().any(|n| n.contains("diff")),
-        "{:?}",
-        refreshed.notes
-    );
-    let m = read();
-    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
-    assert_eq!(
-        m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"],
-        python_anything::py_worker::digest(std::fs::read_to_string(&pyjs).unwrap().as_bytes()),
-        "{m:#}"
+            .any(|s| s.contains("refresh") && s.contains("diff"))
     );
 }
 

@@ -1,0 +1,56 @@
+{
+  "schema": "python-anything/bridge@1",
+  "root": ".",
+  "unit": "src/bucket.ts",
+  "kind": "py-worker",
+  "crate_name": "bucket-py",
+  "exports": [
+    {
+      "name": "changeValues",
+      "file": "src/bucket.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "values",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "mutates": [
+        "values"
+      ],
+      "returns": "void",
+      "is_async": false
+    }
+  ],
+  "classes": [
+    {
+      "name": "Bucket",
+      "file": "src/bucket.ts",
+      "line": 5,
+      "constructor": [],
+      "methods": [
+        {
+          "name": "dropLast",
+          "file": "src/bucket.ts",
+          "line": 6,
+          "params": [],
+          "returns": "void",
+          "is_async": false
+        }
+      ],
+      "blocker": null
+    }
+  ],
+  "py_runtime": {
+    "protocol": 2,
+    "pyjs": "0.3.0",
+    "digests": {
+      "bridge/worker.py": "c2f1c193fe64dabeb7768745a92ec2ec4e1bbd84d073856ee9cbd9531c1aa4e5",
+      "index.cjs": "721eba5377e78cdac5bd8e6c6670da5a5afcdcadc919bc8d260c0fb8de79633b",
+      "bucket_py/_pyjs/__init__.py": "783c28ce4c2a3add94f34981f37c7020400dcb3616db7634949fb19c9fafe337",
+      "bucket_py/_pyjs/VERSION": "d915cc95d6ca8f47ae297713ed46d4e5c5d99ddd29fc3c61e263bdf305f2b5b0"
+    }
+  }
+}

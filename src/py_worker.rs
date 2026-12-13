@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use crate::bridge::{JsOnly, Manifest, Outcome};
 use crate::ts::exports::{ExportedClass, ExportedFn, Param};
 
+pub(crate) mod releases;
+
 /// The generated worker; `__PACKAGE__` and `__FUNCTIONS__` are filled in per port.
 const WORKER_PY: &str = include_str!("py_worker/worker.py");
 /// The generated loader; `__CODEC__` and `__FUNCTIONS__` are filled in per port.
@@ -494,19 +496,34 @@ fn classes_json(m: &Manifest) -> String {
 
 /// `bridge/worker.py`, generated from the manifest.
 pub fn worker_py(m: &Manifest) -> String {
+    render_worker(m, WORKER_PY, PROTOCOL)
+}
+
+fn render_worker(m: &Manifest, template: &str, protocol: u32) -> String {
     // A JSON object is a valid Python dict literal for string keys and values.
-    WORKER_PY
+    let worker = template
         .replace("__PACKAGE__", &package(m))
         .replace("__FUNCTIONS__", &functions_json(m))
-        .replace("__CLASSES__", &classes_json(m))
-        .replace("__ASYNC__", &async_json(m))
-        .replace("__VOID__", &void_json(m))
+        .replace("__CLASSES__", &classes_json(m));
+    let worker = if protocol >= 3 {
+        worker.replace("__ASYNC__", &async_json(m))
+    } else {
+        worker
+    };
+    worker.replace("__VOID__", &void_json(m, protocol))
 }
 
 /// Functions and methods declared `void` (or `undefined`): a Python `None` from them is JS
 /// `undefined`, not `null`.
-fn void_json(m: &Manifest) -> String {
-    let void = |f: &ExportedFn| matches!(resolved_type(f), "void" | "undefined");
+fn void_json(m: &Manifest, protocol: u32) -> String {
+    let void = |f: &ExportedFn| {
+        let ty = if protocol >= 3 {
+            resolved_type(f)
+        } else {
+            f.returns.trim()
+        };
+        matches!(ty, "void" | "undefined")
+    };
     let names: Vec<String> = m
         .exports
         .iter()
@@ -524,6 +541,10 @@ fn void_json(m: &Manifest) -> String {
 
 /// `index.cjs`, generated from the manifest.
 pub fn index_cjs(m: &Manifest) -> String {
+    render_index(m, INDEX_CJS, crate::codegen::CODEC_CJS)
+}
+
+fn render_index(m: &Manifest, template: &str, codec: &str) -> String {
     let functions: serde_json::Map<String, serde_json::Value> = m
         .exports
         .iter()
@@ -541,9 +562,9 @@ pub fn index_cjs(m: &Manifest) -> String {
             (c.name.clone(), serde_json::Value::Object(methods))
         })
         .collect();
-    INDEX_CJS
+    template
         .replace("__ASYNC__", &async_json(m))
-        .replace("__CODEC__", crate::codegen::CODEC_CJS)
+        .replace("__CODEC__", codec)
         .replace(
             "__PACKAGE_JSON__",
             &serde_json::to_string(&package(m)).unwrap_or_else(|_| "\"\"".into()),
@@ -683,20 +704,19 @@ pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshe
         }
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
     }
-    let before = m.py_runtime.clone();
+    let before = m.py_runtime.as_ref();
     let mut m = m.clone();
     m.py_runtime = Some(runtime(&m));
     m.save(crate_dir)?;
     let mut notes = Vec::new();
-    if before
-        .as_ref()
-        .is_some_and(|b| b.protocol != PROTOCOL || b.pyjs != PYJS_VERSION)
-    {
-        let b = before.unwrap_or_else(|| runtime(&m));
+    if before != m.py_runtime.as_ref() {
+        let was = before.map_or_else(
+            || "no recorded version".to_string(),
+            |b| format!("pyjs {} and protocol {}", b.pyjs, b.protocol),
+        );
         notes.push(format!(
-            "the port now runs pyjs {PYJS_VERSION} and protocol {PROTOCOL} (was pyjs {} and \
-             protocol {}): run `python-anything diff` again before you trust it",
-            b.pyjs, b.protocol
+            "the port now runs pyjs {PYJS_VERSION} and protocol {PROTOCOL} (was {was}): \
+             run `python-anything diff` again before you trust it"
         ));
     }
     Ok(crate::bridge::Refreshed {

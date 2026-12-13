@@ -1,0 +1,124 @@
+//! Golden manifests from the two historical renderers. The samples use
+//! different package names, snake-case bindings, a mutable input, void class
+//! methods and (only in p3) an async function. Their digests are fixed, not
+//! computed with the production code being tested.
+
+use std::fs;
+
+use super::{Manifest, generated_check};
+use crate::py_worker::{self, digest};
+
+#[test]
+fn historical_templates_match_their_port_and_nothing_else() {
+    for (manifest, init, worker, index, codec, asynchronous) in [
+        (
+            include_str!("../../tests/fixtures/py-worker/releases/p2.json"),
+            include_str!("../../tests/fixtures/py-worker/releases/0.3.0.py.in"),
+            include_str!("../py_worker/releases/p2/worker.py.in"),
+            include_str!("../py_worker/releases/p2/index.cjs.in"),
+            include_str!("../py_worker/releases/p2/codec.cjs.in"),
+            "[]",
+        ),
+        (
+            include_str!("../../tests/fixtures/py-worker/releases/p3.json"),
+            py_worker::PYJS_INIT,
+            include_str!("../py_worker/releases/p3/worker.py.in"),
+            include_str!("../py_worker/releases/p3/index.cjs.in"),
+            include_str!("../py_worker/releases/p3/codec.cjs.in"),
+            r#"["changeValues"]"#,
+        ),
+    ] {
+        let m: Manifest = serde_json::from_str(manifest).unwrap();
+        let pin = m.py_runtime.as_ref().unwrap();
+        let pkg = py_worker::package(&m);
+        let worker = worker
+            .replace("__PACKAGE__", &pkg)
+            .replace("__FUNCTIONS__", r#"{"changeValues":"change_values"}"#)
+            .replace(
+                "__CLASSES__",
+                r#"{"Bucket":["Bucket",{"dropLast":"drop_last"}]}"#,
+            )
+            .replace("__ASYNC__", asynchronous)
+            .replace("__VOID__", r#"["changeValues","Bucket.dropLast"]"#);
+        let index = index
+            .replace("__ASYNC__", asynchronous)
+            .replace("__CODEC__", codec)
+            .replace("__PACKAGE_JSON__", &format!("\"{pkg}\""))
+            .replace("__FUNCTIONS__", r#"{"changeValues":[0]}"#)
+            .replace("__CLASSES__", r#"{"Bucket":{"dropLast":[]}}"#);
+        let dir = crate::app::temp_dir("history").unwrap();
+        let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
+        let files = [
+            (py_worker::WORKER.to_string(), worker),
+            ("index.cjs".into(), index),
+            (format!("{pkg}/_pyjs/__init__.py"), init.to_string()),
+            (format!("{pkg}/_pyjs/VERSION"), format!("{}\n", pin.pyjs)),
+        ];
+        for (path, text) in &files {
+            let file = dir.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            assert_eq!(digest(text.as_bytes()), pin.digests[path], "{path}");
+            fs::write(file, text.replace('\n', "\r\n")).unwrap();
+        }
+        let mut notes = Vec::new();
+        let good = generated_check(&dir, &m, &mut notes);
+        assert!(good.passed, "{good:?}");
+        if pin.protocol != py_worker::PROTOCOL {
+            assert!(
+                notes
+                    .iter()
+                    .any(|s| s.contains("refresh") && s.contains("diff"))
+            );
+        }
+
+        // Even an updated manifest cannot authorize a different static or
+        // dynamic region, including a substitution valid for a different port.
+        for (path, text) in &files {
+            for changed in [
+                format!("{text}\n"),
+                text.replace("changeValues", "otherName"),
+            ] {
+                if changed == *text {
+                    continue;
+                }
+                fs::write(dir.join(path), &changed).unwrap();
+                let mut edited = m.clone();
+                edited
+                    .py_runtime
+                    .as_mut()
+                    .unwrap()
+                    .digests
+                    .insert(path.clone(), digest(changed.as_bytes()));
+                let bad = check(&edited);
+                assert!(!bad.passed && bad.detail.contains(path), "{bad:?}");
+                fs::write(dir.join(path), text).unwrap();
+            }
+        }
+
+        let mut edited = m.clone();
+        edited.py_runtime.as_mut().unwrap().protocol = if pin.protocol == 2 { 3 } else { 2 };
+        assert!(!check(&edited).passed, "mixed pair");
+        edited.py_runtime.as_mut().unwrap().protocol = 99;
+        assert!(!check(&edited).passed, "unknown protocol");
+        let mut edited = m.clone();
+        edited
+            .py_runtime
+            .as_mut()
+            .unwrap()
+            .digests
+            .insert("extra".into(), digest(b""));
+        assert!(!check(&edited).passed, "extra digest");
+        edited.py_runtime.as_mut().unwrap().digests.remove("extra");
+        edited
+            .py_runtime
+            .as_mut()
+            .unwrap()
+            .digests
+            .remove("index.cjs");
+        assert!(!check(&edited).passed, "missing digest");
+        let mut edited = m.clone();
+        edited.exports[0].mutates.clear();
+        assert!(!check(&edited).passed, "wrong export shape");
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
