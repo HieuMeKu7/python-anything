@@ -1411,6 +1411,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         }
     }
 
@@ -1620,6 +1621,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         // The C prototype and the Rust shim declare the port's parameters and the threshold in
         // one parameter list: the threshold takes a free name instead of a second `min`.

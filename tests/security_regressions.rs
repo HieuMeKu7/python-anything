@@ -80,6 +80,7 @@ fn powershell_wrapper_avoids_args_variable_collision_and_sanitizes_unit() {
         allocator: Default::default(),
         end_state: None,
         domain: Default::default(),
+        py_runtime: None,
     };
     let ps = python_anything::codegen_powershell::wrapper(&m);
     assert!(!ps.contains("\nWrite-Host bad"), "{ps}");
@@ -279,6 +280,7 @@ fn generated_go_java_python_templates_include_safety_guards() {
         allocator: Default::default(),
         end_state: None,
         domain: Default::default(),
+        py_runtime: None,
     };
     let c_lib = python_anything::codegen_c::lib_rs(&m_c, "");
     assert!(

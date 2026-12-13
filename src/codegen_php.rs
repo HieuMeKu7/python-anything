@@ -689,6 +689,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         }
     }
 
@@ -1084,6 +1085,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let api = crate::codegen::PortApi {
             functions: vec![crate::codegen::PortFn {
@@ -1137,6 +1139,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let php = wrapper(&m, &Default::default());
         assert!(php.contains("} catch (\\FFI\\Exception $e) {"), "{php}");

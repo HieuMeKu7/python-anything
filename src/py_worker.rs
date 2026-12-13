@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
 
 use crate::bridge::{JsOnly, Manifest, Outcome};
 use crate::ts::exports::{ExportedFn, Param};
@@ -23,6 +24,39 @@ const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
 pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
 /// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
 pub const PYJS_VERSION: &str = "0.3.0";
+/// The version of the line protocol between `index.cjs` and `worker.py`. 2: the worker writes a
+/// ready line first, and replies name a failure kind (`failure`).
+pub const PROTOCOL: u32 = 2;
+
+/// What a port's generated files were written with (`python-anything.json`, `py_runtime`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Runtime {
+    pub protocol: u32,
+    pub pyjs: String,
+    /// The SHA-256 of each generated file, by its path in the port.
+    pub digests: std::collections::BTreeMap<String, String>,
+}
+
+/// The [`Runtime`] this version of the tool writes for `m`.
+pub fn runtime(m: &Manifest) -> Runtime {
+    Runtime {
+        protocol: PROTOCOL,
+        pyjs: PYJS_VERSION.into(),
+        digests: generated(m)
+            .into_iter()
+            .map(|(path, text)| (path, digest(text.as_bytes())))
+            .collect(),
+    }
+}
+
+pub fn digest(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
 
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";
@@ -474,10 +508,11 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
             "__pycache__/\n.python-anything/\n.venv/\n".into(),
         ),
         ("README.md".into(), readme(m)),
-        (
-            crate::bridge::MANIFEST.into(),
-            serde_json::to_string_pretty(on_disk)? + "\n",
-        ),
+        (crate::bridge::MANIFEST.into(), {
+            let mut on_disk = on_disk.clone();
+            on_disk.py_runtime = Some(runtime(m));
+            serde_json::to_string_pretty(&on_disk)? + "\n"
+        }),
     ])
 }
 
@@ -551,12 +586,28 @@ pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshe
         }
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
     }
+    let before = m.py_runtime.clone();
+    let mut m = m.clone();
+    m.py_runtime = Some(runtime(&m));
+    m.save(crate_dir)?;
+    let mut notes = Vec::new();
+    if before
+        .as_ref()
+        .is_some_and(|b| b.protocol != PROTOCOL || b.pyjs != PYJS_VERSION)
+    {
+        let b = before.unwrap_or_else(|| runtime(&m));
+        notes.push(format!(
+            "the port now runs pyjs {PYJS_VERSION} and protocol {PROTOCOL} (was pyjs {} and \
+             protocol {}): run `python-anything diff` again before you trust it",
+            b.pyjs, b.protocol
+        ));
+    }
     Ok(crate::bridge::Refreshed {
         functions: m.exports.iter().map(|f| f.name.clone()).collect(),
         files: files.into_iter().map(|(p, _)| p).collect(),
         not_exports: Vec::new(),
         allocator: None,
-        notes: Vec::new(),
+        notes,
     })
 }
 

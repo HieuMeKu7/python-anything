@@ -19,6 +19,8 @@
 //! - P1-11, P1-12, P1-13: `gate` reads the port with Python's `ast` (aliases resolved, a mark is a
 //!   comment with a reason), allows files, network, environment and command line one by one as
 //!   the original uses them, counts recorded values together and fails what it cannot read.
+//! - P2-18: the manifest pins the protocol, `pyjs` and the generated files' digests, so an
+//!   upgrade of the tool does not fail an unchanged port, and `refresh` asks for a new `diff`.
 
 mod common;
 
@@ -661,4 +663,88 @@ fn gate_reads_the_port_as_python_and_allows_what_the_original_does_one_by_one() 
             "{name}: {unread:#?}"
         );
     }
+}
+
+/// P2-18: the manifest records the protocol, the `pyjs` version and a digest of each generated
+/// file. A port written by an older version still passes `generated` while its files match those
+/// digests, and `gate` says that `refresh` and a new `diff` would update it; a file that matches
+/// neither fails; `refresh` writes this version's files and versions and asks for `diff` again.
+#[test]
+fn the_manifest_pins_the_runtime_a_port_was_written_with() {
+    if !ready() {
+        return;
+    }
+    let (_root, dir, _port) = edge("runtime");
+    let manifest_path = dir.join("python-anything.json");
+    let read = || -> Value {
+        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+    };
+    let m = read();
+    assert_eq!(m["py_runtime"]["protocol"], 2, "{m:#}");
+    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    let digests = m["py_runtime"]["digests"].as_object().unwrap();
+    for path in [
+        "bridge/worker.py",
+        "index.cjs",
+        "edge_py/_pyjs/__init__.py",
+        "edge_py/_pyjs/VERSION",
+    ] {
+        assert!(digests.contains_key(path), "{path}: {m:#}");
+    }
+
+    // What an older version of the tool would have written: another `pyjs`, recorded as such.
+    let pyjs = dir.join("edge_py/_pyjs/__init__.py");
+    let older = format!(
+        "{}\n# pyjs 0.2.0\n",
+        std::fs::read_to_string(&pyjs).unwrap()
+    );
+    std::fs::write(&pyjs, &older).unwrap();
+    std::fs::write(dir.join("edge_py/_pyjs/VERSION"), "0.2.0\n").unwrap();
+    let mut m = read();
+    m["py_runtime"]["pyjs"] = "0.2.0".into();
+    m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"] =
+        python_anything::py_worker::digest(older.as_bytes()).into();
+    m["py_runtime"]["digests"]["edge_py/_pyjs/VERSION"] =
+        python_anything::py_worker::digest(b"0.2.0\n").into();
+    std::fs::write(&manifest_path, serde_json::to_string_pretty(&m).unwrap()).unwrap();
+    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+    let generated = outcome
+        .checks
+        .iter()
+        .find(|c| c.name == "generated")
+        .unwrap();
+    assert!(generated.passed, "{generated:?}");
+    assert!(generated.detail.contains("pyjs 0.2.0"), "{generated:?}");
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.contains("refresh") && n.contains("diff")),
+        "{:?}",
+        outcome.notes
+    );
+
+    // A file that matches neither this version nor the manifest's digests fails.
+    std::fs::write(&pyjs, format!("{older}ANSWERS = {{}}\n")).unwrap();
+    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+    assert!(
+        outcome.failed.contains(&"generated"),
+        "{:?}",
+        outcome.failed
+    );
+
+    // `refresh` writes this version's files and versions, and asks for `diff` again.
+    let refreshed = bridge::refresh(&dir).unwrap();
+    assert!(
+        refreshed.notes.iter().any(|n| n.contains("diff")),
+        "{:?}",
+        refreshed.notes
+    );
+    let m = read();
+    assert_eq!(m["py_runtime"]["pyjs"], "0.3.0", "{m:#}");
+    assert_eq!(
+        m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"],
+        python_anything::py_worker::digest(std::fs::read_to_string(&pyjs).unwrap().as_bytes()),
+        "{m:#}"
+    );
 }

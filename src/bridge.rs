@@ -216,6 +216,11 @@ pub struct Manifest {
     pub end_state: Option<EndState>,
     #[serde(default, skip_serializing_if = "Domain::is_empty")]
     pub domain: Domain,
+    /// For a `py-worker` port: the bridge protocol and `pyjs` version it was written with, and
+    /// the digest of every generated file, so `gate` checks the files against what `bridge` or
+    /// `refresh` wrote, not against what this version of the tool would write.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub py_runtime: Option<crate::py_worker::Runtime>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -3234,6 +3239,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         no_messages: false,
         end_state: None,
         domain: Default::default(),
+        py_runtime: None,
     };
     // A crate inside its repository names the root relatively, so the committed manifest is
     // the same in every clone and holds no path of this machine.

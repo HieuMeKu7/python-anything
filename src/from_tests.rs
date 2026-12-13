@@ -1205,6 +1205,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         (root.join("lib.ts"), manifest)
     }
@@ -1546,6 +1547,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let crate_dir = root.join("port");
         save_manifest(&crate_dir, &m);
@@ -1664,6 +1666,7 @@ mod tests {
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let crate_dir = root.join("port");
         save_manifest(&crate_dir, &m);
@@ -1731,6 +1734,7 @@ echo({'$set': {'b': 2}})
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let crate_dir = root.join("port");
         save_manifest(&crate_dir, &m);
@@ -1804,6 +1808,7 @@ echo({'$set': {'b': 2}})
             no_messages: false,
             end_state: None,
             domain: Default::default(),
+            py_runtime: None,
         };
         let crate_dir = root.join("port");
         save_manifest(&crate_dir, &m);
@@ -1895,6 +1900,7 @@ echo({'$set': {'b': 2}})
                 no_messages: false,
                 end_state: None,
                 domain: Default::default(),
+                py_runtime: None,
             };
             let crate_dir = root.join("port");
             save_manifest(&crate_dir, &m);
