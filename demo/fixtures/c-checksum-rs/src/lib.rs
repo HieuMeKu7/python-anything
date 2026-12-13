@@ -79,7 +79,10 @@ pub extern "C" fn gcd(a: std::ffi::c_long, b: std::ffi::c_long) -> std::ffi::c_l
 /// `gcd` as `python_anything_gcd`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn python_anything_gcd(a: std::ffi::c_long, b: std::ffi::c_long) -> std::ffi::c_long {
+pub extern "C" fn python_anything_gcd(
+    a: std::ffi::c_long,
+    b: std::ffi::c_long,
+) -> std::ffi::c_long {
     port::gcd(a, b)
 }
 
