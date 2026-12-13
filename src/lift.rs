@@ -137,7 +137,7 @@ impl LiftOutcome {
 /// as the person named it, so the commands can be copied.
 pub(crate) fn obligation_blockers(repo: &Path, shown: &str) -> Vec<String> {
     match crate::obligations::standing::standing(repo) {
-        Ok(standing) => crate::obligations::standing::lift_blockers(&standing, shown),
+        Ok(standing) => crate::obligations::standing::lift_blockers_at(&standing, repo, shown),
         Err(e) => vec![format!("{OBLIGATIONS_UNCHECKED}{e:#}")],
     }
 }
@@ -967,12 +967,13 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 fn target_items(repo: &Path, stage_app: &Path, target_dir: &Path) -> Vec<Item> {
-    let decisions = repo.join("rust/DECISIONS.md");
+    let file = crate::workspace::source(repo, crate::obligations::standing::ADR_FILE);
+    let decisions = repo.join(&file);
     let Ok(text) = std::fs::read_to_string(&decisions) else {
         return vec![Item::new(
             "targets",
             Mark::Skip,
-            "no rust/DECISIONS.md: only the host target was built",
+            format!("no {file}: only the host target was built"),
         )];
     };
     let triple = Regex::new(TARGET_TRIPLE).expect("valid regex");
@@ -981,7 +982,7 @@ fn target_items(repo: &Path, stage_app: &Path, target_dir: &Path) -> Vec<Item> {
         return vec![Item::new(
             "targets",
             Mark::Skip,
-            "rust/DECISIONS.md names no target triple: only the host target was built",
+            format!("{file} names no target triple: only the host target was built"),
         )];
     }
     let host = command_output("rustc", &["-vV"]).and_then(|v| {

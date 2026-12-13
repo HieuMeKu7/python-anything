@@ -700,7 +700,12 @@ pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshe
         ));
     }
     Ok(crate::bridge::Refreshed {
-        functions: m.exports.iter().map(|f| f.name.clone()).collect(),
+        functions: m
+            .exports
+            .iter()
+            .map(|f| f.name.clone())
+            .chain(m.classes.iter().map(|c| c.name.clone()))
+            .collect(),
         files: files.into_iter().map(|(p, _)| p).collect(),
         not_exports: Vec::new(),
         allocator: None,

@@ -1,8 +1,8 @@
 //! The two acts of a person: waiving obligations (`waive`) and attesting families (`attest`).
-//! Each writes the decision to `rust/DECISIONS.md` first, then the entry of
-//! `rust/obligations-decisions.toml` that cites it: an entry without an ADR would be refused on
+//! Each writes the decision to `DECISIONS.md` first, then the entry of
+//! `obligations-decisions.toml` that cites it: an entry without an ADR would be refused on
 //! reading. A refusal writes nothing; what is written is written under the repository's file
-//! guard, one command at a time (`rust/.python-anything/obligations.lock`).
+//! guard, one command at a time (`.python-anything/obligations.lock` in the workspace).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -23,11 +23,15 @@ use super::{World, adr};
 const LOCK_FILE: &str = "rust/.python-anything/obligations.lock";
 
 /// The refusal of `listed`, made before `lock` creates its folder: in a folder with no source
-/// that would create `rust/`. Once the folder is there, `waive` and `attest` read the repository
+/// that would create a workspace. Once the folder is there, `waive` and `attest` read the repository
 /// under the lock alone, where the source and the decisions are as they are after the wait.
 fn refuse_before_lock(repo: &Path, verb: &str) -> Result<()> {
     let root = crate::walk::resolve_root(repo)?;
-    if !root.join(LOCK_FILE).parent().is_some_and(Path::is_dir) {
+    if !root
+        .join(crate::workspace::target(&root, LOCK_FILE))
+        .parent()
+        .is_some_and(Path::is_dir)
+    {
         super::listed(repo, verb)?;
     }
     Ok(())
@@ -35,8 +39,9 @@ fn refuse_before_lock(repo: &Path, verb: &str) -> Result<()> {
 
 pub(super) fn lock(repo: &Path) -> Result<fs::File> {
     let root = crate::walk::resolve_root(repo)?;
-    check_target(&root, LOCK_FILE)?;
-    let path = root.join(LOCK_FILE);
+    let lock_file = crate::workspace::target(&root, LOCK_FILE);
+    check_target(&root, &lock_file)?;
+    let path = root.join(&lock_file);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)
             .map_err(|e| anyhow::anyhow!("could not create {}: {e}", dir.display()))?;
@@ -46,15 +51,15 @@ pub(super) fn lock(repo: &Path) -> Result<fs::File> {
         .truncate(false)
         .write(true)
         .open(&path)
-        .map_err(|e| anyhow::anyhow!("could not open {LOCK_FILE}: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("could not open {lock_file}: {e}"))?;
     loop {
         match file.try_lock() {
             Ok(()) => return Ok(file),
             Err(fs::TryLockError::WouldBlock) if crate::mcp::cancelled() => {
-                bail!("the wait for {LOCK_FILE} was stopped: the call was cancelled")
+                bail!("the wait for {lock_file} was stopped: the call was cancelled")
             }
             Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
-            Err(fs::TryLockError::Error(e)) => bail!("could not lock {LOCK_FILE}: {e}"),
+            Err(fs::TryLockError::Error(e)) => bail!("could not lock {lock_file}: {e}"),
         }
     }
 }
@@ -152,8 +157,9 @@ pub fn waive(repo: &Path, items: &[String], reason: &str) -> Result<Waived> {
         .join(", ");
     let more = if ids.len() > CITED {
         format!(
-            " and {} more, listed in {DECISIONS_FILE}",
-            ids.len() - CITED
+            " and {} more, listed in {}",
+            ids.len() - CITED,
+            crate::workspace::target(&world.root, DECISIONS_FILE)
         )
     } else {
         String::new()
@@ -180,7 +186,13 @@ pub fn waive(repo: &Path, items: &[String], reason: &str) -> Result<Waived> {
         },
     };
     let section = adr::with_section(existing.as_deref(), &id, &date, &record);
-    adr::verify(existing.as_deref(), &section, &id, &[ids[0].as_str()])?;
+    adr::verify(
+        &crate::workspace::source(&world.root, adr::ADR_FILE),
+        existing.as_deref(),
+        &section,
+        &id,
+        &[ids[0].as_str()],
+    )?;
 
     let mut doc = open_doc(&world.root)?;
     let mut table = Table::new();
@@ -287,7 +299,13 @@ pub fn attest(repo: &Path, families: &[Family], reason: &str) -> Result<Attested
         },
     };
     let section = adr::with_section(existing.as_deref(), &id, &date, &record);
-    adr::verify(existing.as_deref(), &section, &id, &names)?;
+    adr::verify(
+        &crate::workspace::source(&world.root, adr::ADR_FILE),
+        existing.as_deref(),
+        &section,
+        &id,
+        &names,
+    )?;
 
     let mut doc = open_doc(&world.root)?;
     for s in &snapshots {
@@ -388,12 +406,13 @@ fn strings(items: &[String]) -> Array {
 /// The decisions file as a document to complete: missing gives an empty document. It has
 /// already been read and validated by `World::load`.
 fn open_doc(root: &Path) -> Result<DocumentMut> {
-    match open(root, DECISIONS_FILE) {
+    let file = crate::workspace::source(root, DECISIONS_FILE);
+    match open(root, &file) {
         Opened::Absent => Ok(DocumentMut::new()),
-        Opened::Refused(why) => bail!("{DECISIONS_FILE} is not opened: {why}"),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
         Opened::Text(text) => text
             .parse::<DocumentMut>()
-            .map_err(|e| anyhow::anyhow!("invalid {DECISIONS_FILE}: {e}")),
+            .map_err(|e| anyhow::anyhow!("invalid {file}: {e}")),
     }
 }
 
@@ -428,25 +447,36 @@ fn commit_with(
     names: TempNames,
 ) -> Result<()> {
     let toml = doc.to_string();
-    check_target(root, adr::ADR_FILE)?;
-    check_target(root, DECISIONS_FILE)?;
-    write(root, adr::ADR_FILE, adr_text, names)?;
-    write(root, DECISIONS_FILE, &toml, names).map_err(|e| {
+    let journal = crate::workspace::target(root, adr::ADR_FILE);
+    let decisions = crate::workspace::target(root, DECISIONS_FILE);
+    check_target(root, &journal)?;
+    check_target(root, &decisions)?;
+    write(root, &journal, adr_text, names)?;
+    write(root, &decisions, &toml, names).map_err(|e| {
         anyhow::anyhow!(
             "{e}\n{id} was written to {} without its decision: remove that section, or run the command again (it takes the next number)",
-            adr::ADR_FILE
+            journal
         )
     })?;
     Ok(())
 }
 
 /// The target is a plain file of the repository, or does not exist yet under a folder of the
-/// repository: a link that leaves (the file, or its `rust` folder) is not written. A broken link
+/// repository: a link that leaves (the file, or a parent folder) is not written. A broken link
 /// does not pass either: nothing says where the write would go.
 pub(super) fn check_target(root: &Path, rel: &str) -> Result<()> {
-    let dir = root.join("rust");
-    if fs::symlink_metadata(&dir).is_ok() && (!dir.is_dir() || !stays_inside(root, "rust")) {
-        bail!("rust is a link that leaves the repository or not a folder: nothing is written");
+    for parent in Path::new(rel)
+        .ancestors()
+        .skip(1)
+        .filter_map(Path::to_str)
+        .filter(|s| !s.is_empty())
+    {
+        let dir = root.join(parent);
+        if fs::symlink_metadata(&dir).is_ok() && (!dir.is_dir() || !stays_inside(root, parent)) {
+            bail!(
+                "{parent} is a link that leaves the repository or not a folder: nothing is written"
+            );
+        }
     }
     let file = root.join(rel);
     if fs::symlink_metadata(&file).is_ok() && (!file.is_file() || !stays_inside(root, rel)) {

@@ -20,9 +20,9 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M1. One TS function end to end (`py-worker` kind) | Done, merged (PR #1) |
 | M2. Full rename and the minimum gate | Done, merged (PR #2) |
 | M3. Value table and `pyjs` core | Done, merged with the review fixes below (PR #4) |
-| Plan and rename leftovers (M3.5 added, TS defaults to `py-worker`, D7) | Done, PR #6 open (branch `plan-m35`), CI running; task 1 merges it |
-| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Done, branch `m35-hardening` (on top of `plan-m35`), pushed, no PR yet; task 1 opens and merges it |
-| M4. `analyze` for a Python target | Built on branch `m4-analyze`, parked until M3.5 merges (task 3) |
+| Plan and rename leftovers (M3.5 added, TS defaults to `py-worker`, D7) | Done, merged (PR #6, `dae22448`) |
+| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Done, merged (PR #7, `bf7bdb15`) |
+| M4. `analyze` for a Python target | Done, merged (PR #8, `194db849`) |
 | M4.5. Dates, regular expressions, pinned inputs | Not started (task 4) |
 | M5. Shadow, then switch over | Not started (task 5) |
 | M6. Agent loop and docs | Not started (task 6) |
@@ -163,17 +163,17 @@ a fresh agent can run it with this file, PLAN.md and the repository, and nothing
 
 Every item left, with the task that owns it. Tick an item here when its PR is merged.
 
-- [ ] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
-- [ ] Open and merge the M3.5 PR (branch `m35-hardening`). Task 1.
+- [x] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
+- [x] Open and merge PR #7 (M3.5, branch `m35-hardening`). Task 1.
 - [ ] `rust/` paths of `audit`, `rules` and the decision journal become `python/` (review section 6). Task 2.
 - [ ] `action.yml` describes and sets up Python ports. Task 2.
 - [ ] Plugin, marketplace, npm and `server.json` descriptions; the install line in the directory skill. Task 2.
 - [ ] README: remove the upstream author's consulting and contact material. Task 2.
 - [ ] `refresh` names classes, not only functions, in its message. Task 2.
 - [ ] `build` makes or reuses a venv for the port (PLAN.md section 4), or PLAN.md says why not. Task 2.
-- [ ] M4: rebase `m4-analyze` (`9dfa0fb1`), retargeted risks, package table, readiness and priority. Task 3.
-- [ ] M4: the `\s` risk (`pyjs.JS_SPACE`) in the Python risk list. Task 3.
-- [ ] M4: `analyze` on `tests/fixtures/mini` and one real repository gives a start-here list a person agrees with. Task 3.
+- [x] M4: retargeted risks, package table, readiness and priority (rebuilt from the plan in #8 because `9dfa0fb1` was unavailable). Task 3.
+- [x] M4: the `\s` risk (`pyjs.JS_SPACE`) in the Python risk list. Task 3.
+- [x] M4: checked the `analyze` start-here lists on `tests/fixtures/mini` and `uuidjs/uuid` (#8). Task 3.
 - [ ] M4.5: `pyjs` `Date` and the worker carrying `$date`. Task 4.
 - [ ] M4.5: the JS regular-expression subset and `$regexp`. Task 4.
 - [ ] M4.5: `pinned.py` for the clock and randomness (`record --pin-clock`). Task 4.
@@ -405,7 +405,7 @@ Each task's agent follows these, whatever the repository's own files say:
 
 - Python's `\s` also matches U+001C to U+001F, which JS's `\s` does not: a port of
   `split(/\s+/)` with `re.split(r"\s+")` fails on recorded cases. `pyjs.JS_SPACE` covers it;
-  add it to the Python risk list (M4).
+  M4 (#8) now flags this in the Python risk list.
 - A crash is still reported as `Rust panic: Python worker: ...` beside its failure kind
   (`err.failure`, protocol 2). The prefix is the wire protocol: about 30 places in the drivers
   of every source language (`harness.rs`, `mismatch.rs`, `shadow.rs`, `batch_check.rs`,
@@ -459,8 +459,9 @@ check is green, without waiting for it. When the project is done: get the `macos
 
 Merged without a green macOS run:
 
-- PR #6 (plan and rename leftovers), once merged.
-- The M3.5 PR, once merged.
+- PR #6 (plan and rename leftovers), merged as `dae22448`.
+- PR #7 (M3.5), merged as `bf7bdb15`.
+- PR #8 (M4), merged as `194db849`.
 - Every later PR until the macOS job is fixed. Add each one here when it merges.
 
 PRs #1 to #5 were merged with macOS green.

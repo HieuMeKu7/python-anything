@@ -1197,7 +1197,7 @@ fn record_node(
     std::fs::write(
         &script,
         format!(
-            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{SNAPSHOT_JS}\n{}\n{RECORD_JS}",
+            "{CODEC_JS}\n{ERROR_JS}\n{SHARING_JS}\n{POST_JS}\n{SNAPSHOT_JS}\n{}\n{RECORD_JS}",
             crate::pin::PIN_JS
         ),
     )?;
@@ -3003,7 +3003,7 @@ fn run_diff_driver(
     std::fs::write(
         &script,
         format!(
-            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{}\n{DIFF_JS}",
+            "{CODEC_JS}\n{ERROR_JS}\n{SHARING_JS}\n{POST_JS}\n{}\n{DIFF_JS}",
             crate::pin::PIN_JS
         ),
     )?;
@@ -5277,11 +5277,7 @@ const thrownRecord = (e) => {
 const errorTypeOk = (want, got, base) => want === undefined || (BUILT_IN_ERRORS.includes(want) ? got === want : got === 'Error' || got === want || (base !== undefined && got === base))
 "#;
 
-/// What a call did besides returning, for the record and diff scripts: its arguments after it
-/// (serialised with `enc`, compared with how they were serialised before) and what it wrote to
-/// `process.stdout`. A function that prints through `console.log` is caught here because the
-/// console writes to `process.stdout`; a write straight to file descriptor 1 is not.
-const POST_JS: &str = r#"
+pub(crate) const SHARING_JS: &str = r#"
 // What a copy of `v` would lose: one of the call's arguments held inside it, or one object at two
 // places in it. `null` when nothing is shared. A cycle is left to the codec (`$cycle`), and a
 // result that is an argument itself to `returns_arg`.
@@ -5306,6 +5302,13 @@ const sharing = (v, args) => {
   }
   return walk(v)
 }
+"#;
+
+/// What a call did besides returning, for the record and diff scripts: its arguments after it
+/// (serialised with `enc`, compared with how they were serialised before) and what it wrote to
+/// `process.stdout`. A function that prints through `console.log` is caught here because the
+/// console writes to `process.stdout`; a write straight to file descriptor 1 is not.
+const POST_JS: &str = r#"
 const captureStdout = () => {
   const stream = process.stdout
   const original = stream.write

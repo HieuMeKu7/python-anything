@@ -903,6 +903,10 @@ impl Server {
             .env_remove(app::JOURNAL_ENV)
             .env("PORT", port.to_string())
             .env(app::FALLBACK_ENV, &log);
+        if launch.original_only {
+            // Even in an enabled checkout, a reference server must not call the candidate.
+            cmd.env("PYTHON_ANYTHING_MODE", "old");
+        }
         if launch.sandbox {
             cmd = crate::process::Sandbox {
                 read_only: repo,
@@ -1215,6 +1219,8 @@ type Answer = (
 
 /// What every start gets besides its command: the server's arguments and its fresh files.
 pub(crate) struct Launch<'a> {
+    /// Record and serve the original, ignoring any in-place enable blocks.
+    pub(crate) original_only: bool,
     pub(crate) args: &'a [String],
     pub(crate) files: Option<&'a Path>,
     pub(crate) pace: Option<Duration>,
@@ -2135,6 +2141,7 @@ pub(crate) fn record(
         .collect();
     let http = config.http.clone().unwrap_or_default();
     let launch = Launch {
+        original_only: true,
         args: &http.args,
         files,
         pace: http.pace_ms.map(Duration::from_millis),
@@ -2759,6 +2766,7 @@ pub(crate) fn replay(
     let files = saved_snapshot(repo, config)?;
     let http = config.http.clone().unwrap_or_default();
     let launch = Launch {
+        original_only: false,
         args: &http.args,
         files: files.as_deref(),
         pace: http.pace_ms.map(Duration::from_millis),
@@ -4354,6 +4362,7 @@ binary = true
         let busy_port = busy.local_addr().unwrap().port();
 
         let launch = Launch {
+            original_only: false,
             args: &[],
             files: None,
             pace: None,
@@ -4396,6 +4405,7 @@ binary = true
         let dir = app::temp_dir("late-server").unwrap();
         let pid_file = dir.join("pid");
         let launch = Launch {
+            original_only: false,
             args: &[],
             files: None,
             pace: None,

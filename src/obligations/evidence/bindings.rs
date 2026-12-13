@@ -1,4 +1,4 @@
-//! The declared bindings: `rust/obligations-bindings.toml`, where a person attaches to an
+//! The declared bindings: `obligations-bindings.toml`, where a person attaches to an
 //! obligation the cases that exercise it when no automatic rule can read the link.
 //!
 //! ```toml
@@ -30,10 +30,11 @@ pub(super) fn read(
     references: &BTreeSet<String>,
     skipped: &BTreeSet<String>,
 ) -> Result<BTreeMap<String, BTreeSet<String>>> {
-    match open(root, BINDINGS_FILE) {
+    let file = crate::workspace::source(root, BINDINGS_FILE);
+    match open(root, &file) {
         Opened::Absent => Ok(BTreeMap::new()),
-        Opened::Refused(why) => bail!("{BINDINGS_FILE} is not opened: {why}"),
-        Opened::Text(text) => parse(&text, ids, references, skipped),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
+        Opened::Text(text) => parse(&text, ids, references, skipped, &file),
     }
 }
 
@@ -42,10 +43,11 @@ fn parse(
     ids: &BTreeSet<&str>,
     references: &BTreeSet<String>,
     skipped: &BTreeSet<String>,
+    file: &str,
 ) -> Result<BTreeMap<String, BTreeSet<String>>> {
     let doc: DocumentMut = match text.parse() {
         Ok(doc) => doc,
-        Err(e) => bail!("invalid {BINDINGS_FILE}: {e}"),
+        Err(e) => bail!("invalid {file}: {e}"),
     };
     let mut faults: Vec<String> = Vec::new();
     for (key, _) in doc.iter() {
@@ -77,7 +79,7 @@ fn parse(
         return Ok(bound);
     }
     let list: String = faults.iter().map(|f| format!("\n  - {f}")).collect();
-    bail!("invalid {BINDINGS_FILE}:{list}")
+    bail!("invalid {file}:{list}")
 }
 
 fn bind(
@@ -155,7 +157,7 @@ mod tests {
         let skipped: BTreeSet<String> = ["cli:skipped".to_string()].into();
         let mut refs = refs;
         refs.insert("cli:skipped".to_string());
-        parse(text, &ids, &refs, &skipped)
+        parse(text, &ids, &refs, &skipped, BINDINGS_FILE)
     }
 
     fn faults(text: &str) -> String {

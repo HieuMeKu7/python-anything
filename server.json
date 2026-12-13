@@ -1,13 +1,13 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.erkamyaman/rust-anything",
+  "name": "io.github.HieuMeKu7/python-anything",
   "title": "python-anything",
-  "description": "Rewrite an app in Rust one piece at a time, checked against the original's recorded behavior.",
+  "description": "Port TypeScript and JavaScript to pure Python, checked against the original's recorded behavior.",
   "repository": {
-    "url": "https://github.com/erkamyaman/rust-anything",
+    "url": "https://github.com/HieuMeKu7/python-anything",
     "source": "github"
   },
-  "websiteUrl": "https://rustanything.ai",
+  "websiteUrl": "https://github.com/HieuMeKu7/python-anything",
   "version": "5.3.1",
   "packages": [
     {

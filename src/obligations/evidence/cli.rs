@@ -31,7 +31,7 @@
 //! other than `-`, a method that is not followed...), anywhere in the registry, no flag is
 //! bound by a rule: what an argument means on this command line is not known, and each extra
 //! form that could be read would leave another one. The declared bindings
-//! (`rust/obligations-bindings.toml`) remain the way out; commands and variables do not
+//! (`obligations-bindings.toml`) remain the way out; commands and variables do not
 //! depend on this rule.
 //!
 //! For a case that is read:

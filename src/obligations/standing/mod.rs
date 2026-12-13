@@ -9,8 +9,8 @@
 //! 3. an expected file of a recorded case that holds a `...` line wildcard, or that could not be
 //!    opened to find out.
 //!
-//! Each decision is an ADR in `rust/DECISIONS.md` and an entry in
-//! `rust/obligations-decisions.toml`. The dangerous direction is a false "nothing blocks": an
+//! Each decision is an ADR in `DECISIONS.md` and an entry in
+//! `obligations-decisions.toml`. The dangerous direction is a false "nothing blocks": an
 //! attestation goes stale as soon as the family's fingerprint changes, a waived wildcard is
 //! recognised by its content, and what cannot be read stays blocking.
 
@@ -178,7 +178,7 @@ pub(super) struct World {
     decisions: Decisions,
     /// The rules that bind a case, to judge an entry of the fallback journal.
     lens: Lens,
-    /// The entries stored in `rust/obligations-fallbacks.jsonl`, judged today.
+    /// The entries stored in `obligations-fallbacks.jsonl`, judged today.
     fallbacks: Vec<Judged>,
 }
 
@@ -418,7 +418,7 @@ impl World {
                 format!(
                     "`{id}` is waived ({}) but is no longer in {}: the waiver holds nothing",
                     w.adr,
-                    fallbacks::STORED_FILE
+                    crate::workspace::source(&self.root,fallbacks::STORED_FILE)
                 )
             } else if known.contains(id) {
                 format!(
@@ -487,7 +487,11 @@ pub(super) fn listed(repo: &Path, verb: &str) -> Result<Listed> {
         || !sources.refused.is_empty()
         || [fallbacks::STORED_FILE, evidence::BINDINGS_FILE]
             .iter()
-            .any(|file| root.join(file).symlink_metadata().is_ok());
+            .any(|file| {
+                root.join(crate::workspace::source(&root, file))
+                    .symlink_metadata()
+                    .is_ok()
+            });
     if let Some(refusal) = ledger.nothing_to(verb, repo)
         && !decided_here
     {
@@ -542,7 +546,7 @@ pub fn standing(repo: &Path) -> Result<Standing> {
     Ok(World::load(repo)?.standing())
 }
 
-/// The ids waived by `rust/obligations-decisions.toml` of the repository `repo`, for `gate`. A
+/// The ids waived by `obligations-decisions.toml` of the repository `repo`, for `gate`. A
 /// missing file waives nothing; a bad file is an error.
 pub(crate) fn waived_ids(repo: &Path, language: Lang) -> Result<BTreeSet<String>> {
     let root = crate::walk::resolve_root(repo)?;
@@ -571,6 +575,11 @@ pub(crate) fn size_allowance(repo: &Path, unit: &str) -> Result<Option<Size>> {
 /// The sentences `app lift` adds to its blockers: one per group, with the command that unblocks.
 /// `repo` is the repository as the person names it, to copy the commands.
 pub fn lift_blockers(standing: &Standing, repo: &str) -> Vec<String> {
+    lift_blockers_at(standing, Path::new(repo), repo)
+}
+
+/// `repo` can be a shell-quoted command argument; use the real root for file lookups.
+pub(crate) fn lift_blockers_at(standing: &Standing, root: &Path, repo: &str) -> Vec<String> {
     let mut out = Vec::new();
     let b = &standing.blocking;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
@@ -579,6 +588,7 @@ pub fn lift_blockers(standing: &Standing, repo: &str) -> Vec<String> {
     };
     let look = format!("`python-anything obligations {repo} {LISTS_THEM_ALL}");
     if !b.uncovered.is_empty() {
+        let bindings = crate::workspace::source(root, evidence::BINDINGS_FILE);
         let cited: Vec<&str> = b
             .uncovered
             .iter()
@@ -586,7 +596,7 @@ pub fn lift_blockers(standing: &Standing, repo: &str) -> Vec<String> {
             .map(|u| u.id.as_str())
             .collect();
         out.push(format!(
-            "{} no recorded case exercises: {} ({}{}): record a case for each, name the case that does in rust/obligations-bindings.toml, or `python-anything obligations waive <id>... --reason \"<why>\" --repo {repo}` (an id or a pattern such as 'flag:*'); {look}",
+            "{} no recorded case exercises: {} ({}{}): record a case for each, name the case that does in {bindings}, or `python-anything obligations waive <id>... --reason \"<why>\" --repo {repo}` (an id or a pattern such as 'flag:*'); {look}",
             plural(b.uncovered.len(), "obligation"),
             by_family(b.uncovered.iter().map(|u| u.family)),
             cited.join(", "),
@@ -690,11 +700,12 @@ fn by_family(families: impl Iterator<Item = Family>) -> String {
 /// supplied it, or `"."` for the current directory.
 pub fn standing_text(s: &Standing, repo: impl AsRef<Path>) -> String {
     let mut out = String::new();
-    let _ = render(&mut out, s, &crate::app::cli_path(repo));
+    let bindings = crate::workspace::source(repo.as_ref(), evidence::BINDINGS_FILE);
+    let _ = render(&mut out, s, &crate::app::cli_path(repo), &bindings);
     out
 }
 
-fn render(out: &mut String, s: &Standing, repo: &str) -> std::fmt::Result {
+fn render(out: &mut String, s: &Standing, repo: &str, bindings: &str) -> std::fmt::Result {
     let b = &s.blocking;
     if s.blocks() {
         writeln!(
@@ -729,7 +740,7 @@ fn render(out: &mut String, s: &Standing, repo: &str) -> std::fmt::Result {
         more_line(out, b.uncovered.len())?;
         writeln!(
             out,
-            "  Record a case for each, name the case that exercises it in rust/obligations-bindings.toml\n  (`[[bind]]` with `obligation`, `cases` and `reason`), or decide it is not worth one\n  (an id or a pattern such as 'flag:*'):\n    python-anything obligations waive <id>... --reason \"<why>\" --repo {repo}\n"
+            "  Record a case for each, name the case that exercises it in {bindings}\n  (`[[bind]]` with `obligation`, `cases` and `reason`), or decide it is not worth one\n  (an id or a pattern such as 'flag:*'):\n    python-anything obligations waive <id>... --reason \"<why>\" --repo {repo}\n"
         )?;
     }
     if !b.families.is_empty() {

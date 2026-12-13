@@ -26,9 +26,9 @@ if (!bin) {
     known
       ? `python-anything: the binary package python-anything-${key} is not installed. ` +
           'It is an optional dependency, so it is skipped by --omit=optional or --no-optional; ' +
-          'install python-anything again without that flag, or run: cargo install python-anything'
+          'install python-anything again without that flag, or run: cargo install --git https://github.com/HieuMeKu7/python-anything'
       : `python-anything: no prebuilt binary for ${key}${musl ? ' (the Linux binaries need glibc)' : ''}.\n` +
-          'Install it with Cargo instead: cargo install python-anything',
+          'Install it with Cargo instead: cargo install --git https://github.com/HieuMeKu7/python-anything',
   )
   process.exit(1)
 }

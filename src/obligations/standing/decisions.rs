@@ -1,4 +1,4 @@
-//! The human decisions: `rust/obligations-decisions.toml`, outside the regenerated registry. The
+//! The human decisions: `obligations-decisions.toml`, outside the regenerated registry. The
 //! tool writes it (`obligations waive`, `obligations attest`) and a person can read and fix it.
 //!
 //! ```toml
@@ -29,7 +29,7 @@
 //!
 //! The file is read strictly, all faults at once, like the bindings: a wrong decision would make
 //! what blocks pass for waived. Nothing is applied if there is a fault. Each entry names an ADR
-//! that must be titled in `rust/DECISIONS.md`: a waiver only holds with its written decision.
+//! that must be titled in `DECISIONS.md`: a waiver only holds with its written decision.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -132,13 +132,19 @@ impl Decisions {
 /// The decisions of the repository `root` (already canonical). A missing file decides nothing; a
 /// file that does not open or that is wrong is an error that lists its faults.
 pub(super) fn read(root: &Path) -> Result<Decisions> {
-    let text = match open(root, DECISIONS_FILE) {
+    let file = crate::workspace::source(root, DECISIONS_FILE);
+    let text = match open(root, &file) {
         Opened::Absent => return Ok(Decisions::default()),
-        Opened::Refused(why) => bail!("{DECISIONS_FILE} is not opened: {why}"),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
         Opened::Text(text) => text,
     };
     let journal = adr::journal(root)?;
-    parse(&text, &journal)
+    parse_at(
+        &text,
+        &journal,
+        &file,
+        &crate::workspace::source(root, adr::ADR_FILE),
+    )
 }
 
 /// A reason: one sentence, on one line. The command line's refusals and the file's faults go
@@ -155,10 +161,20 @@ pub(super) fn reason_fault(reason: &str) -> Option<&'static str> {
     }
 }
 
+#[cfg(test)]
 fn parse(text: &str, journal: &adr::Journal) -> Result<Decisions> {
+    parse_at(text, journal, DECISIONS_FILE, adr::ADR_FILE)
+}
+
+fn parse_at(
+    text: &str,
+    journal: &adr::Journal,
+    file: &str,
+    journal_file: &str,
+) -> Result<Decisions> {
     let doc: DocumentMut = match text.parse() {
         Ok(doc) => doc,
-        Err(e) => bail!("invalid {DECISIONS_FILE}: {e}"),
+        Err(e) => bail!("invalid {file}: {e}"),
     };
     let mut faults: Vec<String> = Vec::new();
     for (key, _) in doc.iter() {
@@ -181,7 +197,7 @@ fn parse(text: &str, journal: &adr::Journal) -> Result<Decisions> {
         };
         for (i, table) in tables.iter().enumerate() {
             let mut fault = |why: String| faults.push(format!("[[{key}]] #{}: {why}", i + 1));
-            let head = head(table, journal, what, &mut fault);
+            let head = head(table, journal, journal_file, what, &mut fault);
             if key == "waive" {
                 if let Some(w) = waive(table, head, &mut fault) {
                     // The cited section must name what the waiver decides: the first id,
@@ -207,7 +223,7 @@ fn parse(text: &str, journal: &adr::Journal) -> Result<Decisions> {
         return Ok(decisions);
     }
     let list: String = faults.iter().map(|f| format!("\n  - {f}")).collect();
-    bail!("invalid {DECISIONS_FILE}:{list}")
+    bail!("invalid {file}:{list}")
 }
 
 /// The fields both kinds of entries have in common: the ADR, the date and the reason.
@@ -240,6 +256,7 @@ fn names_what(journal: &adr::Journal, adr_id: &str, what: &str, fault: &mut impl
 fn head(
     table: &Table,
     journal: &adr::Journal,
+    journal_file: &str,
     what: &str,
     fault: &mut impl FnMut(String),
 ) -> Option<Head> {
@@ -255,7 +272,7 @@ fn head(
             if lines.is_empty() {
                 fault(format!(
                     "{adr} is not in {}: a {what} only holds with its decision record",
-                    adr::ADR_FILE
+                    journal_file
                 ));
                 ok = false;
             } else if lines.len() > 1 {
@@ -263,7 +280,7 @@ fn head(
                 fault(format!(
                     "{adr} is titled {} times in {} (lines {}): a {what} needs one record, not an ambiguous one",
                     lines.len(),
-                    adr::ADR_FILE,
+                    journal_file,
                     at.join(", ")
                 ));
                 ok = false;

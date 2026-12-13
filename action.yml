@@ -1,35 +1,50 @@
 name: Python Anything gate
-description: Check on every push that your Rust port still behaves like the original it replaces.
-author: Erkam Yaman
+description: Check on every push that your Python port still behaves like the original it replaces.
+author: python-anything contributors
 branding:
   icon: check-circle
   color: gray-dark
 
 inputs:
   crates:
-    description: Crate folders made by `python-anything bridge`, one per line or separated by spaces.
+    description: Port folders made by `python-anything bridge` (python/<name>, e.g. python/text-py), separated by spaces or newlines.
     required: false
     default: .
   version:
-    description: The python-anything version to install from npm.
+    description: Git revision of python-anything to install. The default builds the checked-out action.
     required: false
     default: latest
 
 runs:
   using: composite
   steps:
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+    - name: Install Python checks
+      shell: bash
+      run: python -m pip install ruff pytest mypy
     - name: Install python-anything
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
-      run: npm install --global "python-anything@$VERSION"
-    - name: Gate every crate
+      run: |
+        if [ "$VERSION" = latest ]; then
+          cargo install --locked --path "$GITHUB_ACTION_PATH"
+        else
+          cargo install --locked --git https://github.com/HieuMeKu7/python-anything --rev "$VERSION"
+        fi
+    - name: Gate every port
       shell: bash
       env:
         CRATES: ${{ inputs.crates }}
       run: |
         if [ -z "$(printf '%s' "$CRATES" | tr -d '[:space:]')" ]; then
-          echo "::error::the crates input is empty, so nothing would be gated and the step would pass. Give it the crate folders made by python-anything bridge, e.g. crates: rust/my-port-rs"
+          echo "::error::the crates input is empty, so nothing would be gated and the step would pass. Give it the port folders made by python-anything bridge, e.g. crates: python/text-py"
           exit 1
         fi
         status=0

@@ -1,5 +1,5 @@
 //! Where the original is and what it is, when the repository does not say it:
-//! `rust/obligations-source.toml`. A port kept in a Rust workspace often holds the original out
+//! `obligations-source.toml`. A port kept in a Rust workspace often holds the original out
 //! of sight (an ignored `reference/` folder, an executable with no extension), and the language
 //! detected from the files left is the wrong one.
 //!
@@ -34,7 +34,7 @@ pub const SOURCE_FILE: &str = "rust/obligations-source.toml";
 
 const KEYS: [&str; 4] = ["lang", "entry", "commands", "flags"];
 
-/// What `rust/obligations-source.toml` says. A missing file says nothing.
+/// What `obligations-source.toml` says. A missing file says nothing.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Source {
     pub lang: Option<Lang>,
@@ -44,19 +44,20 @@ pub struct Source {
     pub flags: Vec<(Option<String>, String)>,
 }
 
-/// Reads `rust/obligations-source.toml` of `root`.
+/// Reads `obligations-source.toml` of `root`.
 pub fn read(root: &Path) -> Result<Source> {
-    match open(root, SOURCE_FILE) {
+    let file = crate::workspace::source(root, SOURCE_FILE);
+    match open(root, &file) {
         Opened::Absent => Ok(Source::default()),
-        Opened::Refused(why) => bail!("{SOURCE_FILE} is not opened: {why}"),
-        Opened::Text(text) => parse(root, &text),
+        Opened::Refused(why) => bail!("{file} is not opened: {why}"),
+        Opened::Text(text) => parse(root, &text, &file),
     }
 }
 
-fn parse(root: &Path, text: &str) -> Result<Source> {
+fn parse(root: &Path, text: &str, file: &str) -> Result<Source> {
     let doc: DocumentMut = match text.parse() {
         Ok(doc) => doc,
-        Err(e) => bail!("invalid {SOURCE_FILE}: {e}"),
+        Err(e) => bail!("invalid {file}: {e}"),
     };
     let mut faults: Vec<String> = Vec::new();
     for (key, _) in doc.iter() {
@@ -124,7 +125,7 @@ fn parse(root: &Path, text: &str) -> Result<Source> {
         return Ok(source);
     }
     let list: String = faults.iter().map(|f| format!("\n  - {f}")).collect();
-    bail!("invalid {SOURCE_FILE}:{list}")
+    bail!("invalid {file}:{list}")
 }
 
 fn is_flag(word: &str) -> bool {

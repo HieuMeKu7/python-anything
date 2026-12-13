@@ -122,7 +122,7 @@ pub(crate) struct UnitCase {
 
 /// A `bridge` crate of the repository, with its cases.
 pub(crate) struct UnitCrate {
-    /// `rust/<name>`, relative to the repository.
+    /// `<workspace>/<name>`, relative to the repository.
     pub folder: String,
     pub manifest: Manifest,
     pub cases: Vec<UnitCase>,
@@ -243,27 +243,32 @@ fn toml_cases<T>(
     Ok(out)
 }
 
-/// The unit crates: `rust/*/python-anything.json` of schema `bridge@1` whose root names this
+/// The unit crates: `<workspace>/*/python-anything.json` of schema `bridge@1` whose root names this
 /// repository. A manifest of another schema (`app-cases`, `app`) or one that names another
 /// repository is ignored, and a manifest that is there but does not parse is ignored and listed
 /// in `refused` with the reason: fewer cases read means more obligations without a case, the safe
 /// side, and a unit left out for a broken manifest is not a unit that does not exist.
 fn unit_crates(root: &Path, refused: &mut Vec<String>) -> Vec<UnitCrate> {
-    let names = match list(root, "rust") {
-        Ok(names) => names,
-        Err(why) => {
-            refused.push(format!("rust: {why}"));
-            return Vec::new();
+    let mut units = Vec::new();
+    // A mixed repository can still have older Rust units alongside its Python ports.
+    let workspace = crate::workspace::dir(root);
+    for base in ["rust", "python"] {
+        if base != "rust" && base != workspace {
+            continue;
         }
-    };
-    names
-        .into_iter()
-        .filter_map(|name| unit_crate(root, &name, refused))
-        .collect()
+        match list(root, base) {
+            Ok(names) => units.extend(
+                names
+                    .into_iter()
+                    .filter_map(|name| unit_crate(root, format!("{base}/{name}"), refused)),
+            ),
+            Err(why) => refused.push(format!("{base}: {why}")),
+        }
+    }
+    units
 }
 
-fn unit_crate(root: &Path, name: &str, refused: &mut Vec<String>) -> Option<UnitCrate> {
-    let folder = format!("rust/{name}");
+fn unit_crate(root: &Path, folder: String, refused: &mut Vec<String>) -> Option<UnitCrate> {
     if !root.join(&folder).is_dir() {
         return None;
     }

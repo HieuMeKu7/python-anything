@@ -416,7 +416,11 @@ fn one_unit_bridged_twice_counts_as_one_unit() {
     let map = port_map::map(&repo, &[]).unwrap();
     assert!(map.analyze_error.is_none(), "{:?}", map.analyze_error);
     let text = port_map::markdown(&map);
-    assert!(text.contains("1 of 1 unit has a Rust port"), "{text}");
+    // A custom output path doesn't change the default TS target.
+    assert_eq!(map.ports.len(), 2);
+    assert!(map.ports.iter().all(|p| p.kind == "py-worker"));
+    assert!(text.contains("1 of 1 unit has a Python port"), "{text}");
+    assert_eq!(text.matches("**In Python:**").count(), 2);
     // The table still has a row per crate.
     assert!(
         text.contains("| [`src/math.ts`](../src/math.ts) | [`rust/math-rs`](../rust/math-rs) |"),

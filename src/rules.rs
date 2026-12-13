@@ -1,6 +1,6 @@
 //! Port rules: behavior the port must keep exactly, learned from the user's corrections.
 //!
-//! They live in `<repo>/rust/RULES.md`, one `- rule` bullet each, next to the port's decisions
+//! They live in the workspace’s `RULES.md`, one `- rule` bullet each, next to the port's decisions
 //! and map, and every agent prompt python-anything writes includes them, so a correction made once
 //! reaches every later unit and every agent.
 
@@ -65,11 +65,11 @@ fn named_root(crate_dir: &Path) -> Option<PathBuf> {
 }
 
 /// The rules file of `repo`, relative to it: a new app keeps it with its spec.
-fn relative(repo: &Path) -> &'static str {
+fn relative(repo: &Path) -> String {
     if crate::spec::is_new_app(repo) {
-        crate::spec::RULES
+        crate::spec::RULES.to_owned()
     } else {
-        FILE
+        crate::workspace::source(repo, FILE)
     }
 }
 
@@ -130,17 +130,22 @@ pub fn load(root: &Path) -> Vec<String> {
 /// both rules.
 pub fn add(root: &Path, rules: &[String]) -> Result<RulesOutcome> {
     anyhow::ensure!(root.is_dir(), "no folder {}", root.display());
-    let file = self::file(root);
     let rules: Vec<String> = rules.iter().map(|r| collapse_whitespace(r)).collect();
     anyhow::ensure!(rules.iter().all(|r| !r.is_empty()), "a rule needs text");
     if rules.is_empty() {
         return Ok(RulesOutcome {
             rules: load(root),
-            file,
+            file: self::file(root),
             added: Vec::new(),
             skipped: Vec::new(),
         });
     }
+    let repo = repo_of(root);
+    let file = if crate::spec::is_new_app(&repo) {
+        repo.join(crate::spec::RULES)
+    } else {
+        crate::workspace::append_path(&repo, FILE)?
+    };
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     }

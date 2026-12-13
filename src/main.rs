@@ -554,7 +554,7 @@ enum Cmd {
         command: Vec<String>,
     },
     /// Switch a ported unit on: one marked block in the original source files rebinds its
-    /// functions to the Rust module, for every caller (TS/JS, Python and PowerShell). `disable` removes it.
+    /// functions to the port, for every caller (TS/JS, Python and PowerShell). `disable` removes it.
     Enable {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -618,7 +618,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// 4. Generate a drop-in module that runs the original and Rust side by side.
+    /// 4. Generate a drop-in module that runs the original and the port side by side.
     Shadow {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -780,7 +780,7 @@ enum Cmd {
         /// Also look for crates in this folder (crates kept outside the repository).
         #[arg(long = "crates")]
         crates: Vec<PathBuf>,
-        /// Write the map to rust/PORT_MAP.md in the repository instead of printing it.
+        /// Write PORT_MAP.md in the port workspace (python/ or rust/) instead of printing it.
         #[arg(long, conflicts_with = "json")]
         write: bool,
         /// Exit 1 when the original changed since any port was recorded, or when a recording
@@ -793,7 +793,7 @@ enum Cmd {
     },
     #[command(flatten)]
     Docs(explain::Cmd),
-    /// The audit log (rust/audit.jsonl): every enable, disable, app wire and app lift, each unit
+    /// The audit log (python/audit.jsonl or rust/audit.jsonl): every enable, disable, app wire and app lift, each unit
     /// `go` switches on, and each gate result, oldest first, with the time, the version and the
     /// commit.
     Log {
@@ -821,21 +821,21 @@ enum Cmd {
         /// anything does: an obligation no recorded case exercises that nobody waived, a family
         /// that is not complete and that nobody attested (or whose attestation no longer matches
         /// the ledger), an expected output file with a `...` line that matches any number of
-        /// lines or that cannot be opened, and an entry of rust/obligations-fallbacks.jsonl that no
-        /// recorded case, no registry entry and no waiver covers. It is an error when rust/obligations-bindings.toml or
-        /// rust/obligations-decisions.toml is invalid, and when the folder has no source of a
+        /// lines or that cannot be opened, and an entry of obligations-fallbacks.jsonl that no
+        /// recorded case, no registry entry and no waiver covers. It is an error when obligations-bindings.toml or
+        /// obligations-decisions.toml is invalid, and when the folder has no source of a
         /// supported language, nothing listed and nothing recorded (no case, no stored fallback
         /// and no bindings file). With `--json` it prints the standing (schema
         /// `python-anything/standing@1`).
         #[arg(long, conflicts_with_all = ["write", "evidence"])]
         check: bool,
-        /// Source language; rust/obligations-source.toml gives it when omitted, or it is detected
+        /// Source language; obligations-source.toml gives it when omitted, or it is detected
         /// from the repository. With `--check` it must match that file, which `app lift` reads
         /// too. The same file names the original's executables (`entry`, read even when ignored
         /// or extensionless) and the commands and flags no detector can see.
         #[arg(long, value_enum)]
         lang: Option<python_anything::lang::Lang>,
-        /// Write the ledger to rust/OBLIGATIONS.json in the repository instead of printing it.
+        /// Write the ledger to OBLIGATIONS.json in the port workspace (python/ or rust/) instead of printing it.
         #[arg(long, conflicts_with = "json")]
         write: bool,
         /// Print the machine-readable ledger (schema `python-anything/obligations@1`).
@@ -850,11 +850,11 @@ enum Cmd {
         /// Link each obligation to the recorded cases that exercise it, and list the ones with
         /// no case, each with a candidate input. With `--json` it prints the evidence (schema
         /// `python-anything/evidence@1`); with `--write` it also writes
-        /// rust/OBLIGATIONS.evidence.json. Only recorded files are read and nothing runs. A file
+        /// OBLIGATIONS.evidence.json in the same workspace. Only recorded files are read and nothing runs. A file
         /// that does not open (a link that leaves the repository, a link to nothing) or that is
         /// not text is listed under "Not read", and the exit code stays 0, as it does when cases
         /// are missing; so is a `.toml` that is not a regular file. It is an error when
-        /// rust/obligations-bindings.toml does not open or is invalid, or when a recorded case
+        /// obligations-bindings.toml does not open or is invalid, or when a recorded case
         /// `.toml` that opens does not parse as a case. A CLI case is read only when all four hold:
         /// it records exit code 0 (a missing `status` is 0); it has no help or version spelling
         /// (`--help`, `-h`, `--version`, `-V`), even declared; every option before `--` is declared
@@ -917,7 +917,7 @@ enum Cmd {
         #[command(subcommand)]
         command: SpecCmd,
     },
-    /// Show the port rules every agent prompt includes (rust/RULES.md), or add one: behavior the
+    /// Show the port rules every agent prompt includes (python/RULES.md or rust/RULES.md), or add one: behavior the
     /// port must keep exactly, learned from a correction.
     Rules {
         /// Repository root, or a crate folder made by `bridge`.
@@ -968,13 +968,13 @@ enum SpecCmd {
 #[derive(Subcommand)]
 enum ObligationsCmd {
     /// Waive obligations no recorded case exercises, with the reason: it writes an ADR in
-    /// rust/DECISIONS.md and an entry in rust/obligations-decisions.toml. An item is an exact id
+    /// DECISIONS.md and an entry in obligations-decisions.toml. An item is an exact id
     /// or a pattern with `*`, expanded now into the ids that block today. It refuses (and writes
     /// nothing) an item that is not blocking, that is already waived, or that names a file that
     /// could not be opened, and a reason that is empty or on several lines. A folder with no
     /// source of a supported language, nothing listed and nothing recorded (no case, no stored
     /// fallback and no bindings file) is refused the same way, though where
-    /// rust/.python-anything/ is already there that refusal leaves its empty lock file.
+    /// .python-anything/ is already there that refusal leaves its empty lock file.
     Waive {
         /// Obligation ids (`export:src/a.ts#f`) or patterns with `*` (`export:src/*`).
         #[arg(required = true)]
@@ -991,7 +991,7 @@ enum ObligationsCmd {
     /// ledger of that family changes. It refuses a family that is complete, one already attested
     /// with the current ledger, and an empty reason; and, without writing anything, a folder with
     /// no source of a supported language, nothing listed and nothing recorded (no case, no
-    /// stored fallback and no bindings file). Where rust/.python-anything/ is already there, that
+    /// stored fallback and no bindings file). Where .python-anything/ is already there, that
     /// refusal leaves its empty lock file.
     Attest {
         /// Families: export, command, flag, route, env or error-path.
@@ -1008,7 +1008,7 @@ enum ObligationsCmd {
     /// to a file when running it) and sort each distinct command line or request: refused by the
     /// original (counted, not blocking), already recorded, explained by the registry, or outside
     /// the registry. A journal with a bad line is refused whole, with every fault and its file:line.
-    /// `--write` stores the entries outside the registry in rust/obligations-fallbacks.jsonl,
+    /// `--write` stores the entries outside the registry in obligations-fallbacks.jsonl,
     /// where `app lift` stops on them until a case is recorded, the registry explains them, or
     /// `waive` lifts them; that file holds command lines as typed, so review it before
     /// committing. `--inputs` writes the lines `app record --inputs` reads for the entries outside
@@ -1021,7 +1021,7 @@ enum ObligationsCmd {
         /// Repository root.
         #[arg(long, default_value = ".")]
         repo: PathBuf,
-        /// Store the entries outside the registry in rust/obligations-fallbacks.jsonl.
+        /// Store the entries outside the registry in obligations-fallbacks.jsonl.
         #[arg(long)]
         write: bool,
         /// Write `app record --inputs` lines to this file.
@@ -2879,12 +2879,17 @@ fn run() -> Result<ExitCode> {
                     say!("{} was already on; nothing changed", on.crate_name);
                 } else {
                     say!(
-                        "On: {} {} in Rust",
+                        "On: {} {} in {}",
                         on.functions.join(", "),
                         if on.functions.len() == 1 {
                             "runs"
                         } else {
                             "run"
+                        },
+                        if manifest.kind == bridge::Kind::PyWorker {
+                            "Python"
+                        } else {
+                            "Rust"
                         }
                     );
                 }
@@ -3232,8 +3237,14 @@ fn run() -> Result<ExitCode> {
                     "Waived {} under {}, written in {} and {}:",
                     done.items.len(),
                     done.adr,
-                    python_anything::obligations::standing::ADR_FILE,
-                    python_anything::obligations::standing::DECISIONS_FILE
+                    python_anything::workspace::target(
+                        &repo,
+                        python_anything::obligations::standing::ADR_FILE
+                    ),
+                    python_anything::workspace::target(
+                        &repo,
+                        python_anything::obligations::standing::DECISIONS_FILE
+                    )
                 );
                 for id in &done.items {
                     say!("  {id}");
@@ -3251,8 +3262,14 @@ fn run() -> Result<ExitCode> {
                     "Attested {} under {}, written in {} and {}.",
                     names.join(", "),
                     done.adr,
-                    python_anything::obligations::standing::ADR_FILE,
-                    python_anything::obligations::standing::DECISIONS_FILE
+                    python_anything::workspace::target(
+                        &repo,
+                        python_anything::obligations::standing::ADR_FILE
+                    ),
+                    python_anything::workspace::target(
+                        &repo,
+                        python_anything::obligations::standing::DECISIONS_FILE
+                    )
                 );
             }
             ObligationsCmd::Fallbacks {
@@ -3299,7 +3316,10 @@ fn run() -> Result<ExitCode> {
                          executable that is ignored or has no extension), then run \
                          `python-anything obligations {repo} --check` again",
                         repo = python_anything::app::cli_path(&repo),
-                        file = python_anything::obligations::source::SOURCE_FILE,
+                        file = python_anything::workspace::source(
+                            &root,
+                            python_anything::obligations::source::SOURCE_FILE
+                        ),
                         name = clap::ValueEnum::to_possible_value(&lang)
                             .map(|v| v.get_name().to_string())
                             .unwrap_or_default(),

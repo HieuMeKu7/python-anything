@@ -1061,6 +1061,20 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
     let mut checks = tool_checks(dir, manifest, notes);
+    checks.extend(static_checks(dir, manifest, notes, true));
+    checks.extend(crate::gate_settings::budgets_check(dir, manifest));
+    checks
+}
+
+/// Before running a worker, `enable` applies the gate's integrity checks to the same package.
+/// A partial switch can leave stubs in the original; size limits are gate policy, not integrity.
+pub(super) fn static_checks(
+    dir: &Path,
+    manifest: &Manifest,
+    notes: &mut Vec<String>,
+    gate: bool,
+) -> Vec<Check> {
+    let mut checks = Vec::new();
     let analysis = Analysis::of(dir, manifest);
     checks.push(generated_check(dir, manifest, notes));
     checks.push(isolated_check(dir, manifest));
@@ -1070,8 +1084,9 @@ fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
     checks.push(spawns_check(dir, manifest, &analysis));
     checks.push(runtime_check(dir, manifest, &analysis));
     checks.extend(literals_check(dir, manifest, &analysis));
-    checks.extend(size_check(manifest, &analysis));
-    checks.extend(crate::gate_settings::budgets_check(dir, manifest));
+    if gate {
+        checks.extend(size_check(manifest, &analysis));
+    }
     checks
 }
 
