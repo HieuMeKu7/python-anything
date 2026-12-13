@@ -1041,8 +1041,8 @@
 }
 .home .copy-line code {
   flex: 1;
-  overflow-x: auto;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 14px;
 }
 
@@ -1878,6 +1878,7 @@
   color: var(--rust);
 }
 .agent-prompt > p {
+  overflow-wrap: anywhere;
   padding: 14px 16px;
   font-family: var(--font-mono);
   font-size: 13px;

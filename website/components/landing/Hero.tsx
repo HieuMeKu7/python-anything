@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { GitHubIcon } from '../site/icons'
 import { REPO_URL } from '../../lib/site'
 import { fill, withLocale } from '../../lib/locales'
-import type { Messages } from '../../lib/messages/en'
+import { en, type Messages } from '../../lib/messages/en'
 
 type Lang = {
   name: string
@@ -16,14 +16,12 @@ const LANGS: Lang[] = [
   {
     name: 'TypeScript',
     file: 'src/words.ts',
-    bridge: 'napi-rs',
-    proof: { what: 'Fuse.js', total: 3414 },
+    bridge: 'py-worker',
   },
   {
     name: 'JavaScript',
     file: 'lib/words.js',
-    bridge: 'napi-rs',
-    proof: { what: 'json-server', total: 514 },
+    bridge: 'py-worker',
   },
   {
     name: 'Python',
@@ -84,11 +82,13 @@ const LANGS: Lang[] = [
   },
 ]
 
-const SHOWN = [0, 2, 3, 5]
+const SHOWN = [0, 1, 3, 5]
 
 export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale?: string }) {
   const [i, setI] = useState(0)
-  const { copy, copied, failed } = useCopy(t.agentPrompt)
+  // An older translation still contains the upstream registry install prompt.
+  const prompt = t.agentPrompt.includes('npm i -g') ? en.hero.agentPrompt : t.agentPrompt
+  const { copy, copied, failed } = useCopy(prompt)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const lang = LANGS[i]
   const count = lang.proof?.total ?? 0
@@ -158,7 +158,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                 </span>
               </button>
             </div>
-            <p>{t.agentPrompt}</p>
+            <p>{prompt}</p>
             {failed && <p role="status" lang="en">Select the prompt and copy it manually.</p>}
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
             <div className="flow-grid">
               <div className="flow-col">
                 <div className="flow-label">{t.sourceLanguage}</div>
-                <div role="tablist" aria-label={t.sourceLanguage} onKeyDown={onKey} className="flow-list">
+                <div role="tablist" aria-orientation="vertical" aria-label={t.sourceLanguage} onKeyDown={onKey} className="flow-list">
                   {SHOWN.map((n, row) => {
                     const l = LANGS[n]
                     return (
@@ -178,6 +178,8 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                           tabs.current[row] = el
                         }}
                         role="tab"
+                        id={`lang-tab-${n}`}
+                        aria-controls="lang-result"
                         type="button"
                         aria-selected={n === i}
                         tabIndex={n === i ? 0 : -1}
@@ -199,14 +201,14 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                   </span>
                 </div>
                 <div className="flow-step done">
-                  record<span>{lang.proof ? lang.proof.total.toLocaleString('en-US') : '...'}</span>
+                  record<span>{lang.proof ? lang.proof.total.toLocaleString('en-US') : 'cases'}</span>
                 </div>
                 <div className="flow-step done">
                   diff
-                  <span>{lang.proof ? `${count.toLocaleString('en-US')} / ${lang.proof.total.toLocaleString('en-US')}` : '...'}</span>
+                  <span>{lang.proof ? `${count.toLocaleString('en-US')} / ${lang.proof.total.toLocaleString('en-US')}` : 'replay'}</span>
                 </div>
                 <div className={`flow-step${lang.proof ? ' on' : ''}`}>
-                  gate<span>{lang.proof ? 'pass' : ''}</span>
+                  gate<span>{lang.proof ? 'pass' : 'checks'}</span>
                 </div>
               </div>
 
@@ -228,7 +230,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
             </div>
           </div>
 
-          <div className="flow-result">
+          <div className="flow-result" id="lang-result" role="tabpanel" tabIndex={0} aria-labelledby={`lang-tab-${i}`}>
             <span className="flow-chip">{lang.name}</span>
             <code>{lang.file}</code>
             <span className="what">
@@ -241,7 +243,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                 : fill(t.tested, { lang: lang.name })}
             </span>
             <span className={`state${lang.proof ? ' ok' : ''}`}>
-              {lang.proof ? 'match' : 'fixture'}
+              {lang.proof ? 'match' : 'Python'}
             </span>
           </div>
           <a className="flow-foot underline underline-offset-4" href="/verify" lang="en">

@@ -3,12 +3,12 @@ import type { Messages } from '../../lib/messages/en'
 import { useState } from 'react'
 import { CheckIcon, CopyIcon } from '../site/icons'
 import Hl from '../Hl'
+import { CARGO_INSTALL } from '../../lib/site'
 
 export default function InstallBox({ ui, agent }: { ui: Messages['ui']; agent: [string, string] }) {
   const OPTIONS = [
-    { key: 'cargo', label: 'cargo', lines: ['cargo install python-anything', 'python-anything setup'] },
-    { key: 'npm', label: 'npm', lines: ['npm install -g python-anything', 'python-anything setup'] },
-    { key: 'agent', label: 'agent', lines: agent },
+    { key: 'cargo', label: 'cargo', lines: [CARGO_INSTALL, 'python-anything doctor'] },
+    { key: 'agent', label: 'agent', lines: agent.map((line) => line.replace('cargo install python-anything', CARGO_INSTALL)) },
   ]
   const [tab, setTab] = useState('cargo')
   const current = OPTIONS.find((o) => o.key === tab) ?? OPTIONS[0]
