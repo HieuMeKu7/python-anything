@@ -4,7 +4,8 @@
 //! (`last-gate.json`, `last-diff.json`) or next to the card (`report.json`), stamped with the
 //! time and the port version they ran on. The port version is a hash of what decides the port's
 //! behavior: `src/`, `Cargo.toml`, `cases.jsonl`, `known-diffs.jsonl`, `known-failures.txt` and
-//! `python-anything.json`. A saved result whose `port` differs from [`port_version`] now was made
+//! `python-anything.json`; for a worker, also the Python sources, package metadata and generated runtime.
+//! A saved result whose `port` differs from [`port_version`] now was made
 //! on another version of the port.
 
 use std::path::Path;
@@ -105,6 +106,25 @@ pub fn port_version(crate_dir: &Path) -> String {
         &mut std::collections::HashSet::new(),
         &mut files,
     );
+    // A Python edit must invalidate a prior diff/gate just like a change to src/port.rs.
+    // Ignore bytecode, caches and virtual environments: only the staged source is evidence.
+    if crate_dir.join(crate::bridge::MANIFEST).is_file()
+        && let Ok(manifest) = crate::bridge::Manifest::load(crate_dir)
+        && manifest.kind == crate::bridge::Kind::PyWorker
+    {
+        let dir = crate_dir.join(crate::py_worker::package(&manifest));
+        let mut package = Vec::new();
+        files_under(&dir, &mut std::collections::HashSet::new(), &mut package);
+        files.extend(
+            package
+                .into_iter()
+                .filter(|f| f.extension().is_some_and(|ext| ext == "py")),
+        );
+        files.push(dir.join("_pyjs/VERSION"));
+        files.extend(
+            ["index.cjs", "bridge/worker.py", "pyproject.toml"].map(|name| crate_dir.join(name)),
+        );
+    }
     files.extend(
         INPUTS
             .iter()

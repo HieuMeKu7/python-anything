@@ -1,9 +1,15 @@
 ---
 title: Diff and known diffs
-description: diff replays every recorded case against the Rust. known-diffs.jsonl records intended differences, and stale recordings fail the gate.
+description: Replay the original cases without rewriting expected answers.
 ---
 
 # Diff and known diffs
+
+`python-anything build python/text-py` starts a Python worker for its build check.
+`python-anything diff python/text-py` compares the recorded outcomes. A worker failure
+never matches a deliberate exception. Fix the implementation, not the recording.
+
+## Shared replay options and native examples
 
 ```sh
 python-anything build <crate>

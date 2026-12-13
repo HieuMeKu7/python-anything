@@ -199,8 +199,8 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
         out,
         "\nnamespace PythonAnything\n{{\n{codec}\n    internal static class {native}\n    {{\n        \
          internal const string Library = \"{lib}\";\n\n        \
-         public sealed class RustPanicException : global::System.Exception\n        {{\n            \
-         public RustPanicException(string message) : base(\"Rust panic: \" + message) {{ }}\n        }}\n\n        \
+         public sealed class NativeFailureException : global::System.Exception\n        {{\n            \
+         public NativeFailureException(string message) : base(message) {{ Data[\"python-anything.failure\"] = \"native\"; }}\n        }}\n\n        \
          [global::System.Runtime.InteropServices.DllImport(Library, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Cdecl)]\n        \
          private static extern global::System.IntPtr python_anything_call(byte[] name, byte[] args);\n\n        \
          [global::System.Runtime.InteropServices.DllImport(Library, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Cdecl)]\n        \
@@ -220,7 +220,7 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
          var root = doc.RootElement;\n            \
          if (root.TryGetProperty(\"ok\", out var ok))\n            {{\n                return ok.Clone();\n            }}\n            \
          if (root.TryGetProperty(\"panic\", out var panic))\n            {{\n                \
-         throw new RustPanicException(panic.GetString() ?? \"\");\n            }}\n            \
+         throw new NativeFailureException(panic.GetString() ?? \"\");\n            }}\n            \
          throw {codec_name}.Error(root.GetProperty(\"error\").GetString() ?? \"\");\n        }}\n\n        \
          internal static T Call<T>(string name, object?[] args) => {codec_name}.Deserialize<T>(Invoke(name, args));\n\n        \
          internal static void CallVoid(string name, object?[] args) => Invoke(name, args);\n\n        \
@@ -745,6 +745,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
             public JsonElement? Ok;
             public string? Error;
             public string? ErrorType;
+            public string? Failure;
             public string Output = "";
             // The arguments after the call when it changed them, and after it either way.
             public string? ArgsAfter;
@@ -845,6 +846,9 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
             {
                 result.Error = e.Message;
                 result.ErrorType = e.GetType().FullName;
+                if (e.Data["python-anything.failure"] is string kind) result.Failure = kind;
+                else if (result.ErrorType?.EndsWith("RustPanicException", StringComparison.Ordinal) == true)
+                    result.Failure = "native"; // pre-migration wrapper
             }
             finally
             {
@@ -934,6 +938,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
             {
                 w.WriteString("error", r.Error ?? "");
                 w.WriteString("error_type", r.ErrorType ?? "");
+                if (r.Failure != null) w.WriteString("failure", r.Failure);
             }
             else
             {
@@ -1101,7 +1106,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
                         {
                             same = false;
                         }
-                        else if (r.ErrorType != null && r.ErrorType.EndsWith("RustPanicException", StringComparison.Ordinal))
+                        else if (r.Failure != null)
                         {
                             same = false;
                         }

@@ -618,6 +618,17 @@ pub fn engine_limit(result: &Value) -> Option<&'static str> {
 /// The first difference between a unit's recorded result and the port's: `{ok}` and `{error}`
 /// results, or a class scenario's list of steps.
 pub fn locate_value(expected: &Value, actual: &Value) -> At {
+    if let Some(failure) = actual.get("failure") {
+        return At {
+            channel: "throw".into(),
+            path: Some("$".into()),
+            cause: Some(format!(
+                "{} failure",
+                failure.as_str().unwrap_or("protocol")
+            )),
+            ..At::new("failure")
+        };
+    }
     let at = locate_result(expected, actual);
     match engine_limit(expected) {
         Some(what) if matches!(at.channel.as_str(), "return" | "throw" | "return vs throw") => At {
@@ -651,7 +662,8 @@ fn locate_result(expected: &Value, actual: &Value) -> At {
         let differs = |i: &usize| e[*i] != a[*i];
         let n = e.len().min(a.len());
         let step = (0..n)
-            .find(|i| differs(i) && !(is_error(&e[*i]) && is_error(&a[*i])))
+            .find(|i| a[*i].get("failure").is_some())
+            .or_else(|| (0..n).find(|i| differs(i) && !(is_error(&e[*i]) && is_error(&a[*i]))))
             .or_else(|| (0..n).find(differs));
         return match step {
             Some(i) => At {
@@ -1753,6 +1765,12 @@ mod tests {
             &json!({ "error": "Rust panic: index out of bounds", "error_type": "TypeError" }),
         );
         assert_eq!(panic.cause.as_deref(), Some("Rust panic"));
+        let failure = locate_value(
+            &json!([{"error": "bad", "error_type": "TypeError"}]),
+            &json!([{"error": "bad", "error_type": "TypeError", "failure":"bridge"}]),
+        );
+        assert_eq!(failure.cause.as_deref(), Some("bridge failure"));
+        assert_eq!(failure.channel, "call 0");
     }
 
     #[test]

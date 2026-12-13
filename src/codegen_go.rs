@@ -564,6 +564,12 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     out.push_str(HELPERS_GO);
     out.push_str(
         r#"
+// A distinct type preserves the failure across recover(), independent of its text.
+type pythonAnythingNativeFailure string
+
+func (f pythonAnythingNativeFailure) Error() string { return string(f) }
+func (f pythonAnythingNativeFailure) PythonAnythingFailure() string { return "native" }
+
 type pythonAnythingAnswer struct {
 	Ok    json.RawMessage `json:"ok"`
 	Error *string         `json:"error"`
@@ -592,7 +598,7 @@ func pythonAnythingCall(name string, args ...any) (json.RawMessage, error) {
 		panic(err)
 	}
 	if a.Panic != nil {
-		panic("Rust panic: " + *a.Panic)
+		panic(pythonAnythingNativeFailure(*a.Panic))
 	}
 	if a.Error != nil {
 		return nil, pythonAnythingToErr(*a.Error)
@@ -960,6 +966,7 @@ fn typed_go(e: &ExportedFn) -> String {
         _ => String::new(),
     };
     let fail = |body: &mut String| {
+        body.push_str("\tif status == 3 {\n\t\tpanic(pythonAnythingNativeFailure(pythonAnythingErr(errp)))\n\t}\n");
         if fallible {
             let ret = if zero.is_empty() {
                 "pythonAnythingToErr(pythonAnythingErr(errp))".to_string()
@@ -1047,21 +1054,22 @@ fn typed_go(e: &ExportedFn) -> String {
 }
 
 /// The typed `extern "C"` functions for `lib.rs`. Status: 0 ok, 1 error (message in `err`,
-/// freed with `python_anything_free`), 2 the string result needs `*out_len` bytes.
+/// freed with `python_anything_free`), 2 the string result needs `*out_len` bytes,
+/// 3 native failure (not an application error).
 pub fn typed_rs(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     let mut out = String::from(
         r#"
-/// The port's result, or its error message; a panic becomes an error.
+/// Status 1 is an application error. Status 3 must never match one.
 #[allow(dead_code)]
-fn run<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|panic| {
+fn run<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, (i32, String)> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|panic| {
         let text = panic
             .downcast_ref::<&str>()
             .map(ToString::to_string)
             .or_else(|| panic.downcast_ref::<String>().cloned())
             .unwrap_or_default();
-        Err(format!("Rust panic: {text}"))
-    })
+        (3, text)
+    })?.map_err(|message| (1, message))
 }
 
 /// A Go string argument.
@@ -1086,11 +1094,11 @@ unsafe fn go_str(ptr: *const u8, len: usize) -> String {
 /// `err` is a valid pointer to write to.
 #[allow(dead_code)]
 // SAFETY: unsafe to call; callers uphold the contract above.
-unsafe fn fail(err: *mut *mut c_char, message: String) -> i32 {
+unsafe fn fail(err: *mut *mut c_char, (status, message): (i32, String)) -> i32 {
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
     // SAFETY: `err` is a valid out-pointer (see above).
     unsafe { *err = message.into_raw() };
-    1
+    status
 }
 
 /// Copies `bytes` into Go's buffer, or keeps them for `python_anything_take` and answers 2.
@@ -1422,6 +1430,7 @@ fn wire_go(e: &ExportedFn, params: &[(String, Ty)], result: Option<&Ty>) -> Stri
         call("cwOut"),
     );
     let mut fail_ret: Vec<String> = names.clone();
+    body.push_str("\tif status == 3 {\n\t\tpanic(pythonAnythingNativeFailure(pythonAnythingErr(errp)))\n\t}\n");
     if fallible {
         fail_ret.push("pythonAnythingToErr(pythonAnythingErr(errp))".into());
         let _ = writeln!(
@@ -2002,6 +2011,9 @@ func call(name string, args []json.RawMessage) (out map[string]any) {
 				driverPanicEffects(out, before, capturedArgs, printed)
 			}
 			out["panic"] = fmt.Sprint(r)
+			if failure, ok := r.(interface{ PythonAnythingFailure() string }); ok {
+				out["failure"] = failure.PythonAnythingFailure()
+			}
 		}
 	}()
 	switch name {
@@ -2190,8 +2202,13 @@ func diff(cases, out string) {
 				}
 			}
 		}
+		// New wrappers classify before this point. Old libraries carried the failure
+		// in their message. Do not let either match by text, panic parity or tolerance.
+		if strings.Contains(fmt.Sprint(got["panic"]), "Rust panic:") || strings.Contains(fmt.Sprint(got["error"]), "Rust panic:") {
+			got["failure"] = "native"
+		}
 		if e, ok := got["error"]; ok && os.Getenv("PYTHON_ANYTHING_ERROR_TEXT") == "ignore" {
-			if want, ok := expected["error"]; ok && !strings.Contains(fmt.Sprint(e), "Rust panic:") {
+			if want, ok := expected["error"]; ok && got["failure"] == nil {
 				got["error"] = want
 				if canon(expected) == canon(got) {
 					passed++
@@ -2202,13 +2219,13 @@ func diff(cases, out string) {
 		}
 		same := false
 		if p, panicked := got["panic"]; panicked {
-			if want, ok := expected["panic"]; ok && !strings.Contains(fmt.Sprint(p), "Rust panic:") {
+			if want, ok := expected["panic"]; ok && got["failure"] == nil {
 				// Ignore panic text for comparison, while keeping it in mismatch reports.
 				got["panic"] = want
 				same = canon(expected) == canon(got)
 				got["panic"] = p
 			}
-		} else {
+		} else if got["failure"] == nil {
 			same = canon(expected) == canon(got)
 		}
 		if same {

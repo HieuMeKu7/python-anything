@@ -1478,7 +1478,9 @@ fn python_tools() -> Vec<Check> {
     };
     let ruff = probe("ruff", &["--version"]).or_else(|| module("ruff"));
     let pytest = module("pytest");
-    let mypy = module("mypy");
+    let mypy = python
+        .as_ref()
+        .and_then(|py| probe(py, &["-I", "-m", "mypy", "--version"]));
     python_tools_checks(ruff, pytest, mypy)
 }
 
@@ -1487,9 +1489,13 @@ fn python_tools_checks(
     pytest: Option<String>,
     mypy: Option<String>,
 ) -> Vec<Check> {
-    let one = |name: &str, found: Option<String>, missing: Status, what: &str| Check {
+    let one = |name: &str, found: Option<String>, what: &str| Check {
         name: name.into(),
-        status: if found.is_some() { Status::Ok } else { missing },
+        status: if found.is_some() {
+            Status::Ok
+        } else {
+            Status::Missing
+        },
         required: false,
         detail: match found {
             Some(version) => version,
@@ -1501,20 +1507,17 @@ fn python_tools_checks(
         one(
             "ruff",
             ruff,
-            Status::Missing,
             "gate runs `ruff format --check` and `ruff check` on Python ports",
         ),
         one(
             "pytest",
             pytest,
-            Status::Missing,
             "gate runs a Python port's tests with pytest",
         ),
         one(
             "mypy",
             mypy,
-            Status::Warn,
-            "gate runs `mypy --strict` on Python ports (a warning for now)",
+            "gate requires `mypy --strict` on Python ports",
         ),
     ];
     for check in &mut checks {
@@ -2052,7 +2055,8 @@ mod tests {
         assert_eq!(checks[0].status, super::Status::Ok);
         assert_eq!(checks[1].status, super::Status::Missing);
         assert!(checks[1].detail.contains("pytest"), "{}", checks[1].detail);
-        assert_eq!(checks[2].status, super::Status::Warn);
+        assert_eq!(checks[2].status, super::Status::Missing);
+        assert!(checks[2].detail.contains("mypy --strict"));
         assert_eq!(
             checks[2].fix.as_deref(),
             Some("python3 -m pip install mypy")

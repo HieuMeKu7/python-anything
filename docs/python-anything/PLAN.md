@@ -53,15 +53,18 @@ with its own regression suite: every bridge feature and every driver change come
 negative test, a planted wrong port that `diff` or `gate` has to refuse
 (`tests/py_worker_review.rs` holds the first ones). M3.5 versions the contract.
 
-**D2. The bridge is a JSON-lines pipe to a long-lived Python worker.** This is the protocol
-`codegen_ffi.rs` already uses for Go, Ruby and Java (`{"ok": v}`, `{"error": "Class: message"}`,
+**D2. The bridge is a JSON-lines pipe to a long-lived Python worker.** This grew out of the legacy protocol
+`codegen_ffi.rs` used for Go, Ruby and Java (`{"ok": v}`, `{"error": "Class: message"}`,
 `{"panic": msg}`), moved from a C ABI call into a pipe. Values cross in the recording codec's
 markers (`$undefined`, `$num`, `$utf16`, `$bigint`, `$map`, `$set`, `$date`, `$regexp`, `$bytes`,
 `$buffer`, `$typed`, `$object`), so the wrapper can embed `CODEC_JS` as it is. Requests:
 `{"id", "fn", "args"}`; classes: `{"id", "new", "class", "args"}` returning a handle and
 `{"id", "call", "handle", "method", "args"}`. Replies add `args_after` and `stdout` when the
 function changed an argument or printed, as `bind_effects` does for napi today. New bridge kind:
-`Kind::PyWorker` (serde name `"py-worker"`, label "a Python worker").
+`Kind::PyWorker` (serde name `"py-worker"`, label "a Python worker"). Protocol 4 keeps
+worker failures (`error` with `failure`) distinct from intentional application exceptions
+(`error` only). A typed failure never passes as a matching exception. Old untagged
+crash markers remain readable; callers do not infer a crash from a tagged application error.
 
 **D3. Calls stay synchronous for JS callers.** Callers of a sync TS function expect a sync result.
 The wrapper spawns the worker once with pipes and does blocking `fs.writeSync` / `fs.readSync` on
@@ -114,7 +117,9 @@ or a security sandbox.
 `bridge` copies a pinned version into the port's package (`text_py/_pyjs/`) and records the
 version, the protocol and a digest of each generated file in the manifest (`py_runtime`), so
 a port has no dependencies and no install step. A newer `pyjs` reaches a port only through `refresh`, which says what changed; `gate` fails if the copy was edited by
-hand. It is the Python
+hand. M6 verifies both file contents and manifest digests against source-controlled templates for
+the exact protocol and pyjs release. Unknown versions fail closed, and unversioned ports are
+compared only against current outputs. It is the Python
 counterpart of `crates/js-compat` (strings as UTF-16, `String(n)`, `Math.round`, `Array.prototype.sort`
 with a comparator, `Date`, the error kinds, the JSON markers). `src/js_number.rs` and
 `src/js_sort.rs` are the reference implementations to port it from and test it against.
@@ -162,7 +167,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `bench` | LATER | Speed is not the goal. Possible later use: a "not more than Nx slower" budget in `gate-settings.json`. |
 | `profile` | LATER | Picks hot paths for speed. If it comes back, it should rank units by how often the workload calls them (what callers really use), not by time. |
 | `profile --hotpath` | LATER | Rust-only tool (hotpath.rs). Likely deleted. |
-| `go` | LATER | The one-command loop is built on `profile`. Rebuild it on `analyze`'s order after M4. |
+| `go` | RETARGET | Without a workload, use `analyze.start_here`, record a Python unit and write TASK.md; only switch after diff and gate. An explicit workload selects the legacy native loop. |
 | `enable` / `disable` | RETARGET | The marked block in the original files rebinds the unit's exports to `index.cjs` (the Python worker) instead of the `.node` module. |
 | `shadow` | RETARGET | The drop-in module runs the original and the Python port side by side through the same wrapper. |
 | `gate` | RETARGET | Rust checks replaced by Python ones (section 6, `gate.rs`); behavior, recording, held-out, known diffs and failures, budgets stay. |
@@ -179,7 +184,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `log` | RENAME | `python/audit.jsonl`. |
 | `obligations` (+ `waive`, `attest`, `fallbacks`) | KEEP | Reads what the original offers; only the `rust/` paths become `python/`. |
 | `result` | KEEP | |
-| `doctor` | RETARGET | Checks Python 3.10+, ruff, pytest (mypy optional) instead of cargo, rustup and linkers. |
+| `doctor` | RETARGET | Checks Python 3.10+, ruff, pytest and mypy for Python ports instead of cargo, rustup and linkers. |
 | `new` / `spec approve` / `spec check` | LATER | "Start a new app in Rust, spec first" becomes the same for Python later. |
 | `rules` | RENAME | `python/RULES.md`. |
 
@@ -344,8 +349,8 @@ Cargo.toml writing and dependency handling go away.
 
 **`codegen_ffi.rs`.** The Rust dispatcher it generates becomes the reference for `worker.py`'s
 protocol (D2). When Go, Ruby or Java are added, their wrappers (in `codegen_go.rs` and friends)
-switch from calling a C symbol to writing a JSON line to the worker, and keep their decoding of
-`ok`, `error` and `panic`.
+switch from calling a C symbol to writing a JSON line to the worker. Decode `ok`, intentional
+`error` and typed `failure`; old `panic` replies are historical failures, not application errors.
 
 **`harness.rs`.** Case generation, `record_cases`, recording safety, secrets checks and the JS
 drivers stay. `build`, `ensure_built`, `stale_build` and the wasm and linker helpers become
@@ -426,7 +431,7 @@ name the line. The Python fix is usually a `pyjs` helper, since Python's own `os
 also differs from `path.extname` on edge cases (`..png`, `.bashrc`).
 
 **`doctor.rs`.** Checks Python 3.10 or newer (and the one `PYTHON_ANYTHING_PYTHON` names), ruff,
-pytest, optional mypy, Node for TS sources, and the agent setup and MCP server as now. Cargo,
+pytest, mypy for Python ports, Node for TS sources, and the agent setup and MCP server as now. Cargo,
 rustup, linker and wasm checks go.
 
 **`selftest.rs`.** Same scratch-folder method with a tiny TS original and planted Python ports:
@@ -495,8 +500,8 @@ keeps each one's state, and `tests/py_worker_review.rs` holds a planted wrong po
   and its pipes closed, and the next call starts a new one. `build` runs under the command
   timeout. Protocol 2: the worker writes a ready line, and every crash names its kind (`port`,
   `bridge`, `import`, `start`, `timeout`, `reply-size`, `exited`, `protocol`, `handle`) in
-  `err.failure`. The `Rust panic:` prefix stays beside it: the drivers of every source language
-  key on it, and it can only fail a port, never pass one.
+  `err.failure`. Protocols 2 and 3 also wrote the `Rust panic:` prefix. Protocol 4 writes the
+  failure kind separately; old untagged panic markers remain readable as failures.
 - Gate analysis [P1-11, P1-12, P1-13]: `src/gate/analyze.py` reads each file with Python's `ast`
   and `tokenize`: import aliases and reassignments resolved, constant expressions folded, a mark
   counted only as a comment that starts with it and gives a reason. Files, network, environment
@@ -510,8 +515,8 @@ keeps each one's state, and `tests/py_worker_review.rs` holds a planted wrong po
   `-1e-7`), which a Python port cannot reproduce without copying V8.
 - Versions [P1-15, P2-18]: `python-anything.json` records `py_runtime` (protocol, `pyjs` version,
   a SHA-256 of each generated file). `gate` checks a port written with other versions against
-  those digests and says that `refresh` and a new `diff` would update it; `refresh` asks for
-  `diff` again when the versions change.
+  those digests, and from M6 also against the exact known templates described in D6.
+  After `refresh`, rebuild, diff and gate before switching.
 
 **M4. `analyze` for a Python target.** Retargeted risks, package table, readiness and priority
 without speed terms. Ready units rank before caution fallbacks. Within each group, prefer units

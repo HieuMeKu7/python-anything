@@ -156,15 +156,6 @@ fn a_port_that_does_not_import_fails_build_with_the_reason() {
     assert!(format!("{err:#}").contains("SyntaxError"), "{err:#}");
 }
 
-fn has_module(module: &str) -> bool {
-    common::python().is_some_and(|python| {
-        std::process::Command::new(python)
-            .args(["-c", &format!("import {module}")])
-            .output()
-            .is_ok_and(|o| o.status.success())
-    })
-}
-
 fn failed(dir: &Path) -> Vec<&'static str> {
     let outcome = python_anything::gate::gate(dir, &[]).unwrap();
     outcome.failed
@@ -178,8 +169,7 @@ fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
     if !common::have("node")
         || common::python().is_none()
         || !common::have("mkfifo")
-        || !common::have("ruff")
-        || !has_module("pytest")
+        || !common::python_gate_tools()
     {
         return;
     }
@@ -223,7 +213,7 @@ fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
         good.checks.iter().filter(|c| !c.passed).collect::<Vec<_>>()
     );
     for name in [
-        "format", "lint", "tests", "spawns", "runtime", "literals", "size",
+        "format", "lint", "types", "tests", "spawns", "runtime", "literals", "size",
     ] {
         assert!(
             good.checks.iter().any(|c| c.name == name),
@@ -344,8 +334,7 @@ fn values_effects_and_classes_pass_diff_and_gate() {
     if !common::have("node")
         || common::python().is_none()
         || !common::have("mkfifo")
-        || !common::have("ruff")
-        || !has_module("pytest")
+        || !common::python_gate_tools()
     {
         return;
     }
@@ -543,4 +532,60 @@ fn dependency_probe_requires_the_right_provider_version_and_working_import() {
     );
     std::fs::write(module, "raise ImportError('unavailable')\n").unwrap();
     assert!(!probe("sample-dist", &["sample-dist"], &[]).status.success());
+}
+
+/// Nothing observable changes in JS. The gate must still reject a bad annotation
+/// and name the failing check in machine-readable CLI output.
+#[test]
+fn strict_types_are_required_even_when_behavior_matches() {
+    if !common::have("node") || !common::have("mkfifo") || !common::python_gate_tools() {
+        return;
+    }
+    let root = project("mypy");
+    let run = |args: &[&str]| {
+        common::cli()
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for args in [
+        &[
+            "bridge",
+            ".",
+            "src/text.ts",
+            "--kind",
+            "py-worker",
+            "--out",
+            "port",
+        ][..],
+        &["record", "port", "--count", "30"][..],
+    ] {
+        let out = run(args);
+        assert!(out.status.success(), "{args:?}: {out:?}");
+    }
+    let file = root.join("port/text_py/port.py");
+    let good = port_py("return text.upper() + \"!\"", "RangeError");
+    // Omit the annotation: mypy's default mode would not flag this.
+    std::fs::write(
+        &file,
+        good.replace("shout(text: str) -> str", "shout(text: str)"),
+    )
+    .unwrap();
+    let out = run(&["gate", "port", "--json"]);
+    assert!(!out.status.success(), "{out:?}");
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(["types"]), "{report:#}");
+    let types = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "types")
+        .unwrap();
+    let detail = types["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("mypy --strict") && detail.contains("port.py"),
+        "{detail}"
+    );
+    assert!(types["fix"].as_str().unwrap().contains("mypy --strict"));
 }

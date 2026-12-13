@@ -6,10 +6,10 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::bridge::Manifest;
+use crate::lang::Lang;
 use anyhow::{Result, bail};
 use clap::{Subcommand, ValueEnum};
-use python_anything::bridge::Manifest;
-use python_anything::lang::Lang;
 
 const INPUTS: &str = include_str!("../docs/inputs.md");
 const STATUS: &str = include_str!("../docs/STATUS.md");
@@ -50,6 +50,8 @@ pub enum Topic {
     Types,
     /// What works, verified or tested, for one language (all languages without one).
     Status,
+    /// Python worker files, signatures, checks and rollout for a TS/JS unit.
+    Worker,
     /// The fast loop for changing python-anything itself: debug build, test areas, environments.
     Dev,
 }
@@ -63,7 +65,7 @@ pub fn run(command: Cmd) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn explain(topic: Option<Topic>, lang: Option<Lang>) -> Result<String> {
+pub fn explain(topic: Option<Topic>, lang: Option<Lang>) -> Result<String> {
     let Some(topic) = topic else {
         let mut out = String::from("Topics (python-anything explain <topic>):\n");
         for value in Topic::value_variants() {
@@ -90,6 +92,7 @@ fn explain(topic: Option<Topic>, lang: Option<Lang>) -> Result<String> {
         bail!("only `types` and `status` take a language");
     }
     Ok(match topic {
+        Topic::Worker => include_str!("../docs/python-anything/worker.md").to_owned(),
         Topic::Inputs => section(INPUTS, "## How inputs are generated")?,
         Topic::Messages => section(INPUTS, "## What `record --messages` costs")?,
         Topic::Values => section(INPUTS, "## How values are encoded")?,
@@ -132,6 +135,9 @@ fn section(doc: &str, heading: &str) -> Result<String> {
 fn types(lang: Lang) -> Result<String> {
     let intro = TYPES.split_once("\n## ").map_or(TYPES, |(intro, _)| intro);
     let mut out = format!("{}\n\n", intro.trim_end());
+    if lang == Lang::Ts {
+        out.insert_str(0, "Default Python worker: number -> float, boolean -> bool, string -> str; null and undefined are None and pyjs.UNDEFINED, respectively. For exact signatures use brief; for objects, dates, typed arrays, async functions and classes see explain worker. The tables below describe legacy native targets.\n\n");
+    }
     let named = format!("## {}", lang.name());
     let headings: Vec<&str> = match lang {
         Lang::Ts => vec!["## TypeScript", "## JavaScript"],
@@ -266,7 +272,7 @@ fn status(lang: Option<Lang>) -> Result<String> {
     Ok(out)
 }
 
-fn brief(crate_dir: &Path) -> Result<String> {
+pub fn brief(crate_dir: &Path) -> Result<String> {
     let m = Manifest::load(crate_dir)?;
     let mut out = String::new();
     let _ = write!(
@@ -283,7 +289,7 @@ fn brief(crate_dir: &Path) -> Result<String> {
     }
     out.push('\n');
 
-    match python_anything::recording::snapshot(&m) {
+    match crate::recording::snapshot(&m) {
         Some(snapshot) => {
             let unit = m.unit.trim_end_matches('/');
             let (own, imported): (Vec<&String>, Vec<&String>) = snapshot
@@ -307,7 +313,14 @@ fn brief(crate_dir: &Path) -> Result<String> {
         None => out.push_str("files: the original's unit cannot be read from the root above\n"),
     }
 
-    let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).unwrap_or_default();
+    let python = m.kind == crate::bridge::Kind::PyWorker;
+    let port_path = if python {
+        format!("{}/port.py", crate::py_worker::package(&m))
+    } else {
+        "src/port.rs".to_string()
+    };
+    let port = std::fs::read_to_string(crate_dir.join(&port_path)).unwrap_or_default();
+    let signatures = python.then(|| python_signatures(&port));
     let _ = writeln!(out, "\nexports ({}):", m.exports.len());
     for f in &m.exports {
         let params: Vec<String> = f
@@ -337,9 +350,11 @@ fn brief(crate_dir: &Path) -> Result<String> {
             let _ = write!(out, "   changes {}", f.mutates.join(", "));
         }
         out.push('\n');
-        if let Some(signature) =
-            port_signature(&port, &python_anything::bridge::snake_case(&f.name))
-        {
+        let signature = match &signatures {
+            Some(sigs) => sigs.get(&crate::py_worker::py_name(&f.name)).cloned(),
+            None => port_signature(&port, &crate::bridge::snake_case(&f.name)),
+        };
+        if let Some(signature) = signature {
             let _ = writeln!(out, "    port: {signature}");
         }
     }
@@ -354,6 +369,15 @@ fn brief(crate_dir: &Path) -> Result<String> {
             class.file,
             class.line
         );
+        if let Some(sigs) = &signatures {
+            for method in std::iter::once("__init__".to_owned())
+                .chain(methods.iter().map(|name| crate::py_worker::py_name(name)))
+            {
+                if let Some(signature) = sigs.get(&format!("{}.{method}", class.name)) {
+                    let _ = writeln!(out, "    port: {signature}");
+                }
+            }
+        }
     }
     if !m.js_only.is_empty() {
         let _ = writeln!(out, "kept in the original ({}):", m.js_only.len());
@@ -399,7 +423,14 @@ fn brief(crate_dir: &Path) -> Result<String> {
     out.push_str(&recording(crate_dir, &m));
     let todo = port.matches("todo!(").count() + port.matches("unimplemented!(").count();
     if port.is_empty() {
-        out.push_str("port: no src/port.rs\n");
+        let _ = writeln!(out, "port: no {port_path}");
+    } else if python {
+        let _ = writeln!(
+            out,
+            "port: {port_path}, {} lines, {} NotImplementedError stubs",
+            port.lines().count(),
+            port.matches("raise NotImplementedError").count()
+        );
     } else {
         let _ = writeln!(
             out,
@@ -409,6 +440,59 @@ fn brief(crate_dir: &Path) -> Result<String> {
         );
     }
     Ok(out)
+}
+
+/// Read declarations, never import the user's code. Keep class methods scoped, including
+/// decorators and multiline/async signatures, without mistaking text inside a string for code.
+fn python_signatures(source: &str) -> std::collections::BTreeMap<String, String> {
+    fn collect(
+        node: tree_sitter::Node<'_>,
+        source: &str,
+        prefix: &str,
+        out: &mut std::collections::BTreeMap<String, String>,
+    ) {
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            let def = if child.kind() == "decorated_definition" {
+                let Some(def) = child.child_by_field_name("definition") else {
+                    continue;
+                };
+                def
+            } else {
+                child
+            };
+            let (Some(name), Some(body)) = (
+                def.child_by_field_name("name"),
+                def.child_by_field_name("body"),
+            ) else {
+                continue;
+            };
+            let id = &source[name.byte_range()];
+            match def.kind() {
+                "class_definition" if prefix.is_empty() => {
+                    collect(body, source, &format!("{id}."), out)
+                }
+                "function_definition" => {
+                    let signature = source[def.start_byte()..body.start_byte()]
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    out.insert(format!("{prefix}{id}"), signature);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut result = std::collections::BTreeMap::new();
+    let mut parser = tree_sitter::Parser::new();
+    if parser
+        .set_language(&tree_sitter_python::LANGUAGE.into())
+        .is_ok()
+        && let Some(tree) = parser.parse(source, None)
+    {
+        collect(tree.root_node(), source, "", &mut result);
+    }
+    result
 }
 
 /// `pub fn name(...) -> T` as written in `port.rs`, on one line.
@@ -426,17 +510,17 @@ fn port_signature(port: &str, name: &str) -> Option<String> {
 /// The recording: cases and throws per function, whether it is stale, and the last diff.
 fn recording(crate_dir: &Path, m: &Manifest) -> String {
     let mut out = String::new();
-    let cases = crate_dir.join(python_anything::harness::CASES);
+    let cases = crate_dir.join(crate::harness::CASES);
     if !cases.is_file() {
         return format!(
             "recording: none (python-anything record {}; explain inputs says what it draws)\n",
-            python_anything::app::cli_path(crate_dir)
+            crate::app::cli_path(crate_dir)
         );
     }
     // The lines `cases` prints, from its reader and its summary: a case that threw is one with
     // `error`, with `panic`, or with an error in a call of a class, and a line that is not a case
     // is refused with its number instead of leaving it out of the count.
-    let recorded = match python_anything::cases::read(crate_dir) {
+    let recorded = match crate::cases::read(crate_dir) {
         Ok(recorded) => recorded,
         Err(e) => {
             let _ = writeln!(
@@ -454,14 +538,13 @@ fn recording(crate_dir: &Path, m: &Manifest) -> String {
         recorded.len(),
         if recorded.len() == 1 { "" } else { "s" }
     );
-    for line in python_anything::cases::summary_lines(&python_anything::cases::summaries(&recorded))
-    {
+    for line in crate::cases::summary_lines(&crate::cases::summaries(&recorded)) {
         let _ = writeln!(out, "{line}");
     }
-    let recorded_from = crate_dir.join(python_anything::recording::RECORDED_FROM);
-    let state = if let Some(why) = python_anything::recording::cases_tampered(crate_dir) {
+    let recorded_from = crate_dir.join(crate::recording::RECORDED_FROM);
+    let state = if let Some(why) = crate::recording::cases_tampered(crate_dir) {
         format!("altered: {why}")
-    } else if let Some(why) = python_anything::recording::stale(crate_dir, m) {
+    } else if let Some(why) = crate::recording::stale(crate_dir, m) {
         format!("stale: {why}")
     } else if recorded_from.is_file() {
         "up to date with the original".to_string()
@@ -469,7 +552,7 @@ fn recording(crate_dir: &Path, m: &Manifest) -> String {
         "no recorded-from.json: record again".to_string()
     };
     let _ = writeln!(out, "recording state: {state}");
-    match python_anything::recording::last_diff(crate_dir) {
+    match crate::recording::last_diff(crate_dir) {
         Some((passed, all)) => {
             let _ = writeln!(out, "last diff: {passed}/{all}");
         }
@@ -574,7 +657,12 @@ mod tests {
             !exclude.contains("\"docs/\""),
             "docs/ excluded whole: {exclude}"
         );
-        for file in ["docs/inputs.md", "docs/STATUS.md", "docs/types.md"] {
+        for file in [
+            "docs/inputs.md",
+            "docs/STATUS.md",
+            "docs/types.md",
+            "docs/python-anything/worker.md",
+        ] {
             assert!(
                 exclude.contains(&format!("\"!{file}\"")),
                 "{file} is embedded by `explain` but excluded from the package: {exclude}"
@@ -595,10 +683,10 @@ mod tests {
         )
         .unwrap();
         let crate_dir = dir.join("text-rs");
-        python_anything::bridge::bridge(&python_anything::bridge::Options {
+        crate::bridge::bridge(&crate::bridge::Options {
             root: &root,
             unit: "src/text.ts",
-            kind: Some(python_anything::bridge::Kind::Napi),
+            kind: Some(crate::bridge::Kind::Napi),
             out: Some(crate_dir.clone()),
             name: None,
             force: false,
@@ -624,7 +712,7 @@ mod tests {
         );
         let hint = format!(
             "recording: none (python-anything record {}; explain inputs says what it draws)",
-            python_anything::app::cli_path(&crate_dir)
+            crate::app::cli_path(&crate_dir)
         );
         assert!(before.lines().any(|line| line == hint), "{before}");
         std::fs::write(

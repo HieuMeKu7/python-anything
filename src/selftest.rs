@@ -1334,8 +1334,8 @@ fn scratch_dir() -> Result<PathBuf> {
     crate::app::temp_dir("selftest").context("creating the scratch folder")
 }
 
-/// What a Python port of the TS original needs and is missing: node, Python, `mkfifo`, ruff and
-/// pytest. `None` when all are there.
+/// What a Python port of the TS original needs and is missing: node, Python, `mkfifo`, ruff,
+/// pytest and mypy. `None` when all are there.
 fn py_missing() -> Option<String> {
     let python = python();
     let module = |name: &str| {
@@ -1351,6 +1351,13 @@ fn py_missing() -> Option<String> {
         ("mkfifo", on_path("mkfifo")),
         ("ruff", on_path("ruff") || module("ruff")),
         ("pytest", module("pytest")),
+        (
+            "mypy",
+            std::process::Command::new(&python)
+                .args(["-I", "-m", "mypy", "--version"])
+                .output()
+                .is_ok_and(|o| o.status.success()),
+        ),
     ]
     .into_iter()
     .filter(|(_, there)| !there)

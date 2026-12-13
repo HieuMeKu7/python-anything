@@ -1,6 +1,6 @@
 //! The JSON bridge for Go, Ruby and Java: the port is plain Rust over serde types, and one
 //! dispatcher takes a function name and its arguments as JSON and answers
-//! `{"ok": value}`, `{"error": message}` or `{"panic": message}`.
+//! `{"ok": value}`, `{"error": message}` or `{"panic": message, "failure": "native"}`.
 //!
 //! Go and Ruby reach the dispatcher through two C functions, `python_anything_call` and
 //! `python_anything_free`; Java through one JNI method. The language side is a generated wrapper with
@@ -331,7 +331,7 @@ pub fn call_json(name: &str, args: &str) -> String {{
                 .map(ToString::to_string)
                 .or_else(|| panic.downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "panic".into());
-            json!({{"panic": message}})
+            json!({{"panic": message, "failure": "native"}})
         }}
     }}
     .to_string()

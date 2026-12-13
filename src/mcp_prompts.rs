@@ -16,12 +16,12 @@ pub fn list() -> Value {
     json!({ "prompts": [
         {
             "name": "port_unit",
-            "title": "Port one unit to Rust",
-            "description": "Port one unit of a repository to Rust: analyze, bridge, record, port, build, diff, shadow, gate.",
+            "title": "Port one unit",
+            "description": "Port one unit (TS/JS defaults to pure Python): analyze, bridge, record, port, build, diff, shadow, gate.",
             "arguments": [
                 { "name": "path", "description": "Repository root.", "required": true },
                 { "name": "unit", "description": "Unit id from analyze; the best first port from `start_here` when omitted.", "required": false },
-                { "name": "language", "description": format!("The unit's language ({} or {last}): adds how its constructs map to Rust and the traps that make cases differ.", rest.join(", ")), "required": false },
+                { "name": "language", "description": format!("The unit's language ({} or {last}): adds language-specific reference notes and the traps that make cases differ.", rest.join(", ")), "required": false },
             ],
         },
         {
@@ -49,10 +49,10 @@ pub fn get(name: &str, arguments: &Value) -> Result<Value, String> {
         "port_unit" => {
             let target = match arg("unit") {
                 Some(unit) => format!(
-                    "Port the unit `{unit}` of the repository at {path} to Rust with python-anything."
+                    "Port the unit `{unit}` of the repository at {path} with python-anything (TS/JS to Python by default, legacy native targets only when requested)."
                 ),
                 None => format!(
-                    "Port one unit of the repository at {path} to Rust with python-anything: run \
+                    "Port one unit of the repository at {path} with python-anything (TS/JS to Python by default, legacy native targets only when requested): run \
                      analyze on it first and take the best first port from `start_here`."
                 ),
             };
@@ -61,7 +61,7 @@ pub fn get(name: &str, arguments: &Value) -> Result<Value, String> {
                 None => String::new(),
             };
             (
-                "Port one unit to Rust",
+                "Port one unit",
                 format!(
                     "{target} Call the port done only when gate passes.\n\nFollow this guide:\n\n{}{language}",
                     body(SKILL)

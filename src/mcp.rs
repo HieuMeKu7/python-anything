@@ -32,11 +32,7 @@ const STATELESS_PROTOCOL_VERSION: &str = "2026-07-28";
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 const SERVER_INFO_KEY: &str = "io.modelcontextprotocol/serverInfo";
-const INSTRUCTIONS: &str = "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, \
-    PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> \
-    record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, \
-    and Swift) -> gate. Never mark a port done before gate passes. Read python/RULES.md or rust/RULES.md (`rules`) \
-    before porting; when the user corrects behavior, add it with `rules`.";
+const INSTRUCTIONS: &str = "Port TypeScript/JavaScript units to pure Python. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. Use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.";
 
 pub fn serve() -> Result<()> {
     serve_io(std::io::stdin().lock(), std::io::stdout())
@@ -341,7 +337,7 @@ fn verdict_failed(name: &str, value: &Value) -> Option<bool> {
         "app_drift" => value["drifted"] == true,
         "go" => matches!(
             value["stage"].as_str(),
-            Some("mismatch" | "gate_failed" | "slower" | "thin")
+            Some("mismatch" | "gate_failed" | "slower" | "thin" | "setup")
         ),
         _ => return None,
     })
@@ -876,8 +872,14 @@ impl ToolMeta {
 /// file (the `shadow` gofmt, `build`'s cargo and `diff`'s port are open-world for the same
 /// reasons), so a client that approves non-destructive tools by itself asks for these three too.
 const TOOL_META: &[ToolMeta] = &[
+    meta("brief", "Inspect a port", [true, false, true, false]),
+    meta(
+        "explain",
+        "Read the porting guide",
+        [true, false, true, false],
+    ),
     meta("analyze", "Analyze repository", [true, false, true, false]),
-    meta("bridge", "Scaffold unit crate", [false, false, false, true])
+    meta("bridge", "Scaffold unit port", [false, false, false, true])
         .note("Runs rustfmt and gofmt on the generated code"),
     meta("refresh", "Regenerate bindings", [false, false, true, true])
         .note("Runs rustfmt and gofmt on the generated code"),
@@ -891,7 +893,8 @@ const TOOL_META: &[ToolMeta] = &[
         "Explore a class's states",
         [false, false, true, true],
     ),
-    meta("build", "Build crate", [false, false, true, true]).note("Runs cargo"),
+    meta("build", "Build port", [false, false, true, true])
+        .note("Runs the isolated Python worker or cargo"),
     meta(
         "diff",
         "Diff port against recording",
@@ -901,11 +904,11 @@ const TOOL_META: &[ToolMeta] = &[
     meta("profile", "Profile workload", [false, false, true, true]),
     meta(
         "go",
-        "Port the hot path end to end",
+        "Port and verify the next unit",
         [false, true, false, true],
     ),
     meta("enable", "Switch a unit on", [false, true, true, true])
-        .note("Runs cargo and the built module"),
+        .note("Runs the built port and its language tools"),
     meta("disable", "Switch a unit off", [false, true, true, false]),
     meta("report", "Write a report card", [false, false, true, true]),
     meta("bench", "Benchmark port", [false, false, true, true]),
@@ -1007,11 +1010,24 @@ fn tools() -> Value {
 }
 
 fn tool_schemas() -> Value {
-    let crate_dir = json!({ "type": "string", "description": "Folder of the generated crate (holds python-anything.json)." });
+    let crate_dir = json!({ "type": "string", "description": "Folder of the generated port (holds python-anything.json)." });
     json!([
         {
+            "name": "brief",
+            "description":"Read the original and port signatures, recording status and remaining stubs without importing the port.",
+            "inputSchema":{"type":"object","properties":{"crate":crate_dir},"required":["crate"]},
+        },
+        {
+            "name":"explain",
+            "description":"Read a section of the bundled docs. Use worker for the Python loop and types or status with a source language.",
+            "inputSchema":{"type":"object","properties":{
+                "topic":{"type":"string","enum":["worker","inputs","messages","values","types","status","dev"]},
+                "lang":{"type":"string","description":"Source language for types or status, e.g. ts."}
+            }},
+        },
+        {
             "name": "analyze",
-            "description": "Map a repository (TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift): units, port order (waves), risks with file:line, bridge per unit, dependency-to-crate fit, and `start_here`: the best first ports.",
+            "description": "Map a repository (TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift): units, port order (waves), risks with file:line, bridge per unit, dependency mapping and Python readiness, and `start_here`: the best first ports.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root." },
                 "lang": { "type": "string", "enum": ["ts", "python", "c", "go", "ruby", "java", "kotlin", "php", "csharp", "powershell", "swift"], "description": "Source language; detected from the repository when omitted." },
@@ -1024,11 +1040,11 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "bridge",
-            "description": "Scaffold a Rust crate with stubs to port in src/port.rs. Generates napi-rs or wasm-bindgen bindings for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.",
+            "description": "Scaffold a TS/JS unit as a pure-Python package in python/<unit>-py, with typed stubs in <package>/port.py. The default is py-worker. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root." },
                 "unit": { "type": "string", "description": "Unit id from analyze, or a source file inside a unit to bridge on its own." },
-                "kind": { "type": "string", "enum": ["napi", "wasm"], "description": "TS/JS units only; defaults to the plan's bridge. Other languages have their own bridge." },
+                "kind": { "type": "string", "enum": ["py-worker", "napi", "wasm"], "description": "TS/JS units only; defaults to py-worker. Other languages have their own bridge." },
                 "out": { "type": "string", "description": "Crate folder; defaults to `<root>/rust/<name>`." },
                 "name": { "type": "string", "description": "Crate name; defaults to `<unit>-rs`." },
                 "force": { "type": "boolean", "description": "Bridge a unit the plan marks blocked or keep." },
@@ -1041,7 +1057,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "refresh",
-            "description": "Regenerate a crate's bindings and its language wrapper (the JS loader, the Python package or the generated wrapper file) from the signatures in src/port.rs, after changing them, adding any new batch classes. Never touches port.rs.",
+            "description": "Rebuild a Python worker and its pinned runtime from the manifest, preserving port.py. For native targets, regenerate bindings and its language wrapper (the JS loader, the Python package or the generated wrapper file) from the signatures in src/port.rs, after changing them, adding any new batch classes. Never touches port.rs.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "batch": { "type": "array", "items": { "type": "string" }, "description": "Batch classes to add, `function:param`: the function runs over many `param` values kept in Rust, on all cores, in one call. A `<Function>Index` struct in port.rs replaces the default per-item loop. Pass `[]` to drop every batch of the crate and regenerate without them." },
@@ -1088,7 +1104,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "build",
-            "description": "Build the crate: the napi-rs .node, wasm-bindgen output, Python extension or shared library. With `profile: \"android\"`, build the JNI library for Android ABIs into `jniLibs/` (needs the NDK and the Rust Android targets; returned as {ndk, api, libraries} instead of {artifact}).",
+            "description": "For Python, stage the package in isolation and verify worker startup. Native builds produce the napi-rs .node, wasm-bindgen output, Python extension or shared library. With `profile: \"android\"`, build the JNI library for Android ABIs into `jniLibs/` (needs the NDK and the Rust Android targets; returned as {ndk, api, libraries} instead of {artifact}).",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "profile": { "type": "string", "enum": ["host", "android"], "description": "Build for this machine (default) or for Android." },
@@ -1100,7 +1116,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "diff",
-            "description": "Replay cases.jsonl against the built Rust module and list mismatches. `comparison` says what was loosened (float tolerance, key order, known differences) and `recording` whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a failed verdict sets isError and `verdict: \"fail\"`. With `profile: \"android\"`, replay on the device against the .so built for its ABI.",
+            "description": "Replay cases.jsonl against the built port and list mismatches. `comparison` says what was loosened (float tolerance, key order, known differences) and `recording` whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a failed verdict sets isError and `verdict: \"fail\"`. With `profile: \"android\"`, replay on the device against the .so built for its ABI.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "profile": { "type": "string", "enum": ["host", "android"], "description": "Diff on this machine (default) or on a connected Android device (JVM crates)." },
@@ -1131,21 +1147,21 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "go",
-            "description": "The hot-path loop in one call: profile the workload, pick the top portable function (the outermost loop; batched where profile says so), bridge it into `rust/<function>-rs`, record generated cases plus the calls the workload makes, write TASK.md, hand the port to `agent` (claude, codex, or a command reading the prompt on stdin), then build, diff and gate, and switch the unit on with `enable` only when every case matches, gate passes and `bench` shows it is not slower as its callers call it. Without `agent` it stops at `waiting_for_port`: port src/port.rs as TASK.md says and call go again; finished steps are kept. Returns the stage (waiting_for_port, thin, mismatch, gate_failed, slower, setup, on, passed): `thin` means too few recorded cases to trust a port against; `setup` means the build needs a tool this machine lacks or has in another version (the wasm-bindgen CLI, the wasm target, a C linker), checked before the port is handed out for wasm, and `next` names the install command: the port is not at fault and no agent turn is spent on it; cases accepted through known-diffs.jsonl stop it at `mismatch`; `slower` means it matches but `bench` times it slower than the original as its callers call it, so it stays off; `on` means everything passed and the unit is switched on; `passed` means everything passed, but the caller still has to switch the unit with the shadow module (`next` says how) because this language is switched that way rather than by `enable`. Also returns the speedup, the pick, the steps and what to do next. TASK.md includes the repository's port rules (`rules`).",
+            "description": "Port the next unswitched TS/JS unit in analyze start_here order. With only root, prepare a Python package, record the original once and write TASK.md including rules. waiting_for_port is pending: fill in <package>/port.py then call go again to build, diff and gate. A verified match switches on; disable rolls back. thin, mismatch, gate_failed or setup stops the switch. No profile or bench for Python. Only an explicit workload selects the legacy native loop.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root." },
-                "command": { "type": "array", "items": { "type": "string" }, "description": "The workload, run in root: [\"python3\", \"app.py\"]." },
+                "command": { "type": "array", "items": { "type": "string" }, "description": "Optional legacy profiling workload, run in root: [\"python3\", \"app.py\"]." },
                 "agent": { "type": "string", "description": "claude, codex, or a command that reads a prompt on stdin. Omit to port it yourself." },
-                "function": { "type": "string", "description": "Port this hot function instead of the profile's pick." },
+                "function": { "type": "string", "description": "Optional start_here unit ID (legacy workloads: hot function)." },
                 "lang": { "type": "string", "enum": ["ts", "python", "go", "java", "ruby"], "description": "Detected from the repository when omitted." },
                 "count": { "type": "integer", "description": "Generated cases per function (default 200); fewer come out for untyped parameters, and the outcome says how many were generated and how many captured." },
                 "rounds": { "type": "integer", "description": "Agent turns: the port, then one per failing diff or gate (default 3)." },
                 "min_cases": { "type": "integer", "description": "Recorded cases that did not throw in the original, at least, before the port goes to the agent or is switched on (default 20); the stage is `thin` below it." },
-            }, "required": ["root", "command"] },
+            }, "required": ["root"] },
         },
         {
             "name": "enable",
-            "description": "Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built Rust module, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.",
+            "description": "Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built port, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "only": { "type": "array", "items": { "type": "string" }, "description": "Switch on only these exported functions." },
@@ -1160,7 +1176,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "report",
-            "description": "Write `<crate>/report/REPORT.md` and `card.svg` for a pull request or README: the unit, recorded cases matched (diff), speedup call included (bench), fallback rate, on or off, and the machine with its core count. Builds first; every number comes from this run.",
+            "description": "Write `<crate>/report/REPORT.md` and `card.svg` for a pull request or README: the unit, recorded cases matched (diff), fallback rate, switch state and accepted differences (bench timing only for native targets), on or off, and the machine with its core count. Builds first; every number comes from this run.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "out": { "type": "string", "description": "Output folder; defaults to `<crate>/report`." },
@@ -1203,7 +1219,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "shadow",
-            "description": "Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.",
+            "description": "Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.",
             "inputSchema": { "type": "object", "properties": { "crate": crate_dir, "out": { "type": "string", "description": "Where to write the module. The default depends on the language: `<crate>/shadow/<name>.shadow.ts` (TypeScript), `<crate>/shadow/<name>_shadow.py` (Python), `<crate>/shadow/<name>_shadow.c` (C), `<crate>/go/shadow/<pkg>.go` (Go), `<crate>/ruby/<lib>_shadow.rb` (Ruby), and a folder, `<crate>/java/`, for Java and Kotlin. PHP, C#, PowerShell and Swift have no shadow module yet and stop with an error." },
                 "sample": { "type": "number", "description": "TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone. Every call when omitted." },
                 "until": { "type": "string", "description": "TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone." },
@@ -1258,7 +1274,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "gate",
-            "description": "Definition of done: fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets \"anneal\": \"require\"), no unimplemented functions, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: \"fail\"`.",
+            "description": "Definition of done: Python workers require ruff, pytest, mypy --strict, known generated templates, isolation checks, recorded and held-out comparisons. Native targets require fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets \"anneal\": \"require\"), no unimplemented functions, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: \"fail\"`.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
@@ -1433,13 +1449,16 @@ fn lang_arg(args: &Value) -> Result<Option<crate::lang::Lang>> {
 }
 
 /// `bridge`'s `kind`: `None` (the plan's choice) when omitted or null, an error for any other
-/// value than `"napi"` or `"wasm"`, so a mistyped argument never bridges with a different kind.
+/// value than `"py-worker"`, `"napi"` or `"wasm"`, so a mistyped argument never bridges with a different kind.
 fn kind_arg(args: &Value) -> Result<Option<bridge::Kind>> {
     Ok(match args.get("kind") {
         None | Some(Value::Null) => None,
+        Some(Value::String(s)) if s == "py-worker" => Some(bridge::Kind::PyWorker),
         Some(Value::String(s)) if s == "napi" => Some(bridge::Kind::Napi),
         Some(Value::String(s)) if s == "wasm" => Some(bridge::Kind::Wasm),
-        Some(other) => anyhow::bail!("`kind` must be \"napi\" or \"wasm\", not {other}"),
+        Some(other) => {
+            anyhow::bail!("`kind` must be \"py-worker\", \"napi\" or \"wasm\", not {other}")
+        }
     })
 }
 
@@ -1670,6 +1689,18 @@ fn call(name: &str, args: &Value) -> Result<Value> {
         }
     };
     Ok(match name {
+        "brief" => json!({"text":crate::explain::brief(&std::path::absolute(path("crate")?)?)?}),
+        "explain" => {
+            use clap::ValueEnum;
+            let topic = opt_string(args, "topic")?
+                .map(|s| {
+                    crate::explain::Topic::from_str(&s, false).map_err(|e| {
+                        anyhow::anyhow!("`topic` must name a documentation section: {e}")
+                    })
+                })
+                .transpose()?;
+            json!({"text":crate::explain::explain(topic,lang_arg(args)?)?})
+        }
         "analyze" => {
             // The folder `analyze` plans: a crate folder stands for its repository, as it does
             // for the plan itself, the CLI title and `map` (#1743).
@@ -2195,7 +2226,6 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 anyhow::bail!("`rounds` needs `agent`");
             }
             let command = strings("command")?;
-            anyhow::ensure!(!command.is_empty(), "missing `command`");
             let lang = lang_arg(args)?;
             let root = path("root")?;
             let count = opt_usize(args, "count")?.unwrap_or(200);
@@ -2635,6 +2665,7 @@ mod tests {
             ("app_lift", json!({ "lifted": false })),
             ("app_drift", json!({ "drifted": true })),
             ("go", json!({ "stage": "gate_failed" })),
+            ("go", json!({ "stage": "setup" })),
             ("go", json!({ "stage": "thin" })),
         ] {
             let res = tool_result(tool, value);
@@ -2692,7 +2723,7 @@ mod tests {
         );
         assert_eq!(
             instructions,
-            "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate. Never mark a port done before gate passes. Read python/RULES.md or rust/RULES.md (`rules`) before porting; when the user corrects behavior, add it with `rules`."
+            "Port TypeScript/JavaScript units to pure Python. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. Use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift."
         );
     }
 
@@ -3379,6 +3410,8 @@ mod tests {
         assert_eq!(
             names,
             [
+                "brief",
+                "explain",
                 "analyze",
                 "bridge",
                 "refresh",
@@ -3542,9 +3575,9 @@ mod tests {
         let list = tools();
         for (name, expected) in [
             ("bridge", "Runs rustfmt and gofmt on the generated code"),
-            ("build", "Runs cargo"),
+            ("build", "Runs the isolated Python worker or cargo"),
             ("diff", "Runs the built port against recorded cases"),
-            ("enable", "Runs cargo and the built module"),
+            ("enable", "Runs the built port and its language tools"),
             ("refresh", "Runs rustfmt and gofmt on the generated code"),
             ("shadow", "Runs gofmt for generated Go modules"),
             (
@@ -3617,7 +3650,7 @@ mod tests {
         );
         assert_eq!(
             by_name("enable")["openWorldNote"],
-            "Runs cargo and the built module",
+            "Runs the built port and its language tools",
             "enable"
         );
         // The one that runs nothing keeps saying so.

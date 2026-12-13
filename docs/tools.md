@@ -2,11 +2,36 @@
 
 Generated from the MCP server's tool list by `tests/tools.rs`; do not edit by hand (`UPDATE_TOOLS_DOC=1 cargo test --test tools` rewrites it). Every tool is also a CLI command with the same options.
 
+## Inspect a port
+
+Tool `brief` · CLI `python-anything brief`
+
+Read the original and port signatures, recording status and remaining stubs without importing the port.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
+
+## Read the porting guide
+
+Tool `explain` · CLI `python-anything explain`
+
+Read a section of the bundled docs. Use worker for the Python loop and types or status with a source language.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `topic` | string |  |  |
+| `lang` | string |  | Source language for types or status, e.g. ts. |
+
 ## Analyze repository
 
 Tool `analyze` · CLI `python-anything analyze`
 
-Map a repository (TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift): units, port order (waves), risks with file:line, bridge per unit, dependency-to-crate fit, and `start_here`: the best first ports.
+Map a repository (TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift): units, port order (waves), risks with file:line, bridge per unit, dependency mapping and Python readiness, and `start_here`: the best first ports.
 
 Read-only.
 
@@ -20,11 +45,11 @@ Read-only.
 | `exclude` | string[] |  | Leave out files matching these gitignore-style patterns. |
 | `detail` | string |  | How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; PYTHON_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size. |
 
-## Scaffold unit crate
+## Scaffold unit port
 
 Tool `bridge` · CLI `python-anything bridge`
 
-Scaffold a Rust crate with stubs to port in src/port.rs. Generates napi-rs or wasm-bindgen bindings for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
+Scaffold a TS/JS unit as a pure-Python package in python/<unit>-py, with typed stubs in <package>/port.py. The default is py-worker. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
 
 Runs rustfmt and gofmt on the generated code.
 
@@ -32,7 +57,7 @@ Runs rustfmt and gofmt on the generated code.
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
 | `unit` | string | yes | Unit id from analyze, or a source file inside a unit to bridge on its own. |
-| `kind` | string |  | TS/JS units only; defaults to the plan's bridge. Other languages have their own bridge. |
+| `kind` | string |  | TS/JS units only; defaults to py-worker. Other languages have their own bridge. |
 | `out` | string |  | Crate folder; defaults to `<root>/rust/<name>`. |
 | `name` | string |  | Crate name; defaults to `<unit>-rs`. |
 | `force` | boolean |  | Bridge a unit the plan marks blocked or keep. |
@@ -46,13 +71,13 @@ Runs rustfmt and gofmt on the generated code.
 
 Tool `refresh` · CLI `python-anything refresh`
 
-Regenerate a crate's bindings and its language wrapper (the JS loader, the Python package or the generated wrapper file) from the signatures in src/port.rs, after changing them, adding any new batch classes. Never touches port.rs.
+Rebuild a Python worker and its pinned runtime from the manifest, preserving port.py. For native targets, regenerate bindings and its language wrapper (the JS loader, the Python package or the generated wrapper file) from the signatures in src/port.rs, after changing them, adding any new batch classes. Never touches port.rs.
 
 Runs rustfmt and gofmt on the generated code.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `batch` | string[] |  | Batch classes to add, `function:param`: the function runs over many `param` values kept in Rust, on all cores, in one call. A `<Function>Index` struct in port.rs replaces the default per-item loop. Pass `[]` to drop every batch of the crate and regenerate without them. |
 | `no_batch` | string[] |  | Batch classes to drop, `function` (all of its batches) or `function:param`, e.g. after a signature change the batch cannot serve. Not with batch. |
 
@@ -66,7 +91,7 @@ Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `count` | integer |  | Generated cases per function (default 200). |
 | `inputs` | string |  | JSONL file of extra cases: {"fn": name, "args": [...]}, plus "kwargs": {...} for Python and Ruby arguments passed by keyword. |
 | `module` | string |  | JS only: import the original from this JS module instead of the TS source. |
@@ -95,7 +120,7 @@ Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `class` | string |  | Only this class. |
 | `states` | integer |  | Stop after this many distinct states of a class (default 100). |
 | `depth` | integer |  | The longest call sequence to follow (default 8). |
@@ -104,17 +129,17 @@ Runs the original's code or commands.
 | `sandbox` | boolean |  | Run the original as record's sandbox does: no network, its repository read-only and a CPU limit and, on Linux only, a memory limit. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 
-## Build crate
+## Build port
 
 Tool `build` · CLI `python-anything build`
 
-Build the crate: the napi-rs .node, wasm-bindgen output, Python extension or shared library. With `profile: "android"`, build the JNI library for Android ABIs into `jniLibs/` (needs the NDK and the Rust Android targets; returned as {ndk, api, libraries} instead of {artifact}).
+For Python, stage the package in isolation and verify worker startup. Native builds produce the napi-rs .node, wasm-bindgen output, Python extension or shared library. With `profile: "android"`, build the JNI library for Android ABIs into `jniLibs/` (needs the NDK and the Rust Android targets; returned as {ndk, api, libraries} instead of {artifact}).
 
-Runs cargo.
+Runs the isolated Python worker or cargo.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `profile` | string |  | Build for this machine (default) or for Android. |
 | `abi` | string[] |  | Android ABIs; defaults to arm64-v8a, armeabi-v7a and x86_64. |
 | `api` | integer |  | Android API level (at least 26; default 26). |
@@ -125,13 +150,13 @@ Runs cargo.
 
 Tool `diff` · CLI `python-anything diff`
 
-Replay cases.jsonl against the built Rust module and list mismatches. `comparison` says what was loosened (float tolerance, key order, known differences) and `recording` whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a failed verdict sets isError and `verdict: "fail"`. With `profile: "android"`, replay on the device against the .so built for its ABI.
+Replay cases.jsonl against the built port and list mismatches. `comparison` says what was loosened (float tolerance, key order, known differences) and `recording` whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a failed verdict sets isError and `verdict: "fail"`. With `profile: "android"`, replay on the device against the .so built for its ABI.
 
 Runs the built port against recorded cases.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `profile` | string |  | Diff on this machine (default) or on a connected Android device (JVM crates). |
 | `device` | string |  | Android device serial; picked automatically when only one is connected. |
 | `jni_libs` | string |  | Android libraries folder to diff; defaults to `<crate>/jniLibs`. |
@@ -162,20 +187,20 @@ Runs the original's code or commands.
 | `command` | string[] | yes | The workload, run in root: ["node", "bench.mjs"]. |
 | `lang` | string |  | Detected from the repository when omitted. |
 
-## Port the hot path end to end
+## Port and verify the next unit
 
 Tool `go` · CLI `python-anything go`
 
-The hot-path loop in one call: profile the workload, pick the top portable function (the outermost loop; batched where profile says so), bridge it into `rust/<function>-rs`, record generated cases plus the calls the workload makes, write TASK.md, hand the port to `agent` (claude, codex, or a command reading the prompt on stdin), then build, diff and gate, and switch the unit on with `enable` only when every case matches, gate passes and `bench` shows it is not slower as its callers call it. Without `agent` it stops at `waiting_for_port`: port src/port.rs as TASK.md says and call go again; finished steps are kept. Returns the stage (waiting_for_port, thin, mismatch, gate_failed, slower, setup, on, passed): `thin` means too few recorded cases to trust a port against; `setup` means the build needs a tool this machine lacks or has in another version (the wasm-bindgen CLI, the wasm target, a C linker), checked before the port is handed out for wasm, and `next` names the install command: the port is not at fault and no agent turn is spent on it; cases accepted through known-diffs.jsonl stop it at `mismatch`; `slower` means it matches but `bench` times it slower than the original as its callers call it, so it stays off; `on` means everything passed and the unit is switched on; `passed` means everything passed, but the caller still has to switch the unit with the shadow module (`next` says how) because this language is switched that way rather than by `enable`. Also returns the speedup, the pick, the steps and what to do next. TASK.md includes the repository's port rules (`rules`).
+Port the next unswitched TS/JS unit in analyze start_here order. With only root, prepare a Python package, record the original once and write TASK.md including rules. waiting_for_port is pending: fill in <package>/port.py then call go again to build, diff and gate. A verified match switches on; disable rolls back. thin, mismatch, gate_failed or setup stops the switch. No profile or bench for Python. Only an explicit workload selects the legacy native loop.
 
 May overwrite files, runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
-| `command` | string[] | yes | The workload, run in root: ["python3", "app.py"]. |
+| `command` | string[] |  | Optional legacy profiling workload, run in root: ["python3", "app.py"]. |
 | `agent` | string |  | claude, codex, or a command that reads a prompt on stdin. Omit to port it yourself. |
-| `function` | string |  | Port this hot function instead of the profile's pick. |
+| `function` | string |  | Optional start_here unit ID (legacy workloads: hot function). |
 | `lang` | string |  | Detected from the repository when omitted. |
 | `count` | integer |  | Generated cases per function (default 200); fewer come out for untyped parameters, and the outcome says how many were generated and how many captured. |
 | `rounds` | integer |  | Agent turns: the port, then one per failing diff or gate (default 3). |
@@ -185,13 +210,13 @@ May overwrite files, runs the original's code or commands.
 
 Tool `enable` · CLI `python-anything enable`
 
-Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built Rust module, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.
+Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built port, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.
 
-May overwrite files, runs cargo and the built module.
+May overwrite files, runs the built port and its language tools.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `only` | string[] |  | Switch on only these exported functions. |
 | `partial` | boolean |  | Switch on only the functions whose recorded cases all match; leave the rest in the original. |
 | `force` | boolean |  | Switch it on even when recorded cases differ. |
@@ -206,19 +231,19 @@ May overwrite files.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 
 ## Write a report card
 
 Tool `report` · CLI `python-anything report`
 
-Write `<crate>/report/REPORT.md` and `card.svg` for a pull request or README: the unit, recorded cases matched (diff), speedup call included (bench), fallback rate, on or off, and the machine with its core count. Builds first; every number comes from this run.
+Write `<crate>/report/REPORT.md` and `card.svg` for a pull request or README: the unit, recorded cases matched (diff), fallback rate, switch state and accepted differences (bench timing only for native targets), on or off, and the machine with its core count. Builds first; every number comes from this run.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `out` | string |  | Output folder; defaults to `<crate>/report`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
@@ -234,7 +259,7 @@ Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `resolve_from` | string |  | Resolve npm packages the original imports from this folder's node_modules. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
@@ -253,7 +278,7 @@ Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `cases` | integer |  | Fresh cases per function (and scenarios per class) in each round (default 200). |
 | `seed` | integer |  | Seed of the first round; random when omitted (returned as `seed`). Later rounds count up from it. |
 | `time` | number |  | Keep running new rounds until this many seconds have passed; one round when omitted. |
@@ -270,13 +295,13 @@ Runs the original's code or commands.
 
 Tool `shadow` · CLI `python-anything shadow`
 
-Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.
+Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.
 
 Runs gofmt for generated Go modules.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `out` | string |  | Where to write the module. The default depends on the language: `<crate>/shadow/<name>.shadow.ts` (TypeScript), `<crate>/shadow/<name>_shadow.py` (Python), `<crate>/shadow/<name>_shadow.c` (C), `<crate>/go/shadow/<pkg>.go` (Go), `<crate>/ruby/<lib>_shadow.rb` (Ruby), and a folder, `<crate>/java/`, for Java and Kotlin. PHP, C#, PowerShell and Swift have no shadow module yet and stop with an error. |
 | `sample` | number |  | TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone. Every call when omitted. |
 | `until` | string |  | TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone. |
@@ -317,7 +342,7 @@ Read-only.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `stats` | boolean |  | Also count, per function, the kinds of each argument, the items of array arguments, the kinds of the results, the error classes and where codec markers appear. |
 | `minimize` | boolean |  | List the cases a minimized recording would drop, and why. Writes nothing. |
 
@@ -340,7 +365,7 @@ Lay out installable packages for a gated port; writes files only, never builds o
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `name` | string |  | Package name on npm or PyPI; defaults to the crate name. |
 | `version` | string |  | Package version; defaults to the original package's. |
 | `out` | string |  | Output folder; defaults to `<crate>/package`. |
@@ -353,13 +378,13 @@ Lay out installable packages for a gated port; writes files only, never builds o
 
 Tool `gate` · CLI `python-anything gate`
 
-Definition of done: fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets "anneal": "require"), no unimplemented functions, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: "fail"`.
+Definition of done: Python workers require ruff, pytest, mypy --strict, known generated templates, isolation checks, recorded and held-out comparisons. Native targets require fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets "anneal": "require"), no unimplemented functions, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: "fail"`.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `crate` | string | yes | Folder of the generated crate (holds python-anything.json). |
+| `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `accept_known_diffs` | integer |  | Number of entries added to known-diffs.jsonl since the last passing gate, or, when the entries accept more than a tenth of the cases, the number of cases they accept. Without it, those fail the gate. |
 | `accept_smaller_recording` | boolean |  | The recording has fewer cases than at the last passing gate, and that is meant. |

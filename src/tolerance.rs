@@ -410,6 +410,23 @@ mod tests {
     }
 
     #[test]
+    fn tolerance_never_forgives_a_failure_or_a_failed_class_step() {
+        let failure = json!({"error":"stopped","failure":"timeout"});
+        let outcome = crate::harness::DiffOutcome {
+            total: 3,
+            failed: 3,
+            mismatches: vec![
+                json!({"expected":failure, "actual":failure}),
+                json!({"expected":[failure], "actual":[failure]}),
+                json!({"expected":{"ok":{"failure":"data", "n":1.25}}, "actual":{"ok":{"failure":"data","n":1.2500000001}}}),
+            ],
+            ..Default::default()
+        };
+        let out = apply(outcome, 1e-9, true);
+        assert_eq!((out.passed, out.failed), (1, 2));
+    }
+
+    #[test]
     fn tolerance_is_checked() {
         assert!(check(1e-9).is_ok());
         assert!(check(-1.0).is_err());

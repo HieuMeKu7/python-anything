@@ -235,22 +235,22 @@ const quiet = fn => { const write = process.stdout.write; process.stdout.write =
 if (typeof Symbol.dispose === 'symbol') {
   quiet(() => { for (let i = 0; i < 200; i++) { const t = new m.Tally(i); t.add(1, []); t[Symbol.dispose]() } })
   out.live = m.__pythonAnythingLive()
-  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.failure} ${e.message}` }
+  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.failure} ${e.message}` }
 }
 const seen = []
 out.added = quiet(() => new m.Tally(1).add(2, seen))
 out.seen = seen
 const t = new m.Tally(0)
-try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.failure} ${e.message}` }
-try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}` }
+try { quiet(() => t.add(-999, [])) } catch (e) { if ('code' in e) throw e; out.exit = `${e.failure} ${e.message}` }
+try { t.add(1, []) } catch (e) { out.old = `${e.failure} ${e.message}` }
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
-try { m.shout(new DataView(new ArrayBuffer(4))) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
-try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
+try { m.shout(new DataView(new ArrayBuffer(4))) } catch (e) { out.typed = `${e.failure} ${e.message}` }
+try { m.present([1, , 3]) } catch (e) { out.hole = `${e.failure} ${e.message}` }
 const one = { n: 1 }
-try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.code} ${e.failure} ${e.message}` }
+try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.failure} ${e.message}` }
 const loop = { n: 1 }
 loop.self = loop
-try { m.bump(loop) } catch (e) { out.cycle = `${e.code} ${e.failure} ${e.message}` }
+try { m.bump(loop) } catch (e) { out.cycle = `${e.failure} ${e.message}` }
 process.stdout.write(JSON.stringify(out))
 "#,
     )
@@ -278,19 +278,18 @@ process.stdout.write(JSON.stringify(out))
         (&serde_json::json!(3), &serde_json::json!([2])),
         "{out:#}"
     );
-    assert!(text("exit").starts_with("RUST_PANIC exited"), "{out:#}");
+    assert!(text("exit").starts_with("exited"), "{out:#}");
     assert!(
-        text("old").starts_with("RUST_PANIC handle")
+        text("old").starts_with("handle")
             && text("old").contains("belonged to a Python worker that has exited"),
         "{out:#}"
     );
     assert_eq!(out["fresh"], 6, "{out:#}");
-    assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
+    assert!(text("typed").starts_with("bridge"), "{out:#}");
     assert!(text("typed").contains("a DataView"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
     assert!(
-        text("shared").starts_with("RUST_PANIC bridge")
-            && text("shared").contains("already passes"),
+        text("shared").starts_with("bridge") && text("shared").contains("already passes"),
         "{out:#}"
     );
     assert!(text("cycle").contains("holds itself"), "{out:#}");
@@ -320,7 +319,7 @@ fn the_wrapper_stops_a_worker_that_hangs_or_floods() {
 const out = {}
 const timed = (key, fn) => {
   const t = Date.now()
-  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.failure} ${e.message}` }
+  try { out[key] = fn() } catch (e) { out[key] = `${e.failure} ${e.message}` }
   out[`${key}_ms`] = Date.now() - t
 }
 timed('spin', () => m.shout('spin'))
@@ -354,14 +353,13 @@ process.stdout.write(JSON.stringify(out))
     );
     let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
     assert!(
-        text("spin").starts_with("RUST_PANIC timeout")
-            && text("spin").contains("did not answer within 1.5s"),
+        text("spin").starts_with("timeout") && text("spin").contains("did not answer within 1.5s"),
         "{out:#}"
     );
     assert!(out["spin_ms"].as_u64().unwrap() < 10_000, "{out:#}");
     assert_eq!(out["after_spin"], "OK!", "{out:#}");
     assert!(
-        text("flood").starts_with("RUST_PANIC reply-size")
+        text("flood").starts_with("reply-size")
             && text("flood").contains("larger than 100000 bytes"),
         "{out:#}"
     );
@@ -389,7 +387,7 @@ process.stdout.write(JSON.stringify(out))
         r#"const m = require(process.argv[2])
 const t = Date.now()
 const out = {}
-try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.failure} ${e.message}` }
+try { out.call = m.shout('ok') } catch (e) { out.call = `${e.failure} ${e.message}` }
 out.ms = Date.now() - t
 process.stdout.write(JSON.stringify(out))
 "#,
@@ -410,7 +408,7 @@ process.stdout.write(JSON.stringify(out))
             && out["call"]
                 .as_str()
                 .unwrap_or_default()
-                .starts_with("RUST_PANIC start"),
+                .starts_with("start"),
         "{out:#}"
     );
     assert!(out["ms"].as_u64().unwrap() < 10_000, "{out:#}");
@@ -464,7 +462,7 @@ fn the_worker_imports_only_the_package_and_the_standard_library() {
         r#"const m = require(process.argv[2])
 const out = {}
 for (const x of ['beside', 'on-path', 'stdlib']) {
-  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.code} ${e.failure} ${e.message}` }
+  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.failure} ${e.message}` }
 }
 process.stdout.write(JSON.stringify(out))
 "#,
@@ -481,11 +479,11 @@ process.stdout.write(JSON.stringify(out))
     let out: Value = serde_json::from_slice(&run.stdout).unwrap();
     let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
     assert!(
-        text("beside").starts_with("RUST_PANIC port") && text("beside").contains("'beside'"),
+        text("beside").starts_with("port") && text("beside").contains("'beside'"),
         "{out:#}"
     );
     assert!(
-        text("on-path").starts_with("RUST_PANIC port") && text("on-path").contains("'on_path'"),
+        text("on-path").starts_with("port") && text("on-path").contains("'on_path'"),
         "{out:#}"
     );
     assert_eq!(out["stdlib"], "ok", "{out:#}");
@@ -661,87 +659,83 @@ fn gate_reads_the_port_as_python_and_allows_what_the_original_does_one_by_one() 
     }
 }
 
-/// P2-18: the manifest records the protocol, the `pyjs` version and a digest of each generated
-/// file. A port written by an older version still passes `generated` while its files match those
-/// digests, and `gate` says that `refresh` and a new `diff` would update it; a file that matches
-/// neither fails; `refresh` writes this version's files and versions and asks for `diff` again.
+/// P2-18: neither changing the manifest with the loader nor dropping the
+/// version metadata makes a changed file an acceptable release.
 #[test]
 fn the_manifest_pins_the_runtime_a_port_was_written_with() {
+    use python_anything::{gate, py_worker};
+
     if !ready() {
         return;
     }
-    let (_root, dir, _port) = edge("runtime");
-    let manifest_path = dir.join("python-anything.json");
-    let read = || -> Value {
-        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
+    let (_root, dir, port) = edge("runtime");
+    let load = || bridge::Manifest::load(&dir).unwrap();
+    let original = load();
+    let cases = std::fs::read(dir.join("cases.jsonl")).unwrap();
+    let pin = original.py_runtime.as_ref().unwrap();
+    assert_eq!(pin.protocol, py_worker::PROTOCOL);
+    assert_eq!(pin.pyjs, "0.4.0");
+    assert_eq!(pin.digests.len(), 4);
+    let loader = dir.join("index.cjs");
+    let good = std::fs::read_to_string(&loader).unwrap();
+    let edited = format!("{good}\n// drift\n");
+    std::fs::write(&loader, &edited).unwrap();
+    let mut changed = original.clone();
+    changed
+        .py_runtime
+        .as_mut()
+        .unwrap()
+        .digests
+        .insert("index.cjs".into(), py_worker::digest(edited.as_bytes()));
+    let rejected = |m: &bridge::Manifest| {
+        m.save(&dir).unwrap();
+        let out = gate::gate(&dir, &[]).unwrap();
+        assert!(!out.passed && out.failed.contains(&"generated"), "{out:#?}");
+        assert!(
+            !out.checks
+                .iter()
+                .any(|c| matches!(c.name, "tests" | "build" | "behavior"))
+        );
+        assert!(
+            gate::enable_preflight(&dir, m, true)
+                .problems
+                .iter()
+                .any(|s| s.starts_with("generated:"))
+        );
     };
-    let m = read();
-    assert_eq!(m["py_runtime"]["protocol"], 3, "{m:#}");
-    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
-    let digests = m["py_runtime"]["digests"].as_object().unwrap();
-    for path in [
-        "bridge/worker.py",
-        "index.cjs",
-        "edge_py/_pyjs/__init__.py",
-        "edge_py/_pyjs/VERSION",
-    ] {
-        assert!(digests.contains_key(path), "{path}: {m:#}");
-    }
+    rejected(&changed);
+    // The former synthesized 0.2.0 pin is not a released protocol pair.
+    changed.py_runtime.as_mut().unwrap().pyjs = "0.2.0".into();
+    rejected(&changed);
+    changed.py_runtime = None;
+    rejected(&changed);
 
-    // What an older version of the tool would have written: another `pyjs`, recorded as such.
-    let pyjs = dir.join("edge_py/_pyjs/__init__.py");
-    let older = format!(
-        "{}\n# pyjs 0.2.0\n",
-        std::fs::read_to_string(&pyjs).unwrap()
-    );
-    std::fs::write(&pyjs, &older).unwrap();
-    std::fs::write(dir.join("edge_py/_pyjs/VERSION"), "0.2.0\n").unwrap();
-    let mut m = read();
-    m["py_runtime"]["pyjs"] = "0.2.0".into();
-    m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"] =
-        python_anything::py_worker::digest(older.as_bytes()).into();
-    m["py_runtime"]["digests"]["edge_py/_pyjs/VERSION"] =
-        python_anything::py_worker::digest(b"0.2.0\n").into();
-    std::fs::write(&manifest_path, serde_json::to_string_pretty(&m).unwrap()).unwrap();
-    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
-    let generated = outcome
-        .checks
-        .iter()
-        .find(|c| c.name == "generated")
-        .unwrap();
-    assert!(generated.passed, "{generated:?}");
-    assert!(generated.detail.contains("pyjs 0.2.0"), "{generated:?}");
+    // A pre-versioning port can add a pin with refresh, not by trusting its own bytes.
+    let refreshed = bridge::refresh(&dir).unwrap();
+    assert!(refreshed.notes.iter().any(|n| n.contains("diff")));
+    assert_eq!(std::fs::read_to_string(&loader).unwrap(), good);
+    assert_eq!(std::fs::read_to_string(port).unwrap(), GOOD);
+    assert_eq!(std::fs::read(dir.join("cases.jsonl")).unwrap(), cases);
+    let repaired = load();
+    assert_eq!(repaired.py_runtime, original.py_runtime);
     assert!(
-        outcome
+        !gate::enable_preflight(&dir, &repaired, true)
+            .problems
+            .iter()
+            .any(|s| s.starts_with("generated:"))
+    );
+    let unpinned = gate::enable_preflight(&dir, &changed, true);
+    assert!(
+        !unpinned
+            .problems
+            .iter()
+            .any(|s| s.starts_with("generated:"))
+    );
+    assert!(
+        unpinned
             .notes
             .iter()
-            .any(|n| n.contains("refresh") && n.contains("diff")),
-        "{:?}",
-        outcome.notes
-    );
-
-    // A file that matches neither this version nor the manifest's digests fails.
-    std::fs::write(&pyjs, format!("{older}ANSWERS = {{}}\n")).unwrap();
-    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
-    assert!(
-        outcome.failed.contains(&"generated"),
-        "{:?}",
-        outcome.failed
-    );
-
-    // `refresh` writes this version's files and versions, and asks for `diff` again.
-    let refreshed = bridge::refresh(&dir).unwrap();
-    assert!(
-        refreshed.notes.iter().any(|n| n.contains("diff")),
-        "{:?}",
-        refreshed.notes
-    );
-    let m = read();
-    assert_eq!(m["py_runtime"]["pyjs"], "0.4.0", "{m:#}");
-    assert_eq!(
-        m["py_runtime"]["digests"]["edge_py/_pyjs/__init__.py"],
-        python_anything::py_worker::digest(std::fs::read_to_string(&pyjs).unwrap().as_bytes()),
-        "{m:#}"
+            .any(|s| s.contains("refresh") && s.contains("diff"))
     );
 }
 
@@ -849,14 +843,7 @@ fn modern_values_and_async_pass_diff_and_gate_and_wrong_ports_do_not() {
     harness::build(&dir).unwrap();
     let all = mismatches(&dir);
     assert!(all.is_empty(), "{all:#?}");
-    if common::have("ruff")
-        && common::python().is_some_and(|python| {
-            std::process::Command::new(python)
-                .args(["-c", "import pytest"])
-                .output()
-                .is_ok_and(|o| o.status.success())
-        })
-    {
+    if common::python_gate_tools() {
         let gate = python_anything::gate::gate(&dir, &[]).unwrap();
         assert!(
             gate.passed && gate.checks.iter().any(|c| c.name == "held-out" && c.passed),
@@ -1014,4 +1001,57 @@ export class WithTail { constructor(...ns: number[]) {} answer(): number { retur
             manifest.js_only
         );
     }
+}
+
+#[test]
+fn intentional_error_text_is_not_a_worker_failure() {
+    if !ready() {
+        return;
+    }
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-typed-errors-{}",
+        std::process::id()
+    )));
+    let dir = modern(
+        &root,
+        "export function check(n: number): number { if (n < 0) throw new Error('Rust panic: text'); return n }",
+    )
+    .unwrap();
+    let port = dir.join("modern_py/port.py");
+    let inputs = root.join("inputs.jsonl");
+    std::fs::write(
+        &inputs,
+        r#"{"fn":"check","args":[-1]}
+{"fn":"check","args":[2]}
+"#,
+    )
+    .unwrap();
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 0,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let write_port = |exception: &str| {
+        let code = format!(
+            "from . import _pyjs as pyjs\n\ndef check(n: float) -> float:\n    if n < 0:\n        raise {exception}('Rust panic: text')\n    return n\n"
+        );
+        std::fs::write(&port, code).unwrap();
+        harness::build(&dir).unwrap();
+    };
+    write_port("pyjs.Error");
+    let good = mismatches(&dir);
+    assert!(good.is_empty(), "{good:#?}");
+    write_port("RuntimeError");
+    let wrong = mismatches(&dir);
+    assert!(
+        wrong.iter().any(|m| m["actual"]["failure"] == "port"),
+        "{wrong:#?}"
+    );
+    assert_eq!(before, std::fs::read(dir.join(harness::CASES)).unwrap());
 }

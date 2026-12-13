@@ -1,9 +1,13 @@
 ---
 title: Profile and analyze
-description: Find where the time goes with profile, then plan units, port order, risks and crates with analyze.
+description: Use start_here to choose a Python port by readiness, or profile a native workload.
 ---
 
 # Profile and analyze
+
+Run `python-anything analyze . --json` and review `start_here` in order. The default
+[Python loop](/docs/concepts/go) uses this order, not a timing profile. The profiler
+below belongs to the legacy native workflow.
 
 ## Profile: find what is worth moving
 

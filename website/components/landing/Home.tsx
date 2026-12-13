@@ -5,14 +5,22 @@ import Hl from '../Hl'
 import CONTRIBUTORS from '../../content/contributors.json'
 import './landing.css'
 
-const STEP_CMDS = ['record', 'bridge', 'diff, gate', 'app lift']
+const STEP_CMDS = ['go', 'brief', 'diff, gate', 'shadow, enable']
+const NATIVE_STEP_CMDS = ['record', 'bridge', 'diff, gate', 'app lift']
 const CMD_TONES = ['ports', 'records', 'checks', 'blocks', 'ships'] as const
 
-const HOW_DOCS = [
+const NATIVE_HOW_DOCS = [
   [['Record', '/docs/concepts/record'], ['Coverage', '/docs/concepts/coverage']],
   [['Bridge', '/docs/concepts/bridge'], ['Port', '/docs/concepts/port']],
   [['Diff', '/docs/concepts/diff'], ['Gate', '/docs/concepts/gate']],
   [['Switch on and off', '/docs/concepts/switch'], ['Port a whole app', '/docs/whole-apps/overview']],
+]
+
+const HOW_DOCS = [
+  [['Go', '/docs/concepts/go'], ['Analyze', '/docs/concepts/analyze'], ['Record', '/docs/concepts/record']],
+  NATIVE_HOW_DOCS[1],
+  NATIVE_HOW_DOCS[2],
+  [['Shadow', '/docs/concepts/shadow'], ['Switch on and off', '/docs/concepts/switch']],
 ]
 
 export function Head({ id, title, desc, locale, dark }: { id: string; title: string; desc: string; locale: string; dark?: boolean }) {
@@ -75,6 +83,8 @@ const BENCH = [
 
 export default function Home({ hero, install, locale = 'en' }: { hero: React.ReactNode; install: React.ReactNode; locale?: string }) {
   const m = messages(locale).home
+  const stepCommands = locale === 'en' ? STEP_CMDS : NATIVE_STEP_CMDS
+  const stepDocs = locale === 'en' ? HOW_DOCS : NATIVE_HOW_DOCS
   const L = (p: string) => withLocale(p, locale)
   return (
     <div className="home">
@@ -176,7 +186,11 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
             ))}
           </div>
           <p className="note">
-            <Rich text={fill(m.installNote, { releases: `${REPO_URL}/releases` })} />
+            {m.installNote.includes('{releases}') ? (
+              <a href={L('/docs/introduction/install')}>{messages(locale).nav.items['/docs/introduction/install']}</a>
+            ) : (
+              <Rich text={m.installNote} locale={locale} />
+            )}
           </p>
         </div>
       </section>
@@ -209,7 +223,7 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
                       {m.steps.map((_, i) => (
                         <div key={i} className={`ra-sv-${i}`}>
                           <b>
-                            <span className="rust">Python</span> Anything <code>{STEP_CMDS[i]}</code>
+                            <span className="rust">Python</span> Anything <code>{stepCommands[i]}</code>
                           </b>
                           <ul>
                             {m.howBullets[i].map((x) => (
@@ -243,7 +257,7 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
                     </p>
                     <div className="how-docs-label">{m.howDocs}</div>
                     <ul className="how-docs">
-                      {HOW_DOCS[i].map(([t, href]) => (
+                      {stepDocs[i].map(([t, href]) => (
                         <li key={href}>
                           <a href={L(href)}>{t}</a>
                         </li>
@@ -301,7 +315,7 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
                   <span className="c">{m.demoComments.profile}</span>
                   {'\n'}
                   <span className="p">$</span> <Hl code="python-anything profile . -- node bench.mjs" />{'\n'}
-                  <span className="p">$</span> <Hl code="python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything bridge . src/fuzzy.ts --kind napi --batch fuzzyScore:text" />{'\n'}
                   <span className="c">{m.demoComments.write}</span>
                   {'\n'}
                   <span className="p">$</span> <Hl code="python-anything record rust/fuzzy-rs" />{'\n'}

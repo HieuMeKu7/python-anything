@@ -11,7 +11,7 @@ categories = ["command-line-utilities", "development-tools", "wasm"]
 repository = "https://github.com/HieuMeKu7/python-anything"
 homepage = "https://rustanything.ai"
 documentation = "https://github.com/HieuMeKu7/python-anything#readme"
-exclude = ["demo/", "npm/", "docs/*", "!docs/inputs.md", "!docs/STATUS.md", "!docs/types.md", ".github/", "scripts/", "server.json", "tests/fixtures/**/node_modules"]
+exclude = ["demo/", "npm/", "docs/*", "!docs/inputs.md", "!docs/STATUS.md", "!docs/types.md", "!docs/python-anything", "docs/python-anything/*", "!docs/python-anything/worker.md", ".github/", "scripts/", "server.json", "tests/fixtures/**/node_modules"]
 
 [package.metadata.deb]
 maintainer = "Erkam Yaman <hello@rustanything.ai>"

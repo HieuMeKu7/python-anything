@@ -207,10 +207,16 @@ impl DiffOutcome {
     }
 }
 
-/// Some drivers report absent exports by name, others also emit a synthetic
-/// result for each call. Neither is a response that an exception can approve.
+/// A missing export, a failed call or a failed class step delivered no application
+/// response. Neither tolerance nor a known difference/failure can approve one.
+/// Inspect the observation envelopes only: an application's `ok` can hold any keys.
 pub(crate) fn missing_result(m: &Value, missing: &[String]) -> bool {
-    m["actual"].get("missing") == Some(&Value::Bool(true))
+    let actual = &m["actual"];
+    actual.get("failure").is_some()
+        || actual
+            .as_array()
+            .is_some_and(|steps| steps.iter().any(|step| step.get("failure").is_some()))
+        || actual.get("missing") == Some(&Value::Bool(true))
         || m["fn"]
             .as_str()
             .or_else(|| m["class"].as_str())
@@ -5230,7 +5236,7 @@ const canon = (v, sort) => {
 const same = (a, b, sort = false) => JSON.stringify(canon(a, sort)) === JSON.stringify(canon(b, sort))
 "#;
 
-/// How a thrown error is named and told from a Rust panic, for the record and diff scripts.
+/// How a thrown error is named and told from a bridge or runtime failure, for the record and diff scripts.
 /// A recording keeps the class of each error the original threw (`error_type`); `diff` requires
 /// the port's error to be that class where the port can raise it (the built-in ones: the glue turns
 /// `Err("RangeError: ...")` into a `RangeError`), and a plain `Error` for a class of the original's
@@ -5243,8 +5249,13 @@ const errorType = (e) => {
   return name && name !== 'Error' ? name : (typeof e.name === 'string' && e.name ? e.name : 'Error')
 }
 const BUILT_IN_ERRORS = ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError']
-// A WebAssembly trap is how a Rust panic reaches JS under wasm32 (panic=abort).
-const isPanic = (e) => e?.code === 'RUST_PANIC' || (typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError) || String(e?.message ?? '').startsWith('Rust panic:')
+// Old adapters marked native failures by code or text. New ones reserve neither
+// application messages nor error classes. This runs only for the candidate.
+const portFailure = (e, text) => {
+  if (e?.failure !== undefined) return typeof e.failure === 'string' && e.failure ? e.failure : 'protocol'
+  if (typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError) return 'trap'
+  if (e?.code === 'RUST_PANIC' || (text.startsWith('Rust panic:') && !e?.[Symbol.for('python-anything.application-error')])) return 'native'
+}
 // What a throw says, as a recording can hold it: JSON has no room for a lone surrogate (serde_json
 // refuses one), and a port's message is a Rust String, which has none, so each becomes U+FFFD, as
 // the Java driver's `message` does. A V8 message quotes what it was given (a `RegExp` built from a
@@ -5255,7 +5266,8 @@ const thrownMessage = (e) => {
 }
 const portThrown = (e) => {
   const message = thrownMessage(e)
-  return { error: isPanic(e) && !message.startsWith('Rust panic:') ? `Rust panic: ${message}` : message, error_type: e instanceof Error && e.name ? e.name : 'Error' }
+  const failure = portFailure(e, message)
+  return { error: message, error_type: e instanceof Error && e.name ? e.name : 'Error', ...(failure ? { failure } : {}) }
 }
 // The nearest built-in class a class of the original's own extends, when that is not `Error`
 // (`class ParseError extends SyntaxError` gives `SyntaxError`): a port can throw that one.
@@ -5667,7 +5679,7 @@ const scenario = async (Class, c) => {
 // the message must be the recorded one too.
 const errorsAgree = (want, got) => {
   if (want.error_type === undefined) summary.untyped_errors++
-  return !got.error.startsWith('Rust panic:') && errorTypeOk(want.error_type, got.error_type, want.error_base) && (errorText !== 'messages' || got.error === want.error)
+  return !('failure' in got) && errorTypeOk(want.error_type, got.error_type, want.error_base) && (errorText !== 'messages' || got.error === want.error)
 }
 const stepEffectsMatch = (w, g) => same(w.args_after ?? null, g.args_after ?? null, keyOrder === 'sort') && (w.stdout ?? '') === (g.stdout ?? '')
 const stepsMatch = (want, got, post) => want.length === got.length && want.every((w, i) =>
@@ -5743,7 +5755,7 @@ for (const [index, c] of cases.entries()) {
     if ('stdout' in c) expected.stdout = c.stdout
   }
   // Both sides throwing counts as agreement when the error classes agree (and the messages, under
-  // `record --messages`); a Rust panic is never an agreeing error. A call must also leave its arguments
+  // `record --messages`); a bridge or runtime failure never agrees. A call must also leave its arguments
   // and its output as the original did, whether it returned or threw.
   const sameEffects = !c.post || actual.missing || (same(expected.args_after ?? null, actual.args_after ?? null, keyOrder === 'sort') && (expected.stdout ?? '') === (actual.stdout ?? ''))
   const sameIdentity = !('returns_arg' in expected) && !('shares' in expected)
@@ -6354,6 +6366,36 @@ name = \"x\"
         out.not_rerun = 2;
         assert!(super::check_counts(&dir, &out, "test").is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn typed_failures_are_not_results_that_reviewed_exceptions_can_approve() {
+        use serde_json::json;
+        for actual in [
+            json!({"error":"unexpected EOF","failure":"exited"}),
+            json!([{"ok":true},{"error":"unexpected EOF","failure":"bridge"}]),
+        ] {
+            let m = json!({"fn":"f","args":[1],"expected":{"ok":1},"actual":actual});
+            let (name, case) = crate::known_failures::id(&m);
+            let outcome = super::DiffOutcome {
+                total: 1,
+                failed: 1,
+                mismatches: vec![m],
+                ..Default::default()
+            };
+            let entry = json!({"fn":"f","args":[1],"actual":actual,"reason":"reviewed"});
+            let mut out = crate::recording::apply_known(outcome, &[entry]);
+            assert_eq!((out.passed, out.failed, out.accepted), (0, 1, 0));
+            let listed = crate::known_failures::Entry {
+                line: 1,
+                written: format!("{name} {case}"),
+                name,
+                case,
+            };
+            let progress = crate::known_failures::apply(&mut out, &[listed]);
+            assert_eq!((out.passed, out.failed, progress.known_failing), (0, 1, 0));
+            assert!(progress.fixed.is_empty());
+        }
     }
 
     #[test]

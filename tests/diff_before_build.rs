@@ -338,6 +338,28 @@ fn a_port_must_throw_the_recorded_error_class_and_never_panic() {
     assert_eq!((good.passed, good.failed), (3, 0), "{good:?}");
     assert_eq!(good.untyped_errors, 0);
 
+    // A bridge failure with the *recorded* class and exact message is still a failure,
+    // including when the adapter supplies no legacy panic marker.
+    let crash = port_throwing(
+        &dir,
+        "if (n < 0) throw Object.assign(new RangeError('negative'), {failure:'bridge'}); if (n > 100) throw Object.assign(new Error('too big'), {failure:'timeout'}); return n",
+    );
+    assert_eq!((crash.passed, crash.failed), (1, 2), "{crash:?}");
+    for kind in ["bridge", "timeout"] {
+        assert!(
+            crash
+                .mismatches
+                .iter()
+                .any(|m| m["actual"]["failure"] == kind),
+            "{crash:?}"
+        );
+    }
+    let old = port_throwing(
+        &dir,
+        "if (n < 0) throw new RangeError('negative'); if (n > 100) throw Object.assign(new Error('too big'), {code:'RUST_PANIC'}); return n",
+    );
+    assert_eq!((old.passed, old.failed), (2, 1), "{old:?}");
+
     // Always a TypeError: right that it throws, wrong class for both recorded errors.
     let wrong = port_throwing(
         &dir,
