@@ -10,6 +10,8 @@
 //! - P1-07: a typed array other than `Uint8Array` is refused.
 //! - P1-09: a disposed instance is dropped in the worker, and a handle from a worker that exited
 //!   is refused.
+//! - P1-10: a worker that never gets ready, a call that never returns and a reply too large to
+//!   hold each end in a crash within their limits, and the next call starts a fresh worker.
 
 mod common;
 
@@ -258,6 +260,143 @@ process.stdout.write(JSON.stringify(out))
     assert_eq!(out["fresh"], 6, "{out:#}");
     assert!(text("typed").contains("an Int16Array"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
+}
+
+/// P1-10: the wrapper's deadlines and its bound on a reply. Before them, each case here hung
+/// the caller for good.
+#[test]
+fn the_wrapper_stops_a_worker_that_hangs_or_floods() {
+    if !ready() {
+        return;
+    }
+    let (root, dir, port) = edge("deadlines");
+    std::fs::write(
+        &port,
+        GOOD.replacen(
+            "    return x.upper() + \"!\"",
+            "    if x == \"spin\":\n        while True:\n            pass\n    if x == \"flood\":\n        return \"a\" * 5_000_000\n    return x.upper() + \"!\"",
+            1,
+        ),
+    )
+    .unwrap();
+    let script = root.join("deadlines.cjs");
+    std::fs::write(
+        &script,
+        r#"const m = require(process.argv[2])
+const out = {}
+const timed = (key, fn) => {
+  const t = Date.now()
+  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.message}` }
+  out[`${key}_ms`] = Date.now() - t
+}
+timed('spin', () => m.shout('spin'))
+timed('after_spin', () => m.shout('ok'))
+timed('flood', () => m.shout('flood'))
+timed('after_flood', () => m.shout('ok'))
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let node = |script: &Path, envs: &[(&str, &str)]| -> Value {
+        let mut cmd = std::process::Command::new("node");
+        cmd.arg(script)
+            .arg(dir.join("index.cjs"))
+            .envs(envs.iter().copied());
+        let run =
+            python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        serde_json::from_slice(&run.stdout).unwrap()
+    };
+    let out = node(
+        &script,
+        &[
+            ("PYTHON_ANYTHING_CALL_MS", "1500"),
+            ("PYTHON_ANYTHING_MAX_REPLY_BYTES", "100000"),
+        ],
+    );
+    let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
+    assert!(
+        text("spin").starts_with("RUST_PANIC")
+            && text("spin").contains("did not answer within 1.5s"),
+        "{out:#}"
+    );
+    assert!(out["spin_ms"].as_u64().unwrap() < 10_000, "{out:#}");
+    assert_eq!(out["after_spin"], "OK!", "{out:#}");
+    assert!(
+        text("flood").contains("larger than 100000 bytes"),
+        "{out:#}"
+    );
+    assert_eq!(out["after_flood"], "OK!", "{out:#}");
+
+    // A worker that opens the request pipe and then does nothing: the old wrapper waited on the
+    // reply pipe for good.
+    let stalled = root.join("stalled-python");
+    std::fs::write(
+        &stalled,
+        format!(
+            "#!/bin/sh\nexec {} -c 'import sys, time; f = open(sys.argv[1], \"rb\"); time.sleep(60)' \"$2\"\n",
+            common::python().unwrap()
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&stalled, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let first = root.join("first.cjs");
+    std::fs::write(
+        &first,
+        r#"const m = require(process.argv[2])
+const t = Date.now()
+const out = {}
+try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.message}` }
+out.ms = Date.now() - t
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let out = node(
+        &first,
+        &[
+            ("PYTHON_ANYTHING_PYTHON", stalled.to_str().unwrap()),
+            ("PYTHON_ANYTHING_START_MS", "1500"),
+        ],
+    );
+    assert!(
+        out["call"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("did not start within 1.5s"),
+        "{out:#}"
+    );
+    assert!(out["ms"].as_u64().unwrap() < 10_000, "{out:#}");
+}
+
+/// P1-10: `build` gives up on a port whose import never ends, instead of waiting for good.
+#[test]
+fn build_stops_a_port_whose_import_never_ends() {
+    if !ready() {
+        return;
+    }
+    let (_root, dir, port) = edge("import-hang");
+    std::fs::write(&port, format!("{GOOD}\nwhile True:\n    pass\n")).unwrap();
+    let mut cmd = common::cli();
+    cmd.arg("build")
+        .arg(&dir)
+        .env("PYTHON_ANYTHING_COMMAND_TIMEOUT", "2");
+    let run =
+        python_anything::process::output(&mut cmd, std::time::Duration::from_secs(60)).unwrap();
+    assert!(!run.status.success());
+    assert!(
+        run.stderr_text().contains("2s") || run.stderr_text().contains("timed out"),
+        "{}",
+        run.stderr_text()
+    );
 }
 
 /// A changed `bridge/worker.py` fails `gate` like a changed `_pyjs/`.

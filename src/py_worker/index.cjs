@@ -13,55 +13,93 @@ const FUNCTIONS = __FUNCTIONS__
 // Class name -> { method name -> indexes of the arguments it changes in place }.
 const CLASSES = __CLASSES__
 const JS_ERRORS = /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError): ([\s\S]*)$/
-const START_MS = 15000
+// Deadlines and bounds, each overridable by the app: a worker that never starts, a call that never
+// returns and a reply too large to hold all end in a crash, and the worker is stopped.
+const limit = (name, fallback) => {
+  const raw = process.env[name]
+  const v = Number(raw)
+  return raw !== undefined && raw !== '' && Number.isFinite(v) && v >= 0 ? v : fallback
+}
+const START_MS = limit('PYTHON_ANYTHING_START_MS', 15000)
+// 0 waits for as long as the call takes.
+const CALL_MS = limit('PYTHON_ANYTHING_CALL_MS', 120000)
+const MAX_REPLY = limit('PYTHON_ANYTHING_MAX_REPLY_BYTES', 128 * 1024 * 1024)
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const python = () => process.env.PYTHON_ANYTHING_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 let worker = null
 // Each worker started gets the next generation: a handle from an earlier one names nothing.
 let generation = 0
 const crash = message => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC' })
+// Ends a worker: kills the process, closes both pipes and forgets it. Returns the crash to throw.
+const stop = (wk, message) => {
+  if (worker === wk) worker = null
+  if (wk.pid) {
+    try {
+      process.kill(wk.pid, 'SIGKILL')
+    } catch {}
+  }
+  for (const fd of [wk.w, wk.r]) {
+    if (fd === undefined) continue
+    try {
+      fs.closeSync(fd)
+    } catch {}
+  }
+  wk.w = wk.r = undefined
+  return crash(message)
+}
+const seconds = ms => `${ms / 1000}s`
 const start = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-worker-'))
   const req = path.join(dir, 'req')
   const res = path.join(dir, 'res')
+  const wk = { w: undefined, r: undefined, pid: 0, buf: Buffer.alloc(0), id: 0, generation: ++generation, ready: false }
   try {
     cp.execFileSync('mkfifo', [req, res])
     const child = cp.spawn(python(), [path.join(__dirname, 'bridge', 'worker.py'), req, res], { stdio: ['ignore', 'ignore', 'inherit'] })
     child.on('error', () => {})
     child.unref()
+    wk.pid = child.pid
     // The write end of a pipe opens only once the worker holds the read end: poll for it, so a
     // worker that never starts is an error, not a hang.
     const deadline = Date.now() + START_MS
-    let w
     for (;;) {
       try {
-        w = fs.openSync(req, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)
+        wk.w = fs.openSync(req, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)
         break
       } catch (e) {
         if (e.code !== 'ENXIO') throw e
-        if (Date.now() > deadline) throw crash(`${python()} did not start within ${START_MS / 1000}s`)
+        if (Date.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`)
         pause(5)
       }
     }
-    // The worker opens its write end right after its read end.
-    const r = fs.openSync(res, fs.constants.O_RDONLY)
-    return { w, r, buf: Buffer.alloc(0), id: 0, generation: ++generation }
+    // The reply pipe is opened without waiting for the worker; its first line says it is ready.
+    wk.r = fs.openSync(res, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK)
+    const hello = readLine(wk, deadline, `${python()} did not start within ${seconds(START_MS)}`)
+    if (hello !== '{"ready": 1}') throw stop(wk, `the worker did not say it was ready: ${hello.slice(0, 200)}`)
+    wk.ready = true
+    return wk
+  } catch (e) {
+    if (e.code === 'RUST_PANIC') throw e
+    throw stop(wk, `could not start ${python()}: ${e.message}`)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
-const writeAll = (fd, data) => {
+const writeAll = (wk, data, deadline, late) => {
   let at = 0
   while (at < data.length) {
     try {
-      at += fs.writeSync(fd, data, at)
+      at += fs.writeSync(wk.w, data, at)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw e
+      if (e.code !== 'EAGAIN') throw stop(wk, `sending the call: ${e.message}`)
+      if (deadline && Date.now() > deadline) throw stop(wk, late)
       pause(1)
     }
   }
 }
-const readLine = wk => {
+// One line from the worker, by `deadline` (a time, or 0 for none). Until the worker is ready, an
+// empty read means its end is not open yet; after that, it means the worker exited.
+const readLine = (wk, deadline, late) => {
   const chunk = Buffer.alloc(1 << 16)
   for (;;) {
     const nl = wk.buf.indexOf(10)
@@ -70,19 +108,21 @@ const readLine = wk => {
       wk.buf = wk.buf.subarray(nl + 1)
       return line
     }
+    if (wk.buf.length > MAX_REPLY) throw stop(wk, `the reply is larger than ${MAX_REPLY} bytes (PYTHON_ANYTHING_MAX_REPLY_BYTES)`)
     let n
     try {
       n = fs.readSync(wk.r, chunk, 0, chunk.length, null)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw e
-      pause(1)
+      if (e.code !== 'EAGAIN') throw stop(wk, `reading the reply: ${e.message}`)
+      n = -1
+    }
+    if (n === 0 && wk.ready) throw stop(wk, 'the worker exited')
+    if (n > 0) {
+      wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
       continue
     }
-    if (n === 0) {
-      worker = null
-      throw crash('the worker exited')
-    }
-    wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
+    if (deadline && Date.now() > deadline) throw stop(wk, late)
+    pause(1)
   }
 }
 // What the port changed in an argument is written back into the caller's own object, so
@@ -153,13 +193,21 @@ const send = (request, args, changed) => {
     if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`)
   })
   if (worker === null) worker = start()
-  const id = ++worker.id
+  const wk = worker
+  const id = ++wk.id
   const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
-  writeAll(worker.w, Buffer.from(line))
-  const reply = JSON.parse(readLine(worker))
-  if (reply.id !== id) {
-    worker = null
-    throw crash(`the worker answered request ${reply.id} to request ${id}`)
+  const deadline = CALL_MS ? Date.now() + CALL_MS : 0
+  const late = `the port did not answer within ${seconds(CALL_MS)} (PYTHON_ANYTHING_CALL_MS)`
+  writeAll(wk, Buffer.from(line), deadline, late)
+  const text = readLine(wk, deadline, late)
+  let reply
+  try {
+    reply = JSON.parse(text)
+  } catch {
+    throw stop(wk, `the worker sent a line that is not JSON: ${text.slice(0, 200)}`)
+  }
+  if (reply === null || typeof reply !== 'object' || reply.id !== id) {
+    throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`)
   }
   if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
   if (reply.stdout) process.stdout.write(reply.stdout)

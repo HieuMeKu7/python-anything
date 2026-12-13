@@ -11,8 +11,8 @@
 # Only an error the port raised itself (a `pyjs` error class) is an "error". A value that cannot
 # cross in either direction is a "panic" (a bridge failure, never a match for a recorded error),
 # so a port cannot pass by returning something the bridge refuses.
-# With two paths (named pipes) it reads the first and writes the second; with none it uses
-# stdin and stdout.
+# With two paths (named pipes) it reads the first and writes the second, after a first line
+# {"ready": 1}; with none it uses stdin and stdout (`--ping` answers one ping and exits).
 from __future__ import annotations
 
 import contextlib
@@ -56,8 +56,14 @@ def main() -> None:
         # Open order matters: `index.cjs` opens the request pipe first, then the reply pipe.
         inp = open(sys.argv[1], "rb")  # noqa: SIM115
         out = open(sys.argv[2], "wb")  # noqa: SIM115
+        # `index.cjs` waits for this line, under its start deadline, before the first call.
+        out.write(b'{"ready": 1}\n')
+        out.flush()
     else:
         inp, out = sys.stdin.buffer, sys.stdout.buffer
+        if sys.argv[1:] == ["--ping"]:
+            # `python-anything build`: import the port, answer once and exit.
+            inp = io.BytesIO(b'{"id": 0, "ping": true}\n')
         sys.stdout = sys.stderr
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     # Always compile the port from its source: a `.pyc` left by an earlier run (or by pytest)

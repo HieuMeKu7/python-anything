@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
@@ -613,19 +613,12 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     ensure_built(dir, manifest)?;
     let python = crate::harness_py::python()?;
     let worker = dir.join(WORKER);
-    let mut child = Command::new(&python)
-        .arg(&worker)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .with_context(|| format!("starting {}", python.to_string_lossy()))?;
-    {
-        use std::io::Write;
-        let mut stdin = child.stdin.take().context("worker stdin")?;
-        stdin.write_all(b"{\"id\": 0, \"ping\": true}\n")?;
-    }
-    let output = child.wait_with_output()?;
+    // Under a deadline: a port whose import never ends fails `build` instead of hanging it.
+    let output = crate::process::output(
+        Command::new(&python).arg(&worker).arg("--ping"),
+        crate::process::QUICK,
+    )
+    .with_context(|| format!("starting the Python worker in {}", dir.display()))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let reply: serde_json::Value = serde_json::from_str(text.lines().next().unwrap_or(""))
         .with_context(|| {
