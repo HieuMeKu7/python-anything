@@ -41,10 +41,17 @@ one changes how the rest of the plan reads, so they come first.
 TS unit runs the existing Node driver (`CODEC_JS`, `ERROR_JS`, `POST_JS`, `DIFF_JS` in
 `harness.rs`) against `index.cjs`, the generated wrapper that loads the Rust module. The comparator,
 the value codec, error-class matching, post-call state (`args_after`, `stdout`) and mismatch
-grouping all live in those drivers. python-anything keeps every driver unchanged and only swaps
-what `index.cjs` calls: a Python worker instead of a `.node` file. This is the single biggest
+grouping all live in those drivers. python-anything keeps those drivers and swaps what
+`index.cjs` calls: a Python worker instead of a `.node` file. This is the single biggest
 reuse in the plan. The alternative (a Python driver that reads JS recordings and compares them in
 Python) would need a second JS-semantics comparator and is rejected.
+
+Kept is not frozen. The review of 2026-12-13 found that the inherited drivers dropped what tells
+some wrong ports apart (class steps' effects, array holes, a result that is one of its arguments),
+and a gap in the shared driver becomes a gap in every Python port. So the drivers are a contract
+with its own regression suite: every bridge feature and every driver change comes with a
+negative test, a planted wrong port that `diff` or `gate` has to refuse
+(`tests/py_worker_review.rs` holds the first ones). M3.5 versions the contract.
 
 **D2. The bridge is a JSON-lines pipe to a long-lived Python worker.** This is the protocol
 `codegen_ffi.rs` already uses for Go, Ruby and Java (`{"ok": v}`, `{"error": "Class: message"}`,
@@ -72,14 +79,15 @@ worker's decoder and the docs. It replaces `docs/types.md`'s Rust column for the
 | `boolean` | `bool` | |
 | `null` | `None` | |
 | `undefined` | `pyjs.UNDEFINED` | A sentinel, so `null` and `undefined` stay apart. |
-| `bigint` | `int` | |
-| array | `list` | |
+| `bigint` | `pyjs.BigInt` | A subclass of `int`, so `1n` and `1` stay apart on the way back. |
+| array | `list` | An array with holes is refused by the wrapper by name (`$hole` in recordings), not read as `null`. |
 | plain object | `dict` | Python keeps insertion order. JS puts integer-like keys first: the worker's encoder reorders them, so the port need not care. |
-| `Map` | `dict` (keys of any hashable type) | |
-| `Set` | `pyjs.JSSet` (ordered) | Python's `set` has no order. |
+| `Map` | `pyjs.JSMap` | Keys compare by SameValueZero, as in JS: `true`, `1` and `1n` are three keys, `NaN` is one, an object key is matched by identity. A plain `dict` cannot hold that. |
+| `Set` | `pyjs.JSSet` (ordered) | Same keys as `JSMap`. Python's `set` has no order and is refused on the way back. |
 | `Date` | `pyjs.JSDate` | Holds the time value in ms; `datetime` loses JS's invalid date and local-time rules. |
 | `RegExp` | `pyjs.RegExp` | Python `re` differs from JS on `\d`, `\w`, `\b`, `$`, lookbehind and `lastIndex`; v1 translates the common subset and refuses the rest at `bridge`. |
-| `Uint8Array` / `Buffer` | `bytes` / `bytearray` | |
+| `Uint8Array` / `Buffer` | `bytearray` / `pyjs.Buffer` | Other typed arrays are refused by the wrapper by name until `pyjs` has a matching type. |
+| object identity | not kept | Every value crosses as a copy. A result that is one of the original's arguments is recorded (`returns_arg`) and the copy fails `diff`. Two arguments that are one object, and shared objects inside a value, are not detected yet (M3.5). |
 | `Error` thrown | `raise pyjs.TypeError(...)` etc. | The worker sends `"TypeError: message"`; the wrapper throws that JS class, as the napi glue does for `Err("TypeError: ...")`. |
 
 **D5. Python floor and dependencies.** Python 3.10 or newer, stdlib only by default. A third-party
@@ -88,7 +96,7 @@ the same way a crate is today.
 
 **D6. The JS-semantics helpers ship as a small Python package, `pyjs`, copied into each port.**
 `bridge` copies a pinned version into the port's package (`text_py/_pyjs/`) and records the
-version in the manifest, so a port has no dependencies and no install step. A newer `pyjs` reaches
+version (today in `_pyjs/VERSION`; M3.5 moves the versions and digests into the manifest), so a port has no dependencies and no install step. A newer `pyjs` reaches
 a port only through `refresh`, which says what changed; `gate` fails if the copy was edited by
 hand. It is the Python
 counterpart of `crates/js-compat` (strings as UTF-16, `String(n)`, `Math.round`, `Array.prototype.sort`
@@ -416,7 +424,7 @@ offsets, numbers or sort order matter, never edit `worker.py` or `index.cjs`, ad
 
 **`crates/js-compat` (outside `src/`).** Becomes the `pyjs` package (D6), shipped with the tool
 and copied pinned into each port (D6). Start with the markers and strings (M1-M2), then
-numbers and sort (M3), then `Date` and the regex subset (M5).
+numbers and sort (M3), then `Date` and the regex subset (M4.5).
 
 Other folders: `docs/` and `README*` RENAME, then rewrite page by page as features land; `npm/`
 and `plugin/` RENAME; `tests/` follows the module it tests (keep, retarget or skip with LATER);
@@ -444,19 +452,50 @@ included, in one commit with no logic change, so it is easy to review. Hide LATE
 `ruff check` and `pytest`, with `mypy --strict` as a warning. `doctor` checks Python. Done when: `gate` passes the M1 port, and fails
 a port that runs `node` through `subprocess` and one that returns values from a table.
 
-**M3. The value table and `pyjs` core.** All of D4 except `Date` and `RegExp`: `$num`, `$utf16`,
+**M3. The value table and `pyjs` core.** (Done, with the review's fixes for bridge errors, class
+effects, Map/Set keys, holes, typed arrays and instance release.) All of D4 except `Date` and `RegExp`: `$num`, `$utf16`,
 `$bigint`, `$map`, `$set`, `$bytes`, errors with their JS class, `args_after` and `stdout`, and
 classes through handles. `pyjs` strings, number printing (from `js_number.rs`) and sort (from
 `js_sort.rs`). Done when: `clamp`, `initials` and a small class from `tests/fixtures/classes` pass
 `diff` and `gate`, including held-out, and `selftest` catches every planted bug.
 
+**M3.5. Verifier correctness, worker isolation and lifecycle, gate hardening.** Added after the
+review of 2026-12-13, and required before anything switches a real caller to a Python port
+(M5). The review's numbers are in brackets; `HANDOFF.md` keeps each one's state.
+- Isolation [P0-03]: run the worker from a staging folder holding only the port's package, the
+  verified generated files and declared dependencies, with `python -I` and a fixed import path;
+  `gate` fails on any other executable file the worker could import (a module next to the
+  package, a native extension).
+- Identity [P0-04, P1-08]: detect two arguments that are one object and shared objects inside a
+  value, and refuse them at record time by name until reference ids cross the bridge.
+- Deadlines and protocol [P1-10]: startup and per-call deadlines in `index.cjs`, a bound on reply
+  size, the child killed and its pipes closed on any failure. Structured failure kinds instead of
+  the `Rust panic:` text prefix, in one protocol version bump.
+- Gate analysis [P1-11, P1-12, P1-13]: the Python checks read an `ast`, not a hand lexer, and
+  resolve import aliases; an exemption marker must be a comment with a reason. The original's
+  capabilities (files, network, environment, processes, command line) are tracked one by one, so
+  one of them no longer switches off every runtime check. The literal check counts the union of
+  recorded values and fails when it cannot read the port.
+- Error profiles [P1-14]: `strict` (class and message), `compatible` (class only, today's
+  default) and `legacy`; new Python recordings default to `strict` and `gate` prints the profile.
+- Versions [P1-15, P2-18]: the manifest records the bridge protocol, codec and `pyjs` versions
+  and their digests; an upgrade that changes runtime semantics asks for `refresh` and a new
+  `diff` instead of failing `generated` silently.
+- Done when: each item has a negative test that fails against the code before it, the review's
+  regression table passes in full (including an undeclared executable dependency failing
+  `gate`), and the value table in D4 matches the code.
+
 **M4. `analyze` for a Python target.** Retargeted risks, package table, readiness and priority
 without speed terms. Done when: `analyze` on `tests/fixtures/mini` and one real repository gives a
 start-here list a person agrees with, and `tests/risks_doc.rs` passes against the new table.
 
-**M5. Switch over and watch.** `enable` / `disable` and `shadow` for TS units; `pin.rs`
-(`pinned.py`); `pyjs` `Date` and the regex subset. Done when: a fixture app calls the Python port
-through `enable`, `disable` restores it byte for byte, and `shadow` logs a planted mismatch.
+**M4.5. Dates, regular expressions and pinned inputs.** `pyjs` `Date` and the regex subset,
+`pin.rs` (`pinned.py`) for the clock and randomness, and the dependency policy (D5) enforced by
+`gate`.
+
+**M5. Shadow, then switch over.** `shadow` first, then `enable` / `disable` for TS units, with
+rollback. Needs M3.5. Done when: `shadow` logs a planted mismatch, a fixture app calls the Python
+port through `enable`, and `disable` restores it byte for byte.
 
 **M6. Agent loop and docs.** `mcp` tools and prompts, the skill, `explain`, `report` and the card,
 `map`, `log`, `rules`. Rebuild `go` on `analyze`'s order (no profile). Done when: an agent ports
