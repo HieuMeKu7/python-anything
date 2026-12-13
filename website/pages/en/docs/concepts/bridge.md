@@ -1,9 +1,21 @@
 ---
 title: Bridge
-description: bridge scaffolds a Rust crate for one unit, with bindings and a wrapper so callers keep the original API.
+description: Create a Python package, typed stubs and a wrapper for one TypeScript or JavaScript unit.
 ---
 
 # Bridge
+
+```sh
+python-anything bridge . src/text.ts --kind py-worker
+python-anything brief python/text-py
+```
+
+For TS/JS, `py-worker` is the default. Use the unit ID from `analyze`.
+Implement `python/text-py/text_py/port.py`. Keep the worker, bindings, bundled
+`_pyjs`, manifest and recordings intact. Choose a separate `--out` path if the project
+already owns `python/`. Unsupported exports must stay in the original.
+
+## Legacy native bridges
 
 ```sh
 python-anything bridge <repo> <unit-id>          # crate in <repo>/rust/<name>; never overwrites
@@ -35,7 +47,7 @@ Options:
 | [PowerShell](/docs/languages/powershell) | a JSON dispatcher over P/Invoke, in a `.ps1` that redeclares each function |
 | [Swift](/docs/languages/swift) | a JSON dispatcher over the C ABI, in a `.swift` wrapper with a generated C module map |
 
-See [the status table](https://github.com/erkamyaman/rust-anything/blob/main/docs/STATUS.md) for what is verified in each language.
+See [the status table](https://github.com/HieuMeKu7/python-anything/blob/main/docs/STATUS.md) for what is verified in each language.
 
 ## What bridge decides
 

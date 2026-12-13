@@ -14,12 +14,12 @@ telemetry.
 
 **What a pass means.** `diff` compares the port with the recording under the selected rules. A
 passing `gate` means the port cleared the configured checks for behavior, Python quality (ruff,
-pytest) and for not repeating the original or its recording. Values the bridge cannot carry yet
+pytest and strict mypy) and for not repeating the original or its recording. Values the bridge cannot carry yet
 are refused by name instead of passed on changed. Untested inputs can still behave differently.
 
 ## Python quickstart
 
-Needs Rust (to build the CLI), Node 22+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
+Needs Rust (to build the CLI), Node 22.6+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
 uses ruff, pytest and mypy. Nothing is published to crates.io, npm or PyPI; build it from this
 repository:
 
@@ -38,6 +38,23 @@ repository with its own `python/` folder needs `--out`. The marked `python/` wor
 holds the audit log, project rules, map and obligations. Until a file exists there, the CLI
 reads its previous copy in `rust/`. The first append preserves that history and leaves the
 old file alone. A custom `--out` does not claim the repository’s `python/` folder.
+
+## Choose how to roll out a Python port
+
+Run `python-anything analyze . --json` and read `start_here`. For a guided port, run
+`python-anything go .` without a workload. It creates a package, records the original
+and stops at `waiting_for_port`. Read its `TASK.md` and inspect the original and Python
+signatures with `python-anything brief python/text-py`. Implement the typed functions,
+then run the same command **only if ready to switch callers**. A mismatch leaves the
+original active. A successful match must also pass the gate, including strict mypy,
+before the automatic switch. Use the individual commands above to review without switching.
+
+`python-anything report python/text-py` writes a replay report and SVG card, not a
+benchmark. `python-anything disable python/text-py` removes the switch. For the file
+layout, supported values, `shadow`, `map`, `rules` and `log`, see the
+[Python worker guide](docs/python-anything/worker.md) or run `python-anything explain worker`.
+
+## Legacy Rust targets
 
 **Everything below is the upstream README with the names changed.** It describes the Rust targets,
 which the fork keeps (`--kind napi` or `wasm` for TS/JS, and every other source language).

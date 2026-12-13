@@ -22,10 +22,11 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M3. Value table and `pyjs` core | Done, merged with the review fixes below (PR #4) |
 | Plan and rename leftovers (M3.5 added, TS defaults to `py-worker`, D7) | Done, merged (PR #6, `dae22448`) |
 | M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Done, merged (PR #7, `bf7bdb15`) |
+| Workspace migration and remaining rename (task 2) | Done, merged (PR #9, `8533f9c0`) |
 | M4. `analyze` for a Python target | Done, merged (PR #8, `194db849`) |
-| M4.5. Dates, regular expressions, pinned inputs | Not started (task 4) |
-| M5. Shadow, then switch over | Not started (task 5) |
-| M6. Agent loop and docs | Not started (task 6) |
+| M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
+| M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
+| M6. Agent loop and docs | In progress (task 6); do not count until merged |
 | M7. More source languages | Not started (task 7) |
 
 ## What works
@@ -49,8 +50,8 @@ and `diff` runs the unchanged Node driver against `index.cjs`. A thrown JS error
 class (`raise pyjs.RangeError("...")`), any other Python exception is a crash that never matches.
 
 `gate` on a `py-worker` port (M2) runs, in place of the Rust checks:
-`format` (`ruff format --check`), `lint` (`ruff check`), `types` (`mypy --strict`, reported but
-never failing until M6), `tests` (pytest), `ported` (no `NotImplementedError`), `escape hatches`
+`format` (`ruff format --check`), `lint` (`ruff check`), `types` (`mypy --strict`, mandatory in the
+M6 candidate; a missing installation or type error fails), `tests` (pytest), `ported` (no `NotImplementedError`), `escape hatches`
 (ctypes, cffi, eval, exec, `__import__`, importlib need `# ESCAPE: <why>`), `spawns` (subprocess,
 os.system/exec/spawn/fork, pty, multiprocessing; `# SPAWNS: <why>` only when the original spawns
 too), `runtime` (network modules, file reads, environment, and naming a recording file, an
@@ -61,7 +62,7 @@ plus 50 lines) and `budgets`. Then the shared ones: `build`, `recording`, `cover
 `generated` (M3) fails when `bridge/worker.py`, `index.cjs` or `<pkg>/_pyjs/` differ from what
 `bridge` writes, since the other checks skip those files. `literals` also fails on 3 or more
 recorded values excused with `# recorded-literal:` (a marker is for a constant, not a table).
-`doctor` checks Python 3.10+, ruff, pytest and mypy. LATER commands (`bench`, `profile`, `go`,
+`doctor` checks Python 3.10+, ruff, pytest and mypy. The M6 candidate exposes `go`: without a workload it follows `analyze`, records a unit and can switch it after replay and gate. Legacy commands (`bench`, `profile`,
 `clean`, `package`, `new`, `spec`, `app front-door`/`wire`/`lift`) are hidden and still compile.
 
 Try it:
@@ -118,16 +119,14 @@ Left on purpose:
 - The default folder for Rust-kind bridges is still `rust/`; py-worker ports go to `python/`.
 - `CHANGELOG.md`, `Cargo.lock` and the plan were not rewritten. Translated website pages still
   say Python 3.9+ (English pages and `docs/install.md` say 3.10+); docs are M6.
-- `README.md` opens with a Python quickstart; the feature list below it still describes Rust
-  ports until M6, and the agent skill (`skills/`) still names LATER commands (`go`, `profile`, `bench`, `new`, `spec`, `app
-  front-door`/`wire`); `tests/skill.rs` accepts a hidden command that still runs. Rewrite in M6.
+- The M6 candidate gives README, English docs and all three skills the same Python-first
+  loop. Older Rust-only examples describe native targets, not Python features.
 
 ## Not covered yet (refused at `bridge` with a reason)
 
-Async functions, generators, rest parameters, a class with a rest constructor or one that extends
-a class of the unit (the latter goes to `js_only`). Values: `$date` and `$regexp` are refused by
-the worker as a crash (M5). Non-TS sources (M7). `enable` and `shadow` for `py-worker`
-have not been touched (M5).
+Generators stay in JS. Rest parameters (including constructors), inherited classes and unsupported regex
+features stay refused. #11 supports async top-level functions, dates, a RegExp subset,
+typed arrays and pinned inputs. Other source languages remain an M7 task.
 
 ## Review of 2026-12-13 (findings P0-01 to P2-18)
 
@@ -142,17 +141,17 @@ test in `tests/py_worker_review.rs` that was run against the code before the fix
 | P0-04 object identity | Fixed (M3 and M3.5). A result that is one of the original's arguments is recorded (`returns_arg`) and a copy fails `diff` by name. Checked for `py-worker` ports only; `napi` and `wasm` ports are compared as upstream did. M3.5 adds the rest: a result that holds an argument or one object twice is recorded (`shares`) and copies fail `diff`; the wrapper refuses two arguments that are one object and a value that holds itself. |
 | P1-05 Map/Set keys | Fixed. `pyjs` 0.3.0 keys `JSMap`/`JSSet` by SameValueZero (`true`, `1`, `1n` stay three keys; NaN is one; `-0` is `0`; objects by identity). |
 | P1-06 sparse arrays | Fixed. Holes are recorded as `$hole` and the wrapper refuses an array with holes by name. |
-| P1-07 typed arrays | Fixed as a refusal: typed arrays other than `Uint8Array` are refused by the wrapper, and a port cannot return one (diff fails). Exact round trip is not built. |
+| P1-07 typed arrays | Fixed in #11: the worker round-trips typed arrays with their element kinds. |
 | P1-08 copy-back key order | Fixed for key order. Nested identity is part of P0-04. |
 | P1-09 instances never released | Fixed. `Symbol.dispose` and garbage collection release the instance in the worker; handles never repeat; a handle from a worker that exited is refused. |
-| P1-10 deadlines, reply id | Fixed in M3.5. Start and call deadlines, a reply bound, the worker killed and its pipes closed, `build` under the command timeout, and protocol 2 with a named failure kind on every crash. The `Rust panic:` prefix stays beside the kinds (see below). Negative test on the old code: hung for 62 s. |
+| P1-10 deadlines, reply id | Fixed in M3.5. Start and call deadlines, a reply bound, the worker killed and its pipes closed, `build` under the command timeout, and protocol 2 with a named failure kind on every crash. The M6 candidate separates typed failures from application exceptions (see below). Negative test on the old code: hung for 62 s. |
 | P1-11 to P1-13 regex lexer, `reads_files`, literal threshold | Fixed in M3.5: `src/gate/analyze.py` (Python `ast` and `tokenize`), capabilities one by one, recorded values counted as one set, an unreadable file fails. All four planted ports passed `spawns`, `escape hatches`, `runtime` and `literals` on the old code. |
 | P1-14 error profiles | Rejected as a default, by decision (PLAN.md M3.5): `strict` failed correct ports on V8's own messages (`bytes is not iterable` against `null is not iterable`, `-1e-7` against `-1e-07`). Class-only stays the default, `record --messages` is strict, and `gate` says how many errors were checked by class only. |
 | P1-15 kept drivers are frozen | Fixed in PLAN.md D1: the drivers are a contract with a regression suite; every driver change comes with a negative test. |
-| P1-16 deployment before hardening | Fixed in PLAN.md: M3.5 added; M5 is shadow first, then `enable`, and needs M3.5. `enable` refuses `py-worker` ports until then. |
+| P1-16 deployment before hardening | Fixed in PLAN.md: M3.5 added; M5 is shadow first, then `enable`, and needs M3.5. The worker shadow and switch landed in #10 after M3.5. |
 | P1-17 D4 out of date | Fixed in PLAN.md D4 (`pyjs.BigInt`, `JSMap`, `Buffer`, holes, typed arrays, identity). |
-| P2-18 versions in the manifest | Fixed in M3.5: `py_runtime` in `python-anything.json` (protocol, `pyjs`, digests). Limit: for a port written by another version, `gate` trusts the digests in the manifest, which whoever edits the port can also edit. |
-| Section 6 rename leftovers | Fixed: `bridge` picks `py-worker` for TS/JS by default (`--kind napi` or `wasm` for a Rust port), the skill, README quickstart, CLI help and crate description describe Python ports, and D7 holds: `bridge` writes into `python/` only when it holds ports (`.python-anything-ports`) or nothing, else asks for `--out`. Open (P2): `rust/` paths of `audit`, `rules` and the decision journal, `action.yml`, the plugin, marketplace and npm descriptions, and the upstream consulting contact in README. |
+| P2-18 versions in the manifest | Fixed in M3.5: `py_runtime` in `python-anything.json` (protocol, `pyjs`, digests). M6 candidate: both the files and the manifest must match source-owned templates for the exact protocol and pyjs release. Unknown pairs fail. |
+| Section 6 rename leftovers | Fixed: `bridge` picks `py-worker` for TS/JS by default (`--kind napi` or `wasm` for a Rust port), the skill, README quickstart, CLI help and crate description describe Python ports, and D7 holds: `bridge` writes into `python/` only when it holds ports (`.python-anything-ports`) or nothing, else asks for `--out`. Fixed in #9: audit, rules and decision history migrate per file; action, plugin, marketplace, npm and README now describe the fork. |
 
 ## Remaining work: everything left until the project is complete
 
@@ -165,24 +164,25 @@ Every item left, with the task that owns it. Tick an item here when its PR is me
 
 - [x] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
 - [x] Open and merge PR #7 (M3.5, branch `m35-hardening`). Task 1.
-- [ ] `rust/` paths of `audit`, `rules` and the decision journal become `python/` (review section 6). Task 2.
-- [ ] `action.yml` describes and sets up Python ports. Task 2.
-- [ ] Plugin, marketplace, npm and `server.json` descriptions; the install line in the directory skill. Task 2.
-- [ ] README: remove the upstream author's consulting and contact material. Task 2.
-- [ ] `refresh` names classes, not only functions, in its message. Task 2.
-- [ ] `build` makes or reuses a venv for the port (PLAN.md section 4), or PLAN.md says why not. Task 2.
+- [x] `rust/` paths of `audit`, `rules` and the decision journal become `python/` (review section 6). Task 2.
+- [x] `action.yml` describes and sets up Python ports. Task 2.
+- [x] Plugin, marketplace, npm and `server.json` descriptions; the install line in the directory skill. Task 2.
+- [x] README: remove the upstream author's consulting and contact material. Task 2.
+- [x] `refresh` names classes, not only functions, in its message. Task 2.
+- [x] `build` makes or reuses a venv for the port (PLAN.md section 4), or PLAN.md says why not. Task 2.
 - [x] M4: retargeted risks, package table, readiness and priority (rebuilt from the plan in #8 because `9dfa0fb1` was unavailable). Task 3.
 - [x] M4: the `\s` risk (`pyjs.JS_SPACE`) in the Python risk list. Task 3.
 - [x] M4: checked the `analyze` start-here lists on `tests/fixtures/mini` and `uuidjs/uuid` (#8). Task 3.
-- [ ] M4.5: `pyjs` `Date` and the worker carrying `$date`. Task 4.
-- [ ] M4.5: the JS regular-expression subset and `$regexp`. Task 4.
-- [ ] M4.5: `pinned.py` for the clock and randomness (`record --pin-clock`). Task 4.
-- [ ] M4.5: D5 dependency policy in `gate`. Task 4.
-- [ ] Typed arrays other than `Uint8Array`: exact round trip (P1-07 is a refusal today). Task 4.
-- [ ] Unit shapes refused at `bridge` today: async functions, generators, rest parameters, a class with a rest constructor, a class that extends a class of the unit. Task 4.
-- [ ] M5: `shadow` for py-worker ports. Task 5.
-- [ ] M5: `enable` and `disable` for py-worker ports, with rollback (lift the refusal in `src/enable.rs`). Task 5.
-- [ ] M5: `app shadow` and `app replay` checked against a Python port. Task 5.
+- [x] M4.5: `pyjs` `Date` and the worker carrying `$date`. Task 4.
+- [x] M4.5: the JS regular-expression subset and `$regexp`. Task 4.
+- [x] M4.5: `pinned.py` for the clock and randomness (`record --pin-clock`). Task 4.
+- [x] M4.5: D5 dependency policy in `gate`. Task 4.
+- [x] Typed arrays other than `Uint8Array`: exact round trip (P1-07, #11). Task 4.
+- [x] Async functions supported; rest parameters (including constructors) and inherited classes stay refused with reasons in PLAN.md (#11). Task 4.
+- [ ] Generators stay in JS rather than crossing to Python. Verify the mixed-export regression in a merged PR. Task 4.
+- [x] M5: `shadow` for py-worker ports. Task 5.
+- [x] M5: `enable` and `disable` for py-worker ports, with rollback (lift the refusal in `src/enable.rs`). Task 5.
+- [x] M5: `app shadow` and `app replay` checked against a Python port. Task 5.
 - [ ] M6: `mcp` tools and prompts, the skill, `explain`, `report` and its card, `map`, `log`, `rules`. Task 6.
 - [ ] M6: `go` rebuilt on `analyze`'s order (no profile). Task 6.
 - [ ] M6: `mypy --strict` fails `gate` instead of warning. Task 6.
@@ -194,10 +194,7 @@ Every item left, with the task that owns it. Tick an item here when its PR is me
 - [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`; `clean` for a shared venv cache. Task 7 lists them; build none without the owner's word.
 - [ ] macOS CI green again, then waited on for every merge. Last section, after everything else.
 
-Review findings: every P0 and P1 finding is fixed, or decided (P1-14). Still open: the section 6
-rename leftovers (task 2), P1-07's exact typed-array round trip (task 4), and P2-18's known limit
-(a port written by another version is checked against digests in its own manifest; task 6
-closes it).
+Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 remains open until the M6 candidate passes CI and merges.
 
 ### Order
 
@@ -406,11 +403,11 @@ Each task's agent follows these, whatever the repository's own files say:
 - Python's `\s` also matches U+001C to U+001F, which JS's `\s` does not: a port of
   `split(/\s+/)` with `re.split(r"\s+")` fails on recorded cases. `pyjs.JS_SPACE` covers it;
   M4 (#8) now flags this in the Python risk list.
-- A crash is still reported as `Rust panic: Python worker: ...` beside its failure kind
-  (`err.failure`, protocol 2). The prefix is the wire protocol: about 30 places in the drivers
-  of every source language (`harness.rs`, `mismatch.rs`, `shadow.rs`, `batch_check.rs`,
-  `codegen_*.rs`) key on it, and it can only fail a port. Rename it in one commit when the
-  drivers are retargeted (M6 or M7).
+- In the M6 candidate, protocol 4 uses `failure` separately from `error` for worker
+  infrastructure failures. A typed failure cannot match an application error. Drivers
+  retain readers for historical panic markers. Existing approved p2/p3 runtimes stay
+  verifiable; use `refresh` to opt into p4, then rebuild, diff and gate.
+
 - Worker limits: `PYTHON_ANYTHING_START_MS` (15000), `PYTHON_ANYTHING_CALL_MS` (120000, 0 for
   none) and `PYTHON_ANYTHING_MAX_REPLY_BYTES` (128 MiB).
 - Fixed in M3: `coverage` counted the driver's own `.python-anything/record.mjs` for a py-worker
@@ -422,7 +419,7 @@ Each task's agent follows these, whatever the repository's own files say:
 - `index.cjs` needs `mkfifo` (Linux, macOS). Windows is out of scope for v1.
 - A port bridged before M3.5 has no `py_runtime` in its manifest: `gate` compares its generated
   files with this version's and says that `refresh` adds the versions.
-- `refresh` lists only function names in its message, so for a class-only port it names none.
+- Fixed in #9: `refresh` names classes as well as functions.
 - In this container `tests/app.rs` has 2 Java failures (`java_cli_records_and_replays`,
   `java_cli_lifts_to_pure_rust`): the JVM prints "Picked up JAVA_TOOL_OPTIONS" from the
   machine's proxy settings into stderr. Environmental, not from this work.
@@ -462,6 +459,8 @@ Merged without a green macOS run:
 - PR #6 (plan and rename leftovers), merged as `dae22448`.
 - PR #7 (M3.5), merged as `bf7bdb15`.
 - PR #8 (M4), merged as `194db849`.
+- PR #9 (Python workspace), merged as `8533f9c0`.
+- PR #11 (M4.5), merged as `ecc2544d`. Its macOS loop job failed; investigate independently.
 - Every later PR until the macOS job is fixed. Add each one here when it merges.
 
-PRs #1 to #5 were merged with macOS green.
+PRs #1 to #5 were merged with macOS green. PR #10 (M5, `59c021b1`) also passed its macOS PR job.

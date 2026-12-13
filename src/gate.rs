@@ -4448,7 +4448,26 @@ fn unsafe_pass_detail(explained: usize) -> String {
     }
 }
 
-/// No function in `src/port.rs` is still `unimplemented!`.
+/// Verify a Python runtime before report starts it, without running the gate's tests.
+pub(crate) fn check_worker_files(dir: &Path, manifest: &Manifest) -> Result<()> {
+    if manifest.kind == crate::bridge::Kind::PyWorker {
+        let check = python::generated_check(dir, manifest, &mut Vec::new());
+        anyhow::ensure!(check.passed, "generated: {}", check.detail);
+    }
+    Ok(())
+}
+
+/// Inspect the actual port selected by the manifest, without importing or running it.
+pub(crate) fn ported_for(crate_dir: &Path, manifest: &Manifest) -> Check {
+    if manifest.kind == crate::bridge::Kind::PyWorker {
+        let analysis = python::Analysis::of(crate_dir, manifest);
+        python::ported_check(crate_dir, &analysis)
+    } else {
+        ported_check(crate_dir)
+    }
+}
+
+/// No function in the native port is still `unimplemented!`.
 pub fn ported_check(crate_dir: &Path) -> Check {
     let path = crate_dir.join("src/port.rs");
     let port = match std::fs::read_to_string(&path) {

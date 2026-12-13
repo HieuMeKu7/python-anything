@@ -1,9 +1,17 @@
 ---
 title: Port
-description: Writing port.rs, the one file you or your agent write, and the rules that keep it matching the original.
+description: Implement the typed Python signatures without changing the recording.
 ---
 
 # Port
+
+Run `python-anything brief python/text-py`. Follow the signatures in `text_py/port.py`,
+including class methods and `async def`. Keep mutations and exception classes.
+Python `None` means JS null; use `pyjs.UNDEFINED` for undefined. Use the bundled
+`_pyjs` for UTF-16 offsets and number formatting, not a guessed conversion.
+Run `python-anything explain worker` for the checks and rollout.
+
+## Legacy Rust ports
 
 You or your agent write the port in `src/port.rs`. Everything else in the crate is generated. After changing a signature in `port.rs`, run `python-anything refresh <crate>`.
 
@@ -11,7 +19,7 @@ You or your agent write the port in `src/port.rs`. Everything else in the crate 
 
 - Read each risk the plan lists for the unit, at its `file:line`, before writing code.
 - **String offsets**: JS and Java index UTF-16 code units, Rust UTF-8 bytes. A TS/JS unit with string offsets gets a generated `src/utf16.rs`; a Java port has no generated helper file and indexes through `encode_utf16()`.
-- **Errors**: return `Err("TypeName: message")`. It becomes that exception in Python, Ruby and Java, and the `error` text in Go. A Rust panic never matches a recorded error, except in a Swift crate: there a panic is a trap, and it matches a recorded trap (and only a trap), as [DECISIONS M14](https://github.com/erkamyaman/rust-anything/blob/main/DECISIONS.md#more-languages) says.
+- **Errors**: return `Err("TypeName: message")`. It becomes that exception in Python, Ruby and Java, and the `error` text in Go. A Rust panic never matches a recorded error, except in a Swift crate: there a panic is a trap, and it matches a recorded trap (and only a trap), as [DECISIONS M14](https://github.com/HieuMeKu7/python-anything/blob/main/DECISIONS.md#more-languages) says.
 - **Numbers in Python and Ruby**: ints that the original passes through must come back as ints. In Python ports use `crate::pynum::Num` for int-or-float, not `serde_json::Value`.
 - **C**: inputs recorded as `crash:` are undefined behavior; any result passes.
 - **Ordered maps and object keys**: `indexmap` where order reaches the output.
@@ -28,4 +36,4 @@ The generated `js.rs` carries helpers that reproduce JavaScript where Rust diffe
 
 ## How big should it be?
 
-`gate` compares the port's lines with the original's and fails above 3x (plus 50 lines for imports and signatures). Over that usually means hand-writing what a crate already does, or handling cases one by one. `analyze` lists the crates to use. When no crate reproduces what the original leans on (a Python unit on `BeautifulSoup(html, "html.parser")`, say), the user can allow that unit more with a `[[size]]` decision in `rust/obligations-decisions.toml` and an ADR; `gate` prints the ADR and its reason when it passes on one. See [A larger port by decision](https://github.com/erkamyaman/rust-anything/blob/main/docs/how-it-works.md#a-larger-port-by-decision).
+`gate` compares the port's lines with the original's and fails above 3x (plus 50 lines for imports and signatures). Over that usually means hand-writing what a crate already does, or handling cases one by one. `analyze` lists the crates to use. When no crate reproduces what the original leans on (a Python unit on `BeautifulSoup(html, "html.parser")`, say), the user can allow that unit more with a `[[size]]` decision in `rust/obligations-decisions.toml` and an ADR; `gate` prints the ADR and its reason when it passes on one. See [A larger port by decision](https://github.com/HieuMeKu7/python-anything/blob/main/docs/how-it-works.md#a-larger-port-by-decision).

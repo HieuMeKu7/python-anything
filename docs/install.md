@@ -4,41 +4,23 @@ Every way to install python-anything, keep it up to date, remove it, and build i
 
 ## Install the CLI
 
-Choose one installation method. With Rust and Cargo installed, run `cargo install python-anything`.
-For a prebuilt binary, use `npm install -g python-anything` or download one from
-[GitHub Releases](https://github.com/erkamyaman/rust-anything/releases/latest).
-For a local checkout, see [building from source](#install).
+This fork is installed from source, not from crates.io, npm or an upstream release.
+With Rust and Cargo installed, run `cargo install --git https://github.com/HieuMeKu7/python-anything`.
+For a local checkout see [building from source](#install). Python workers require POSIX
+FIFOs, Node 22.6+ for TypeScript, Python 3.10+ and the Python tools ruff, pytest and mypy.
 
 Run `python-anything doctor` to check your tools. It can exit with code 1 if it detects
 an agent without an MCP or skill configuration. If those are the only required items
 missing, you can still run `python-anything analyze .` in a project you trust and
-[try a small port](examples/first-port.md).
+[try a small port](python-anything/worker.md).
 
 To [connect your agents](#agents), preview the changes with `python-anything setup --dry-run`.
 Run `python-anything setup` to apply them, then run `python-anything doctor` again.
 
 ## Package managers
 
-```sh
-brew install erkamyaman/tap/python-anything                              # Homebrew (macOS, Linux)
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Scoop (Windows)
-scoop install erkamyaman/rust-anything
-nix run github:erkamyaman/rust-anything -- --version                    # Nix, one run
-nix profile install github:erkamyaman/rust-anything                     # Nix, on your PATH
-```
-
-Homebrew and Scoop install the prebuilt binary from the GitHub release. Nix builds it from source
-with the Rust toolchain from nixpkgs-unstable.
-
-On Debian and Ubuntu, each [release](https://github.com/erkamyaman/rust-anything/releases/latest)
-has a `.deb` for x86_64 (`amd64`) and arm64. Download the one for your machine, then:
-
-```sh
-sudo apt install ./python-anything_*_amd64.deb   # or ./python-anything_*_arm64.deb
-```
-
-There is no apt repository yet, so `apt upgrade` does not update it; install the next release's
-`.deb` the same way.
+Use the source command above. Upstream package managers and prebuilt archives describe
+another target and do not provide this fork.
 
 ## Install
 
@@ -50,10 +32,6 @@ cargo install --path .
 
 The plugin starts `python-anything mcp` from `PATH`. If the binary is missing in a cloud
 environment, add an installation command to the environment's setup script.
-The npm package ships prebuilt binaries for macOS (arm64, x64), Linux with glibc (arm64, x64) and
-Windows x64 only; on Linux musl (such as Alpine) or any other platform, use `cargo install python-anything`.
-On Windows the plugin cannot start npm's `.cmd` shim, so use Scoop or Cargo there.
-
 `record`, `diff` and `bench` run the original in its own runtime: Node 22.6+ for TS (it runs `.ts`
 sources directly, adding `--experimental-strip-types` on 22.6 to 22.17), Python 3.10+ for Python
 and C (ctypes), Go 1.22+, Ruby 3+, JDK 17+ (`javac` and `java`), `kotlinc` for Kotlin, PHP 8+
@@ -101,9 +79,7 @@ installed.
 
 `python-anything setup` registers the MCP server with Claude Code, Codex, Cursor, Gemini CLI and
 OpenCode, and copies the skill to `~/.claude/skills/`, `~/.codex/skills/`, `~/.cursor/skills/`
-and `~/.config/opencode/skills/`. `setup` does not install the skill for Gemini. To try it
-without installing, `npx python-anything@latest setup` sets
-each agent to start `npx -y python-anything@<version> mcp`, because npm may clear the copy npx ran.
+and `~/.config/opencode/skills/`. `setup` does not install the skill for Gemini.
 
 ### Plugins
 
@@ -111,12 +87,12 @@ The repository is a Claude Code plugin marketplace (`.claude-plugin/marketplace.
 carries the skill and the MCP server:
 
 ```sh
-claude plugin marketplace add erkamyaman/rust-anything
+claude plugin marketplace add HieuMeKu7/python-anything
 claude plugin install python-anything@python-anything
 ```
 
 The same MCP server and skill ship as a Codex plugin from `.agents/plugins/marketplace.json`
-(`codex plugin marketplace add erkamyaman/rust-anything`, then
+(`codex plugin marketplace add HieuMeKu7/python-anything`, then
 `codex plugin add python-anything@python-anything`).
 
 ### The skill alone
@@ -125,8 +101,8 @@ The [skills CLI](https://github.com/vercel-labs/skills) finds the skill in this 
 `skills/` folder and copies the whole folder, `languages/` included:
 
 ```sh
-npx skills add erkamyaman/rust-anything                    # into this project, for the agents it detects
-npx skills add erkamyaman/rust-anything -g -a claude-code   # into ~/.claude/skills/, for one agent
+npx skills add HieuMeKu7/python-anything                    # into this project, for the agents it detects
+npx skills add HieuMeKu7/python-anything -g -a claude-code   # into ~/.claude/skills/, for one agent
 ```
 
 Or copy [`skills/python-anything/`](../skills/python-anything) yourself, as a whole folder named
@@ -185,8 +161,6 @@ installed there. Install it in the environment's setup script, which runs before
 starts:
 
 ```sh
-npm install -g python-anything          # prebuilt binary, seconds
-cargo install python-anything --locked  # or build it (a few minutes)
 cargo install --path . --locked       # in a clone of python-anything itself
 ```
 
@@ -194,20 +168,9 @@ cargo install --path . --locked       # in a clone of python-anything itself
 
 ## In CI
 
-The repository is also a GitHub Action that runs `python-anything gate` on each crate and fails the
-job when any of them fails, so a port cannot drift from the original unnoticed. The runner needs
-Rust, plus the runtime of the original (Node is already on GitHub's images):
-
-```yaml
-- uses: actions/checkout@v4
-- uses: erkamyaman/rust-anything@main
-  with:
-    crates: |
-      rust/parse-rs
-      rust/format-rs
-```
-
-`version` picks the npm version to install (default `latest`).
+Build from this checkout with `cargo install --locked --path .`. Install Node, Python,
+ruff, pytest and mypy. Run `python-anything gate python/<unit>-py` for each port and fail
+the job if a gate fails. The upstream npm action is not an installer for this fork.
 
 ## Development
 
@@ -227,16 +190,15 @@ Design choices and their reasons: [DECISIONS.md](../DECISIONS.md).
 ## Update or remove
 
 ```sh
-cargo install python-anything                                    # update (Cargo)
-npm install -g python-anything@latest                            # update (npm)
-brew upgrade python-anything                                     # update (Homebrew)
-scoop update python-anything                                     # update (Scoop)
-python-anything setup                                            # refresh agent settings
-python-anything setup --remove && cargo uninstall python-anything  # remove (Cargo)
-python-anything setup --remove && npm uninstall -g python-anything # remove (npm)
-python-anything setup --remove && brew uninstall python-anything   # remove (Homebrew)
-python-anything setup --remove && scoop uninstall python-anything  # remove (Scoop)
-python-anything setup --remove && sudo apt remove python-anything  # remove (.deb)
+cargo install --locked --git https://github.com/HieuMeKu7/python-anything
+python-anything setup                 # only if you use the agent integration
+```
+
+To remove it:
+
+```sh
+python-anything setup --remove
+cargo uninstall python-anything
 ```
 
 `setup --remove` takes out only python-anything's entries; the copies it saved

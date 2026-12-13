@@ -1,9 +1,21 @@
 ---
 title: Gate
-description: gate is the definition of done for a port. Every check it runs, and how to fix a failing one.
+description: Read strict type, integrity and replay checks before switching a Python port.
 ---
 
 # Gate
+
+Run `python-anything gate python/text-py` after building and replaying. A worker port
+requires ruff, pytest and `mypy --strict` on the package with the selected interpreter.
+Missing mypy or a type error fails `types`. The `generated` check compares the four
+protected files and manifest digests with known templates for that protocol **and**
+pyjs version. An unknown or mismatched pair fails. Older unversioned ports must match
+the current outputs. Review any migration before `refresh`, then rebuild, diff and gate.
+
+A replay pass does not replace fresh held-out inputs or inspection of the actual
+recording. Never change policy, expected values or hashes to silence a refusal.
+
+## Legacy native checks
 
 ```sh
 python-anything gate <crate>

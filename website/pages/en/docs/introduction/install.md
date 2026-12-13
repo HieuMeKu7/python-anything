@@ -1,41 +1,43 @@
 ---
 title: Install
-description: Install python-anything from crates.io, npm, Homebrew, Scoop, a .deb, Nix or a release binary, and the runtimes each language needs.
+description: Build this fork from source and set up the Python tools for recording, replay and gate.
 ---
 
 # Install
 
-## From crates.io, npm or a release
+## From source
 
-::: tabs
-== cargo
+Install Rust 1.97 or later and Cargo. From the repository root use `cargo install --path . --locked`.
+To install directly from the fork:
+
 ```sh
-cargo install python-anything
-python-anything setup
+cargo install --locked --git https://github.com/HieuMeKu7/python-anything
+python-anything doctor
 ```
-== npm
+
+Use Node 22.6+ for TypeScript and Python 3.10+ on a system with POSIX FIFOs. For
+an isolated environment on Linux or macOS:
+
 ```sh
-npm install -g python-anything
-python-anything setup
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install ruff pytest mypy
+export PYTHON_ANYTHING_PYTHON="$VIRTUAL_ENV/bin/python"
 ```
-:::
 
-npm installs the same binary, for JavaScript projects.
+Keep the environment active for the [quick start](/docs/introduction/quick-start).
+Agent integration is optional: review `python-anything setup --dry-run` first.
 
-Prebuilt binaries for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/erkamyaman/rust-anything/releases). In Claude Code you can also install it as a plugin (the MCP server and the skill; the CLI must be on your `PATH`):
+For Claude Code, after installing the CLI:
 
 ```text
-/plugin marketplace add erkamyaman/rust-anything
+/plugin marketplace add HieuMeKu7/python-anything
 /plugin install python-anything@python-anything
 ```
 
 ## Package managers
 
 <!-- include: docs/install.md#package-managers -->
-
-## From source
-
-<!-- include: docs/install.md#install -->
 
 ## Update or remove
 

@@ -1,5 +1,13 @@
 # TypeScript and JavaScript ports
 
+**Default: pure Python.** Follow the Python steps in SKILL.md. `brief` shows the actual
+typed signatures. Use the bundled `_pyjs` for UTF-16 code units, number formatting,
+`JSMap`, `JSSet`, `UNDEFINED` and intentional errors. Preserve method names as generated
+and implement `async def` for Promise exports. Do not translate a JS regular expression
+to Python blindly. Run `explain worker` for the replay and rollout checks.
+
+**Legacy native workflow only:** the remaining notes describe N-API or Wasm.
+
 The bridge is napi-rs (or wasm-bindgen), and `enable` can switch the unit on in place. Types come
 from TS annotations, JSDoc or a sibling `.d.ts`; `port.rs` has them after `bridge`. Generated
 helpers live in `src/js.rs`, and in `src/utf16.rs` when the unit works with string offsets.

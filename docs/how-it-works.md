@@ -4,6 +4,15 @@ How python-anything checks a port, what its commands decide, and where its limit
 
 ## How it works
 
+For a TS/JS source, the default target is a Python worker. Follow `analyze` → `bridge` →
+`record` → edit `port.py` → `build` → `diff` → `gate`. Inspect `shadow` and `report` before
+choosing `enable`; `disable` removes the switch. With no workload, `go` uses the ordered
+`start_here` list and can switch a verified unit on. Run `explain worker` for details.
+Typed worker failures fail replay even when their text matches a recorded error. Older
+untagged crash markers remain failures. A deliberate JS exception is a separate outcome.
+
+The diagram below describes the optional **legacy native Rust** workflow.
+
 ```
 profile ──> analyze ──> bridge ──> record ──> port.rs ──> diff ──> bench ──> shadow ──> gate
  where the    what to     the Rust   what the    you or      every     faster?    both side   done means

@@ -1,4 +1,4 @@
-//! python-anything: plan, bridge, verify and ship incremental migrations to Rust.
+//! python-anything: plan, bridge and verify Python ports, with legacy Rust targets.
 //!
 //! The steps (`analyze`, `bridge`, `harness`, `shadow`, `gate`) are language-neutral in shape;
 //! each source language is a plugin module. TypeScript/JavaScript (`ts`) is the first.
@@ -42,6 +42,7 @@ pub mod drift;
 pub mod effects;
 pub mod enable;
 pub mod error_paths;
+pub mod explain;
 pub mod explore;
 pub mod from_tests;
 pub mod front_door;

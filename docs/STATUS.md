@@ -4,6 +4,11 @@ What works, and how each part was last checked. Updated 2026-12-12.
 
 ## Summary
 
+The default TS/JS target is a Python worker. `go` follows the plan without a workload;
+`brief` shows Python signatures and `report` shows replay fidelity rather than speed.
+Use `python-anything explain worker` for Python-specific requirements. The historical
+language benchmarks and native-extension tables below refer to Rust targets.
+
 - **Unit ports** are Verified on real code for TS/JS (Maskito, ESLint, Prettier, json-server,
   Fuse.js, vercel/ms, x18n), Python, Go, Ruby, Java, C, PHP and C#, and Tested on this
   repository's fixtures only for Kotlin (and Kotlin for Android), PowerShell and Swift.

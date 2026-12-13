@@ -1,7 +1,6 @@
-//! `go`: the hot-path loop in one command. Profile the workload, bridge the top portable
-//! function (the outermost one, batched where `profile` says so), record it, hand the port to
-//! an agent, then build, diff and gate it, and switch it on with `enable` only when all pass.
-//! Run it again after porting by hand: every finished step is kept.
+//! `go`: port the next TS/JS unit in analyze order to Python. Resume a recorded
+//! unit after writing its implementation; switch only after replay and gate.
+//! Supplying a workload explicitly retains the older native profiling loop.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,6 +12,10 @@ use crate::bridge::Manifest;
 use crate::lang::Lang;
 use crate::profile::{Hot, Report};
 
+fn no_profile(pct: &f64) -> bool {
+    *pct == 0.0
+}
+
 pub const TASK: &str = "TASK.md";
 
 pub struct Options<'a> {
@@ -21,7 +24,7 @@ pub struct Options<'a> {
     pub lang: Option<Lang>,
     /// `claude`, `codex`, or a command that reads the prompt on stdin; `None` stops at the task.
     pub agent: Option<&'a str>,
-    /// Port this function instead of the profile's pick.
+    /// Select an analyze unit id, or a function when using a native workload.
     pub function: Option<&'a str>,
     /// Generated cases per function.
     pub count: usize,
@@ -41,6 +44,7 @@ pub struct Pick {
     pub function: String,
     pub file: String,
     pub line: u32,
+    #[serde(skip_serializing_if = "no_profile")]
     pub total_pct: f64,
     /// `function:param` passed to `bridge --batch`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -54,7 +58,7 @@ pub struct Pick {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
-    /// The task is written; port `src/port.rs` and run `go` again.
+    /// The task is written; fill the port and run `go` again.
     WaitingForPort,
     /// Recorded cases still differ after the agent's turns.
     Mismatch,
@@ -335,7 +339,7 @@ fn waiting_for_port(
         ),
         Some(agent) => (
             vec![format!(
-                "{} still has `todo!`, `unimplemented!` or functions that only panic after {} \
+                "{} still contains unimplemented functions after {} \
                  of `{agent}`",
                 port.display(),
                 crate::report::count(turns, "turn")
@@ -382,19 +386,19 @@ fn say(steps: &mut Vec<String>, line: String) {
     steps.push(line);
 }
 
-pub fn go(opts: &Options) -> Result<Outcome> {
-    if let Some(r) = opts.rounds {
-        anyhow::ensure!(r >= 1, "`--rounds` must be at least 1");
-        if opts.agent.is_none() {
-            anyhow::bail!("`--rounds` needs `--agent`: rounds are agent turns");
-        }
-    }
+struct Prepared {
+    pick: Pick,
+    crate_dir: PathBuf,
+    manifest: Manifest,
+    facts: RecordingFacts,
+    lock: crate::fuzz::RecordingLock,
+}
 
+fn prepare_workload(opts: &Options, steps: &mut Vec<String>) -> Result<Prepared> {
     let root = crate::walk::resolve_workload_root(opts.root, "go")?;
     let lang = opts
         .lang
         .unwrap_or_else(|| Lang::for_workload(&root, opts.command));
-    let mut steps = Vec::new();
 
     // The root as given, so the hints `profile_for` prints name it as the person typed it.
     let report = crate::profile::profile_for("go", opts.root, opts.command, Some(lang))?;
@@ -406,7 +410,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
     }
     let pick = picked?;
     say(
-        &mut steps,
+        steps,
         format!(
             "profiled `{}` ({:.0} ms): porting `{}` ({}:{}), {}",
             opts.command.join(" "),
@@ -423,15 +427,12 @@ pub fn go(opts: &Options) -> Result<Outcome> {
     if crate_dir.join("python-anything.json").is_file() {
         let m = Manifest::load(&crate_dir)?;
         check_kept_crate(&crate_dir, &m, &pick)?;
-        say(
-            &mut steps,
-            format!("kept the crate at {}", crate_dir.display()),
-        );
+        say(steps, format!("kept the crate at {}", crate_dir.display()));
     } else {
         let outcome = crate::bridge::bridge(&crate::bridge::Options {
             root: &root,
             unit: &pick.file,
-            kind: None,
+            kind: (lang == Lang::Ts).then_some(crate::bridge::Kind::Napi),
             out: Some(crate_dir.clone()),
             name: Some(name.clone()),
             force: false,
@@ -442,7 +443,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             allocator: crate::bridge::Allocator::default(),
         })?;
         say(
-            &mut steps,
+            steps,
             format!(
                 "bridged {} ({}) at {}",
                 outcome.exports.join(", "),
@@ -452,7 +453,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         );
     }
     let manifest = Manifest::load(&crate_dir)?;
-    let mut _lock = Some(crate::fuzz::RecordingLock::take_recovered(&crate_dir)?);
+    let lock = crate::fuzz::RecordingLock::take_recovered(&crate_dir)?;
 
     let cases = crate_dir.join(crate::harness::CASES);
     let stale = crate::recording::stale(&crate_dir, &manifest);
@@ -466,20 +467,20 @@ pub fn go(opts: &Options) -> Result<Outcome> {
                 _run_inputs.track(&c.inputs);
                 crate::from_tests::publish_test_inputs(&crate_dir, &c.inputs)?;
                 captured_calls = c.per_function.values().sum();
-                say(&mut steps, captured_line(captured_calls));
+                say(steps, captured_line(captured_calls));
                 if captured_calls == 0
                     && let Some(why) = compiled_from(&report, &pick.file)
                 {
-                    say(&mut steps, why);
+                    say(steps, why);
                 }
                 if let Some(notice) = c.capped_notice() {
-                    say(&mut steps, notice);
+                    say(steps, notice);
                 }
                 (captured_calls > 0).then_some(c.inputs)
             }
             _ => {
                 say(
-                    &mut steps,
+                    steps,
                     format!(
                         "no real calls captured for {}: the recording is generated inputs only",
                         manifest.language.name()
@@ -509,7 +510,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             captured: (captured_calls > 0).then_some(captured_calls),
             threw: recorded.errors,
         };
-        say(&mut steps, recorded_line(&facts));
+        say(steps, recorded_line(&facts));
     } else {
         // A recording kept from an earlier run is believed only while it is the one `record`
         // wrote: a missing fingerprint file or an edited case is not "kept", it is refused.
@@ -527,13 +528,197 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         }
         facts = recording_facts(&crate_dir);
         say(
-            &mut steps,
+            steps,
             format!(
                 "kept the recorded cases ({} cases, {} threw in the original)",
                 facts.cases, facts.threw
             ),
         );
     }
+
+    Ok(Prepared {
+        pick,
+        crate_dir,
+        manifest,
+        facts,
+        lock,
+    })
+}
+
+/// Do not re-rank the plan or run a user-supplied command to decide which unit to port.
+/// A ready port resumes from its verified recording. An active switch belongs to the
+/// original: never record against it or let another turn edit the running port.
+fn prepare_python(opts: &Options, steps: &mut Vec<String>) -> Result<Prepared> {
+    use crate::bridge::{Kind, MANIFEST};
+    let root = crate::walk::resolve_root(&crate::rules::repo_of(opts.root))?;
+    let report = crate::analyze::analyze_opts(&root, opts.lang)?;
+    anyhow::ensure!(
+        report.language == Lang::Ts,
+        "go without a workload currently ports TS/JS to Python; analyze the repository first"
+    );
+    for id in &report.start_here {
+        if opts.function.is_some_and(|requested| requested != id) {
+            continue;
+        }
+        let name = crate::py_worker::default_name(id);
+        let dir = root.join("python").join(&name);
+        // Never follow an output-folder link into someone else's repository.
+        for path in [
+            root.join("python"),
+            dir.clone(),
+            dir.join(MANIFEST),
+            dir.join(TASK),
+        ] {
+            anyhow::ensure!(
+                !path.is_symlink(),
+                "refusing a linked workspace path: {}",
+                path.display()
+            );
+        }
+        if dir.join(MANIFEST).is_file() {
+            let m = Manifest::load(&dir)?;
+            anyhow::ensure!(
+                crate::workspace::dir(&root) == "python"
+                    && m.kind == Kind::PyWorker
+                    && m.language == Lang::Ts
+                    && m.unit == *id
+                    && m.root == root
+                    && m.crate_name == name,
+                "{} is not the Python workspace for {id}; use bridge with a distinct name",
+                dir.display()
+            );
+            if crate::enable::is_enabled(&dir)? {
+                say(steps, format!("skipped {id}: already switched on"));
+                continue;
+            }
+            say(steps, format!("resuming {id} at {}", dir.display()));
+        } else {
+            let bridge = crate::bridge::bridge(&crate::bridge::Options {
+                root: &root,
+                unit: id,
+                kind: Some(Kind::PyWorker),
+                out: None,
+                name: None,
+                force: false,
+                keep: Vec::new(),
+                lang: Some(Lang::Ts),
+                batch: Vec::new(),
+                as_json: Vec::new(),
+                allocator: Default::default(),
+            })?;
+            anyhow::ensure!(bridge.crate_dir == dir, "unexpected workspace for {id}");
+            say(steps, format!("bridged {id} at {}", dir.display()));
+        }
+        let lock = crate::fuzz::RecordingLock::take_recovered(&dir)?;
+        let manifest = Manifest::load(&dir)?;
+        let pick = Pick {
+            function: manifest
+                .exports
+                .first()
+                .map(|f| f.name.clone())
+                .or_else(|| manifest.classes.first().map(|c| c.name.clone()))
+                .context("no portable exports")?,
+            file: id.clone(),
+            line: manifest
+                .exports
+                .first()
+                .map(|f| f.line)
+                .or_else(|| manifest.classes.first().map(|c| c.line))
+                .unwrap_or(1),
+            total_pct: 0.0,
+            batch: None,
+            caller: None,
+            why: "analyze: start_here".to_owned(),
+        };
+        let cases = dir.join(crate::harness::CASES);
+        let facts = if cases.try_exists()? {
+            let verified = crate::recording::verify(
+                &dir,
+                &manifest,
+                crate::recording::VerifyOptions::default(),
+            );
+            anyhow::ensure!(
+                verified.ok(),
+                "refusing to replace the existing recording in {}: {}",
+                dir.display(),
+                verified.refusal()
+            );
+            recording_facts(&dir)
+        } else {
+            let recorded = crate::harness::record(&crate::harness::RecordOptions {
+                crate_dir: &dir,
+                count: opts.count,
+                inputs: None,
+                module: None,
+                resolve_from: None,
+                node_args: &[],
+                sandbox: false,
+            })?;
+            RecordingFacts {
+                cases: recorded.cases,
+                generated: Some(recorded.cases),
+                captured: None,
+                threw: recorded.errors,
+            }
+        };
+        say(steps, recorded_line(&facts));
+        // The recorder may have saved comparison settings. Keep the actual current manifest.
+        return Ok(Prepared {
+            pick,
+            manifest: Manifest::load(&dir)?,
+            crate_dir: dir,
+            facts,
+            lock,
+        });
+    }
+    bail!(
+        "no unswitched Python candidate in analyze's start_here; inspect `python-anything analyze` and `map`, then bridge a specific unit if needed"
+    )
+}
+
+fn python_task(dir: &Path, manifest: &Manifest, port: &str) -> String {
+    let exports = manifest
+        .exports
+        .iter()
+        .map(|f| f.name.as_str())
+        .chain(manifest.classes.iter().map(|c| c.name.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let rules = crate::rules::section(dir);
+    format!(
+        "# Port `{}` to Python\n\nRead the original in {} and implement {exports} in `{port}`. Match values, effects, thrown JS error classes, UTF-16 offsets, null and undefined. Use the bundled `_pyjs` helpers. Keep typed signatures, including async functions and classes.\n\nDo not edit recordings, generated bindings, manifest, known differences, thresholds or gate settings. Do not hard-code answers or call the original.\n\n{rules}\n\nRun `python-anything build .`, `python-anything diff .` and `python-anything gate .` from this folder. Fix the port, not the evidence. Never switch it on yourself; run `go` again only when ready to switch.\n",
+        manifest.unit,
+        manifest.root.display()
+    )
+}
+
+pub fn go(opts: &Options) -> Result<Outcome> {
+    if let Some(r) = opts.rounds {
+        anyhow::ensure!(r >= 1, "`--rounds` must be at least 1");
+        if opts.agent.is_none() {
+            anyhow::bail!("`--rounds` needs `--agent`: rounds are agent turns");
+        }
+    }
+
+    let mut steps = Vec::new();
+    let Prepared {
+        pick,
+        crate_dir,
+        manifest,
+        facts,
+        lock,
+    } = if opts.command.is_empty() {
+        prepare_python(opts, &mut steps)?
+    } else {
+        prepare_workload(opts, &mut steps)?
+    };
+    let mut _lock = Some(lock);
+    let python = manifest.kind == crate::bridge::Kind::PyWorker;
+    let port = if python {
+        format!("{}/port.py", crate::py_worker::package(&manifest))
+    } else {
+        "src/port.rs".to_owned()
+    };
     let ok_cases = facts.cases.saturating_sub(facts.threw);
     if ok_cases < opts.min_cases {
         let task_path = crate_dir.join(TASK);
@@ -587,7 +772,11 @@ pub fn go(opts: &Options) -> Result<Outcome> {
     }
 
     let task_path = crate_dir.join(TASK);
-    let task = task(&crate_dir, &pick, opts.command);
+    let task = if python {
+        python_task(&crate_dir, &manifest, &port)
+    } else {
+        task(&crate_dir, &pick, opts.command)
+    };
     std::fs::write(&task_path, &task)
         .with_context(|| format!("writing {}", task_path.display()))?;
     let outcome = |stage, steps, cases, matched, failed_checks, next: String| Outcome {
@@ -604,6 +793,8 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         next,
     };
 
+    let manifest_path = crate_dir.join(crate::bridge::MANIFEST);
+    let original_manifest = std::fs::read(&manifest_path)?;
     let mut prompt = task.clone();
     let rounds = if opts.agent.is_some() {
         opts.rounds.unwrap_or(3)
@@ -611,14 +802,14 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         0
     };
     let mut round = 0;
-    let mut need_port = !crate::gate::ported_check(&crate_dir).passed;
+    let mut need_port = !crate::gate::ported_for(&crate_dir, &manifest).passed;
     let (cases, matched) = loop {
         if need_port {
             let Some(agent) = opts.agent.filter(|_| round < rounds) else {
                 say(&mut steps, format!("wrote {}", task_path.display()));
                 let (failed, next) = waiting_for_port(
                     &pick.function,
-                    &crate_dir.join("src/port.rs"),
+                    &crate_dir.join(&port),
                     &task_path,
                     opts.agent.filter(|_| round > 0),
                     round,
@@ -649,10 +840,14 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             if !status.success() {
                 bail!("`{agent}` failed ({status})");
             }
-            if !crate::gate::ported_check(&crate_dir).passed {
-                say(&mut steps, "the agent left stubs in src/port.rs".into());
+            anyhow::ensure!(
+                std::fs::read(&manifest_path)? == original_manifest,
+                "the agent changed the manifest; review it before resuming"
+            );
+            if !crate::gate::ported_for(&crate_dir, &manifest).passed {
+                say(&mut steps, format!("the agent left stubs in {port}"));
                 prompt = format!(
-                    "{task}\n\nsrc/port.rs still has `todo!`, `unimplemented!` or functions that only panic. Finish them.\n"
+                    "{task}\n\n{port} still contains unimplemented functions. Finish them.\n"
                 );
                 continue;
             }
@@ -691,6 +886,25 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         );
         need_port = true;
     };
+
+    if python {
+        // No speed gate for a Python port. Recheck the switch guards under the recording lock.
+        let notes = crate::enable::guard(&crate_dir, &manifest, false, true)?;
+        let on = crate::enable::enable(&crate_dir)?;
+        crate::audit::switched(&crate_dir, "go", &on, None, false, &notes);
+        say(&mut steps, format!("switched {} to Python", manifest.unit));
+        let path = crate::app::cli_path(&crate_dir);
+        return Ok(outcome(
+            Stage::On,
+            steps,
+            Some(cases),
+            Some(matched),
+            Vec::new(),
+            format!(
+                "Review with `python-anything report {path}`; roll back with `python-anything disable {path}`."
+            ),
+        ));
+    }
 
     let rows = crate::harness::bench(&crate::harness::BenchOptions {
         crate_dir: &crate_dir,
@@ -848,7 +1062,26 @@ fn diff_failure(diff: &crate::harness::DiffOutcome, crate_dir: &Path) -> Option<
 
 /// Build, diff and gate: the cases, how many match, and what still fails.
 fn check(crate_dir: &Path, steps: &mut Vec<String>) -> Result<CheckResult> {
-    if !Manifest::load(crate_dir)?.batches.is_empty()
+    let manifest = Manifest::load(crate_dir)?;
+    // Do not start an unverified worker in build/diff just to discover the
+    // same integrity problem later at gate. This is a read-only preflight.
+    if manifest.kind == crate::bridge::Kind::PyWorker {
+        let pre = crate::gate::enable_preflight(crate_dir, &manifest, true);
+        if !pre.problems.is_empty() {
+            say(steps, "worker preflight failed".into());
+            return Ok(CheckResult {
+                cases: 0,
+                matched: 0,
+                problems: pre.problems,
+                failed_stage: Some(Stage::GateFailed),
+                next: Some(
+                    "Review the failing checks before running the worker. The unit stays off."
+                        .into(),
+                ),
+                stop: true,
+            });
+        }
+    } else if !manifest.batches.is_empty()
         && let Err(e) = crate::bridge::refresh(crate_dir)
     {
         say(steps, "refresh failed".into());
@@ -919,12 +1152,15 @@ fn check(crate_dir: &Path, steps: &mut Vec<String>) -> Result<CheckResult> {
         });
     }
     let gate = crate::gate::gate(crate_dir, &[])?;
-    let failed: Vec<String> = gate
+    let mut failed: Vec<String> = gate
         .checks
         .iter()
         .filter(|c| !c.passed)
         .map(failed_check)
         .collect();
+    if failed.is_empty() && (!gate.passed || gate.checks.is_empty()) {
+        failed.push("gate did not return a passing set of checks".into());
+    }
     say(steps, gate_line(failed.len()));
     let failed_stage = (!failed.is_empty()).then_some(Stage::GateFailed);
     Ok(CheckResult {

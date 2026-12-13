@@ -1,61 +1,47 @@
 ---
 title: Quick start
-description: Install python-anything, register it with your coding agent, and run the loop on a first unit.
+description: Record a tiny TypeScript module, implement its Python port and verify it before switching.
 ---
 
 # Quick start
 
-## Let your agent install it
+After [installing from source](/docs/introduction/install), work in a new directory.
+Use the same shell for the steps below. No agent, credentials or benchmark required.
 
-Paste this into Claude Code, Codex, Cursor, Gemini CLI or OpenCode:
-
-```text
-Install python-anything: run `cargo install python-anything`, then `python-anything setup`.
-Tell me when to restart you.
-```
-
-## Or install it yourself
-
-::: tabs
-== cargo
-```sh
-cargo install python-anything   # from crates.io
-python-anything setup           # registers it with Claude Code, Codex, Cursor, Gemini CLI and OpenCode
-```
-== npm
-```sh
-npm install -g python-anything
-python-anything setup
-```
-:::
-
-No Rust toolchain yet? Prebuilt binaries for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/erkamyaman/rust-anything/releases), and for JavaScript projects npm installs the same binary.
-
-`setup` adds the MCP server to each agent it finds and installs the workflow skill where the agent reads skills. See [Set up your agent](/docs/introduction/agents) for what it changes.
-
-## Ask your agent
-
-- *"Rewrite this CLI in Rust with python-anything, end to end, and prove it behaves the same."*
-- *"This search feels slow. Profile it with python-anything and move the hot loop to Rust."*
-- *"Plan a migration of `src/parser/` to Rust with python-anything; port the first unit and prove it."*
-- *"Bench the Rust port in `rust/text-rs` against the original and tell me whether to ship it."*
-
-## Or run the steps yourself
-
-The steps on x18n's `fuzzyScore`: `profile` finds the hot loop, `bridge --batch` generates the crate, `gate` passes, and the benchmark compares it with the TypeScript.
+## Record the original
 
 ```sh
-python-anything profile . -- node bench.mjs              # what is hot, and who calls it
-python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
-# write src/port.rs (or let your agent), then:
-python-anything record rust/fuzzy-rs && python-anything build rust/fuzzy-rs
-python-anything diff rust/fuzzy-rs                       # every recorded case must match
-python-anything bench rust/fuzzy-rs                      # faster? the verdict says
-python-anything gate rust/fuzzy-rs                       # done means this passes
+mkdir text-example && cd text-example
+printf '%s\n' '{"name":"text-example","type":"module"}' > package.json
+printf '%s\n' 'export function double(n: number): number { return n * 2; }' > text.ts
+python-anything analyze . --json
+python-anything bridge . text.ts --kind py-worker
+cd python/text-py
+python-anything record .
+python-anything brief .
 ```
 
-Each step is explained in [The loop](/docs/concepts/the-loop).
+## Write one function
 
-::: tip When something is missing
-If a step fails because a runtime, the agent setup or the MCP server is missing or out of date, run [`python-anything doctor`](/docs/introduction/doctor).
-:::
+Open `text_py/port.py`. Keep the generated signature and replace the
+`NotImplementedError` in `double` with:
+
+```python
+    return n * 2
+```
+
+## Replay, then decide
+
+```sh
+python-anything build .
+python-anything diff .
+python-anything gate .
+python-anything report .
+```
+
+Try `return n * 3` in the port to see a mismatch. Correct the port and rerun the four commands **without recording again**.
+Read `report/REPORT.md` for replay counts and switch state. If a check fails, inspect
+its details before proceeding.
+
+These steps leave callers on the original. See [switching and rollback](/docs/concepts/switch)
+to try the Python version, or [set up your agent](/docs/introduction/agents) for the next unit.

@@ -39,7 +39,10 @@ pub struct Entry {
     /// The crate folder, relative to the repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crate_dir: Option<String>,
-    /// `on`: the functions that run in Rust now. `off`: the ones back in the original.
+    /// Explicit for new worker entries. Older entries used the folder name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// `on`: the functions that run in the port now. `off`: the ones back in the original.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub functions: Vec<String>,
     /// Source files the switch edited, relative to the repository.
@@ -236,6 +239,7 @@ fn unit_entry(crate_dir: &Path) -> Option<(PathBuf, Entry)> {
     let manifest = Manifest::load(&crate_dir).ok()?;
     let repo = manifest.root.canonical().unwrap_or(manifest.root);
     let entry = Entry {
+        target: (manifest.kind == crate::bridge::Kind::PyWorker).then(|| "python".to_owned()),
         unit: Some(manifest.unit),
         crate_name: Some(manifest.crate_name),
         crate_dir: Some(relative(&repo, &crate_dir)),
@@ -463,10 +467,11 @@ pub fn text(log: &Log) -> String {
         if !e.functions.is_empty() {
             let label = if e.change == "off" {
                 "back in the original"
-            } else if e
-                .crate_dir
-                .as_deref()
-                .is_some_and(|d| d.starts_with("python/"))
+            } else if e.target.as_deref() == Some("python")
+                || (e.target.is_none()
+                    && e.crate_dir
+                        .as_deref()
+                        .is_some_and(|d| d.starts_with("python/")))
             {
                 "in Python"
             } else {

@@ -1,8 +1,8 @@
 //! `report`: a unit's result as Markdown and an SVG card, for a pull request or a README.
 //!
 //! Every number comes from a run made for the report: `diff` for the recorded cases that
-//! match, `bench` for the speedup, and the cases of functions the Rust module does not provide
-//! for the fallback rate. The machine and its core count go next to the timing.
+//! match and the cases the port does not handle for the fallback rate. Only legacy native
+//! targets include a fresh benchmark and the machine that ran it.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -43,9 +43,11 @@ pub struct Card {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// Geometric mean of `original_ns / rust_ns` over the timed functions, call included.
-    pub speedup: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speedup: Option<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub bench: Vec<BenchRow>,
-    /// Recorded cases whose function the Rust module does not provide, so the original answers.
+    /// Recorded cases whose function the port does not provide, so the original answers.
     pub fallback_cases: usize,
     /// `Some(true)` while `enable` has switched the unit on; `None` where `enable` does not apply.
     pub enabled: Option<bool>,
@@ -60,6 +62,7 @@ pub struct Card {
     /// Exports kept in the original language, with the reason.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<crate::bridge::JsOnly>,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub machine: String,
     pub markdown: PathBuf,
     pub svg: PathBuf,
@@ -155,6 +158,8 @@ pub fn report(opts: &Options) -> Result<Card> {
         dir.canonical()
             .with_context(|| format!("resolving {}", dir.display()))?;
     }
+    // Report is an execution path too: reject a modified worker before its startup check.
+    crate::gate::check_worker_files(&crate_dir, &manifest)?;
     harness::build(&crate_dir)?;
     let diff = harness::diff(&harness::DiffOptions {
         crate_dir: &crate_dir,
@@ -163,13 +168,18 @@ pub fn report(opts: &Options) -> Result<Card> {
         node_args: opts.node_args,
         float_tolerance: None,
     })?;
-    let bench = harness::bench(&harness::BenchOptions {
-        crate_dir: &crate_dir,
-        min_ms: opts.min_ms,
-        resolve_from: opts.resolve_from,
-        node_args: opts.node_args,
-    })?;
-    let verdict = harness::verdict(&bench, manifest.language, &crate_dir);
+    let (bench, speedup) = if manifest.kind == crate::bridge::Kind::PyWorker {
+        (Vec::new(), None)
+    } else {
+        let bench = harness::bench(&harness::BenchOptions {
+            crate_dir: &crate_dir,
+            min_ms: opts.min_ms,
+            resolve_from: opts.resolve_from,
+            node_args: opts.node_args,
+        })?;
+        let verdict = harness::verdict(&bench, manifest.language, &crate_dir);
+        (bench, Some(verdict.speedup))
+    };
     let per_function = cases_per_function(&crate_dir);
     let comparison = crate::recording::Loosening::read(&crate_dir);
     let mut notes = verified.notes.clone();
@@ -196,13 +206,18 @@ pub fn report(opts: &Options) -> Result<Card> {
         unit: manifest.unit.clone(),
         language: manifest.language.name().to_string(),
         language_id: format!("{:?}", manifest.language).to_lowercase(),
-        functions: manifest.exports.iter().map(|f| f.name.clone()).collect(),
+        functions: manifest
+            .exports
+            .iter()
+            .map(|f| f.name.clone())
+            .chain(manifest.classes.iter().map(|c| c.name.clone()))
+            .collect(),
         cases: diff.total,
         matched: diff.passed,
         accepted: diff.accepted,
         comparison: comparison.line(),
         notes,
-        speedup: verdict.speedup,
+        speedup,
         bench,
         fallback_cases,
         enabled: switch_state(crate::enable::is_supported(&manifest), || {
@@ -222,7 +237,11 @@ pub fn report(opts: &Options) -> Result<Card> {
             })
             .collect(),
         kept: manifest.js_only.clone(),
-        machine: machine(),
+        machine: if speedup.is_some() {
+            machine()
+        } else {
+            String::new()
+        },
         markdown: out.join("REPORT.md"),
         svg: out.join("card.svg"),
     };
@@ -356,14 +375,26 @@ fn state(card: &Card) -> &'static str {
 }
 
 pub fn markdown(card: &Card) -> String {
+    let target = if card.speedup.is_none() {
+        "Python"
+    } else {
+        "Rust"
+    };
+    let timing = card.speedup.map_or_else(String::new, |speed| {
+        let label = if card.nothing_timed() {
+            NOTHING_TO_COMPARE.to_owned()
+        } else {
+            format!("{} (geometric mean)", table_speed(speed))
+        };
+        format!("| Speedup, call included | {label} |\n")
+    });
     let mut out = format!(
-        "## `{}` in Rust\n\n![{} report card](card.svg)\n\n\
+        "## `{}` in {target}\n\n![{} report card](card.svg)\n\n\
          | | |\n| --- | --- |\n\
          | Unit | `{}` ({}) |\n\
          | Comparison | {} |\n\
          | Recorded cases matched | {} |\n\
-         | Speedup, call included | {} |\n\
-         | Fallback to the original | {} ({} of {}) |\n\
+         {timing}| Fallback to the original | {} ({} of {}) |\n\
          | Switched on | {} |\n\
          | End state | {} |\n\n",
         card.crate_name,
@@ -385,18 +416,18 @@ pub fn markdown(card: &Card) -> String {
         } else {
             format!("{} / {}", card.matched, card.cases)
         },
-        if card.nothing_timed() {
-            NOTHING_TO_COMPARE.to_string()
-        } else {
-            format!("{} (geometric mean)", table_speed(card.speedup))
-        },
         fallback_percent(card),
         card.fallback_cases,
         crate::report::count(card.cases, "recorded case"),
         state(card),
         card.end_state.map_or_else(
             || "not chosen".to_string(),
-            |e| format!("{}: {}", e.name(), e.after_cut_over())
+            |e| format!(
+                "{}: {}",
+                e.name(),
+                e.after_cut_over()
+                    .replace("the Rust", &format!("the {target}"))
+            )
         ),
     );
     for note in &card.notes {
@@ -475,6 +506,10 @@ pub fn markdown(card: &Card) -> String {
         }
         out.push('\n');
     }
+    if card.speedup.is_none() {
+        out.push_str("Reproduce with `python-anything diff` in the port folder. The counts describe this recording, not unobserved inputs. Use `python-anything gate` to check fresh cases.\n");
+        return out;
+    }
     let _ = writeln!(
         out,
         "Measured with `python-anything report` on {}: `diff` replays every recorded case, `bench` \
@@ -497,9 +532,54 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// A fidelity card for the Python worker: the numbers describe the replay, not a benchmark.
+fn replay_svg(card: &Card) -> String {
+    let label = format!(
+        "Python · {} · {} of {} recorded cases matched without accepted differences · {} accepted · {} fallback · switch {}",
+        card.crate_name,
+        card.exact(),
+        card.cases,
+        card.accepted,
+        fallback_percent(card),
+        state(card)
+    );
+    let width = card
+        .exact()
+        .saturating_mul(960)
+        .checked_div(card.cases)
+        .unwrap_or(0);
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="380" viewBox="0 0 1080 380" role="img" aria-label="{label}">
+<title>{label}</title>
+<rect width="1080" height="380" rx="24" fill="#102735"/>
+<g font-family="system-ui, sans-serif" fill="#f6fbfc">
+<text x="60" y="64" font-size="24" fill="#99dcd7">Python · {name}</text>
+<text x="60" y="144" font-size="46" font-weight="700">{exact} / {cases} recorded cases matched</text>
+<rect x="60" y="174" width="960" height="14" rx="7" fill="#385565"/>
+<rect x="60" y="174" width="{width}" height="14" rx="7" fill="#65d5c2"/>
+<text x="60" y="245" font-size="24">Accepted separately: {accepted} · Fallback: {fallback} · Switch: {state}</text>
+<text x="60" y="292" font-size="18" fill="#c3d7e1">{comparison}</text>
+<text x="60" y="340" font-size="18" fill="#99dcd7">python-anything report · {at}</text>
+</g></svg>
+"##,
+        label = esc(&label),
+        name = esc(&card.crate_name),
+        exact = card.exact(),
+        cases = card.cases,
+        accepted = card.accepted,
+        fallback = esc(&fallback_percent(card)),
+        state = esc(state(card)),
+        comparison = esc(&card.comparison),
+        at = esc(&card.at)
+    )
+}
+
 /// Light card in the v3 style: white, an outlined panel for the original, a tinted orange one
 /// for Rust, the headline result below.
 pub fn svg(card: &Card) -> String {
+    let Some(speedup) = card.speedup else {
+        return replay_svg(card);
+    };
     const W: u32 = 1200;
     const H: u32 = 600;
     let font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
@@ -527,7 +607,7 @@ pub fn svg(card: &Card) -> String {
     let speed = if nothing_timed {
         NOTHING_TO_COMPARE.to_string()
     } else {
-        speed_phrase(card.speedup)
+        speed_phrase(speedup)
     };
     let all = card.matched == card.cases && card.cases > 0 && card.accepted == 0;
     // A crate recorded from one input has one case, so every count here reads singular for one
@@ -680,7 +760,7 @@ mod tests {
             accepted: 0,
             comparison: "comparison: exact".into(),
             notes: Vec::new(),
-            speedup: 31.4,
+            speedup: Some(31.4),
             bench: vec![BenchRow {
                 name: "dedupe".into(),
                 cases: 412,
@@ -878,7 +958,7 @@ mod tests {
         // #341 review: every row left out of the timing left verdict's 1.0 as a speed claim.
         let mut c = card();
         c.bench[0].failing = true;
-        c.speedup = 1.0;
+        c.speedup = Some(1.0);
         let svg = svg(&c);
         assert!(
             svg.contains("<tspan font-weight=\"700\" fill=\"#e8561a\">nothing to compare</tspan>"),
@@ -904,7 +984,7 @@ mod tests {
     #[test]
     fn a_slower_port_says_slower_in_the_label_and_tables_too() {
         let mut c = card();
-        c.speedup = 0.04;
+        c.speedup = Some(0.04);
         c.bench[0].original_ns = 290_000.0;
         c.bench[0].rust_ns = 9_120_000.0;
         c.bench[0].speedup = 0.04;

@@ -1,4 +1,4 @@
-mod explain;
+use python_anything::explain;
 use python_anything::walk::Canonical;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -513,30 +513,26 @@ enum Cmd {
         #[arg(last = true, required_unless_present = "hotpath")]
         command: Vec<String>,
     },
-    /// The hot-path loop in one command: profile the workload, bridge the top portable function,
-    /// record it, hand the port to an agent, then build, diff and gate it, and switch it on only
-    /// when everything matches. `python-anything go --agent claude -- python3 app.py`
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Port the next TS/JS unit in analyze order to Python. With no workload, prepare
+    /// a verified recording and TASK.md, then rerun to build, diff, gate and switch on.
     Go {
-        /// Repository root, as `profile` takes it.
+        /// Repository root.
         #[arg(value_name = "ROOT", conflicts_with = "root")]
         path: Option<PathBuf>,
         /// Repository root.
         #[arg(long)]
         root: Option<PathBuf>,
         /// `claude`, `codex`, or any command that reads a prompt on stdin. Without it, `go` writes
-        /// the crate's TASK.md and stops; run it again once `src/port.rs` is ported.
+        /// TASK.md and stops; rerun after implementing the package's `port.py`.
         #[arg(long)]
         agent: Option<String>,
-        /// Port this function instead of the profile's pick.
+        /// Select a start_here unit ID instead of the first (with a workload: a hot function).
         #[arg(long)]
         function: Option<String>,
-        /// Source language: ts, python, go, java or ruby; detected from the repository when
-        /// omitted. Any other language stops with the profiler to use instead.
+        /// Source language (detected by default). The Python target currently takes TS/JS.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Option<python_anything::lang::Lang>,
-        /// Generated cases per function, on top of the calls the workload makes.
+        /// Generated cases per function.
         #[arg(long, default_value_t = 200)]
         count: usize,
         /// Agent turns: the port, then one more per failing diff or gate (default: 3).
@@ -549,8 +545,8 @@ enum Cmd {
         /// Print the machine-readable report as JSON.
         #[arg(long)]
         json: bool,
-        /// The workload, after `--`.
-        #[arg(last = true, required = true)]
+        /// Optional legacy Rust profiling workload after `--`; omit for Python.
+        #[arg(last = true)]
         command: Vec<String>,
     },
     /// Switch a ported unit on: one marked block in the original source files rebinds its
@@ -582,7 +578,7 @@ enum Cmd {
         json: bool,
     },
     /// Write a unit's result for a pull request or README: REPORT.md and card.svg with the
-    /// recorded cases matched, the speedup from bench, the fallback rate and the machine.
+    /// recorded cases matched, fallback rate and switch state. Only native targets run bench.
     Report {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]

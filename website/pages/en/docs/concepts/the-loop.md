@@ -1,15 +1,16 @@
 ---
 title: The loop
-description: profile, analyze, bridge, record, port, diff, bench, shadow and gate. The steps every unit goes through.
+description: Choose, record, implement and check a Python port before changing callers.
 ---
 
 # The loop
 
-Every port, from one hot function to a whole app, goes through the same steps one unit at a time. A port is done only when `gate` passes.
+Use the [quick start](/docs/introduction/quick-start) to run every step yourself.
+For a guided migration with automatic switching, use [go](/docs/concepts/go).
 
 <!-- include: docs/how-it-works.md#how-it-works -->
 
-## Every step
+## Legacy native steps
 
 <!-- include: docs/how-it-works.md#the-loop -->
 

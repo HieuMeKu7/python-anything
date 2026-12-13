@@ -1,9 +1,30 @@
 ---
-title: Only the slow part
-description: go ports the one function a slow command spends its time in, checks it, and switches it on only when every recorded case matches.
+title: Choose the next unit
+description: Choose the next TS or JS unit from analyze, record it and switch only after Python replay and gate pass.
 ---
 
-# Only the slow part
+# Choose the next unit
+
+```sh
+python-anything analyze . --json
+python-anything go .
+```
+
+Without a workload, `go` uses the order of `start_here` and skips active units.
+It prepares `python/<unit>-py/`, records the original and writes `TASK.md`.
+Use `--function src/text.ts` to select a specific unit ID in that list.
+
+At `waiting_for_port`, implement the typed stubs in the package's `port.py`.
+**Rerunning `go` can change the original:** it reuses the verified recording, checks
+the Python implementation and switches callers on success. A mismatch leaves
+the unit off. Investigate stale evidence rather than silently replacing it.
+
+No profiler or benchmark runs. `report python/text-py` writes replay counts and switch
+state to `python/text-py/report/REPORT.md` and `card.svg`. To undo the switch, run
+`python-anything disable python/text-py`. Use the [manual loop](/docs/concepts/the-loop)
+when you want to approve the switch separately.
+
+## Legacy native mode with a workload
 
 You don't have to port the whole app. Point `go` at a command that is too slow, and it ports the one function that takes the time:
 
@@ -30,4 +51,4 @@ python-anything disable rust/dedupe-rs    # back to the original, byte for byte
 
 `report` builds, runs `diff` and `bench`, and writes the recorded cases matched, the speedup with the call included, the fallback rate, whether the unit is on, and the machine with its core count.
 
-Try it on [`tests/fixtures/go-fuzzy`](https://github.com/erkamyaman/rust-anything/tree/main/tests/fixtures/go-fuzzy) (a Python dedupe, where `go` picks the outer `dedupe` over the inner `levenshtein`) or [`tests/fixtures/go-search-ts`](https://github.com/erkamyaman/rust-anything/tree/main/tests/fixtures/go-search-ts) (a TypeScript leaf called in a loop, which `go` bridges with a batch).
+Try it on [`tests/fixtures/go-fuzzy`](https://github.com/HieuMeKu7/python-anything/tree/main/tests/fixtures/go-fuzzy) (a Python dedupe, where `go` picks the outer `dedupe` over the inner `levenshtein`) or [`tests/fixtures/go-search-ts`](https://github.com/HieuMeKu7/python-anything/tree/main/tests/fixtures/go-search-ts) (a TypeScript leaf called in a loop, which `go` bridges with a batch).

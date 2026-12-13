@@ -1,9 +1,16 @@
 ---
 title: Shadow
-description: shadow generates a drop-in module that runs the original and the Rust side by side and reports mismatches.
+description: Compare the Python port against the original without returning a failed port result to callers.
 ---
 
 # Shadow
+
+`python-anything shadow python/text-py` generates a comparison module. In shadow
+mode the original answers. Inspect the mismatches and any worker failures before
+switching. A worker failure is distinct from an intentional JS exception, even when
+their messages match.
+
+## Native bridge reference
 
 ```sh
 python-anything shadow <crate>

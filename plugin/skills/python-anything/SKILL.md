@@ -5,23 +5,46 @@ description: Port TypeScript/JavaScript to pure Python with the python-anything 
 
 # Porting with python-anything
 
-**TS/JS to Python** is what this fork of rust-anything is for. `bridge` makes each TS/JS unit a
-pure-Python package (`--kind py-worker`, the default): the original's API stays in JS
-(`index.cjs`), each call goes to a Python worker that runs your port. The loop:
+## Port one TypeScript or JavaScript unit to Python
 
-1. `python-anything analyze <repo>`, then `python-anything bridge <repo> <unit>`: writes
-   `python/<unit>-py/` with `<name>_py/port.py` (typed stubs), `_pyjs/` (JS semantics in Python:
-   UTF-16 lengths, number printing, sort, `undefined`, JS error classes, `JSMap`/`JSSet`) and the
-   generated `bridge/worker.py` and `index.cjs`. Never edit those three.
-2. `python-anything record <port>`: runs the original on generated and given inputs.
-3. Fill in `port.py`, raising `pyjs.TypeError(...)` (not Python's `TypeError`) where the original
-   throws one; then `python-anything build <port>` and `python-anything diff <port>`.
-4. `python-anything gate <port>`: ruff, pytest, no recorded values in the port, no spawning or
-   reading the original, held-out inputs.
+Use Node 22.6+, Python 3.10+ and POSIX FIFOs. Run `python-anything doctor` and read the
+project's `rules` before editing. Use the interpreter selected by `PYTHON_ANYTHING_PYTHON`
+for ruff, pytest and mypy. Never run untrusted code without the user's approval.
 
-Values the worker cannot carry yet are refused by name, not passed on changed: arrays with
-holes, typed arrays other than `Uint8Array`, `Date`, `RegExp`, functions; a result that must be
-the caller's own object fails `diff`. Leave those exports in the original (`--keep`).
+1. Run `python-anything analyze <repo> --json`. Read the first suitable unit in `start_here`
+   order and its risks. This is a readiness ranking, not a speed ranking.
+2. For a manual rollout, `python-anything bridge <repo> <unit> --kind py-worker` (the default)
+   creates `python/<unit>-py/`. Use `--out` if the project already owns `python/`.
+   Run `python-anything record <port>` **before** editing. Cases are evidence, not a test
+   to patch. Preserve the originals, recording, generator files, manifest and gate settings.
+3. Inspect `python-anything brief <port>` and `python-anything explain worker` (`brief`
+   and `explain`). Edit only the package's `port.py` and its tests. Use the original
+   implementation as the specification. Preserve async signatures, stateful classes,
+   mutation, aliasing and exceptions. Use `pyjs.UNDEFINED` for undefined and `None` for
+   null. Raise `pyjs.TypeError` etc. for intentional JS errors; an infrastructure failure
+   never counts as a match. Use `pyjs.JS_SPACE` for JS whitespace.
+4. Run `python-anything build <port>`, `python-anything diff <port>` and
+   `python-anything gate <port>`. Fix the implementation, not the evidence: no
+   recorded answers, no delegated calls to the original, no accepted differences or
+   weaker checks added by an agent. Gate requires ruff, pytest, `mypy --strict`,
+   generated-file integrity, replay and fresh held-out inputs. If a prerequisite is
+   missing, report the blocker. Never claim a pass from a skipped or failed check.
+5. Use `report` for matching cases, fallback and switch state; it makes no speed claim.
+   Inspect `shadow` before rollout. With approval, `enable` switches callers to Python;
+   `disable` restores the original. Verify state with `map`, `log` and `rules`. The marked
+   Python workspace reads earlier history from `rust/` until each file migrates.
+
+**Short route when authorized to switch:** `python-anything go <repo>` takes no workload.
+It prepares an unswitched unit, records it once and writes `TASK.md`. At
+`waiting_for_port` implement the typed stubs. The same command resumes and **can change
+the original** once replay and gate pass. No profile or bench. Stay with individual
+commands when the user asked only for a review. A rejection is not authorization to
+force, weaken policy, replace a recording or try another agent.
+
+The worker supports dates, typed arrays and a checked RegExp subset. Use `record --pin-clock`
+for time and random inputs. Leave unsupported shapes (generators, rest parameters, inherited
+classes, sparse arrays, unsupported regexes) in the original; explain any kept exports.
+Never implement an unsupported value as a guessed substitute.
 
 **Everything below is rust-anything's Rust workflow**, kept as it was: TS/JS with `--kind napi` or
 `wasm`, every other source language, whole apps and new apps.

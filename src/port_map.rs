@@ -60,9 +60,11 @@ pub struct Port {
     /// The port version now ([`crate::state::port_version`]); a saved gate or diff with another
     /// `port` was made before the port last changed.
     pub port: String,
-    /// The original calls Rust now (`enable` added its block).
+    /// The original calls the port now (`enable` added its block).
     pub enabled: bool,
     pub in_rust: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub in_python: Vec<String>,
     pub kept_in_original: Vec<String>,
     pub cases: usize,
     pub recording_bytes: u64,
@@ -318,12 +320,17 @@ fn covers(unit: &str, id: &str, files: &[String]) -> bool {
 }
 
 fn port(root: &Path, dir: &Path, m: &Manifest, log: &[crate::audit::Entry]) -> Port {
-    let in_rust = m
+    let ported = m
         .exports
         .iter()
         .map(|f| f.name.clone())
         .chain(m.classes.iter().map(|c| c.name.clone()))
         .collect();
+    let (in_rust, in_python) = if m.kind == crate::bridge::Kind::PyWorker {
+        (Vec::new(), ported)
+    } else {
+        (ported, Vec::new())
+    };
     let kept_in_original = m.js_only.iter().map(|j| j.name.clone()).collect();
     let mut files: Vec<String> = m
         .exports
@@ -357,6 +364,7 @@ fn port(root: &Path, dir: &Path, m: &Manifest, log: &[crate::audit::Entry]) -> P
         port: crate::state::port_version(dir),
         enabled: crate::enable::is_supported(m) && crate::enable::is_enabled(dir).unwrap_or(false),
         in_rust,
+        in_python,
         kept_in_original,
         cases,
         recording_bytes: std::fs::metadata(dir.join(CASES)).map_or(0, |f| f.len()),
@@ -366,7 +374,11 @@ fn port(root: &Path, dir: &Path, m: &Manifest, log: &[crate::audit::Entry]) -> P
         last_diff: recording::last_diff(dir),
         last_diff_at: crate::state::load(dir, crate::state::LAST_DIFF),
         last_gate: crate::state::load(dir, crate::state::LAST_GATE),
-        last_bench: last_bench(dir),
+        last_bench: if m.kind == crate::bridge::Kind::PyWorker {
+            None
+        } else {
+            last_bench(dir)
+        },
         changed_upstream: recording::stale(dir, m),
         recording_problems: recording::verify(
             dir,
@@ -863,6 +875,7 @@ fn next_step(p: &Port) -> Option<String> {
         Stage::GatePassed if p.can_enable && !p.enabled => {
             format!("switch it on with `python-anything enable {c}`")
         }
+        Stage::GatePassed if p.kind == "py-worker" => return None,
         Stage::GatePassed if p.last_bench.is_none() => {
             format!("measure the speedup with `python-anything report {c}`")
         }
@@ -1169,24 +1182,23 @@ fn details(out: &mut String, map: &PortMap, links: &Links) -> std::fmt::Result {
             },
         );
         writeln!(out, "- **Last gate:** {last_gate}")?;
-        let speed = p.last_bench.as_ref().map_or_else(
-            || "not measured (`python-anything report` measures it)".to_string(),
-            |b| {
-                format!(
-                    "{} (`report`, {}{})",
-                    crate::harness::speed_phrase(b.speedup),
-                    date(&b.at),
-                    previous(&b.port, p)
-                )
-            },
-        );
-        writeln!(out, "- **Speed:** {speed}")?;
-        let target = if p.kind == "py-worker" {
-            "Python"
+        if p.kind == "py-worker" {
+            writeln!(out, "- **In Python:** {}", list(&p.in_python))?;
         } else {
-            "Rust"
-        };
-        writeln!(out, "- **In {target}:** {}", list(&p.in_rust))?;
+            let speed = p.last_bench.as_ref().map_or_else(
+                || "not measured (`python-anything report` measures it)".to_string(),
+                |b| {
+                    format!(
+                        "{} (`report`, {}{})",
+                        crate::harness::speed_phrase(b.speedup),
+                        date(&b.at),
+                        previous(&b.port, p)
+                    )
+                },
+            );
+            writeln!(out, "- **Speed:** {speed}")?;
+            writeln!(out, "- **In Rust:** {}", list(&p.in_rust))?;
+        }
         writeln!(
             out,
             "- **Kept in the original:** {}",
@@ -1487,6 +1499,7 @@ mod tests {
                 port: String::new(),
                 enabled: false,
                 in_rust: Vec::new(),
+                in_python: Vec::new(),
                 kept_in_original: Vec::new(),
                 cases: 0,
                 recording_bytes: 0,
@@ -1556,6 +1569,7 @@ mod tests {
             port: "now".into(),
             enabled: false,
             in_rust: vec!["f".into()],
+            in_python: Vec::new(),
             kept_in_original: Vec::new(),
             cases: 40,
             recording_bytes: 3 * 1024,
