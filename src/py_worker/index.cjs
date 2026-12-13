@@ -17,6 +17,8 @@ const START_MS = 15000
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const python = () => process.env.PYTHON_ANYTHING_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 let worker = null
+// Each worker started gets the next generation: a handle from an earlier one names nothing.
+let generation = 0
 const crash = message => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC' })
 const start = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'py-worker-'))
@@ -43,7 +45,7 @@ const start = () => {
     }
     // The worker opens its write end right after its read end.
     const r = fs.openSync(res, fs.constants.O_RDONLY)
-    return { w, r, buf: Buffer.alloc(0), id: 0 }
+    return { w, r, buf: Buffer.alloc(0), id: 0, generation: ++generation }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -95,9 +97,11 @@ const copyBack = (target, source) => {
       for (let i = 0; i < source.length; i++) target[i] = merge(target[i], source[i])
       return true
     case 'object': {
+      // Keys come back in the port's order: when that differs, every key is set again in order.
       const keys = Object.keys(source)
+      const same = Object.keys(target).length === keys.length && Object.keys(target).every((k, i) => k === keys[i])
       const old = { ...target }
-      for (const k of Object.keys(target)) if (!keys.includes(k)) delete target[k]
+      if (!same) for (const k of Object.keys(target)) delete target[k]
       for (const k of keys) target[k] = merge(old[k], source[k])
       return true
     }
@@ -118,12 +122,45 @@ const copyBack = (target, source) => {
   }
   return false
 }
+// Values the worker has no form for are refused here, as a crash: sent as JSON they would
+// arrive as something else (a hole as `null`, an Int16Array as an object, a function as nothing).
+const unsupported = (v, seen = new Set()) => {
+  if (typeof v === 'function') return 'a function'
+  if (typeof v === 'symbol') return 'a symbol'
+  if (v === null || typeof v !== 'object' || seen.has(v)) return null
+  seen.add(v)
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) {
+      if (!(i in v)) return 'an array with holes'
+      const why = unsupported(v[i], seen)
+      if (why) return why
+    }
+    return null
+  }
+  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
+  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
+  if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
+  const items = v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v)
+  for (const x of items) {
+    const why = unsupported(x, seen)
+    if (why) return why
+  }
+  return null
+}
 const send = (request, args, changed) => {
+  args.forEach((a, i) => {
+    const why = unsupported(a)
+    if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`)
+  })
   if (worker === null) worker = start()
   const id = ++worker.id
   const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
   writeAll(worker.w, Buffer.from(line))
   const reply = JSON.parse(readLine(worker))
+  if (reply.id !== id) {
+    worker = null
+    throw crash(`the worker answered request ${reply.id} to request ${id}`)
+  }
   if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
   if (reply.stdout) process.stdout.write(reply.stdout)
   if ('ok' in reply) return revive(reply.ok)
@@ -136,13 +173,57 @@ const send = (request, args, changed) => {
 for (const [name, changed] of Object.entries(FUNCTIONS)) {
   module.exports[name] = { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
 }
-// A class keeps its instance in the worker; the JS object holds its handle.
+// A class keeps its instance in the worker; the JS object holds its handle and the worker's
+// generation. The worker drops the instance once the JS object is collected, or at once on
+// `instance[Symbol.dispose]()`. After the worker exits, an old handle is refused, never reused.
 const HANDLE = Symbol('python-anything handle')
+const release = held => {
+  if (worker === null || worker.generation !== held.generation || held.released) return
+  held.released = true
+  try {
+    send({ release: held.handle }, [], [])
+  } catch {}
+}
+const registry = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(release) : null
+const handleOf = self => {
+  const held = self[HANDLE]
+  if (held === undefined) throw crash('this object was not made by the class constructor')
+  if (held.released) throw crash('this instance was disposed')
+  if (worker === null || worker.generation !== held.generation) throw crash('this instance belonged to a Python worker that has exited')
+  return held.handle
+}
 for (const [cls, methods] of Object.entries(CLASSES)) {
-  const C = { [cls]: class { constructor (...a) { this[HANDLE] = send({ new: cls }, a, []) } } }[cls]
+  const C = {
+    [cls]: class {
+      constructor (...a) {
+        const handle = send({ new: cls }, a, [])
+        const held = { handle, generation: worker.generation, released: false }
+        this[HANDLE] = held
+        if (registry) registry.register(this, held, held)
+      }
+    },
+  }[cls]
   for (const [m, changed] of Object.entries(methods)) {
-    const method = { [m] (...a) { return send({ handle: this[HANDLE], method: m }, a, changed) } }[m]
+    const method = { [m] (...a) { return send({ handle: handleOf(this), method: m }, a, changed) } }[m]
     Object.defineProperty(C.prototype, m, { value: method, writable: true, configurable: true })
+  }
+  if (typeof Symbol.dispose === 'symbol') {
+    Object.defineProperty(C.prototype, Symbol.dispose, {
+      value () {
+        const held = this[HANDLE]
+        if (held === undefined) return
+        if (registry) registry.unregister(held)
+        release(held)
+        held.released = true
+      },
+      writable: true,
+      configurable: true,
+    })
   }
   module.exports[cls] = C
 }
+// How many class instances the worker holds now (for tests and leak checks); not part of the API.
+Object.defineProperty(module.exports, '__pythonAnythingLive', {
+  value: () => send({ release: 0 }, [], []),
+  enumerable: false,
+})

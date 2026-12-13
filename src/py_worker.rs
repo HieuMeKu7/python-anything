@@ -22,7 +22,7 @@ const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
 /// `pyjs`, copied pinned into each port as `<pkg>/_pyjs/`.
 pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
 /// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
-pub const PYJS_VERSION: &str = "0.2.0";
+pub const PYJS_VERSION: &str = "0.3.0";
 
 /// The worker inside a port folder.
 pub const WORKER: &str = "bridge/worker.py";

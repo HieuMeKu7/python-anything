@@ -16,8 +16,8 @@ bigint             ``BigInt`` (an ``int``; a plain ``int`` goes back as a number
 string             ``str`` (a lone surrogate stays a surrogate code point)
 array              ``list``
 plain object       ``dict`` with ``str`` keys
-``Map``            ``JSMap`` (a ``dict`` keeping insertion order)
-``Set``            ``JSSet`` (keeps insertion order)
+``Map``            ``JSMap`` (insertion order, JS key equality)
+``Set``            ``JSSet`` (insertion order, JS value equality)
 ``Uint8Array``     ``bytearray``
 ``Buffer``         ``Buffer`` (a ``bytearray``)
 =================  ==========================================================
@@ -27,7 +27,14 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Callable, Iterable, Iterator, MutableSet
+from collections.abc import (
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    MutableSet,
+)
 from typing import Any, TypeVar
 
 K = TypeVar("K")
@@ -65,12 +72,10 @@ __all__ = [
     "units",
 ]
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 #: JS ``\s`` as a regex class: Python's ``\s`` also matches U+001C to U+001F, JS's does not.
-JS_SPACE = (
-    "[\t\n\v\f\r    -     　﻿]"
-)
+JS_SPACE = "[\t\n\v\f\r    -     　﻿]"
 
 
 class Undefined:
@@ -143,34 +148,92 @@ class BigInt(int):
         return f"BigInt({int(self)})"
 
 
-class JSMap(dict[K, V]):
-    """A JS ``Map``: a ``dict`` (insertion order, as JS keeps it) that crosses back as a Map,
-    not as a plain object. Keys must be hashable: strings, numbers, booleans, ``None``."""
+def _key(v: Any) -> Any:
+    """``v`` as a JS ``Map`` or ``Set`` compares keys (SameValueZero): ``True``, ``1`` and
+    ``BigInt(1)`` are three keys, every NaN is one key, ``0.0`` and ``-0.0`` are one key, and a
+    list, dict or other object is a key by identity, as a JS object is."""
+    if v is None:
+        return ("null",)
+    if v is UNDEFINED:
+        return ("undefined",)
+    if isinstance(v, bool):
+        return ("boolean", v)
+    if isinstance(v, BigInt):
+        return ("bigint", int(v))
+    if isinstance(v, (int, float)):
+        f = float(v)
+        return ("number", "NaN") if math.isnan(f) else ("number", f + 0.0)
+    if isinstance(v, str):
+        return ("string", v)
+    return ("object", id(v))
+
+
+class JSMap(MutableMapping[K, V]):
+    """A JS ``Map``: keeps insertion order and compares keys as JS does (see ``_key``), so
+    ``True``, ``1`` and ``BigInt(1)`` stay apart. It crosses back as a Map, not as a plain
+    object. An object key is held by identity, as in JS."""
+
+    def __init__(self, items: Iterable[tuple[K, V]] | Mapping[K, V] = ()) -> None:
+        self._data: dict[Any, tuple[K, V]] = {}
+        pairs = items.items() if isinstance(items, Mapping) else items
+        for k, v in pairs:
+            self[k] = v
+
+    def __getitem__(self, key: K) -> V:
+        return self._data[_key(key)][1]
+
+    def __setitem__(self, key: K, value: V) -> None:
+        tag = _key(key)
+        # JS keeps the first key's position (and its spelling, for 0 and -0) on a second set.
+        old = self._data.get(tag)
+        self._data[tag] = (old[0] if old is not None else key, value)
+
+    def __delitem__(self, key: K) -> None:
+        del self._data[_key(key)]
+
+    def __contains__(self, key: object) -> bool:
+        return _key(key) in self._data
+
+    def __iter__(self) -> Iterator[K]:
+        return iter([k for k, _ in self._data.values()])
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, JSMap):
+            return list(self._data.items()) == list(other._data.items())
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
 
     def __repr__(self) -> str:
-        return f"JSMap({dict.__repr__(self)})"
+        return f"JSMap({[pair for pair in self._data.values()]!r})"
 
 
 class JSSet(MutableSet[Any]):
-    """A JS ``Set``: keeps insertion order, as JS does (a Python ``set`` does not)."""
+    """A JS ``Set``: keeps insertion order, as JS does (a Python ``set`` does not), and compares
+    values as JS does (see ``_key``): ``True``, ``1`` and ``BigInt(1)`` are three values."""
 
     def __init__(self, items: Iterable[Any] = ()) -> None:
-        self._items: dict[Any, None] = dict.fromkeys(items)
+        self._items: dict[Any, Any] = {}
+        for item in items:
+            self.add(item)
 
     def __contains__(self, item: object) -> bool:
-        return item in self._items
+        return _key(item) in self._items
 
     def __iter__(self) -> Iterator[Any]:
-        return iter(list(self._items))
+        return iter(list(self._items.values()))
 
     def __len__(self) -> int:
         return len(self._items)
 
     def add(self, value: Any) -> None:
-        self._items[value] = None
+        self._items.setdefault(_key(value), value)
 
     def discard(self, value: Any) -> None:
-        self._items.pop(value, None)
+        self._items.pop(_key(value), None)
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, JSSet):
@@ -180,7 +243,7 @@ class JSSet(MutableSet[Any]):
     __hash__ = None  # type: ignore[assignment]
 
     def __repr__(self) -> str:
-        return f"JSSet({list(self._items)!r})"
+        return f"JSSet({list(self._items.values())!r})"
 
 
 class Buffer(bytearray):

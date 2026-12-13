@@ -5,8 +5,12 @@
 #           {"id": 2, "new": "JsClass", "args": [...]}  (answers a handle)
 #           {"id": 3, "handle": 1, "method": "jsName", "args": [...]}
 #           Any call may carry "after": [argument indexes it changes in place].
+#           {"id": 4, "release": 1}                     (drops an instance; answers its count)
 # Reply:    {"id": 1, "ok": value} | {"id": 1, "error": "TypeError: message"} | {"id": 1, "panic": "..."}
 #           plus "after": {"index": value} and "stdout": "printed text" when there are any.
+# Only an error the port raised itself (a `pyjs` error class) is an "error". A value that cannot
+# cross in either direction is a "panic" (a bridge failure, never a match for a recorded error),
+# so a port cannot pass by returning something the bridge refuses.
 # With two paths (named pipes) it reads the first and writes the second; with none it uses
 # stdin and stdout.
 from __future__ import annotations
@@ -24,8 +28,10 @@ PACKAGE = "__PACKAGE__"
 FUNCTIONS: dict[str, str] = __FUNCTIONS__
 # JS class name -> [Python class name, {JS method name: Python method name}].
 CLASSES: dict[str, list[Any]] = __CLASSES__
-# Handle -> (JS class name, instance), for as long as the worker runs.
+# Handle -> (JS class name, instance), until `index.cjs` releases it (or the worker exits).
 INSTANCES: dict[int, tuple[str, Any]] = {}
+# Handles only grow, so a released handle is never reused for another instance.
+NEXT_HANDLE = [0]
 # Functions ("name") and methods ("Class.name") declared `void`: their `None` is `undefined`.
 VOID: set[str] = set(__VOID__)
 
@@ -54,6 +60,11 @@ def main() -> None:
         inp, out = sys.stdin.buffer, sys.stdout.buffer
         sys.stdout = sys.stderr
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    # Always compile the port from its source: a `.pyc` left by an earlier run (or by pytest)
+    # is checked by modification time in whole seconds and by size, so an edit of the same
+    # length within the second would run the old code. No cache is read or written.
+    sys.dont_write_bytecode = True
+    sys.pycache_prefix = os.path.join(os.path.dirname(os.path.abspath(__file__)), "__no_cache__")
     try:
         port = __import__(PACKAGE + ".port", fromlist=["port"])
         pyjs = __import__(PACKAGE + "._pyjs", fromlist=["_pyjs"])
@@ -70,6 +81,9 @@ def main() -> None:
             reply["panic"] = broken
         elif request.get("ping"):
             reply["ok"] = "pong"
+        elif "release" in request:
+            INSTANCES.pop(request["release"], None)
+            reply["ok"] = len(INSTANCES)
         else:
             reply.update(call(port, pyjs, request))
         out.write(json.dumps(reply, ensure_ascii=True).encode("ascii") + b"\n")
@@ -102,27 +116,43 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         return {"panic": "the port does not define what index.cjs calls: run `python-anything refresh`"}
     printed = io.StringIO()
     reply: dict[str, Any] = {}
-    args: list[Any] = []
     try:
         args = [decode(pyjs, a) for a in request.get("args", [])]
+    except BaseException as e:  # noqa: BLE001 - the port was never called
+        return {"panic": f"an argument does not reach the port: {type(e).__name__}: {e}"}
+    try:
         with contextlib.redirect_stdout(printed):
             result = target(*args)
-        if "new" in request:
-            handle = len(INSTANCES) + 1
-            INSTANCES[handle] = (request["new"], result)
-            reply["ok"] = handle
-        elif result is None and void in VOID:
-            reply["ok"] = {"$undefined": True}
-        else:
-            reply["ok"] = encode(pyjs, result)
     except pyjs.JSError as e:
         reply = {"error": f"{e.js_name}: {e.message}"}
     except (KeyboardInterrupt, GeneratorExit):
         raise
     except BaseException as e:  # noqa: BLE001 - any other failure is a crash of the port
         return {"panic": f"{type(e).__name__}: {e}"}
+    else:
+        if "new" in request:
+            NEXT_HANDLE[0] += 1
+            INSTANCES[NEXT_HANDLE[0]] = (request["new"], result)
+            reply["ok"] = NEXT_HANDLE[0]
+        elif result is None and void in VOID:
+            reply["ok"] = {"$undefined": True}
+        else:
+            try:
+                reply["ok"] = encode(pyjs, result)
+            except BaseException as e:  # noqa: BLE001 - a bridge failure, not the port's error
+                return {"panic": f"the result does not cross back: {type(e).__name__}: {e}"}
+    # Every argument the call changed goes back, whether `bridge` saw the change in the source
+    # (`after`) or not: a container whose encoding differs from what arrived.
+    raw = request.get("args", [])
+    declared = set(request.get("after", []))
     try:
-        after = {str(i): encode(pyjs, args[i]) for i in request.get("after", []) if i < len(args)}
+        after = {}
+        for i, arg in enumerate(args):
+            if i not in declared and not isinstance(arg, (list, dict, bytearray, pyjs.JSMap, pyjs.JSSet)):
+                continue
+            now = encode(pyjs, arg)
+            if i in declared or json.dumps(now) != json.dumps(raw[i]):
+                after[str(i)] = now
     except BaseException as e:  # noqa: BLE001
         return {"panic": f"a changed argument does not cross back: {type(e).__name__}: {e}"}
     if after:
@@ -156,8 +186,8 @@ def decode(pyjs: Any, v: Any) -> Any:
                 return pyjs.Buffer(inner)
             if key == "$object" and isinstance(inner, dict):
                 return {k: decode(pyjs, x) for k, x in inner.items()}
-            if key in MARKERS:
-                raise pyjs.TypeError(f"{key} values do not reach the Python worker yet")
+            if key in MARKERS or key in ("$typed", "$hole"):
+                raise ValueError(f"{key} values do not reach the Python worker yet")
         return {k: decode(pyjs, x) for k, x in v.items()}
     return v
 
@@ -196,17 +226,17 @@ def encode(pyjs: Any, v: Any) -> Any:
     if isinstance(v, pyjs.JSSet):
         return {"$set": [encode(pyjs, x) for x in v]}
     if isinstance(v, (set, frozenset)):
-        raise pyjs.TypeError("a Python set has no order: return a pyjs.JSSet")
+        raise ValueError("a Python set has no order: return a pyjs.JSSet")
     if isinstance(v, dict):
         plain = {}
         for k, x in v.items():
             if not isinstance(k, str):
-                raise pyjs.TypeError(f"object key {k!r} is not a string")
+                raise ValueError(f"object key {k!r} is not a string")
             plain[k] = encode(pyjs, x)
         if len(plain) == 1 and next(iter(plain)) in MARKERS:
             return {"$object": plain}
         return plain
-    raise pyjs.TypeError(f"a {type(v).__name__} does not cross to JS yet")
+    raise ValueError(f"a {type(v).__name__} does not cross to JS yet")
 
 
 if __name__ == "__main__":
