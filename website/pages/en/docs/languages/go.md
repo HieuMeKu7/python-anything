@@ -1,9 +1,29 @@
 ---
 title: Go
-description: Port a Go package to Rust through typed cgo calls and a generated binary wire, in a package with the original API.
+description: Verify int64 functions and Go error returns in Python on Unix or use the native cgo bridge.
 ---
 
 # Go
+
+## Verify a Python port on Unix
+
+For a standalone package of pure exported functions with `int64` inputs and
+results and an optional trailing `error`, use
+`python-anything bridge . arithmetic/arithmetic.go --kind py-worker --out port`.
+Make a fresh `python-anything record port --messages` from Go. Implement
+`<package>/port.py`, then run `build port`, `diff port` and `gate port`.
+Check the verifier with `python-anything selftest --lang go --strict`.
+
+Return all integer result slots even when the final error is non-nil. Use
+`None` for nil or the exact exported sentinel name for an error, not its text.
+Native recordings cannot prove these properties. Use Go, Python 3.10+, ruff,
+pytest and mypy. The worker does not need cgo or support automatic switching,
+shadowing, wrapped errors, panic emulation or Windows transport.
+
+## Native Rust bridge (default)
+
+Omit `--kind` for the following native bridge. Its measurements do not apply
+to Python workers.
 
 | | |
 | --- | --- |

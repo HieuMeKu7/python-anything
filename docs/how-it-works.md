@@ -734,15 +734,21 @@ wrong in the quiet way: it keeps passing. `python-anything selftest` tests the c
 where the refusal happens. In a scratch folder under the system's temp directory (nothing of yours is read; it writes
 only there and to the shared build cache, and the first build needs the same crates any bridged
 port does), for each language whose toolchain is on
-`PATH` (TS/JS needs `node`, Python needs `python3`, Ruby, PHP and PowerShell workers need
+`PATH` (TS/JS needs `node`, Python needs `python3`, Go, Ruby, PHP and PowerShell workers need
 their source runtimes and Python gate tools; other languages are listed as `not run`), it bridges and records a tiny
-built-in original (`shout`, `grade`, `half` for TS/JS and Python; `adjust` for Ruby,
+built-in original (`shout`, `grade`, `half` for TS/JS and Python; `DivMod` and `Split` for Go; `adjust` for Ruby,
 `totals` for PHP, `Get-LabelStream` and `Get-DistinctStream` for PowerShell), plants one wrong port at a time, and asks `diff` and,
 when `diff` passes, `gate`. A bug counts as caught only when the check meant to refuse it does:
 a hard-coded table has to fail `literals`, not merely a build. It exits 1 when a planted bug gets
 through, when the correct port is refused, or when a row ends in a way the table does not expect;
 `--strict` also fails on a known gap, `--only <id>` runs one row, `--json` and the MCP tool
 `selftest` return the same rows.
+
+For Go, `python-anything selftest --lang go --strict` checks signed integer
+precision, division, result count and types, partial results, and different
+exported errors with the same message. A wrong type annotation must pass
+replay but fail strict mypy; the correct port must match held-out inputs too.
+This verification path uses Go on Unix without cgo, not the native shadow.
 
 The Ruby worker has a separate, smaller table. Run
 `python-anything selftest --lang ruby --strict` to verify that `diff` catches a

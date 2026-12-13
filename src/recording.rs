@@ -1481,8 +1481,8 @@ pub struct VerifyOptions {
     pub runtime: bool,
 }
 
-/// Common top-level fields in `cases.jsonl`. Only a PowerShell Python worker also compares
-/// pipeline evidence (see `case_field`). The common set covers every recorder and
+/// Common top-level fields in `cases.jsonl`. Only opted-in workers add PowerShell pipeline or
+/// Go tuple evidence (see `case_field`). The common set covers every recorder and
 /// version: a function case (`fn`, `args`, `kwargs`), a class scenario (`class`, `ctor`, `calls`,
 /// `results`, `state`), the outcome (`ok`, `error`, `error_type`, Go's `panic`, `sentinel` and
 /// `missing`) and what the call did besides (`post`, `args_after`, `kwargs_after`, `stdout`,
@@ -1530,9 +1530,14 @@ fn powershell_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::Powershell && m.kind == crate::bridge::Kind::PyWorker
 }
 
+pub(crate) fn go_worker(m: &Manifest) -> bool {
+    m.language == crate::lang::Lang::Go && m.kind == crate::bridge::Kind::PyWorker
+}
+
 pub(crate) fn case_field(name: &str, manifest: Option<&Manifest>) -> bool {
     CASE_FIELDS.contains(&name)
         || (matches!(name, "ps_pipeline" | "ps_stream") && manifest.is_some_and(powershell_worker))
+        || (matches!(name, "go_tuple" | "partial" | "go_error") && manifest.is_some_and(go_worker))
 }
 
 /// The first field of a recorded case that no recorder writes, as `` `name` `` or
@@ -1558,11 +1563,110 @@ fn unknown_field_for(case: &Value, manifest: Option<&Manifest>) -> Option<String
     None
 }
 
+/// Only worker recordings supply every result slot. Native Go errors never
+/// recorded the other returns, so filling in zeroes would manufacture evidence.
+fn go_tuple_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
+    if case["go_tuple"].as_u64() != Some(1) || case["post"] != true {
+        return Some(
+            "Go worker replay requires a fresh recording with complete result tuples; run python-anything record",
+        );
+    }
+    if case.as_object()?.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "fn" | "args"
+                | FROM
+                | "go_tuple"
+                | "post"
+                | "ok"
+                | "error"
+                | "panic"
+                | "partial"
+                | "go_error"
+                | "sentinel"
+                | "stdout"
+                | "args_after"
+        )
+    }) {
+        return Some("unexpected field in Go worker recording");
+    }
+    let Some(f) = m
+        .exports
+        .iter()
+        .find(|f| case["fn"].as_str() == Some(&f.name))
+    else {
+        return Some("unknown Go worker function");
+    };
+    let ints = |v: &Value, n: usize| {
+        v.as_array()
+            .is_some_and(|a| a.len() == n && a.iter().all(Value::is_i64))
+    };
+    if !ints(&case["args"], f.params.len())
+        || case
+            .get("args_after")
+            .is_some_and(|a| !ints(a, f.params.len()))
+        || case.get("stdout").is_some_and(|s| !s.is_string())
+    {
+        return Some("invalid Go worker arguments or effects");
+    }
+    let (values, fallible) = crate::codegen_go::results(f);
+    let width = values.len();
+    if !function_result(case) || width == 0 {
+        return Some("expected exactly one Go worker outcome");
+    }
+    if let Some(err) = case.get("error") {
+        if !fallible || !err.is_string() || !ints(&case["partial"], width) {
+            return Some("Go worker error needs every partial int64 result");
+        }
+        let info = &case["go_error"];
+        let Some(names) = info["is"].as_array() else {
+            return Some("invalid Go error identity");
+        };
+        if info.as_object().is_none_or(|obj| obj.len() != 2)
+            || info["type"].as_str().is_none_or(str::is_empty)
+        {
+            return Some("invalid Go error identity");
+        }
+        let mut seen = std::collections::HashSet::new();
+        if names
+            .iter()
+            .any(|n| !n.as_str().is_some_and(|s| !s.is_empty() && seen.insert(s)))
+        {
+            return Some("invalid Go errors.Is observations");
+        }
+        if let Some(name) = case.get("sentinel") {
+            if info["type"] != "*errors.errorString"
+                || names.as_slice() != std::slice::from_ref(name)
+            {
+                return Some("Go sentinel disagrees with error identity");
+            }
+        } else if info["type"] == "*errors.errorString" && !names.is_empty() {
+            return Some("missing direct Go sentinel identity");
+        }
+        return None;
+    }
+    if ["partial", "go_error", "sentinel"]
+        .iter()
+        .any(|k| case.get(*k).is_some())
+    {
+        return Some("Go worker error fields without an error");
+    }
+    let valid = match case.get("ok") {
+        Some(value) if width == 1 => value.is_i64(),
+        Some(value) => ints(value, width),
+        None => case["panic"].is_string(),
+    };
+    (!valid).then_some("invalid Go worker result or panic")
+}
+
 /// A PowerShell assignment loses item boundaries. Never reconstruct the success
 /// stream from `ok` or silently accept an old scalar-only recording as a pipeline.
 pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     if let Some(field) = unknown_field_for(case, manifest) {
         return Some(unknown_field_message(&field));
+    }
+    if let Some(m) = manifest.filter(|m| go_worker(m)) {
+        return go_tuple_problem(case, m).map(str::to_owned);
     }
     if !manifest.is_some_and(powershell_worker) {
         return None;
@@ -3973,6 +4077,86 @@ mod verify_tests {
             per_export: true,
             ..VerifyOptions::default()
         }
+    }
+
+    #[test]
+    fn only_go_workers_accept_complete_int64_outcomes() {
+        let (dir, mut m) = recorded("go-worker-rows");
+        m.exports = crate::lang::go::exports(
+            "fx.go",
+            "package fx\nfunc Pair(x int64) (int64, int64, error) { return x,x,nil }\nfunc One() int64 {return 1}\n",
+        );
+        let error = json!({"fn":"Pair","args":[1],"go_tuple":1,"post":true,"error":"zero",
+            "sentinel":"ErrZero", "partial":[17,-3],"go_error":{"type":"*errors.errorString","is":["ErrZero"]}});
+        assert!(field_problem(&error, None).is_some());
+        m.kind = crate::bridge::Kind::PyWorker;
+        assert!(field_problem(&error, Some(&m)).is_some());
+        m.language = crate::lang::Lang::Go;
+        m.kind = crate::bridge::Kind::Ffi;
+        assert!(field_problem(&error, Some(&m)).is_some());
+        assert!(
+            field_problem(
+                &json!({"fn":"Pair","args":[1],"error":"zero","sentinel":"ErrZero"}),
+                Some(&m)
+            )
+            .is_none()
+        );
+        m.kind = crate::bridge::Kind::PyWorker;
+        let accepts = |row: &Value| field_problem(row, Some(&m)).is_none();
+        assert!(accepts(&error));
+        for k in [
+            "args", "go_tuple", "post", "error", "partial", "go_error", "sentinel",
+        ] {
+            let mut bad = error.clone();
+            bad.as_object_mut().unwrap().remove(k);
+            assert!(!accepts(&bad), "{bad}");
+        }
+        for (key, value) in [
+            ("go_tuple", json!("1")),
+            ("go_tuple", json!(2)),
+            ("post", json!(false)),
+            ("args", json!([1.0])),
+            ("args", json!([1, 2])),
+            ("partial", json!([17])),
+            ("partial", json!([true, -3])),
+            ("partial", json!([9223372036854775808_u64, -3])),
+            (
+                "go_error",
+                json!({"type":"*errors.errorString","is":"ErrZero"}),
+            ),
+            (
+                "go_error",
+                json!({"type":"*errors.errorString","is":["ErrZero"],"typo":1}),
+            ),
+            ("sentinel", json!("ErrOther")),
+            ("ok", json!([17, -3])),
+            ("panic", json!("no")),
+            ("failure", json!("timeout")),
+            ("kwargs", json!({})),
+            ("ps_pipeline", json!(1)),
+        ] {
+            let mut bad = error.clone();
+            bad[key] = value;
+            assert!(!accepts(&bad), "{bad}");
+        }
+        let mut wrapped = error.clone();
+        wrapped.as_object_mut().unwrap().remove("sentinel");
+        wrapped["go_error"]["type"] = json!("*fmt.wrapError");
+        assert!(accepts(&wrapped));
+        wrapped["go_error"]["is"] = json!(["ErrZero", "ErrZero"]);
+        assert!(!accepts(&wrapped));
+        let mut good =
+            json!({"fn":"Pair","args":[1],"go_tuple":1,"post":true,"ok":[i64::MIN,i64::MAX]});
+        assert!(accepts(&good));
+        good["partial"] = json!([]);
+        assert!(!accepts(&good));
+        assert!(accepts(
+            &json!({"fn":"One","args":[],"go_tuple":1,"post":true,"ok":1})
+        ));
+        assert!(!accepts(
+            &json!({"fn":"One","args":[],"go_tuple":1,"post":true,"ok":[1]})
+        ));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

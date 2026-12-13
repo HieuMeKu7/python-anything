@@ -33,6 +33,7 @@ fn historical_templates_match_their_port_and_nothing_else() {
             crate::lang::Lang::Ruby,
             crate::lang::Lang::Php,
             crate::lang::Lang::Powershell,
+            crate::lang::Lang::Go,
         ] {
             let mut other = m.clone();
             other.language = language;
@@ -135,6 +136,45 @@ fn historical_templates_match_their_port_and_nothing_else() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn go_workers_require_the_source_owned_stdio_runtime() {
+    let dir = crate::app::temp_dir("go-runtime").unwrap();
+    let source = "package fx\nfunc Double(x int64) int64 { return x*2 }\n";
+    fs::write(dir.join("fx.go"), source).unwrap();
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema": crate::bridge::SCHEMA, "root": dir, "unit": "fx.go",
+        "language": "go", "kind": "py-worker", "crate_name": "fx-py",
+        "exports": crate::lang::go::exports("fx.go", source)
+    }))
+    .unwrap();
+    py_worker::refresh(&dir, &m).unwrap();
+    let pinned = Manifest::load(&dir).unwrap();
+    let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
+    assert!(!check(&m).passed);
+    assert!(check(&pinned).passed);
+    let version = crate::state::port_version(&dir);
+    for path in [py_worker::WORKER, py_worker::GO_LOADER] {
+        let changed = "not generated";
+        fs::write(dir.join(path), changed).unwrap();
+        let mut edited = pinned.clone();
+        edited
+            .py_runtime
+            .as_mut()
+            .unwrap()
+            .digests
+            .insert(path.into(), digest(changed.as_bytes()));
+        assert_ne!(version, crate::state::port_version(&dir));
+        assert!(!check(&edited).passed, "self-certified {path}");
+        py_worker::refresh(&dir, &pinned).unwrap();
+        assert!(check(&pinned).passed);
+        assert_eq!(version, crate::state::port_version(&dir));
+    }
+    fs::write(dir.join("index.cjs"), "unused").unwrap();
+    assert!(!check(&pinned).passed);
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
     let dir = crate::app::temp_dir("php-runtime").unwrap();
@@ -166,6 +206,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
         "index.cjs".to_owned(),
         crate::harness_ruby::wrapper_path(&pinned),
         crate::codegen_powershell::wrapper_path(&pinned),
+        py_worker::GO_LOADER.to_owned(),
     ] {
         let foreign = dir.join(path);
         fs::create_dir_all(foreign.parent().unwrap()).unwrap();

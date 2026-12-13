@@ -402,6 +402,7 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
         crate::lang::Lang::Ruby => Some("ruby"),
         crate::lang::Lang::Php => Some("php"),
         crate::lang::Lang::Powershell => Some("pwsh"),
+        crate::lang::Lang::Go => Some("go"),
         _ => None,
     };
     if interpreter.is_some()
@@ -500,6 +501,7 @@ fn without_comments(path: &Path, text: &str) -> String {
         Some("rb") => Some(tree_sitter_ruby::LANGUAGE.into()),
         Some("php") => Some(tree_sitter_php::LANGUAGE_PHP.into()),
         Some("ps1") => Some(tree_sitter_powershell::LANGUAGE.into()),
+        Some("go") => Some(tree_sitter_go::LANGUAGE.into()),
         _ => None,
     };
     if let Some(language) = language {
@@ -644,6 +646,7 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
             crate::harness_ruby::wrapper_path(manifest),
             crate::codegen_php::wrapper_path(manifest),
             crate::codegen_powershell::wrapper_path(manifest),
+            crate::py_worker::GO_LOADER.to_owned(),
         ] {
             if path != own && dir.join(&path).exists() {
                 return fail(format!(

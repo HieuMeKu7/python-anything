@@ -135,7 +135,13 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
         .iter()
         .map(|n| n["reason"].as_str().unwrap())
         .collect();
-    assert!(not_run.iter().any(|r| r.contains("Go")), "{not_run:?}");
+    assert!(
+        not_run
+            .iter()
+            .any(|r| r.contains("no built-in original for C yet")
+                || r.contains("cc missing (C; no built-in original yet either)")),
+        "{not_run:?}"
+    );
     for (tool, language) in [("node", "TypeScript/JavaScript"), ("python3", "Python")] {
         if !langs.contains(&language) {
             assert!(
@@ -182,7 +188,7 @@ fn help_names_only_the_languages_with_a_built_in_original() {
     let out = selftest(&["--help"]);
     assert!(out.status.success(), "{out:?}");
     let help = String::from_utf8_lossy(&out.stdout);
-    for language in ["ts", "python", "ruby", "php", "powershell"] {
+    for language in ["ts", "python", "go", "ruby", "php", "powershell"] {
         assert!(
             help.contains(language),
             "`{language}` is missing from the selftest help: {help}"
@@ -220,11 +226,15 @@ fn an_unknown_bug_or_a_language_without_an_original_is_an_error() {
     assert!(err.contains("hard-coded-table"), "{err}");
 
     // Nothing ran is a failure that says why, not an empty pass.
-    let out = selftest(&["--lang", "go"]);
+    let out = selftest(&["--lang", "c"]);
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("nothing ran"), "{err}");
-    assert!(err.contains("no built-in original for Go"), "{err}");
+    assert!(
+        err.contains("no built-in original for C yet (cc is on PATH)")
+            || err.contains("cc missing (C; no built-in original yet either)"),
+        "{err}"
+    );
 }
 
 #[cfg(unix)]

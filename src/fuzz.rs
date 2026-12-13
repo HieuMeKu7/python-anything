@@ -990,7 +990,7 @@ pub(crate) fn from_generator(
 /// Why `gate` does not run the held-out check for this unit, `None` when it does. `fuzz` drives
 /// every language's record and diff drivers, and `gate` runs this check only on the paths run end
 /// to end against a real port (`tests/fuzz.rs`, `tests/held_out.rs`): TypeScript/JavaScript napi
-/// and py-worker, Ruby, PHP and PowerShell py-worker, and Python PyO3. Failing a gate on an
+/// and py-worker, Ruby, PHP, PowerShell and Go py-worker, and Python PyO3. Failing a gate on an
 /// untested path blocks ports for the wrong reason, so the others skip and say so.
 pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Option<String> {
     use crate::bridge::Kind;
@@ -998,14 +998,17 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     if matches!(
         (language, kind),
         (Lang::Ts, Kind::Napi | Kind::PyWorker)
-            | (Lang::Ruby | Lang::Php | Lang::Powershell, Kind::PyWorker)
+            | (
+                Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go,
+                Kind::PyWorker
+            )
             | (Lang::Python, Kind::Pyo3)
     ) {
         return None;
     }
     Some(format!(
         "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, \
-         plus Ruby, PHP and PowerShell py-worker ports, and this one is \
+         plus Ruby, PHP, PowerShell and Go py-worker ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -2215,6 +2218,8 @@ mod tests {
         assert!(unsupported(Lang::Php, Kind::Ffi).is_some());
         assert_eq!(unsupported(Lang::Powershell, Kind::PyWorker), None);
         assert!(unsupported(Lang::Powershell, Kind::Ffi).is_some());
+        assert_eq!(unsupported(Lang::Go, Kind::PyWorker), None);
+        assert!(unsupported(Lang::Go, Kind::Ffi).is_some());
         assert!(unsupported(Lang::Ts, Kind::Wasm).is_some());
         let why = unsupported(Lang::Python, Kind::Ffi).unwrap();
         assert!(

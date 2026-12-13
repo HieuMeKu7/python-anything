@@ -1559,13 +1559,202 @@ pub fn wire_rs(m: &Manifest, api: &crate::codegen::PortApi) -> String {
         .collect()
 }
 
+/// The first Python boundary is deliberately small. Resolved aliases of
+/// int64 have the same Go type; machine-width integers and defined types don't.
+pub fn py_reason(f: &ExportedFn) -> Option<String> {
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    if f.name == "PythonAnythingClose" || f.prototype.is_none() || !f.name.is_ascii() {
+        return Some("the Go worker needs an unambiguous, non-reserved function name".into());
+    }
+    if f.prints || !f.mutates.is_empty() || f.is_generator || f.is_async {
+        return Some("the Go worker does not carry output or reference effects".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for p in &f.params {
+        if p.rest
+            || p.native_type.as_deref() != Some("int64")
+            || !p.name.is_ascii()
+            || !names.insert(crate::py_worker::py_name(&p.name))
+        {
+            return Some(format!(
+                "the Go worker needs distinct int64 parameters, not {}",
+                p.name
+            ));
+        }
+    }
+    let (types, _) = results(f);
+    if types.is_empty() || types.iter().any(|t| t != "int64") {
+        return Some(
+            "the Go worker needs int64 result slots and an optional trailing error".into(),
+        );
+    }
+    None
+}
+
+pub fn py_manifest_reason(m: &Manifest) -> Option<String> {
+    if m.no_messages {
+        return Some("Go worker errors require exact messages; record with --messages".into());
+    }
+    if cfg!(windows) || m.exports.is_empty() || package_name(m) == "main" {
+        return Some("the Go worker needs a non-main package on a Unix host".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for f in &m.exports {
+        if let Some(reason) = py_reason(f) {
+            return Some(format!("{}: {reason}", f.name));
+        }
+        if !names.insert(crate::py_worker::py_name(&f.name)) {
+            return Some("the Go worker needs distinct Python function names".into());
+        }
+    }
+    if sentinel_errors_for(m)
+        .iter()
+        .any(|s| s.alias_of.is_some() || s.message.is_none())
+    {
+        return Some("the Go worker needs direct, statically named sentinel errors".into());
+    }
+    None
+}
+
+pub fn py_return(f: &ExportedFn) -> String {
+    let (results, fallible) = results(f);
+    let mut slots = vec!["int"; results.len()];
+    if fallible {
+        slots.push("str | None");
+    }
+    if slots.len() == 1 {
+        "int".into()
+    } else {
+        format!("tuple[{}]", slots.join(", "))
+    }
+}
+
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            let (slots, fallible) = results(f);
+            (
+                f.name.clone(),
+                serde_json::json!([
+                    crate::py_worker::py_name(&f.name),
+                    f.params.len(),
+                    slots.len(),
+                    u8::from(fallible),
+                ]),
+            )
+        })
+        .collect();
+    let tokens: Vec<_> = sentinel_errors_for(m).into_iter().map(|s| s.name).collect();
+    include_str!("py_worker/go_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+        .replace("__SENTINELS__", &serde_json::json!(tokens).to_string())
+}
+
+/// Preserve the original Go function types. Parameter and named-result
+/// identifiers do not participate in Go type identity.
+pub fn py_wrapper(m: &Manifest) -> String {
+    let mut sentinels = String::new();
+    let mut cases = String::new();
+    for s in sentinel_errors_for(m) {
+        if let Some(message) = s.message.filter(|_| s.alias_of.is_none()) {
+            let quoted = serde_json::json!(message);
+            let _ = writeln!(sentinels, "var {} = errors.New({quoted})", s.name);
+            let _ = writeln!(cases, "\t\tcase \"{0}\":\n\t\t\treturn values, {0}", s.name);
+        }
+    }
+    let mut exports = String::new();
+    for f in &m.exports {
+        let (mut types, fallible) = results(f);
+        let width = types.len();
+        let mut returns: Vec<_> = (0..width).map(|i| format!("values[{i}]")).collect();
+        let error = if fallible {
+            returns.push("err".into());
+            types.push("error".into());
+            "err"
+        } else {
+            "_"
+        };
+        let args: Vec<_> = (0..f.params.len()).map(wrapper_arg).collect();
+        let _ = writeln!(
+            exports,
+            "func {name}({}) ({}) {{\n\tvalues, {error} := pyCall(\"{name}\", []int64{{{}}}, {width}, {fallible})\n\treturn {}\n}}\n",
+            wrapper_params(f),
+            types.join(", "),
+            args.join(", "),
+            returns.join(", "),
+            name = f.name
+        );
+    }
+    // Insert literals last so an error message can never become template text.
+    include_str!("py_worker/go_wrapper.go")
+        .replace("__PACKAGE__", &package_name(m))
+        .replace("\t\t// ERROR CASES\n", &cases)
+        .replace("// EXPORTS\n", &exports)
+        .replace("// SENTINELS\n", &sentinels)
+}
+
+/// For fresh worker evidence, record both direct equality and errors.Is.
+/// Same-text fresh errors and wrapped errors must never pass as a direct token.
+fn py_error_observer(sentinels: &[crate::lang::go::SentinelError]) -> String {
+    let mut out = String::from(
+        "func pyError(err error, partial []int64, fx map[string]any, now any) map[string]any {\n\
+         \tres := map[string]any{\"error\": err.Error(), \"partial\": partial, \"fx\": fx, \"now\": now}\n\
+         \tis := []string{}\n",
+    );
+    for s in sentinels {
+        let _ = writeln!(
+            out,
+            "\tif err == pkg.{0} {{ res[\"sentinel\"] = \"{0}\" }}\n\tif errors.Is(err, pkg.{0}) {{ is = append(is, \"{0}\") }}",
+            s.name
+        );
+    }
+    out.push_str("\tres[\"go_error\"] = map[string]any{\"type\": fmt.Sprintf(\"%T\", err), \"is\": is}\n\treturn res\n}\n");
+    out
+}
+
+pub(crate) fn py_diff_driver(m: &Manifest) -> String {
+    render_driver(m, &crate::harness_go::wrapper_module(m), true)
+}
+
 /// A `main` package that calls `import_path`'s functions by name: record, diff and bench.
 pub fn driver(m: &Manifest, import_path: &str) -> String {
+    render_driver(m, import_path, false)
+}
+
+fn render_driver(m: &Manifest, import_path: &str, py_diff: bool) -> String {
+    let worker = m.kind == crate::bridge::Kind::PyWorker;
     let mut cases = String::new();
     let mut prepares = String::new();
     for f in &m.exports {
         let (results, fallible) = results(f);
         let _ = writeln!(cases, "\tcase \"{}\":", f.name);
+        if worker {
+            // encoding/json otherwise accepts null as zero and ignores excess arguments.
+            let _ = writeln!(
+                cases,
+                "\t\tif len(args) != {} {{ return invalid }}",
+                f.params.len()
+            );
+            cases.push_str(
+                "\t\tfor _, arg := range args { if string(arg) == \"null\" { return invalid } }\n",
+            );
+        }
         let mut args = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
             let t = qualify(p.native_type.as_deref().unwrap_or("any"));
@@ -1609,7 +1798,13 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
             cases,
             "\t\tcapturedArgs = nil\n\t\tfx, now := driverEffects(before, state, endCapture())"
         );
-        if fallible {
+        if fallible && worker {
+            let partial = lhs[..results.len()].join(", ");
+            let _ = writeln!(
+                cases,
+                "\t\tif err != nil {{ return pyError(err, []int64{{{partial}}}, fx, now) }}"
+            );
+        } else if fallible {
             cases.push_str(
                 "\t\tif err != nil {\n\t\t\tres := map[string]any{\"error\": err.Error(), \"fx\": fx, \"now\": now}\n\t\t\tif s := pythonAnythingSentinelName(err); s != \"\" {\n\t\t\t\tres[\"sentinel\"] = s\n\t\t\t}\n\t\t\treturn res\n\t\t}\n",
             );
@@ -1630,11 +1825,57 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
             "\t\treturn map[string]any{{\"ok\": {ok}, \"fx\": fx, \"now\": now}}"
         );
     }
-    let sentinels = crate::lang::go::sentinel_errors(&sentinel_sources(m));
+    let sentinels = sentinel_errors_for(m);
+    let sentinel_fn = if worker {
+        py_error_observer(&sentinels)
+    } else {
+        native_sentinel_observer(&sentinels)
+    };
+    DRIVER_GO
+        .replace(
+            "// RECORD TAG\n",
+            if worker {
+                "\t\tline[\"go_tuple\"] = 1\n"
+            } else {
+                ""
+            },
+        )
+        .replace(
+            "/* OBSERVATIONS */",
+            if worker {
+                ", \"go_tuple\", \"go_error\", \"partial\""
+            } else {
+                ""
+            },
+        )
+        .replace(
+            "// LEGACY SENTINEL\n",
+            if worker { "" } else { LEGACY_SENTINEL },
+        )
+        .replace(
+            "// MATCH RESULT\n",
+            if worker { PY_GO_MATCH } else { NATIVE_GO_MATCH },
+        )
+        .replace(
+            "// CLOSE WORKER\n",
+            if py_diff {
+                "\tdefer pkg.PythonAnythingClose()\n"
+            } else {
+                ""
+            },
+        )
+        .replace("IMPORT_PATH", import_path)
+        .replace("// CASES\n", &cases)
+        .replace("// PREPARES\n", &prepares)
+        .replace("// SENTINELS\n", &sentinel_fn)
+        .replace("// HELPERS\n", HELPERS_GO)
+}
+
+fn native_sentinel_observer(sentinels: &[crate::lang::go::SentinelError]) -> String {
     let mut sentinel_fn = String::from("func pythonAnythingSentinelName(err error) string {\n");
     if !sentinels.is_empty() {
         sentinel_fn.push_str("\tfor e := err; e != nil; e = errors.Unwrap(e) {\n");
-        for s in &sentinels {
+        for s in sentinels {
             let name_q = serde_json::to_string(&s.name).unwrap_or_else(|_| format!("{:?}", s.name));
             let _ = writeln!(
                 sentinel_fn,
@@ -1644,7 +1885,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
         }
         sentinel_fn.push_str("\t}\n");
     }
-    for s in &sentinels {
+    for s in sentinels {
         let name_q = serde_json::to_string(&s.name).unwrap_or_else(|_| format!("{:?}", s.name));
         let _ = writeln!(
             sentinel_fn,
@@ -1661,13 +1902,59 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
         let _ = write!(sentinel_fn, "{name_q}: true, ");
     }
     sentinel_fn.push_str("}\n");
-    DRIVER_GO
-        .replace("IMPORT_PATH", import_path)
-        .replace("// CASES\n", &cases)
-        .replace("// PREPARES\n", &prepares)
-        .replace("// SENTINELS\n", &sentinel_fn)
-        .replace("// HELPERS\n", HELPERS_GO)
+    sentinel_fn
 }
+
+// A delivered Go tuple has a complete, exact value even when its trailing
+// error is non-nil. No panic parity, message substitution or legacy fallback.
+const PY_GO_MATCH: &str = r#"		got["go_tuple"] = 1
+		same := got["failure"] == nil && got["panic"] == nil && string(c["post"]) == "true" &&
+			canon(expected) == canon(got)
+"#;
+
+const LEGACY_SENTINEL: &str = r#"		if _, ok := c["sentinel"]; !ok {
+			delete(got, "sentinel")
+		}
+"#;
+
+const NATIVE_GO_MATCH: &str = r#"		if s, ok := got["sentinel"].(string); ok && pythonAnythingDynamic[s] {
+			var wantS, wantE string
+			json.Unmarshal(c["sentinel"], &wantS)
+			json.Unmarshal(c["error"], &wantE)
+			if e, ok := got["error"].(string); ok && wantS == s {
+				rest, wrapped := strings.CutPrefix(e, s+": ")
+				if e == s || (wrapped && strings.HasSuffix(wantE, ": "+rest)) {
+					got["error"] = c["error"]
+				}
+			}
+		}
+		// New wrappers classify before this point. Old libraries carried the failure
+		// in their message. Do not let either match by text, panic parity or tolerance.
+		if strings.Contains(fmt.Sprint(got["panic"]), "Rust panic:") || strings.Contains(fmt.Sprint(got["error"]), "Rust panic:") {
+			got["failure"] = "native"
+		}
+		if e, ok := got["error"]; ok && os.Getenv("PYTHON_ANYTHING_ERROR_TEXT") == "ignore" {
+			if want, ok := expected["error"]; ok && got["failure"] == nil {
+				got["error"] = want
+				if canon(expected) == canon(got) {
+					passed++
+					continue
+				}
+				got["error"] = e
+			}
+		}
+		same := false
+		if p, panicked := got["panic"]; panicked {
+			if want, ok := expected["panic"]; ok && got["failure"] == nil {
+				// Ignore panic text for comparison, while keeping it in mismatch reports.
+				got["panic"] = want
+				same = canon(expected) == canon(got)
+				got["panic"] = p
+			}
+		} else if got["failure"] == nil {
+			same = canon(expected) == canon(got)
+		}
+"#;
 
 const DRIVER_GO: &str = r#"// Generated by python-anything: calls the package's functions by name.
 package main
@@ -2099,6 +2386,7 @@ func record(inputs, out string) {
 		}
 		// `post`: this line holds what the call changed and printed, so the port is compared on both.
 		line["post"] = true
+// RECORD TAG
 		for k, v := range fx {
 			line[k] = v
 		}
@@ -2155,14 +2443,12 @@ func diff(cases, out string) {
 			continue
 		}
 		expected := map[string]any{}
-		for _, k := range []string{"ok", "error", "sentinel", "panic"} {
+		for _, k := range []string{"ok", "error", "sentinel", "panic"/* OBSERVATIONS */} {
 			if raw, ok := c[k]; ok {
 				expected[k] = raw
 			}
 		}
-		if _, ok := c["sentinel"]; !ok {
-			delete(got, "sentinel")
-		}
+// LEGACY SENTINEL
 		fx, _ := got["fx"].(map[string]any)
 		now := got["now"]
 		delete(got, "fx")
@@ -2191,43 +2477,7 @@ func diff(cases, out string) {
 			delete(got, "effects_error")
 			legacy++
 		}
-		if s, ok := got["sentinel"].(string); ok && pythonAnythingDynamic[s] {
-			var wantS, wantE string
-			json.Unmarshal(c["sentinel"], &wantS)
-			json.Unmarshal(c["error"], &wantE)
-			if e, ok := got["error"].(string); ok && wantS == s {
-				rest, wrapped := strings.CutPrefix(e, s+": ")
-				if e == s || (wrapped && strings.HasSuffix(wantE, ": "+rest)) {
-					got["error"] = c["error"]
-				}
-			}
-		}
-		// New wrappers classify before this point. Old libraries carried the failure
-		// in their message. Do not let either match by text, panic parity or tolerance.
-		if strings.Contains(fmt.Sprint(got["panic"]), "Rust panic:") || strings.Contains(fmt.Sprint(got["error"]), "Rust panic:") {
-			got["failure"] = "native"
-		}
-		if e, ok := got["error"]; ok && os.Getenv("PYTHON_ANYTHING_ERROR_TEXT") == "ignore" {
-			if want, ok := expected["error"]; ok && got["failure"] == nil {
-				got["error"] = want
-				if canon(expected) == canon(got) {
-					passed++
-					continue
-				}
-				got["error"] = e
-			}
-		}
-		same := false
-		if p, panicked := got["panic"]; panicked {
-			if want, ok := expected["panic"]; ok && got["failure"] == nil {
-				// Ignore panic text for comparison, while keeping it in mismatch reports.
-				got["panic"] = want
-				same = canon(expected) == canon(got)
-				got["panic"] = p
-			}
-		} else if got["failure"] == nil {
-			same = canon(expected) == canon(got)
-		}
+// MATCH RESULT
 		if same {
 			passed++
 		} else {
@@ -2287,6 +2537,7 @@ func bench(cases, out string, minMs int) {
 }
 
 func main() {
+// CLOSE WORKER
 	switch os.Args[1] {
 	case "record":
 		record(os.Args[2], os.Args[3])

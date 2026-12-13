@@ -81,6 +81,12 @@ jobs:
         run: |
           python3 -m pip install ruff==0.17.7 pytest==9.2.0 mypy==2.4.1
           python3 -I -m mypy --version
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: Require Go for native and Python verification
+        run: go version
       - name: Require PHP CLI for the worker and native tests
         run: |
           if ! command -v php >/dev/null; then
@@ -92,7 +98,7 @@ jobs:
           php -d ffi.enable=1 -r 'exit(class_exists("FFI") ? 0 : 1);'
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.
