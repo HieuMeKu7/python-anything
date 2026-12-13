@@ -4,7 +4,9 @@
 //! - P0-01: a bridge failure (an argument or result that does not cross, a Python exception that
 //!   is not a JS error) is a crash, never an agreeing `TypeError`.
 //! - P0-02: a class method is compared on what it printed and on the arguments it changed.
-//! - P0-04: a result that is one of the original's arguments must be that object, not a copy.
+//! - P0-04: a result that is one of the original's arguments must be that object, not a copy, and
+//!   a result that holds an argument or one object twice cannot pass as copies. Two arguments
+//!   that are one object are refused by the wrapper.
 //! - P1-05: `true`, `1` and `1n` stay three keys of a Set.
 //! - P1-06: an array hole is refused, not read as `null`.
 //! - P1-07: a typed array other than `Uint8Array` is refused.
@@ -114,6 +116,15 @@ fn expected_refusals(all: &[Value]) {
             "halves" => m["expected"]["ok"]["$typed"]["kind"] == "Int16Array",
             // P0-04: the port returns a copy of its argument.
             "bump" => m["actual"]["returns_arg"] == "a copy, not the argument",
+            // P0-04: the result shares objects a copy splits: the argument, one object twice.
+            "wrap" => {
+                m["actual"]["shares"] == "nothing: the parts are copies"
+                    && m["expected"]["shares"] == "holds argument 1"
+            }
+            "twice" => {
+                m["actual"]["shares"] == "nothing: the parts are copies"
+                    && m["expected"]["shares"] == "holds one object at two places"
+            }
             // P1-06: the hole is refused before the call.
             "present" => text.contains("array with holes"),
             // P0-01: the Date never reaches the port; a crash, not the original's TypeError.
@@ -122,7 +133,14 @@ fn expected_refusals(all: &[Value]) {
         };
         assert!(explained, "unexpected mismatch: {m:#}");
     }
-    for (unit, at_least) in [("halves", 1), ("bump", 1), ("present", 1), ("shout", 1)] {
+    for (unit, at_least) in [
+        ("halves", 1),
+        ("bump", 1),
+        ("present", 1),
+        ("shout", 1),
+        ("wrap", 1),
+        ("twice", 1),
+    ] {
         assert!(
             all.iter().filter(|m| name(m) == unit).count() >= at_least,
             "{unit} should be refused: {all:#?}"
@@ -227,6 +245,11 @@ try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}`
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
 try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
 try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
+const one = { n: 1 }
+try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.code} ${e.failure} ${e.message}` }
+const loop = { n: 1 }
+loop.self = loop
+try { m.bump(loop) } catch (e) { out.cycle = `${e.code} ${e.failure} ${e.message}` }
 process.stdout.write(JSON.stringify(out))
 "#,
     )
@@ -264,6 +287,12 @@ process.stdout.write(JSON.stringify(out))
     assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
     assert!(text("typed").contains("an Int16Array"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
+    assert!(
+        text("shared").starts_with("RUST_PANIC bridge")
+            && text("shared").contains("already passes"),
+        "{out:#}"
+    );
+    assert!(text("cycle").contains("holds itself"), "{out:#}");
 }
 
 /// P1-10: the wrapper's deadlines and its bound on a reply. Before them, each case here hung

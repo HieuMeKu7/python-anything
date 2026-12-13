@@ -5242,6 +5242,30 @@ const errorTypeOk = (want, got, base) => want === undefined || (BUILT_IN_ERRORS.
 /// `process.stdout`. A function that prints through `console.log` is caught here because the
 /// console writes to `process.stdout`; a write straight to file descriptor 1 is not.
 const POST_JS: &str = r#"
+// What a copy of `v` would lose: one of the call's arguments held inside it, or one object at two
+// places in it. `null` when nothing is shared. A cycle is left to the codec (`$cycle`), and a
+// result that is an argument itself to `returns_arg`.
+const sharing = (v, args) => {
+  const seen = new Set()
+  const stack = []
+  const walk = x => {
+    if (x === null || typeof x !== 'object' || stack.includes(x)) return null
+    const i = args.indexOf(x)
+    if (i >= 0 && stack.length > 0) return `holds argument ${i + 1}`
+    if (seen.has(x)) return 'holds one object at two places'
+    seen.add(x)
+    stack.push(x)
+    const kids = Array.isArray(x) ? x : x instanceof Map ? [...x].flat() : x instanceof Set ? [...x] : ArrayBuffer.isView(x) ? [] : Object.values(x)
+    let why = null
+    for (const k of kids) {
+      why = walk(k)
+      if (why) break
+    }
+    stack.pop()
+    return why
+  }
+  return walk(v)
+}
 const captureStdout = () => {
   const stream = process.stdout
   const original = stream.write
@@ -5393,9 +5417,11 @@ for (const [index, c] of inputs.entries()) {
   // An object the original returns that is one of its own arguments (`return a`): a port must
   // return that same object, not a copy (`returns_arg`, the argument's index).
   const alias = 'ok' in result && raw !== null && typeof raw === 'object' ? args.indexOf(raw) : -1
+  // An object the result shares with an argument or with itself (`shares`), which a copy splits.
+  const shares = 'ok' in result ? sharing(raw, args) : null
   // `post`: this line holds what the call changed and printed (`args_after` when an argument
   // changed, `stdout` when it printed), so the port is compared on both.
-  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}), ...(alias >= 0 ? { returns_arg: alias } : {}) }))
+  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}), ...(alias >= 0 ? { returns_arg: alias } : {}), ...(shares ? { shares } : {}) }))
 }
 "#;
 
@@ -5650,6 +5676,11 @@ for (const [index, c] of cases.entries()) {
     if (identity && 'returns_arg' in c && 'ok' in actual && raw !== args[c.returns_arg]) {
       actual.returns_arg = raw !== null && typeof raw === 'object' && args.includes(raw) ? args.indexOf(raw) : 'a copy, not the argument'
     }
+    // The same for an object the original's result shared (`shares`): a copy splits it.
+    if (identity && 'ok' in actual && ('shares' in c || sharing(raw, args))) {
+      const got = sharing(raw, args)
+      if (got !== (c.shares ?? null)) actual.shares = got ?? 'nothing: the parts are copies'
+    }
     // A recording from before post-call state was kept (no `post`) is compared by result only.
     if (c.post) {
       const after = changedArgs(before, args)
@@ -5663,6 +5694,7 @@ for (const [index, c] of cases.entries()) {
   }
   const expected = 'error' in c ? { error: c.error, ...('error_type' in c ? { error_type: c.error_type } : {}), ...('error_base' in c ? { error_base: c.error_base } : {}) } : { ok: c.ok }
   if ('returns_arg' in c && actual && 'returns_arg' in actual) expected.returns_arg = c.returns_arg
+  if (actual && 'shares' in actual) expected.shares = c.shares ?? null
   if (c.post) {
     if ('args_after' in c) expected.args_after = c.args_after
     if ('stdout' in c) expected.stdout = c.stdout
@@ -5671,7 +5703,7 @@ for (const [index, c] of cases.entries()) {
   // `record --messages`); a Rust panic is never an agreeing error. A call must also leave its arguments
   // and its output as the original did, whether it returned or threw.
   const sameEffects = !c.post || actual.missing || (same(expected.args_after ?? null, actual.args_after ?? null, keyOrder === 'sort') && (expected.stdout ?? '') === (actual.stdout ?? ''))
-  const sameIdentity = !('returns_arg' in expected)
+  const sameIdentity = !('returns_arg' in expected) && !('shares' in expected)
   const pass = sameIdentity && sameEffects && (('error' in expected && 'error' in actual && errorsAgree(expected, actual)) || ('ok' in expected && 'ok' in actual && same(expected.ok, actual.ok, keyOrder === 'sort')))
   if (pass) {
     summary.passed++

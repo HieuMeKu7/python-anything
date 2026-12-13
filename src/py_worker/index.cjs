@@ -205,33 +205,38 @@ const copyBack = (target, source) => {
 }
 // Values the worker has no form for are refused here, as a crash: sent as JSON they would
 // arrive as something else (a hole as `null`, an Int16Array as an object, a function as nothing).
-const unsupported = (v, seen = new Set()) => {
+// So is one object reached twice, within an argument or across two: the worker gets two copies,
+// and what the port does to one would not show in the other.
+const unsupported = (v, seen, stack = []) => {
   if (typeof v === 'function') return 'a function'
   if (typeof v === 'symbol') return 'a symbol'
-  if (v === null || typeof v !== 'object' || seen.has(v)) return null
+  if (v === null || typeof v !== 'object') return null
+  if (stack.includes(v)) return 'a value that holds itself'
+  if (seen.has(v)) return 'an object the call already passes elsewhere (shared objects cross as copies)'
   seen.add(v)
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) {
-      if (!(i in v)) return 'an array with holes'
-      const why = unsupported(v[i], seen)
+  const inner = [...stack, v]
+  const each = items => {
+    for (const x of items) {
+      const why = unsupported(x, seen, inner)
       if (why) return why
     }
     return null
   }
-  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
-  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
-  if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return `${/^[AEIOU]/.test(v.constructor.name) ? 'an' : 'a'} ${v.constructor.name}`
-  const items = v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v)
-  for (const x of items) {
-    const why = unsupported(x, seen)
-    if (why) return why
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) if (!(i in v)) return 'an array with holes'
+    return each(v)
   }
-  return null
+  const article = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`
+  if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array)) return article(v.constructor.name)
+  if (v instanceof Uint8Array || v instanceof Date || v instanceof RegExp) return null
+  if (v instanceof ArrayBuffer || v instanceof WeakMap || v instanceof WeakSet || v instanceof Promise) return article(v.constructor.name)
+  return each(v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v))
 }
 const send = (request, args, changed) => {
+  const seen = new Set()
   args.forEach((a, i) => {
-    const why = unsupported(a)
-    if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`, 'bridge')
+    const why = unsupported(a, seen)
+    if (why) throw crash(`argument ${i + 1} is or holds ${why}, which does not cross to Python`, 'bridge')
   })
   if (worker === null) worker = start()
   const wk = worker

@@ -1487,7 +1487,7 @@ pub struct VerifyOptions {
 /// `missing`) and what the call did besides (`post`, `args_after`, `kwargs_after`, `stdout`,
 /// `stdout_empty`, and `output` from PHP, C# and PowerShell), and [`FROM`], where the case came
 /// from.
-pub const CASE_FIELDS: [&str; 23] = [
+pub const CASE_FIELDS: [&str; 24] = [
     "fn",
     "args",
     "kwargs",
@@ -1510,6 +1510,7 @@ pub const CASE_FIELDS: [&str; 23] = [
     "sentinel",
     "missing",
     "returns_arg",
+    "shares",
     FROM,
 ];
 
