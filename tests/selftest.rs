@@ -155,8 +155,7 @@ fn staged_python_recording_lookup_reaches_the_gate() {
         || !common::have("node")
         || common::python().is_none()
         || !common::have("mkfifo")
-        || !common::have("ruff")
-        || !common::have("pytest")
+        || !common::python_gate_tools()
     {
         return;
     }

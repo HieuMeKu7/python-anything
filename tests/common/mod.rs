@@ -83,6 +83,19 @@ pub fn python() -> Option<&'static str> {
     None
 }
 
+/// Match the modules gate actually runs, including the isolated type checker.
+/// A required tool missing from this interpreter must not silently skip CI.
+pub fn python_gate_tools() -> bool {
+    let Some(py) = python() else {
+        return false;
+    };
+    have("ruff")
+        && (runs(py, &["-m", "pytest", "--version"])
+            || missing("pytest", "is not installed in Python"))
+        && (runs(py, &["-I", "-m", "mypy", "--version"])
+            || missing("mypy", "is not installed in isolated Python"))
+}
+
 /// Marks a bridged crate as built for tests that swap the compiled module for a stand-in.
 ///
 /// `diff`, `bench` and `fuzz` stop before starting node or python when the crate has no built

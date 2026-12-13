@@ -849,14 +849,7 @@ fn modern_values_and_async_pass_diff_and_gate_and_wrong_ports_do_not() {
     harness::build(&dir).unwrap();
     let all = mismatches(&dir);
     assert!(all.is_empty(), "{all:#?}");
-    if common::have("ruff")
-        && common::python().is_some_and(|python| {
-            std::process::Command::new(python)
-                .args(["-c", "import pytest"])
-                .output()
-                .is_ok_and(|o| o.status.success())
-        })
-    {
+    if common::python_gate_tools() {
         let gate = python_anything::gate::gate(&dir, &[]).unwrap();
         assert!(
             gate.passed && gate.checks.iter().any(|c| c.name == "held-out" && c.passed),

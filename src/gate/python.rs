@@ -939,7 +939,7 @@ fn targets(manifest: &Manifest) -> (String, Vec<String>) {
 }
 
 /// `format`, `lint`, `types` and `tests`: ruff, mypy and pytest on the port.
-pub fn tool_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
+fn tool_checks(dir: &Path, manifest: &Manifest) -> Vec<Check> {
     let (generated, paths) = targets(manifest);
     let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
     let mut checks = Vec::new();
@@ -973,33 +973,26 @@ pub fn tool_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> 
         },
         None => missing("lint", "ruff"),
     });
-    // mypy --strict warns until M6 (docs/python-anything/PLAN.md): reported, never failing.
+    // Do not import a checker from the port or let its config suppress --strict.
+    // The worker runs with -I -S; mypy needs site-packages, so use -I here.
     let pkg = crate::py_worker::package(manifest);
-    match python_module(dir, "mypy", &["--strict", "--no-error-summary", &pkg]) {
-        Some(out) if out.status.success() => checks.push(Check {
-            fix: None,
-            name: "types",
-            passed: true,
-            detail: "mypy --strict passes".into(),
-        }),
-        Some(out) => {
-            let errors = String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .filter(|l| l.contains(": error:"))
-                .count();
-            notes.push(format!(
-                "mypy --strict: {errors} error(s), a warning for now (it fails gate from M6 on):\n{}",
-                tail(&out, 8)
-            ));
-            checks.push(Check {
-                fix: None,
-                name: "types",
-                passed: true,
-                detail: format!("warning: mypy --strict reports {errors} error(s)"),
-            });
-        }
-        None => notes.push("mypy is not installed: types were not checked".into()),
-    }
+    let types = crate::harness_py::python().ok().and_then(|python| {
+        Command::new(python)
+            .args([
+                "-I",
+                "-m",
+                "mypy",
+                "--strict",
+                "--config-file=",
+                "--no-incremental",
+                "--no-error-summary",
+                &pkg,
+            ])
+            .current_dir(dir)
+            .output()
+            .ok()
+    });
+    checks.push(types_check(types));
     checks.push(
         match python_module(dir, "pytest", &["-q", "-p", "no:cacheprovider", "tests"]) {
             Some(out) => Check {
@@ -1012,6 +1005,27 @@ pub fn tool_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> 
         },
     );
     checks
+}
+
+fn types_check(output: Option<std::process::Output>) -> Check {
+    let Some(out) = output else {
+        return missing("types", "mypy");
+    };
+    if !out.status.success()
+        && String::from_utf8_lossy(&out.stderr).contains("No module named mypy")
+    {
+        return missing("types", "mypy");
+    }
+    Check {
+        name: "types",
+        passed: out.status.success(),
+        detail: if out.status.success() {
+            "mypy --strict passes".into()
+        } else {
+            format!("mypy --strict failed ({}):\n{}", out.status, tail(&out, 12))
+        },
+        fix: None,
+    }
 }
 
 fn missing(name: &'static str, tool: &str) -> Check {
@@ -1030,6 +1044,9 @@ fn fix(check: &Check, dir: &Path, manifest: &Manifest) -> Option<String> {
     Some(match check.name {
         "format" => format!("ruff format {q}"),
         "lint" => format!("ruff check --fix {q}, then fix what is left by hand"),
+        "types" => format!(
+            "python3 -I -m mypy --strict --config-file= {q}/{pkg}, then fix the type errors"
+        ),
         "tests" => format!("python3 -m pytest {q}/tests, then fix the port or the test"),
         "ported" => format!(
             "port the functions still raising NotImplementedError in {q}/{pkg}/port.py, then \
@@ -1060,7 +1077,7 @@ pub fn checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<C
 }
 
 fn all_checks(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Vec<Check> {
-    let mut checks = tool_checks(dir, manifest, notes);
+    let mut checks = tool_checks(dir, manifest);
     checks.extend(static_checks(dir, manifest, notes, true));
     checks.extend(crate::gate_settings::budgets_check(dir, manifest));
     checks
@@ -1100,6 +1117,27 @@ mod tests {
             code: code.to_vec(),
             ..Facts::default()
         }
+    }
+
+    #[test]
+    fn a_missing_type_checker_fails_gate() {
+        let check = types_check(None);
+        assert_eq!(check.name, "types");
+        assert!(!check.passed);
+        assert!(check.fix.unwrap().contains("install mypy"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_mypy_module_is_not_zero_type_errors() {
+        use std::os::unix::process::ExitStatusExt;
+        let check = types_check(Some(std::process::Output {
+            status: std::process::ExitStatus::from_raw(1 << 8),
+            stdout: Vec::new(),
+            stderr: b"python3: No module named mypy\n".to_vec(),
+        }));
+        assert!(!check.passed);
+        assert!(check.fix.unwrap().contains("install mypy"));
     }
 
     #[test]

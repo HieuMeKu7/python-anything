@@ -14,7 +14,7 @@ class TextStats:
     """Counts words and lines of the text it is given, and remembers the longest word."""
 
     def __init__(self, separator: str | pyjs.Undefined = pyjs.UNDEFINED) -> None:
-        self.separator = "\n" if separator is pyjs.UNDEFINED else separator
+        self.separator = separator if isinstance(separator, str) else "\n"
         self.words = 0
         self.lines = 0
         self.longest = ""

@@ -27,7 +27,7 @@ jobs:
         run: |
           if [ -z "$BASE" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" HEAD | grep -qE '^(src/|tests/|demo/|crates/|Cargo\.(toml|lock)$|build\.rs$|\.github/workflows/ci\.yml$)'; then
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(src/|pyjs/|tests/|demo/|crates/|Cargo\.(toml|lock)$|build\.rs$|\.github/workflows/ci\.yml$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
@@ -68,16 +68,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Check recording isolation and gate diagnostics on the Python worker
-        env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest
+      - name: Install the Python gate tools before the integration tests
         run: |
-          python3 -m pip install ruff==0.17.7 pytest==9.2.0
-          cargo test --locked --test selftest staged_python_recording_lookup_reaches_the_gate -- --exact
+          python3 -m pip install ruff==0.17.7 pytest==9.2.0 mypy==2.4.1
+          python3 -I -m mypy --version
+      - name: Test including the Python gate and recording isolation
+        env:
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy
+        run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.
   js-compat:
