@@ -45,17 +45,15 @@ pub fn read(crate_dir: &Path) -> Result<Vec<Value>> {
         }
         Err(e) => return Err(anyhow::Error::new(e).context(format!("reading {}", path.display()))),
     };
+    // A bare case file can still be inspected, but cannot opt into adapter-specific fields.
+    let manifest = crate::bridge::Manifest::load(crate_dir).ok();
     text.lines()
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
         .map(|(i, line)| {
             let case = crate::harness::parse_recorded(&path, i + 1, line)?;
-            if let Some(field) = crate::recording::unknown_case_field(&case) {
-                bail!(
-                    "{CASES} line {}: {}",
-                    i + 1,
-                    crate::recording::unknown_field_message(&field)
-                );
+            if let Some(problem) = crate::recording::field_problem(&case, manifest.as_ref()) {
+                bail!("{CASES} line {}: {problem}", i + 1);
             }
             Ok(case)
         })

@@ -401,6 +401,7 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
     let interpreter = match manifest.language {
         crate::lang::Lang::Ruby => Some("ruby"),
         crate::lang::Lang::Php => Some("php"),
+        crate::lang::Lang::Powershell => Some("pwsh"),
         _ => None,
     };
     if interpreter.is_some()
@@ -498,6 +499,7 @@ fn without_comments(path: &Path, text: &str) -> String {
     let language = match path.extension().and_then(|s| s.to_str()) {
         Some("rb") => Some(tree_sitter_ruby::LANGUAGE.into()),
         Some("php") => Some(tree_sitter_php::LANGUAGE_PHP.into()),
+        Some("ps1") => Some(tree_sitter_powershell::LANGUAGE.into()),
         _ => None,
     };
     if let Some(language) = language {
@@ -641,6 +643,7 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
             "index.cjs".to_owned(),
             crate::harness_ruby::wrapper_path(manifest),
             crate::codegen_php::wrapper_path(manifest),
+            crate::codegen_powershell::wrapper_path(manifest),
         ] {
             if path != own && dir.join(&path).exists() {
                 return fail(format!(

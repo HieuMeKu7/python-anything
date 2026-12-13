@@ -1,9 +1,11 @@
 ## Languages
 
 For pure Python, see the [worker guide](python-anything/worker.md). TS/JS defaults
-to Python. Supported Ruby module functions and typed PHP functions require
-explicit `--kind py-worker`. The following table describes **native Rust targets**,
-including the defaults for Ruby and PHP.
+to Python. Supported Ruby module functions, typed PHP functions and scalar
+PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
+PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).
+The following table describes **native Rust targets**, including the defaults
+for Ruby, PHP and PowerShell.
 
 | Language | Unit | Bridge | Recorded and replayed by |
 | --- | --- | --- | --- |
@@ -96,8 +98,8 @@ so `bench` shows small methods slower than .NET; there is no `shadow` for C# yet
 For PowerShell, `analyze` reads `.psm1` modules, `.ps1` scripts and `.psd1` manifests
 (`RequiredModules`), follows `Import-Module`, `using module` and dot-sourced files, and flags what
 PowerShell does differently: implicit output and array unrolling, case-insensitive `-eq`, `-match`
-and hashtable keys, `$null`, and implicit conversions (`5 / 2` is 2.5, `[int]2.5` is 2). A unit's
-functions with `[string]`, integer, `[double]`, `[bool]`/`[switch]`, array, `[hashtable]` or untyped
+and hashtable keys, `$null`, and implicit conversions (`5 / 2` is 2.5, `[int]2.5` is 2).
+With the default native bridge, functions with `[string]`, integer, `[double]`, `[bool]`/`[switch]`, array, `[hashtable]` or untyped
 parameters are bridged through P/Invoke from a generated `ps/<crate>.ps1`; filters, `begin`/`process`
 blocks, pipeline input, `[scriptblock]`, `[ref]` and other .NET types stay in PowerShell with the
 reason. Once `diff` passes, `python-anything enable <crate>` dot-sources the wrapper at the end of the

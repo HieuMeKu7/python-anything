@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby verification and PHP candidate; other languages pending (task 7) |
+| M7. More source languages | Ruby and PHP verification; PowerShell candidate, other languages pending (task 7) |
 
 ## Ruby verification
 
@@ -38,14 +38,24 @@ Ruby module functions. Without that option the bridge remains native. See
 `mkfifo`. Check `selftest --lang ruby --strict --json` for five caught rows, one
 passing port and an empty `not_run` list. This is verification, not automatic rollout.
 
-## PHP verification candidate
+## PHP verification
 
 The next slice adds opt-in `bridge . src/totals.php --kind py-worker` for typed
 top-level functions. Omit the flag for native FFI. See the
 [PHP example](docs/python-anything/worker.md#typed-php-functions) and
 `tests/php_worker.rs`. Check `selftest --lang php --strict --json` for eight
 caught rows, one passing port and an empty `not_run` list. There is no automatic
-switch. PowerShell and the other M7 sources are still pending.
+switch.
+
+## PowerShell verification candidate
+
+On Unix, opt in with `bridge . lib/Labels.ps1 --kind py-worker`. Use a fresh
+recording, never native snapshots: each worker success has a `ps_stream` list
+as well as the scalar projection. See the [PowerShell example](docs/python-anything/worker.md#powershell-success-streams)
+and `tests/powershell_worker.rs`. Require `selftest --lang powershell --strict --json`
+to report eleven caught rows, one passing port and an empty `not_run` list.
+The native bridge remains the default. The Python worker has no automatic
+switch or shadow; Windows worker transport and other M7 sources remain pending.
 
 ## What works
 

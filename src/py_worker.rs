@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby or PHP unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP or PowerShell unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby and PHP use standard input and output, with no Node process.
+//! language. JS uses named pipes; Ruby, PHP and PowerShell use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -140,7 +140,7 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
 
 /// These source runtimes bind arguments before sending a call over standard I/O.
 pub(crate) fn stdio(language: Lang) -> bool {
-    matches!(language, Lang::Ruby | Lang::Php)
+    matches!(language, Lang::Ruby | Lang::Php | Lang::Powershell)
 }
 
 /// Ruby binds the defaults before calling the worker. A call, constant or interpolation in a
@@ -216,6 +216,7 @@ fn unsupported(m: &Manifest) -> Option<String> {
             }
             let reason = match m.language {
                 Lang::Php => crate::codegen_php::py_reason(f),
+                Lang::Powershell => crate::codegen_powershell::py_reason(f),
                 _ => ruby_reason(f),
             };
             if let Some(reason) = reason {
@@ -440,7 +441,15 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Php {
+    let mut out = if m.language == Lang::Powershell {
+        format!(
+            "\"\"\"The Python port of `{}`.\n\nPowerShell binds switches and defaults before each call.\n\
+             Return a list of success items: [] is silence, [None] emits a null,\n\
+             and [[1, 2]] emits one array. Raise ValueError for InvalidOperationException.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Php {
         format!(
             "\"\"\"The Python port of `{}`.\n\nPHP supplies defaults and binds named arguments before each call.\n\
              Use None for null and raise ValueError for InvalidArgumentException.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
@@ -574,7 +583,9 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         },
         py_name(&f.name),
         params.join(", "),
-        if stdio(language) {
+        if language == Lang::Powershell {
+            "list[object]".into()
+        } else if stdio(language) {
             bound_hint(&f.returns)
         } else {
             py_type(resolved_type(f))
@@ -617,6 +628,7 @@ pub fn worker_py(m: &Manifest) -> String {
     match m.language {
         Lang::Ruby => crate::codegen_ruby::py_worker(m),
         Lang::Php => crate::codegen_php::py_worker(m),
+        Lang::Powershell => crate::codegen_powershell::py_worker(m),
         _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
 }
@@ -626,6 +638,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
     match m.language {
         Lang::Ruby => crate::harness_ruby::wrapper_path(m),
         Lang::Php => crate::codegen_php::wrapper_path(m),
+        Lang::Powershell => crate::codegen_powershell::wrapper_path(m),
         _ => "index.cjs".into(),
     }
 }
@@ -634,6 +647,7 @@ fn loader(m: &Manifest) -> (String, String) {
     let text = match m.language {
         Lang::Ruby => crate::codegen_ruby::py_wrapper(m),
         Lang::Php => crate::codegen_php::py_wrapper(m),
+        Lang::Powershell => crate::codegen_powershell::py_wrapper(m),
         _ => index_cjs(m),
     };
     (loader_path(m), text)
@@ -894,7 +908,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby or PHP units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP or PowerShell units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );

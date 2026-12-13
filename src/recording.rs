@@ -1481,7 +1481,8 @@ pub struct VerifyOptions {
     pub runtime: bool,
 }
 
-/// Every top-level field a recorder writes on a line of `cases.jsonl`, in any language and any
+/// Common top-level fields in `cases.jsonl`. Only a PowerShell Python worker also compares
+/// pipeline evidence (see `case_field`). The common set covers every recorder and
 /// version: a function case (`fn`, `args`, `kwargs`), a class scenario (`class`, `ctor`, `calls`,
 /// `results`, `state`), the outcome (`ok`, `error`, `error_type`, Go's `panic`, `sentinel` and
 /// `missing`) and what the call did besides (`post`, `args_after`, `kwargs_after`, `stdout`,
@@ -1525,12 +1526,25 @@ pub const STEP_FIELDS: [&str; 6] = [
     "stdout",
 ];
 
+fn powershell_worker(m: &Manifest) -> bool {
+    m.language == crate::lang::Lang::Powershell && m.kind == crate::bridge::Kind::PyWorker
+}
+
+pub(crate) fn case_field(name: &str, manifest: Option<&Manifest>) -> bool {
+    CASE_FIELDS.contains(&name)
+        || (matches!(name, "ps_pipeline" | "ps_stream") && manifest.is_some_and(powershell_worker))
+}
+
 /// The first field of a recorded case that no recorder writes, as `` `name` `` or
 /// `` `results[2].name` ``: a misspelled field is never compared, so the case would check less than
 /// it says.
 pub fn unknown_case_field(case: &Value) -> Option<String> {
+    unknown_field_for(case, None)
+}
+
+fn unknown_field_for(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     let fields = case.as_object()?;
-    if let Some(k) = fields.keys().find(|k| !CASE_FIELDS.contains(&k.as_str())) {
+    if let Some(k) = fields.keys().find(|k| !case_field(k, manifest)) {
         return Some(format!("`{k}`"));
     }
     for (n, step) in case["results"].as_array().into_iter().flatten().enumerate() {
@@ -1542,6 +1556,32 @@ pub fn unknown_case_field(case: &Value) -> Option<String> {
         }
     }
     None
+}
+
+/// A PowerShell assignment loses item boundaries. Never reconstruct the success
+/// stream from `ok` or silently accept an old scalar-only recording as a pipeline.
+pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
+    if let Some(field) = unknown_field_for(case, manifest) {
+        return Some(unknown_field_message(&field));
+    }
+    if !manifest.is_some_and(powershell_worker) {
+        return None;
+    }
+    if case["ps_pipeline"].as_u64() != Some(1) || !case["fn"].is_string() {
+        return Some("PowerShell worker needs fresh pipeline evidence; rerun record".into());
+    }
+    match (case.get("ok"), case.get("error"), case.get("ps_stream")) {
+        (Some(value), None, Some(Value::Array(items))) => {
+            let agrees = match items.as_slice() {
+                [] => value.is_null(),
+                [item] => value == item,
+                many => value.as_array().is_some_and(|array| array == many),
+            };
+            (!agrees).then(|| "PowerShell `ps_stream` does not project to `ok`".into())
+        }
+        (None, Some(Value::String(_)), None) if case["error_type"].is_string() => None,
+        _ => Some("PowerShell worker needs a success stream or a typed error without one".into()),
+    }
 }
 
 /// What to say about a case field no recorder writes, after where it is.
@@ -1635,7 +1675,14 @@ pub(crate) fn c_not_rerun(case: &Value) -> bool {
 /// Inspect every line, even those appended after record saved its fingerprint.
 /// Only valid results count towards per-export coverage. Limit the diagnostics,
 /// but keep reading the remaining cases for the counts and coverage.
-fn inspect_cases(text: &str, v: &mut Verification, per_export: Option<&Manifest>, dir: &str) {
+fn inspect_cases(
+    text: &str,
+    v: &mut Verification,
+    manifest: &Manifest,
+    require_coverage: bool,
+    dir: &str,
+) {
+    let per_export = require_coverage.then_some(manifest);
     let mut have_fn = std::collections::BTreeSet::new();
     let mut have_class = std::collections::BTreeSet::new();
     for (i, line) in text
@@ -1647,8 +1694,8 @@ fn inspect_cases(text: &str, v: &mut Verification, per_export: Option<&Manifest>
         let problem = match crate::harness::parse_deep(line) {
             Err(_) => "invalid JSON".to_string(),
             Ok(case) => {
-                if let Some(field) = unknown_case_field(&case) {
-                    unknown_field_message(&field)
+                if let Some(problem) = field_problem(&case, Some(manifest)) {
+                    problem
                 } else if let Some(problem) = outcome_problem(&case) {
                     problem.to_string()
                 } else {
@@ -1754,7 +1801,7 @@ pub fn verify(crate_dir: &Path, m: &Manifest, opts: VerifyOptions) -> Verificati
         Err(_) => return v,
     };
     let dir = crate::app::cli_path(crate_dir);
-    inspect_cases(&text, &mut v, opts.per_export.then_some(m), &dir);
+    inspect_cases(&text, &mut v, m, opts.per_export, &dir);
     let legacy = legacy_marked(crate_dir);
     let saved: Option<Value> = std::fs::read_to_string(crate_dir.join(RECORDED_FROM))
         .ok()
@@ -3929,6 +3976,54 @@ mod verify_tests {
     }
 
     #[test]
+    fn powershell_pipeline_fields_belong_to_worker_recordings_only() {
+        let (dir, mut manifest) = recorded("powershell-stream");
+        let check = |m: &Manifest, case: Value| {
+            let mut v = Verification::default();
+            inspect_cases(&case.to_string(), &mut v, m, false, "demo");
+            v.ok()
+        };
+        let row = json!({"fn":"f", "args":[], "ps_pipeline":1, "ok":null, "ps_stream":[]});
+        manifest.kind = crate::bridge::Kind::PyWorker;
+        manifest.language = crate::lang::Lang::Ts;
+        assert!(!check(&manifest, row.clone()));
+        manifest.language = crate::lang::Lang::Powershell;
+        manifest.kind = crate::bridge::Kind::Ffi;
+        assert!(!check(&manifest, row.clone()));
+        manifest.kind = crate::bridge::Kind::PyWorker;
+        assert!(check(&manifest, row.clone()));
+        for stream in [json!([null]), json!([[1, 2]]), json!([1, 2])] {
+            let mut case = row.clone();
+            case["ok"] = if stream.as_array().unwrap().len() == 1 {
+                stream[0].clone()
+            } else {
+                stream.clone()
+            };
+            case["ps_stream"] = stream;
+            assert!(check(&manifest, case));
+        }
+        let mut error =
+            json!({"fn":"f", "args":[], "ps_pipeline":1, "error":"oops", "error_type":"Exception"});
+        assert!(check(&manifest, error.clone()));
+        error["ps_stream"] = json!([]);
+        assert!(!check(&manifest, error));
+        for (key, value) in [
+            ("ps_pipeline", json!("1")),
+            ("ps_pipeline", json!(2)),
+            ("ps_stream", json!(null)),
+            ("ps_stream", json!([1])),
+            ("ps_strem", json!([])),
+            ("ok", json!([])),
+        ] {
+            let mut bad = row.clone();
+            bad[key] = value;
+            assert!(!check(&manifest, bad), "{key}");
+        }
+        assert!(!check(&manifest, json!({"fn":"f", "args":[], "ok":null})));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_c_export_needs_a_case_the_port_can_run() {
         let (dir, mut m) = recorded("verify-c-skipped");
         let skipped = concat!(
@@ -3938,7 +4033,7 @@ mod verify_tests {
         );
         let check = |text: &str, manifest: &Manifest| {
             let mut v = Verification::default();
-            inspect_cases(text, &mut v, Some(manifest), "demo");
+            inspect_cases(text, &mut v, manifest, true, "demo");
             v
         };
         // Other drivers can compare an ordinary error with exactly this message.

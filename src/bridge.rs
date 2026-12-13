@@ -2895,13 +2895,13 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             Bridge::for_lang(lang).label()
         );
     }
-    // Ruby and PHP retain their native defaults. Only an explicit request selects stdio.
+    // Ruby, PHP and PowerShell retain their native defaults. Only an explicit request selects stdio.
     if opts.kind == Some(Kind::PyWorker)
         && lang != crate::lang::Lang::Ts
         && !crate::py_worker::stdio(lang)
     {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby or PHP units; {wanted} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP or PowerShell units; {wanted} is {}",
             lang.name()
         );
     }
@@ -2955,7 +2955,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             std::fs::read_to_string(root.join(file)).with_context(|| format!("reading {file}"))?,
         );
         if lang != crate::lang::Lang::Ts {
-            let (functions, foreign_classes) = if lang == crate::lang::Lang::Csharp {
+            let (mut functions, foreign_classes) = if lang == crate::lang::Lang::Csharp {
                 (
                     crate::lang::csharp::exports_with_alias_collisions(
                         file,
@@ -2967,11 +2967,16 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             } else {
                 crate::lang::exports(lang, file, &text)
             };
-            if lang == crate::lang::Lang::Php {
-                let mut functions = functions;
-                if kind == Kind::PyWorker {
-                    crate::codegen_php::py_source(&mut functions, &text);
+            if kind == Kind::PyWorker {
+                match lang {
+                    crate::lang::Lang::Php => crate::codegen_php::py_source(&mut functions, &text),
+                    crate::lang::Lang::Powershell => {
+                        crate::codegen_powershell::py_source(&mut functions, &text);
+                    }
+                    _ => {}
                 }
+            }
+            if lang == crate::lang::Lang::Php {
                 php_functions.extend(functions);
             } else {
                 foreign.extend(functions.iter().cloned());

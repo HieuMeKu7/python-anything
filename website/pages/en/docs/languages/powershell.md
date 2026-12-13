@@ -1,9 +1,28 @@
 ---
 title: PowerShell
-description: Bridge PowerShell functions to Rust through a JSON dispatcher over P/Invoke, switched on in place with enable.
+description: Verify PowerShell success streams in Python on Unix or use the default native P/Invoke bridge.
 ---
 
 # PowerShell
+
+## Verify a Python port on Unix
+
+For simple `.ps1` functions with typed scalar arguments, use
+`python-anything bridge . lib/Labels.ps1 --kind py-worker --out port`.
+Run `python-anything record port --messages` on the original, implement
+`<package>/port.py`, then run `build port`, `diff port` and `gate port`. Use
+PowerShell 7.4+, Python 3.10+, ruff, pytest and mypy.
+
+Return a list of emissions: `[]` is silence, `[None]` is one null, `[[1, 2]]`
+is one array and `[1, 2]` is two items. Old native recordings do not preserve
+these distinctions. Record anew without editing them. Test the verifier with
+`python-anything selftest --lang powershell --strict`. This worker does not
+handle modules, pipeline input, other output streams, automatic switching,
+shadowing or Windows transport.
+
+## Native Rust bridge (default)
+
+Omit `--kind` for the following P/Invoke bridge and its switching behavior.
 
 | | |
 | --- | --- |

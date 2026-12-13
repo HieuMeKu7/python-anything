@@ -323,7 +323,7 @@ Every way to switch, in one place:
 
 | What | On | Off |
 | --- | --- | --- |
-| A TS/JS, Python or PowerShell unit, in place | `python-anything enable <crate>`: one marked block in each original file rebinds the ported functions to the Rust module, so every caller gets Rust and no import changes. It refuses while a recorded case differs (`--force` skips that check); `go` runs it only after diff and gate pass | `python-anything disable <crate>`: removes exactly the lines `enable` added, so the files are byte for byte what they were |
+| A TS/JS, Python or native PowerShell unit, in place | `python-anything enable <crate>`: one marked block in each original file rebinds the ported functions to the Rust module, so every caller gets Rust and no import changes. It refuses while a recorded case differs (`--force` skips that check); `go` runs it only after diff and gate pass | `python-anything disable <crate>`: removes exactly the lines `enable` added, so the files are byte for byte what they were |
 | That unit, for one run | (on by default once enabled) | `PYTHON_ANYTHING_UNIT_<NAME>=original` (`<NAME>` is the crate name without `-rs`, upper case, with `-` and any other character that is not a letter or digit written as `_`: `dedupe-rs` gives `PYTHON_ANYTHING_UNIT_DEDUPE`, `fast-slug-rs` gives `PYTHON_ANYTHING_UNIT_FAST_SLUG`), or `PYTHON_ANYTHING_MODE=old` for every unit |
 | A unit with a shadow module (TS, Python, Go, Ruby, Java, Kotlin) | Import it where the app imported the original (Java and Kotlin: call the generated `<Class>Shadow` classes in place of the originals); `PYTHON_ANYTHING_MODE=new` runs only Rust (Java and Kotlin: `-Dpython-anything.mode=new`) | `PYTHON_ANYTHING_MODE=old` (Java and Kotlin: `-Dpython-anything.mode=old`); the default, `shadow`, returns the original's result and compares Rust |
 | A C shadow | Compile the original with the `-D` flags in `shadow/flags.txt`, build the crate with `--features shadow`, and link the shadow and the library: it has no switch and always runs both, returning the original's result | Rebuild the original without the `-D` flags and drop the generated `shadow/<stem>_shadow.c` from the build |
@@ -734,10 +734,10 @@ wrong in the quiet way: it keeps passing. `python-anything selftest` tests the c
 where the refusal happens. In a scratch folder under the system's temp directory (nothing of yours is read; it writes
 only there and to the shared build cache, and the first build needs the same crates any bridged
 port does), for each language whose toolchain is on
-`PATH` (TS/JS needs `node`, Python needs `python3`, Ruby and PHP workers need
+`PATH` (TS/JS needs `node`, Python needs `python3`, Ruby, PHP and PowerShell workers need
 their source runtimes and Python gate tools; other languages are listed as `not run`), it bridges and records a tiny
 built-in original (`shout`, `grade`, `half` for TS/JS and Python; `adjust` for Ruby,
-`totals` for PHP), plants one wrong port at a time, and asks `diff` and,
+`totals` for PHP, `Get-LabelStream` and `Get-DistinctStream` for PowerShell), plants one wrong port at a time, and asks `diff` and,
 when `diff` passes, `gate`. A bug counts as caught only when the check meant to refuse it does:
 a hard-coded table has to fail `literals`, not merely a build. It exits 1 when a planted bug gets
 through, when the correct port is refused, or when a row ends in a way the table does not expect;
@@ -757,6 +757,13 @@ integer precision, promotion on overflow, integer vs float vs Boolean, map
 insertion order, exception messages and typed worker failures. A return-type
 error must fail only strict mypy. The correct port must pass replay and held-out
 checks. This opt-in worker uses a 64-bit PHP 8+ CLI with `proc_open`, not FFI.
+
+On Unix, `python-anything selftest --lang powershell --strict` rejects returning
+a single null instead of no output and one array instead of two items, in both
+directions, even when scalar assignment gives the same result. It checks
+switches, case, property order, error text, typed failures and strict mypy.
+The [PowerShell worker](python-anything/worker.md#powershell-success-streams)
+requires fresh success-stream evidence and cannot switch callers.
 
 | Planted bug | Expected | Refused by (TS/JS and Python) |
 | --- | --- | --- |
