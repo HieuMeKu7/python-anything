@@ -23,7 +23,9 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 2] = [Lang::Ts, Lang::Python];
+const SUPPORTED: [Lang; 3] = [Lang::Ts, Lang::Python, Lang::Ruby];
+
+mod ruby;
 
 /// Every language `python-anything` can bridge, for the `not run` lines.
 const ALL: [Lang; 11] = [
@@ -329,6 +331,15 @@ struct Spec {
 
 fn spec(lang: Lang) -> Spec {
     match lang {
+        Lang::Ruby => Spec {
+            lang,
+            label: ruby::LABEL,
+            py: true,
+            dir: "ruby-python",
+            num: "i64",
+            error_prefix: "ArgumentError: ",
+            unit: ruby::UNIT,
+        },
         Lang::Python => Spec {
             lang,
             label: lang.name(),
@@ -381,6 +392,10 @@ impl Spec {
             std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
         };
         match self.lang {
+            Lang::Ruby => {
+                write("inputs.jsonl", ruby::INPUTS)?;
+                write(self.unit, ruby::ORIGINAL)
+            }
             Lang::Python => {
                 write(
                     "pyproject.toml",
@@ -977,7 +992,7 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     bridge::bridge(&bridge::Options {
         root: &root,
         unit: spec.unit,
-        kind: (spec.lang == Lang::Ts).then_some(kind),
+        kind: (spec.py || spec.lang == Lang::Ts).then_some(kind),
         out: Some(dir.clone()),
         name: Some(format!("selftest-{}", spec.dir)),
         force: false,
@@ -988,10 +1003,17 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
         allocator: Default::default(),
     })
     .context("bridging the built-in original")?;
+    let inputs = root.join("inputs.jsonl");
+    if spec.lang == Lang::Ruby {
+        // Same comparison policy as record --messages, set before fingerprinting.
+        let mut manifest = Manifest::load(&dir)?;
+        manifest.messages = true;
+        manifest.save(&dir)?;
+    }
     let outcome = harness::record(&RecordOptions {
         crate_dir: &dir,
         count: 20,
-        inputs: None,
+        inputs: (spec.lang == Lang::Ruby).then_some(inputs.as_path()),
         module: None,
         resolve_from: None,
         node_args: &[],
@@ -1275,6 +1297,9 @@ fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
 }
 
 fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> {
+    if lang == Lang::Ruby {
+        return ruby::run(scratch, opts);
+    }
     run_spec(&spec(lang), scratch, opts)
 }
 
@@ -1334,9 +1359,8 @@ fn scratch_dir() -> Result<PathBuf> {
     crate::app::temp_dir("selftest").context("creating the scratch folder")
 }
 
-/// What a Python port of the TS original needs and is missing: node, Python, `mkfifo`, ruff,
-/// pytest and mypy. `None` when all are there.
-fn py_missing() -> Option<String> {
+/// Python gate tools are shared. Only the TS worker uses Node and named pipes.
+fn py_missing(lang: Lang) -> Option<String> {
     let python = python();
     let module = |name: &str| {
         std::process::Command::new(&python)
@@ -1345,43 +1369,66 @@ fn py_missing() -> Option<String> {
             .output()
             .is_ok_and(|o| o.status.success())
     };
-    let missing: Vec<&str> = [
-        ("node", on_path("node")),
-        (python.as_str(), on_path(&python)),
-        ("mkfifo", on_path("mkfifo")),
-        ("ruff", on_path("ruff") || module("ruff")),
-        ("pytest", module("pytest")),
+    let (label, source) = if lang == Lang::Ruby {
+        let ruby = std::process::Command::new("ruby")
+            .args(["-e", "exit(RUBY_VERSION.to_i >= 3 ? 0 : 1)"])
+            .output()
+            .is_ok_and(|o| o.status.success());
+        (ruby::LABEL, vec![("ruby 3+", ruby)])
+    } else {
         (
-            "mypy",
-            std::process::Command::new(&python)
-                .args(["-I", "-m", "mypy", "--version"])
-                .output()
-                .is_ok_and(|o| o.status.success()),
-        ),
-    ]
-    .into_iter()
-    .filter(|(_, there)| !there)
-    .map(|(name, _)| name)
-    .collect();
-    (!missing.is_empty()).then(|| format!("{} missing ({PY_LABEL})", missing.join(", ")))
+            PY_LABEL,
+            vec![("node", on_path("node")), ("mkfifo", on_path("mkfifo"))],
+        )
+    };
+    let missing: Vec<&str> = source
+        .into_iter()
+        .chain([
+            (python.as_str(), on_path(&python)),
+            ("ruff", on_path("ruff") || module("ruff")),
+            ("pytest", module("pytest")),
+            (
+                "mypy",
+                std::process::Command::new(&python)
+                    .args(["-I", "-m", "mypy", "--version"])
+                    .output()
+                    .is_ok_and(|o| o.status.success()),
+            ),
+        ])
+        .filter(|(_, there)| !there)
+        .map(|(name, _)| name)
+        .collect();
+    (!missing.is_empty()).then(|| format!("{} missing ({label})", missing.join(", ")))
 }
 
 pub fn selftest(opts: &Options) -> Result<Report> {
-    for id in opts.only {
-        anyhow::ensure!(
-            PLANTS.iter().any(|p| p.id() == id),
-            "no planted bug named `{id}`; they are {}",
-            PLANTS.map(Plant::id).join(", ")
-        );
-    }
     let wanted: Vec<Lang> = if opts.langs.is_empty() {
         SUPPORTED.to_vec()
     } else {
         opts.langs.to_vec()
     };
+    let native_ids = PLANTS.map(Plant::id);
+    let mut ids = Vec::new();
+    let native = wanted.iter().any(|l| matches!(l, Lang::Ts | Lang::Python));
+    if native {
+        ids.extend(native_ids);
+    }
+    if wanted.contains(&Lang::Ruby) {
+        ids.extend(ruby::ids().filter(|id| !native || !native_ids.contains(id)));
+    }
+    for id in opts.only {
+        anyhow::ensure!(
+            ids.contains(&id.as_str()),
+            "no planted bug named `{id}`; they are {}",
+            ids.join(", ")
+        );
+    }
+    let native_rows =
+        opts.only.is_empty() || opts.only.iter().any(|id| native_ids.contains(&id.as_str()));
+    let ruby_rows = opts.only.is_empty() || opts.only.iter().any(|id| ruby::ids().any(|r| r == id));
     let mut not_run = Vec::new();
     let mut to_run = Vec::new();
-    let have_cargo = on_path("cargo");
+    let have_cargo = native && native_rows && on_path("cargo");
     for lang in ALL {
         let reason = if !wanted.contains(&lang) && !opts.langs.is_empty() {
             continue;
@@ -1398,6 +1445,20 @@ pub fn selftest(opts: &Options) -> Result<Report> {
                     lang.name()
                 )
             }
+        } else if lang == Lang::Ruby {
+            if ruby_rows {
+                if let Some(reason) = py_missing(lang) {
+                    not_run.push(NotRun {
+                        language: ruby::LABEL,
+                        reason,
+                    });
+                } else {
+                    to_run.push(lang);
+                }
+            }
+            continue;
+        } else if !native_rows {
+            continue;
         } else if !have_cargo {
             format!("cargo missing ({})", lang.name())
         } else if !on_path(&tool(lang)) {
@@ -1413,8 +1474,9 @@ pub fn selftest(opts: &Options) -> Result<Report> {
     }
 
     // Python ports of the TS original, the target python-anything is for.
-    let run_py = wanted.contains(&Lang::Ts)
-        && match py_missing() {
+    let run_py = native_rows
+        && wanted.contains(&Lang::Ts)
+        && match py_missing(Lang::Ts) {
             None => true,
             Some(reason) => {
                 not_run.push(NotRun {
@@ -1448,7 +1510,7 @@ pub fn selftest(opts: &Options) -> Result<Report> {
             Ok(r) => rows.extend(r),
             Err(e) => {
                 rows.push(Row {
-                    language: lang.name(),
+                    language: spec(lang).label,
                     id: "setup",
                     bug: "bridge and record the built-in original",
                     status: Status::Unexpected,
@@ -1641,7 +1703,7 @@ mod tests {
     #[test]
     fn every_planted_port_has_the_generated_signatures() {
         let cases = r#"{"fn":"shout","args":["abc"],"ok":"abc!"}"#;
-        for lang in SUPPORTED {
+        for lang in [Lang::Ts, Lang::Python] {
             let spec = spec(lang);
             for plant in PLANTS {
                 let port = spec.port(plant, cases, Path::new("/x/y")).unwrap();

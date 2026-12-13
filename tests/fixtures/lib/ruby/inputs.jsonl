@@ -1,0 +1,15 @@
+{"fn":"adjust","args":[7]}
+{"fn":"adjust","args":[7,null]}
+{"fn":"adjust","args":[7,{"$undefined":true}]}
+{"fn":"adjust","args":[7],"kwargs":{"offset":null}}
+{"fn":"adjust","args":[7,null],"kwargs":{"offset":null}}
+{"fn":"adjust","args":[7],"kwargs":{"scale":4}}
+{"fn":"adjust","args":[7,1],"kwargs":{"offset":9,"scale":4}}
+{"fn":"adjust","args":[7,-1],"kwargs":{"scale":4,"offset":9}}
+{"fn":"adjust","args":[7,{"$undefined":true}],"kwargs":{"scale":4,"offset":9}}
+{"fn":"adjust","args":[7,0],"kwargs":{"offset":0,"scale":1}}
+{"fn":"adjust","args":[9007199254740993]}
+{"fn":"adjust","args":[-9007199254740993]}
+{"fn":"adjust","args":[7,-2],"kwargs":{"scale":0}}
+{"fn":"adjust","args":[7],"kwargs":{"scale":-4}}
+{"fn":"adjust","args":[7],"kwargs":{"bogus":3}}

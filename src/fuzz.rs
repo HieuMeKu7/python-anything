@@ -990,19 +990,22 @@ pub(crate) fn from_generator(
 /// Why `gate` does not run the held-out check for this unit, `None` when it does. `fuzz` drives
 /// every language's record and diff drivers, and `gate` runs this check only on the paths run end
 /// to end against a real port (`tests/fuzz.rs`, `tests/held_out.rs`): TypeScript/JavaScript napi
-/// and Python PyO3. A check that fails a gate on a path nobody has run would block ports for the
+/// and py-worker, Ruby py-worker, and Python PyO3. Failing a gate on an untested path blocks ports for the
 /// wrong reason, so the others skip and say so.
 pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Option<String> {
     use crate::bridge::Kind;
     use crate::lang::Lang;
     if matches!(
         (language, kind),
-        (Lang::Ts, Kind::Napi | Kind::PyWorker) | (Lang::Python, Kind::Pyo3)
+        (Lang::Ts, Kind::Napi | Kind::PyWorker)
+            | (Lang::Ruby, Kind::PyWorker)
+            | (Lang::Python, Kind::Pyo3)
     ) {
         return None;
     }
     Some(format!(
-        "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, and this one is \
+        "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, \
+         plus Ruby py-worker ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -2206,6 +2209,8 @@ mod tests {
         assert_eq!(unsupported(Lang::Ts, Kind::Napi), None);
         assert_eq!(unsupported(Lang::Ts, Kind::PyWorker), None);
         assert_eq!(unsupported(Lang::Python, Kind::Pyo3), None);
+        assert_eq!(unsupported(Lang::Ruby, Kind::PyWorker), None);
+        assert!(unsupported(Lang::Ruby, Kind::Ffi).is_some());
         assert!(unsupported(Lang::Ts, Kind::Wasm).is_some());
         let why = unsupported(Lang::Python, Kind::Ffi).unwrap();
         assert!(

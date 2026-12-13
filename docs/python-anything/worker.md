@@ -36,3 +36,36 @@ not native timing. Use `shadow` to compare calls before rollout. Only when ready
 `enable` to switch or `disable` to remove the switch. Check `map`, `log` and `rules`
 from the project root. A marked Python workspace keeps its history under `python/`
 and reads older files from `rust/` while migrating.
+
+## Ruby module functions
+
+Ruby is opt-in; omit `--kind` to keep the native magnus extension. The Python
+verification path needs Ruby 3+, Python 3.10+, ruff, pytest and mypy. The generated
+Ruby wrapper exchanges JSON lines with a persistent Python worker over standard
+input and output. No Node, named pipe or native extension is needed.
+
+For a local exercise, copy `lib/` and `inputs.jsonl` from
+`tests/fixtures/lib/ruby/` into a fresh directory. Run there:
+
+```sh
+python-anything bridge . lib/arithmetic.rb --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl
+# Implement port/arithmetic_py/port.py, as in the fixture's ports/arithmetic.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang ruby --strict
+```
+
+The original Ruby signature binds positional and keyword arguments and applies
+literal defaults first. Python receives every argument in declaration order.
+For `adjust(7)` the default delta is 3; `adjust(7, nil)` passes `None` instead.
+Use Python `int` for an Integer, not a float. Raise `ValueError` for an intended
+Ruby `ArgumentError`; `--messages` requires exact text too. A worker failure
+does not match an application exception.
+
+This first bridge covers plain module functions, not arbitrary objects, blocks,
+splats, mutations, printed output or computed defaults. Review what stayed in
+Ruby. Keep caller routing unchanged: this path verifies the port, it does not
+provide a Ruby Python-worker shadow or automatic switch. Never edit recorded
+answers or runtime pins to pass a check.

@@ -50,6 +50,10 @@ pub(crate) fn expected(m: &Manifest) -> Result<Runtime, &Runtime> {
     if pin.protocol == PROTOCOL && pin.pyjs == PYJS_VERSION {
         return Ok(runtime(m));
     }
+    // p2 and p3 predate Ruby. Only JS ports can select the frozen JS/pipe templates.
+    if m.language != crate::lang::Lang::Ts {
+        return Err(pin);
+    }
     let release = RELEASES
         .iter()
         .find(|r| r.protocol == pin.protocol && r.pyjs == pin.pyjs)

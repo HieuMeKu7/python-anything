@@ -57,8 +57,8 @@ pub enum Kind {
     CAbi,
     /// A JSON dispatcher over the port, called from a generated Go, Ruby or Java wrapper.
     Ffi,
-    /// A pure-Python port run by a long-lived Python worker; `index.cjs` sends it each call as a
-    /// JSON line over a pipe.
+    /// A pure-Python port. The generated source-language wrapper exchanges one JSON line per
+    /// call with a long-lived, isolated Python worker.
     #[serde(rename = "py-worker")]
     PyWorker,
 }
@@ -2895,6 +2895,15 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             Bridge::for_lang(lang).label()
         );
     }
+    // Ruby keeps its native default. Only an explicit request opts in to the stdio worker.
+    if opts.kind == Some(Kind::PyWorker)
+        && !matches!(lang, crate::lang::Lang::Ts | crate::lang::Lang::Ruby)
+    {
+        bail!(
+            "--kind py-worker is for TS/JS or Ruby units; {wanted} is {}",
+            lang.name()
+        );
+    }
     // A TS/JS unit becomes a Python port unless `--kind napi` or `--kind wasm` asks for the Rust
     // targets this tool was forked from.
     let kind = opts.kind.unwrap_or(match unit.bridge {
@@ -2966,7 +2975,16 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
                     // one name in one file, not two exports that would replace each other, whether
                     // they stay for being overloaded or because `--keep` names them.
                     let overload = f.blocker.as_deref() == Some(crate::lang::OVERLOADED);
-                    match keep_reason(&opts.keep, &f.name).or_else(|| js_only_reason(&f, &[])) {
+                    let why = keep_reason(&opts.keep, &f.name)
+                        .or_else(|| js_only_reason(&f, &[]))
+                        .or_else(|| {
+                            if kind == Kind::PyWorker && lang == crate::lang::Lang::Ruby {
+                                crate::py_worker::ruby_reason(&f)
+                            } else {
+                                None
+                            }
+                        });
+                    match why {
                         Some(_)
                             if overload
                                 && !kept_overloads.insert((f.name.clone(), f.file.clone())) => {}

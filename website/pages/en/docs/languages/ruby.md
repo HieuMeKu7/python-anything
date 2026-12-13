@@ -1,9 +1,25 @@
 ---
 title: Ruby
-description: Port Ruby module functions to Rust through a magnus extension under the original modules.
+description: Verify supported Ruby module functions in Python, or use the default native Rust extension.
 ---
 
 # Ruby
+
+## Verify a Python port
+
+For supported module functions, opt in with `python-anything bridge . lib/arithmetic.rb --kind py-worker --out port`.
+Run `python-anything record port --messages` against the original Ruby, implement
+`<package>/port.py`, then run `build port`, `diff port` and `gate port` with the same CLI.
+Check the verifier with `python-anything selftest --lang ruby --strict`.
+
+Ruby binds literal defaults and keyword arguments before calling Python. Blocks, splats,
+computed defaults, printing and mutation stay in Ruby. This verification path uses Ruby 3+
+and Python 3.10+ over standard input/output; the gate also requires Ruff, pytest and mypy.
+It does not provide a shadow, automatic switch or benchmark.
+
+## Native Rust extension (default)
+
+Omit `--kind` for the native bridge. The following figures and features are for that bridge only.
 
 | | |
 | --- | --- |

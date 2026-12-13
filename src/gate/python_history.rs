@@ -29,6 +29,12 @@ fn historical_templates_match_their_port_and_nothing_else() {
         ),
     ] {
         let m: Manifest = serde_json::from_str(manifest).unwrap();
+        let mut ruby = m.clone();
+        ruby.language = crate::lang::Lang::Ruby;
+        assert!(
+            py_worker::releases::expected(&ruby).is_err(),
+            "JS-only historical release"
+        );
         let pin = m.py_runtime.as_ref().unwrap();
         let pkg = py_worker::package(&m);
         let worker = worker

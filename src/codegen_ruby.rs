@@ -177,6 +177,60 @@ end
 end
 "#;
 
+/// The worker is shared with TS/JS (same package, import isolation, ping, IDs
+/// and failure frames). Only the Ruby value and exception boundary differs:
+/// JSON integers must never pass through a JavaScript number.
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            (
+                f.name.clone(),
+                serde_json::Value::String(crate::py_worker::py_name(&f.name)),
+            )
+        })
+        .collect();
+    include_str!("py_worker/ruby_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+/// Keep the source declaration intact. Ruby checks arity and unknown keywords
+/// and binds omitted values before calling the port in declaration order.
+pub fn py_wrapper(m: &Manifest) -> String {
+    let bridge = format!("PythonAnythingWorker{}", camel(&m.lib_name()));
+    let mut out = include_str!("py_worker/ruby_wrapper.rb").replace("__BRIDGE__", &bridge);
+    for f in &m.exports {
+        let (recv, name) = receiver(f);
+        let args = f
+            .params
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = writeln!(
+            out,
+            "\n{}class << {recv}\n  def {name}({})\n    ::{bridge}.call({:?}, [{args}])\n  end\nend",
+            reopen(&recv),
+            signature(f),
+            f.name,
+        );
+    }
+    out
+}
+
 /// The wrapper: the same modules and module functions, each calling the Rust library.
 pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> Result<String, String> {
     let lib = m.lib_name();
@@ -548,6 +602,16 @@ def required_count(method)
   method.parameters.take_while { |kind, _| kind == :req }.size
 end
 
+def observed_error(e)
+  result = { "error" => e.message, "error_type" => e.class.name }
+  if ARGV[0] == "diff" && defined?(::PythonAnythingRubyWorkerFailure) && e.is_a?(::PythonAnythingRubyWorkerFailure) && e.respond_to?(:kind)
+    result["failure"] = e.kind
+  elsif e.class.name == "PythonAnythingNativeFailure"
+    result["failure"] = "native"
+  end
+  result
+end
+
 def call(c)
   recv, name = TARGETS.fetch(c["fn"])
   # A copy: a String the call changes in place must not change the case that is written next.
@@ -563,15 +627,14 @@ def call(c)
     $stdout = buffer
     result = { "ok" => PythonAnythingCodec.enc(Object.const_get(recv).public_send(name, *args, **kwargs)) }
   rescue StandardError, ScriptError => e
-    result = { "error" => e.message, "error_type" => e.class.name }
-    result["failure"] = "native" if e.class.name == "PythonAnythingNativeFailure"
+    result = observed_error(e)
   ensure
     $stdout = saved
   end
   result["fx"], result["now"] = effects_of(args, kwargs, before, buffer)
   result
 rescue StandardError, ScriptError => e
-  { "error" => e.message, "error_type" => e.class.name }
+  observed_error(e)
 end
 
 # JSON to compare: with object keys sorted when `record --ignore-key-order` asked.
@@ -588,7 +651,9 @@ def sorted(v)
 end
 
 def same?(expected, got)
-  return false if got.key?("failure") || (got["error"].to_s.start_with?("Rust panic:") && !defined?(PythonAnythingNativeFailure))
+  return false if got.key?("failure")
+  return false if got["error"].to_s.start_with?("Rust panic:") &&
+                  !defined?(PythonAnythingNativeFailure) && !defined?(PythonAnythingRubyWorkerFailure)
   if expected.key?("error")
     return got.key?("error") && expected["error_type"] == got["error_type"] &&
            (ENV["PYTHON_ANYTHING_MESSAGES"] != "1" || expected["error"] == got["error"])
@@ -639,6 +704,7 @@ when "diff"
     summary["total"] += 1
     expected = c.slice("ok", "error", "error_type")
     mismatch = wrapper_error(c["fn"], wrapper)
+    mismatch["failure"] = "protocol" if mismatch && defined?(::PythonAnythingRubyWorkerFailure)
     got = mismatch || call(c)
     fx = got.delete("fx") || {}
     now = got.delete("now") || {}

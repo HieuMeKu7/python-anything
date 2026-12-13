@@ -121,9 +121,9 @@ pub fn port_version(crate_dir: &Path) -> String {
                 .filter(|f| f.extension().is_some_and(|ext| ext == "py")),
         );
         files.push(dir.join("_pyjs/VERSION"));
-        files.extend(
-            ["index.cjs", "bridge/worker.py", "pyproject.toml"].map(|name| crate_dir.join(name)),
-        );
+        files.push(crate_dir.join(crate::py_worker::loader_path(&manifest)));
+        files.push(crate_dir.join(crate::py_worker::WORKER));
+        files.push(crate_dir.join("pyproject.toml"));
     }
     files.extend(
         INPUTS
