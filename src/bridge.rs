@@ -2575,7 +2575,11 @@ pub struct Refreshed {
 /// Regenerates the binding layer (`lib.rs`, `index.cjs`, `js.rs`) from the signatures in
 /// `port.rs`, and adds the dependencies they need to Cargo.toml. Never touches `port.rs`.
 pub fn refresh(crate_dir: &Path) -> Result<Refreshed> {
-    let batches = Manifest::load(crate_dir)?.batches;
+    let manifest = Manifest::load(crate_dir)?;
+    if manifest.kind == Kind::PyWorker {
+        return crate::py_worker::refresh(crate_dir, &manifest);
+    }
+    let batches = manifest.batches;
     let lib = |dir: &Path| std::fs::read_to_string(dir.join("src/lib.rs")).unwrap_or_default();
     let before = allocator_in(&lib(crate_dir));
     let mut refreshed = refresh_crate(crate_dir)
@@ -2586,6 +2590,9 @@ pub fn refresh(crate_dir: &Path) -> Result<Refreshed> {
 
 fn refresh_crate(crate_dir: &Path) -> Result<Refreshed> {
     let manifest = Manifest::load(crate_dir)?;
+    if manifest.kind == Kind::PyWorker {
+        return crate::py_worker::refresh(crate_dir, &manifest);
+    }
     if manifest.kind == Kind::CAbi {
         let port = std::fs::read_to_string(crate_dir.join("src/port.rs"))
             .context("reading src/port.rs")?;

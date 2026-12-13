@@ -17,8 +17,9 @@ Read this first if you pick the work up. It is kept current after every mileston
 | --- | --- |
 | M1. One TS function end to end (`py-worker` kind) | Done, merged (PR #1) |
 | M2. Full rename and the minimum gate | Done, merged (PR #2) |
-| M3. Value table and `pyjs` core | Next |
-| M4. `analyze` for a Python target | Not started |
+| M3. Value table and `pyjs` core | Done, with the review fixes below (PR #4) |
+| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Next |
+| M4. `analyze` for a Python target | Built on branch `m4-analyze`, parked until M3.5 merges |
 | M5. Switch over and watch | Not started |
 | M6. Agent loop and docs | Not started |
 | M7. More source languages | Not started |
@@ -53,6 +54,9 @@ original file, `index.cjs` or `node` in code or a one-line string), `literals` (
 and long numbers hard-coded, via Python's `tokenize`, 3 or more fail), `size` (3x the original
 plus 50 lines) and `budgets`. Then the shared ones: `build`, `recording`, `coverage`, `api`,
 `behavior`, `held-out` (now on for py-worker), known diffs and known failures.
+`generated` (M3) fails when `bridge/worker.py`, `index.cjs` or `<pkg>/_pyjs/` differ from what
+`bridge` writes, since the other checks skip those files. `literals` also fails on 3 or more
+recorded values excused with `# recorded-literal:` (a marker is for a constant, not a table).
 `doctor` checks Python 3.10+, ruff, pytest and mypy. LATER commands (`bench`, `profile`, `go`,
 `clean`, `package`, `new`, `spec`, `app front-door`/`wire`/`lift`) are hidden and still compile.
 
@@ -68,10 +72,31 @@ python-anything record . && python-anything build . && python-anything diff .   
 # fill in text_py/port.py, then: python-anything gate .
 ```
 
-Tests: `cargo test --test py_worker` (3 tests: the M1 round trip; a port with a syntax error
+Values and classes (M3): the worker and `index.cjs` carry `$num` (NaN, Infinity, -0), `$utf16`
+(lone surrogates), `$undefined`, `$bigint` (`pyjs.BigInt`, an `int`), `$map` (`pyjs.JSMap`, a
+`dict`), `$set` (`pyjs.JSSet`, insertion-ordered; a plain Python `set` is refused), `$bytes`
+(`bytearray`) and `$buffer` (`pyjs.Buffer`). Functions that change their arguments work (the
+worker sends the changed arguments back and `index.cjs` copies them into the caller's objects),
+`print` reaches the caller's stdout, a `void` function's `None` is `undefined`. Exported classes
+become Python classes with the JS names and snake_case methods, held by handle on the worker
+side. `pyjs` 0.2.0 has the JS error classes, UTF-16 helpers (`length`, `char_code_at`, `slice`,
+`index_of`, `units`, `from_units`), `JS_SPACE` (JS `\s`, use as `re.split(pyjs.JS_SPACE + "+")`),
+`number_to_string` (ported from `js_number.rs`), `math_round`, `math_max`/`math_min` (NaN and
+signed zero as JS), `to_string`, `truthy` and `sort` (JS default string sort and comparators).
+`refresh` regenerates the worker, `index.cjs` and `_pyjs/` for a py-worker port.
+
+`selftest --lang ts` now also plants 17 wrong Python ports of the TS original ("TS to Python"
+rows): all are caught, the correct port passes. Unlike Rust ports, a Python port that prints is
+caught by `diff`, since its output goes through the caller's stdout.
+
+Tests: `cargo test --test py_worker` (4 tests: the M1 round trip; a port with a syntax error
 fails `build`; `gate` passes a real port and fails one that runs `node` through subprocess, one
-that answers from a table of recorded values and one that reads `cases.jsonl`), unit tests in
-`src/py_worker.rs`, `src/gate/python.rs` and `doctor::tests::python_tools_*`.
+that answers from a table of recorded values, one that reads `cases.jsonl` and ones that hide a
+table in `_pyjs/`; the M3 test: `tests/fixtures/py-worker/src/vals.ts` (clamp, initials,
+mutation, print, bigint, Map, Set, bytes, sort, number printing) and the `TextStats`/`LruCache`
+classes of `tests/fixtures/classes` pass `diff` and `gate` with held-out, and planted bugs in
+each fail `diff`), unit tests in `src/py_worker.rs`, `src/gate/python.rs`, `src/selftest.rs` and
+`doctor::tests::python_tools_*`. The ports used are in `tests/fixtures/py-worker/ports/`.
 
 Code: `src/py_worker.rs` (bridge, stubs, build), `src/py_worker/worker.py` and
 `src/py_worker/index.cjs` (templates), `pyjs/pyjs/__init__.py`, `src/gate/python.rs` (the Python
@@ -95,33 +120,60 @@ Left on purpose:
 
 ## Not covered yet (refused at `bridge` with a reason)
 
-Classes, async functions, generators, rest parameters, functions that change their arguments or
-print (M3). Values: `$bigint`, `$map`, `$set`, `$date`, `$regexp`, `$bytes`, `$buffer` are refused
-by the worker with a `TypeError` (M3, M5). Non-TS sources (M7). `refresh`, `enable`, `shadow` for
-`py-worker` have not been touched.
+Async functions, generators, rest parameters, a class with a rest constructor or one that extends
+a class of the unit (the latter goes to `js_only`). Values: `$date` and `$regexp` are refused by
+the worker as a crash (M5). Non-TS sources (M7). `enable` and `shadow` for `py-worker`
+have not been touched (M5).
 
-## Next steps (M3)
+## Review of 2026-12-13 (findings P0-01 to P2-18)
 
-1. Values per PLAN.md D4 except `Date` and `RegExp`: `$bigint`, `$map`, `$set`, `$bytes`,
-   `args_after` (argument mutation) and `stdout` (printing), and classes through handles, in
-   `worker.py`, `index.cjs` and `pyjs`.
-2. `pyjs` strings (UTF-16 helpers, a `JS_SPACE` class), number printing (from `js_number.rs`) and
-   sort (from `js_sort.rs`).
-3. Done when `clamp`, `initials` and a small class from `tests/fixtures/classes` pass `diff` and
-   `gate` including held-out, and `selftest` catches every planted bug in Python ports.
+An outside review of the fork listed findings by number. Each one fixed in PR #4 has a negative
+test in `tests/py_worker_review.rs` that was run against the code before the fix and failed there.
+
+| Finding | State |
+| --- | --- |
+| P0-01 bridge errors read as the port's `TypeError` | Fixed. An argument that does not decode, a result that does not encode and any Python exception that is not a `pyjs` error are crashes now. Partly not reproduced: a port raising Python's own `TypeError` was already a crash. |
+| P0-02 class steps not compared on stdout and arguments | Fixed. Each step records `stdout` and `args_after` (`post` on the scenario); the worker sends back every container argument the call changed, also ones the source scan missed. |
+| P0-03 purity gate and worker isolation | Open, M3.5. |
+| P0-04 object identity | Partly fixed. A result that is one of the original's arguments is recorded (`returns_arg`) and a copy fails `diff` by name. Checked for `py-worker` ports only; `napi` and `wasm` ports are compared as upstream did. Two arguments that are one object, and shared objects inside a value, are still copied: open. |
+| P1-05 Map/Set keys | Fixed. `pyjs` 0.3.0 keys `JSMap`/`JSSet` by SameValueZero (`true`, `1`, `1n` stay three keys; NaN is one; `-0` is `0`; objects by identity). |
+| P1-06 sparse arrays | Fixed. Holes are recorded as `$hole` and the wrapper refuses an array with holes by name. |
+| P1-07 typed arrays | Fixed as a refusal: typed arrays other than `Uint8Array` are refused by the wrapper, and a port cannot return one (diff fails). Exact round trip is not built. |
+| P1-08 copy-back key order | Fixed for key order. Nested identity is part of P0-04. |
+| P1-09 instances never released | Fixed. `Symbol.dispose` and garbage collection release the instance in the worker; handles never repeat; a handle from a worker that exited is refused. |
+| P1-10 deadlines, reply id | Reply id is checked now. Deadlines: open, M3.5. |
+| P1-11 to P1-14 regex lexer, `reads_files`, literal threshold, error profiles | Open, M3.5. |
+| P1-15 to P1-17, P2-18 plan, contract, versions | Open, next PLAN.md change. |
+| Section 6 rename leftovers (bridge default kind for TS, SKILL.md, README, CLI help, `rust/` paths, D7 `python/` ownership) | Open, a separate PR before M3.5. |
+
+## Next steps
+
+1. Merge PR #4 once CI is green.
+2. A PR with PLAN.md's M3.5 milestone (verifier correctness, worker isolation, deadlines, gate
+   hardening: P0-03, P1-10 to P1-14), `enable`/`shadow` moved after it, and the rename
+   leftovers above.
+3. M3.5 itself, then rebase `m4-analyze` (commit `9dfa0fb1`), fix its PLAN and HANDOFF text to
+   this order, and open its PR.
 
 ## Open problems and findings
 
 - Python's `\s` also matches U+001C to U+001F, which JS's `\s` does not: a port of
-  `split(/\s+/)` with `re.split(r"\s+")` fails on recorded cases. Add to the Python risk list
-  (M4) and to `pyjs` (a `JS_SPACE` class) in M3.
-- A crash is reported as `Rust panic: Python worker: ...` because the driver keys on
-  `RUST_PANIC`; rename the code and the prefix when the driver is touched in M3.
-- `coverage` on a port that sits inside the original's folder counts the port's own
-  `.python-anything/record.mjs`; upstream behavior, seen on the M2 test fixture.
+  `split(/\s+/)` with `re.split(r"\s+")` fails on recorded cases. `pyjs.JS_SPACE` covers it;
+  add it to the Python risk list (M4).
+- A crash is still reported as `Rust panic: Python worker: ...`. The prefix is the wire
+  protocol: about 30 places in the drivers of every source language (`harness.rs`,
+  `mismatch.rs`, `shadow.rs`, `batch_check.rs`, `codegen_*.rs`) key on it. Kept on purpose in
+  M3; rename it in one commit when the drivers are retargeted (M6 or M7).
+- Fixed in M3: `coverage` counted the driver's own `.python-anything/record.mjs` for a py-worker
+  port inside the original's folder (it looked for `Cargo.toml` to tell a port from the
+  original; now also `python-anything.json`).
+- Fixed with the review: the worker read a stale `.pyc` when `port.py` changed twice in one second
+  with the same length (Python checks the cache by whole-second mtime and size). The worker now
+  neither reads nor writes bytecode caches.
 - `index.cjs` needs `mkfifo` (Linux, macOS). Windows is out of scope for v1.
-- The `pyjs` version is in `<pkg>/_pyjs/VERSION`, not yet in the manifest; `gate` does not yet
-  check the copy is unedited (M3).
+- The `pyjs` version is in `<pkg>/_pyjs/VERSION`, not in the manifest. A port bridged with an
+  older `python-anything` fails `generated` after an upgrade until `refresh` rewrites it.
+- `refresh` lists only function names in its message, so for a class-only port it names none.
 - In this container `tests/app.rs` has 2 Java failures (`java_cli_records_and_replays`,
   `java_cli_lifts_to_pure_rust`): the JVM prints "Picked up JAVA_TOOL_OPTIONS" from the
   machine's proxy settings into stderr. Environmental, not from this work.
@@ -141,7 +193,7 @@ Each PR is merged once its CI is green (Hiu's request: merge PRs without waiting
 ## How to run things
 
 - Build: `cargo build` (Rust 1.97 here). Tests: `cargo test`; just this work:
-  `cargo test --test py_worker` and `cargo test --lib py_worker gate::python doctor`.
+  `cargo test --test py_worker --test py_worker_review` and `cargo test --lib py_worker gate::python doctor`.
 - A full `cargo test` with debug info fills 50+ GB of `target/`; here it ran with
   `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`.
 - Needs Node 22+, Python 3.10+ (`PYTHON_ANYTHING_PYTHON` picks the interpreter), `mkfifo`, and

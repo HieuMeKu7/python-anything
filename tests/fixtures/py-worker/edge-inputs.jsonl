@@ -1,0 +1,4 @@
+{"fn":"present","args":[[1,{"$hole":true},3]]}
+{"fn":"bump","args":[{"n":1}]}
+{"fn":"shout","args":[5]}
+{"fn":"shout","args":[{"$date":"2020-01-01T00:00:00.000Z"}]}

@@ -1,6 +1,6 @@
 # python-anything: plan for the fork
 
-Status: M1 and M2 done (see HANDOFF.md at the repository root for progress).
+Status: M1, M2 and M3 done (see HANDOFF.md at the repository root for progress).
 Read against: `erkamyaman/rust-anything` at `bce03024` (2026-12-13), version 5.3.1.
 
 ## 1. Goal

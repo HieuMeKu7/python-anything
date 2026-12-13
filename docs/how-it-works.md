@@ -209,6 +209,13 @@ they also compare what it did besides returning:
   a recording made before this was kept, or from `record --from-tests`' own capture: `diff`
   compares such a case by return value only and says so (`legacy recording: N of M cases hold no
   post-call state ...`). Record again to compare both.
+- **TS/JS classes** keep the same two effects for every step of a scenario (the constructor
+  and each method call): each step of `results` holds `args_after` and `stdout` when there were
+  any, and the scenario line carries `"post": true`.
+- **A TS/JS result that is one of its arguments** (`return o`) is kept as `returns_arg`, the
+  argument's index. For a Python port (`py-worker`) `diff` then requires the port's result to be
+  that same object, and the worker's copy fails with `"returns_arg": "a copy, not the argument"`.
+  A native module is compared as before.
 
 For Go, record again if existing cases include panics. Older recordings of those calls could
 omit argument changes and stdout even when marked `"post": true`.

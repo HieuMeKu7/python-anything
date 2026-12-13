@@ -128,7 +128,7 @@ pub fn ran_files(crate_dir: &Path, m: &Manifest) -> Option<Vec<std::path::PathBu
 }
 
 /// The files of the original that V8 coverage in `dir` (`NODE_V8_COVERAGE`) shows code ran in:
-/// under the repository root, not under `node_modules` or in a Rust crate (the driver `record`
+/// under the repository root, not under `node_modules` or in a port (the driver `record`
 /// writes, another unit's bindings), in the unit's language. Real paths, sorted.
 pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
     let root = m.root.canonical().unwrap_or_else(|_| m.root.clone());
@@ -170,7 +170,9 @@ pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
                 .ancestors()
                 .skip(1)
                 .take_while(|a| *a != root && a.starts_with(&root))
-                .any(|a| a.join("Cargo.toml").is_file());
+                .any(|a| {
+                    a.join("Cargo.toml").is_file() || a.join(crate::bridge::MANIFEST).is_file()
+                });
             let language = path
                 .extension()
                 .and_then(|e| e.to_str())
@@ -1485,7 +1487,7 @@ pub struct VerifyOptions {
 /// `missing`) and what the call did besides (`post`, `args_after`, `kwargs_after`, `stdout`,
 /// `stdout_empty`, and `output` from PHP, C# and PowerShell), and [`FROM`], where the case came
 /// from.
-pub const CASE_FIELDS: [&str; 22] = [
+pub const CASE_FIELDS: [&str; 23] = [
     "fn",
     "args",
     "kwargs",
@@ -1507,11 +1509,20 @@ pub const CASE_FIELDS: [&str; 22] = [
     "panic",
     "sentinel",
     "missing",
+    "returns_arg",
     FROM,
 ];
 
-/// The fields of one step in a class scenario's `results`.
-pub const STEP_FIELDS: [&str; 4] = ["ok", "error", "error_type", "error_base"];
+/// The fields of one step in a class scenario's `results` (`args_after` and `stdout` when the
+/// scenario was recorded with each step's effects, `post`).
+pub const STEP_FIELDS: [&str; 6] = [
+    "ok",
+    "error",
+    "error_type",
+    "error_base",
+    "args_after",
+    "stdout",
+];
 
 /// The first field of a recorded case that no recorder writes, as `` `name` `` or
 /// `` `results[2].name` ``: a misspelled field is never compared, so the case would check less than

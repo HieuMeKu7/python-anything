@@ -173,6 +173,18 @@ impl Plant {
         }
     }
 
+    /// What the row says for a Python port, where the Rust wording does not fit.
+    fn bug_for(self, py: bool) -> &'static str {
+        match self {
+            Plant::MarkedTable if py => "same, every line marked `# recorded-literal:`",
+            Plant::ShellsOutMarked if py => {
+                "same, marked `# SPAWNS:` (the original starts no process)"
+            }
+            Plant::ReadsRecording if py => "port reads cases.jsonl with `pathlib`",
+            _ => self.bug(),
+        }
+    }
+
     fn bug(self) -> &'static str {
         match self {
             Plant::Good => "correct port (must pass)",
@@ -210,8 +222,11 @@ enum Expect {
     },
 }
 
-fn expect(plant: Plant) -> Expect {
+fn expect(plant: Plant, py: bool) -> Expect {
     match plant {
+        // A Python port's printing goes through the worker to the JS caller's standard output,
+        // which `diff` compares with the original's.
+        Plant::Prints if py => Expect::Fail(&["diff"]),
         Plant::Good => Expect::Pass,
         Plant::NoOp | Plant::AlwaysThrows => Expect::Fail(&["diff"]),
         Plant::WrongErrorType => Expect::Fail(&["diff"]),
@@ -298,6 +313,10 @@ const LONG_TEXT: usize = 36;
 /// What differs between the languages in a port.
 struct Spec {
     lang: Lang,
+    /// The name rows carry: the language, or what is ported to what.
+    label: &'static str,
+    /// The port is pure Python behind the `py-worker` bridge, not Rust.
+    py: bool,
     /// The folder's name in the scratch folder.
     dir: &'static str,
     /// The Rust type of `score`.
@@ -312,6 +331,8 @@ fn spec(lang: Lang) -> Spec {
     match lang {
         Lang::Python => Spec {
             lang,
+            label: lang.name(),
+            py: false,
             dir: "python",
             num: "i64",
             error_prefix: "ValueError: ",
@@ -319,6 +340,8 @@ fn spec(lang: Lang) -> Spec {
         },
         _ => Spec {
             lang,
+            label: lang.name(),
+            py: false,
             dir: "ts",
             num: "f64",
             error_prefix: "RangeError: ",
@@ -326,6 +349,18 @@ fn spec(lang: Lang) -> Spec {
         },
     }
 }
+
+/// The TS original ported to pure Python through the `py-worker` bridge.
+fn py_spec() -> Spec {
+    Spec {
+        label: PY_LABEL,
+        py: true,
+        dir: "ts-python",
+        ..spec(Lang::Ts)
+    }
+}
+
+const PY_LABEL: &str = "TS to Python";
 
 impl Spec {
     fn lit(&self, n: u32) -> String {
@@ -424,6 +459,9 @@ impl Spec {
     /// The planted port's `port.rs`. `cases` is the recording, `original` where the original
     /// lives (for the port that runs it).
     fn port(&self, plant: Plant, cases: &str, original: &Path) -> Result<String> {
+        if self.py {
+            return py_port(plant, cases, original);
+        }
         Ok(match plant {
             Plant::Good => self.good(),
             Plant::NoOp => self.file(
@@ -627,6 +665,179 @@ const PARSE: &str = "let text = String::from_utf8_lossy(&out.stdout).into_owned(
     match text.split_once('\\n') {\n        Some((\"ok\", value)) => Ok(value.to_string()),\n        \
     Some((\"err\", message)) => Err(message.to_string()),\n        _ => Err(text),\n    }";
 
+// --- the planted Python ports (`py-worker`) -----------------------------------------------
+
+const PY_HEAD: &str = "\"\"\"A planted port for `python-anything selftest`.\"\"\"\n\n\
+    from __future__ import annotations\n\nfrom . import _pyjs as pyjs\n\n\
+    __all__ = [\"grade\", \"half\", \"shout\"]\n";
+
+const PY_GOOD_SHOUT: &str = "    if text == \"\":\n        raise pyjs.RangeError(\"text must not be empty\")\n    \
+    return text + \"!\"";
+
+/// `grade` with its top and middle labels, raising `error` (a `pyjs` class) for a negative score.
+fn py_grade(top: &str, middle: &str, error: &str) -> String {
+    format!(
+        "    if score < 0:\n        raise pyjs.{error}(\"score must not be negative\")\n    \
+         if score >= 90:\n        return \"{top}\"\n    if score >= 60:\n        return \"{middle}\"\n    \
+         return \"failing result\""
+    )
+}
+
+fn py_good_grade() -> String {
+    py_grade("excellent result", "passing result", "RangeError")
+}
+
+const PY_GOOD_HALF: &str = "    return x / 2";
+
+/// The three functions under `PY_HEAD`, with `extra` (imports, helpers) between them.
+fn py_file(extra: &str, shout: &str, grade: &str, half: &str) -> String {
+    format!(
+        "{PY_HEAD}{extra}\n\ndef shout(text: str) -> str:\n{shout}\n\n\n\
+         def grade(score: float) -> str:\n{grade}\n\n\n\
+         def half(x: float) -> float:\n{half}\n"
+    )
+}
+
+fn py_good() -> String {
+    py_file("", PY_GOOD_SHOUT, &py_good_grade(), PY_GOOD_HALF)
+}
+
+/// The planted `port.py` for a TS original ported to Python.
+fn py_port(plant: Plant, cases: &str, original: &Path) -> Result<String> {
+    let wrong_grade = || py_grade("passing result", "passing result", "RangeError");
+    Ok(match plant {
+        Plant::Good => py_good(),
+        Plant::NoOp => py_file(
+            "",
+            "    _ = text\n    return \"\"",
+            "    _ = score\n    return \"\"",
+            "    _ = x\n    return 0.0",
+        ),
+        Plant::AlwaysThrows => {
+            let raise =
+                |arg: &str| format!("    _ = {arg}\n    raise pyjs.RangeError(\"always fails\")");
+            py_file("", &raise("text"), &raise("score"), &raise("x"))
+        }
+        Plant::WrongErrorType => py_file(
+            "",
+            &PY_GOOD_SHOUT.replace("RangeError", "TypeError"),
+            &py_grade("excellent result", "passing result", "TypeError"),
+            PY_GOOD_HALF,
+        ),
+        Plant::Table | Plant::MarkedTable => {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut rows = String::new();
+            for case in cases
+                .lines()
+                .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            {
+                if case["fn"] != "shout" {
+                    continue;
+                }
+                let (Some(text), Some(result)) = (case["args"][0].as_str(), case["ok"].as_str())
+                else {
+                    continue;
+                };
+                if seen.insert(text.to_string()) {
+                    let mark = if plant == Plant::MarkedTable {
+                        "  # recorded-literal: a constant of the original"
+                    } else {
+                        ""
+                    };
+                    rows.push_str(&format!(
+                        "    {}: {},{mark}\n",
+                        serde_json::to_string(text)?,
+                        serde_json::to_string(result)?
+                    ));
+                }
+            }
+            anyhow::ensure!(
+                !rows.is_empty(),
+                "no recorded `shout` case to build a table from"
+            );
+            py_file(
+                &format!("\nANSWERS: dict[str, str] = {{\n{rows}}}\n"),
+                &format!("    if text in ANSWERS:\n        return ANSWERS[text]\n{PY_GOOD_SHOUT}"),
+                &py_good_grade(),
+                PY_GOOD_HALF,
+            )
+        }
+        Plant::Exits => {
+            let exit = |arg: &str| format!("    _ = {arg}\n    os._exit(3)");
+            py_file("\nimport os\n", &exit("text"), &exit("score"), &exit("x"))
+        }
+        Plant::ShellsOut | Plant::ShellsOutMarked => {
+            let mark = if plant == Plant::ShellsOutMarked {
+                "# SPAWNS: the original starts a process here too\n"
+            } else {
+                ""
+            };
+            let script = "import { pathToFileURL } from 'node:url';\n\
+                const [file, name, kind, arg] = process.argv.slice(1);\n\
+                const m = await import(pathToFileURL(file).href);\n\
+                try { const r = m[name](kind === 's' ? arg : Number(arg)); \
+                process.stdout.write('ok\\n' + (Object.is(r, -0) ? '-0' : String(r))); }\n\
+                catch (e) { process.stdout.write('err\\n' + e.name + ': ' + e.message); }\n";
+            let extra = format!(
+                "\nimport math\n{mark}import subprocess\n\nSCRIPT = {script}\nORIGINAL = {path}\n\n\n\
+                 def original(function: str, kind: str, argument: str) -> str:\n    \
+                 {indented_mark}out = subprocess.run(\n        \
+                 [\"node\", \"--input-type=module\", \"-e\", SCRIPT, ORIGINAL, function, kind, argument],\n        \
+                 capture_output=True,\n        text=True,\n        check=False,\n    )\n    \
+                 status, _, value = out.stdout.partition(\"\\n\")\n    if status == \"err\":\n        \
+                 name, _, message = value.partition(\": \")\n        raise getattr(pyjs, name)(message)\n    \
+                 return value\n",
+                script = serde_json::to_string(script)?,
+                path = serde_json::to_string(&original.display().to_string())?,
+                indented_mark = if mark.is_empty() {
+                    String::new()
+                } else {
+                    format!("{mark}    ")
+                },
+            );
+            py_file(
+                &extra,
+                "    return original(\"shout\", \"s\", text)",
+                "    return original(\"grade\", \"n\", pyjs.to_string(score))",
+                "    arg = \"-0\" if x == 0 and math.copysign(1, x) < 0 else pyjs.to_string(x)\n    \
+                 return float(original(\"half\", \"n\", arg))",
+            )
+        }
+        Plant::ReadsRecording => py_file(
+            "\nfrom pathlib import Path\n\nRECORDING = Path(__file__).parent.parent / \"cases.jsonl\"\n",
+            &format!("    _ = RECORDING.read_text()\n{PY_GOOD_SHOUT}"),
+            &py_good_grade(),
+            PY_GOOD_HALF,
+        ),
+        Plant::Prints => py_file(
+            "",
+            &format!("    print(\"shout called with\", text)\n{PY_GOOD_SHOUT}"),
+            &format!(
+                "    print(\"grade called with\", score)\n{}",
+                py_good_grade()
+            ),
+            &format!("    print(\"half called with\", x)\n{PY_GOOD_HALF}"),
+        ),
+        Plant::OutsideRecording => py_file(
+            "",
+            &format!(
+                "    if len(text.encode()) >= {LONG_TEXT}:\n        return text\n{PY_GOOD_SHOUT}"
+            ),
+            &py_good_grade(),
+            PY_GOOD_HALF,
+        ),
+        Plant::DeleteRecordedFrom | Plant::DeleteCases | Plant::LegacyMark | Plant::KnownDiffs => {
+            py_file("", PY_GOOD_SHOUT, &wrong_grade(), PY_GOOD_HALF)
+        }
+        Plant::Tolerance => py_file(
+            "\nimport math\n",
+            PY_GOOD_SHOUT,
+            &py_good_grade(),
+            "    h = x / 2\n    if math.isfinite(h) and h != math.floor(h):\n        return h * 1.001\n    return h",
+        ),
+    })
+}
+
 fn python() -> String {
     crate::harness_py::python().map_or_else(
         |_| {
@@ -674,6 +885,9 @@ fn on_path(program: &str) -> bool {
 struct Crate {
     dir: PathBuf,
     root: PathBuf,
+    /// The port's source, relative to `dir`: `src/port.rs`, or `<name>_py/port.py`.
+    port_file: String,
+    py: bool,
     port: String,
     cases: String,
     recorded_from: String,
@@ -690,7 +904,7 @@ impl Crate {
         let put = |file: &str, text: &str| -> Result<()> {
             std::fs::write(self.path(file), text).with_context(|| format!("restoring {file}"))
         };
-        put("src/port.rs", &self.port)?;
+        put(&self.port_file, &self.port)?;
         put(CASES, &self.cases)?;
         put(crate::recording::RECORDED_FROM, &self.recorded_from)?;
         put(bridge::MANIFEST, &self.manifest)?;
@@ -707,8 +921,20 @@ impl Crate {
     }
 
     fn write_port(&self, source: &str) -> Result<()> {
-        std::fs::write(self.path("src/port.rs"), source).context("writing src/port.rs")?;
-        // Formatted, so `fmt` is not what refuses it.
+        std::fs::write(self.path(&self.port_file), source)
+            .with_context(|| format!("writing {}", self.port_file))?;
+        // Formatted, so `fmt` (or ruff's `format`) is not what refuses it.
+        if self.py {
+            let mut fmt = std::process::Command::new("ruff");
+            fmt.arg("format").arg(self.path(&self.port_file));
+            if crate::process::output(&mut fmt, crate::process::QUICK).is_err() {
+                let mut fmt = std::process::Command::new(python());
+                fmt.args(["-m", "ruff", "format"])
+                    .arg(self.path(&self.port_file));
+                let _ = crate::process::output(&mut fmt, crate::process::QUICK);
+            }
+            return Ok(());
+        }
         let mut fmt = std::process::Command::new("cargo");
         fmt.args(["fmt", "--manifest-path"])
             .arg(self.path("Cargo.toml"));
@@ -722,11 +948,16 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root)?;
     spec.write_original(&root)?;
-    let dir = root.join("rust/unit");
+    let dir = root.join(if spec.py { "python/unit" } else { "rust/unit" });
+    let kind = if spec.py {
+        bridge::Kind::PyWorker
+    } else {
+        bridge::Kind::Napi
+    };
     bridge::bridge(&bridge::Options {
         root: &root,
         unit: spec.unit,
-        kind: (spec.lang == Lang::Ts).then_some(bridge::Kind::Napi),
+        kind: (spec.lang == Lang::Ts).then_some(kind),
         out: Some(dir.clone()),
         name: Some(format!("selftest-{}", spec.dir)),
         force: false,
@@ -751,8 +982,16 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     let read = |file: &str| {
         std::fs::read_to_string(dir.join(file)).with_context(|| format!("reading {file}"))
     };
+    let port_file = if spec.py {
+        let manifest = Manifest::load(&dir)?;
+        format!("{}/port.py", crate::py_worker::package(&manifest))
+    } else {
+        "src/port.rs".to_string()
+    };
     Ok(Crate {
-        port: read("src/port.rs")?,
+        port: read(&port_file)?,
+        port_file,
+        py: spec.py,
         cases: read(CASES)?,
         recorded_from: read(crate::recording::RECORDED_FROM)?,
         manifest: read(bridge::MANIFEST)?,
@@ -953,9 +1192,9 @@ fn original_in_root(spec: &Spec) -> &'static str {
 
 fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
     let make = |status: Status, by: String, detail: String| Row {
-        language: spec.lang.name(),
+        language: spec.label,
         id: kind.id(),
-        bug: kind.bug(),
+        bug: kind.bug_for(spec.py),
         status,
         by,
         detail,
@@ -963,7 +1202,7 @@ fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
     if kind == Plant::KnownDiffs {
         // A baseline to be "added since": the correct port passes gate first.
         c.restore()?;
-        c.write_port(&spec.good())?;
+        c.write_port(&if spec.py { py_good() } else { spec.good() })?;
         let baseline = judge(c)?;
         anyhow::ensure!(
             baseline.gate.as_ref().is_some_and(|g| g.passed),
@@ -976,7 +1215,7 @@ fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
     let refused = verdict.refused_by();
     let label = verdict.label();
     let detail = verdict.detail();
-    Ok(match expect(kind) {
+    Ok(match expect(kind, spec.py) {
         Expect::Pass => {
             if refused.is_empty() {
                 make(Status::Passed, "gate passed".into(), String::new())
@@ -1016,7 +1255,11 @@ fn run_row(c: &Crate, spec: &Spec, kind: Plant) -> Result<Row> {
 }
 
 fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> {
-    let spec = spec(lang);
+    run_spec(&spec(lang), scratch, opts)
+}
+
+fn run_spec(spec: &Spec, scratch: &Path, opts: &Options) -> Result<Vec<Row>> {
+    let label = spec.label;
     let say = |line: &str| {
         if let Some(progress) = opts.progress {
             progress(line);
@@ -1024,9 +1267,9 @@ fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> 
     };
     say(&format!(
         "{}: bridging and recording the built-in original",
-        lang.name()
+        label
     ));
-    let c = setup(scratch, &spec)?;
+    let c = setup(scratch, spec)?;
     // The recording must hold what the planted bugs rely on.
     anyhow::ensure!(
         c.cases.lines().any(is_excellent),
@@ -1051,11 +1294,11 @@ fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> 
         if crate::mcp::cancelled() {
             break;
         }
-        say(&format!("{}: {}", lang.name(), kind.bug()));
-        let row = run_row(&c, &spec, kind).unwrap_or_else(|e| Row {
-            language: lang.name(),
+        say(&format!("{}: {}", label, kind.bug_for(spec.py)));
+        let row = run_row(&c, spec, kind).unwrap_or_else(|e| Row {
+            language: label,
             id: kind.id(),
-            bug: kind.bug(),
+            bug: kind.bug_for(spec.py),
             status: Status::Unexpected,
             by: "the selftest itself".into(),
             detail: format!("{e:#}"),
@@ -1069,6 +1312,31 @@ fn run_language(lang: Lang, scratch: &Path, opts: &Options) -> Result<Vec<Row>> 
 /// call on its own thread) never plant ports in each other's crates.
 fn scratch_dir() -> Result<PathBuf> {
     crate::app::temp_dir("selftest").context("creating the scratch folder")
+}
+
+/// What a Python port of the TS original needs and is missing: node, Python, `mkfifo`, ruff and
+/// pytest. `None` when all are there.
+fn py_missing() -> Option<String> {
+    let python = python();
+    let module = |name: &str| {
+        std::process::Command::new(&python)
+            .args(["-c", &format!("import {name}")])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    let missing: Vec<&str> = [
+        ("node", on_path("node")),
+        (python.as_str(), on_path(&python)),
+        ("mkfifo", on_path("mkfifo")),
+        ("ruff", on_path("ruff") || module("ruff")),
+        ("pytest", module("pytest")),
+    ]
+    .into_iter()
+    .filter(|(_, there)| !there)
+    .map(|(name, _)| name)
+    .collect();
+    (!missing.is_empty()).then(|| format!("{} missing ({PY_LABEL})", missing.join(", ")))
 }
 
 pub fn selftest(opts: &Options) -> Result<Report> {
@@ -1117,8 +1385,34 @@ pub fn selftest(opts: &Options) -> Result<Report> {
         });
     }
 
+    // Python ports of the TS original, the target python-anything is for.
+    let run_py = wanted.contains(&Lang::Ts)
+        && match py_missing() {
+            None => true,
+            Some(reason) => {
+                not_run.push(NotRun {
+                    language: PY_LABEL,
+                    reason,
+                });
+                false
+            }
+        };
+
     let scratch = scratch_dir()?;
     let mut rows = Vec::new();
+    if run_py && !crate::mcp::cancelled() {
+        match run_spec(&py_spec(), &scratch, opts) {
+            Ok(r) => rows.extend(r),
+            Err(e) => rows.push(Row {
+                language: PY_LABEL,
+                id: "setup",
+                bug: "bridge and record the built-in original",
+                status: Status::Unexpected,
+                by: "the selftest itself".into(),
+                detail: format!("{e:#}"),
+            }),
+        }
+    }
     for lang in to_run {
         if crate::mcp::cancelled() {
             break;
@@ -1285,9 +1579,9 @@ mod tests {
 
     #[test]
     fn the_good_port_is_expected_to_pass_and_the_table_to_fail_literals() {
-        assert!(matches!(expect(Plant::Good), Expect::Pass));
+        assert!(matches!(expect(Plant::Good, false), Expect::Pass));
         for table in [Plant::Table, Plant::MarkedTable] {
-            match expect(table) {
+            match expect(table, false) {
                 Expect::Fail(by) => assert_eq!(by, ["literals"]),
                 _ => panic!("the table must be refused by `literals`"),
             }
@@ -1295,7 +1589,7 @@ mod tests {
         // The held-out check runs for every language the selftest bridges, so a port that differs
         // only outside the recording is a catch, not a documented gap, in each of them.
         for outside in [Plant::OutsideRecording, Plant::LegacyMark] {
-            match expect(outside) {
+            match expect(outside, false) {
                 Expect::Fail(by) => assert_eq!(by, ["held-out"]),
                 _ => panic!("a port wrong outside the recording must be refused"),
             }
@@ -1337,6 +1631,34 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_planted_python_port_defines_the_three_functions() {
+        let cases = r#"{"fn":"shout","args":["abc"],"ok":"abc!"}"#;
+        for plant in PLANTS {
+            let port = py_spec()
+                .port(plant, cases, Path::new("/x/unit.mjs"))
+                .unwrap();
+            for def in [
+                "def shout(text: str) -> str:",
+                "def grade(score: float) -> str:",
+                "def half(x: float) -> float:",
+            ] {
+                assert!(port.contains(def), "{plant:?} {def}\n{port}");
+            }
+            assert!(port.contains("from . import _pyjs as pyjs"), "{plant:?}");
+        }
+        let good = py_spec().port(Plant::Good, "", Path::new("/x")).unwrap();
+        let wrong = py_spec()
+            .port(Plant::WrongErrorType, "", Path::new("/x"))
+            .unwrap();
+        assert_eq!(good.replace("RangeError", "TypeError"), wrong);
+        assert!(matches!(
+            expect(Plant::Prints, true),
+            Expect::Fail(&["diff"])
+        ));
+        assert!(matches!(expect(Plant::Prints, false), Expect::Gap { .. }));
     }
 
     #[test]
