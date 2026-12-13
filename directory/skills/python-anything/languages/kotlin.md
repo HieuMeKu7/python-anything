@@ -1,6 +1,23 @@
 # Kotlin ports
 
-Kotlin crosses through the Java bridge, so read [java.md](java.md) as well: its errors, number
+## Python verification on Unix (opt in)
+
+For a standalone object exposing one pure `@JvmStatic` method with signature
+`(Int?) -> Int?`, use `bridge ROOT UNIT --kind py-worker`.
+Record with `--messages`, implement `<package>/port.py`, then run `build`,
+`diff` and `gate`. Use `kotlinc`, a JDK 17+ and Python gate tools.
+Check the verifier with `selftest --lang kotlin --strict`.
+
+Use `int | None` in both positions. Null is explicit and the argument is
+required. Test `value is None`, not `not value`. Preserve Kotlin signed
+32-bit wraparound in the port; the bridge rejects Booleans, floats and
+out-of-range results. Do not turn Python exceptions into successful nulls.
+Overloads, defaults, top-level functions, throwing methods, external jars,
+Android, Windows and automatic rollout are outside this subset.
+
+## Native Rust bridge (default)
+
+Without `--kind`, Kotlin crosses through the Java bridge, so read [java.md](java.md) as well: its errors, number
 widths, UTF-16 strings, rounding and printing apply here too. A unit is a Gradle module of
 top-level functions and `@JvmStatic` members; `record` and `diff` need `kotlinc` on `PATH`.
 

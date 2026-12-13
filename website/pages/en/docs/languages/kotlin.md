@@ -1,16 +1,36 @@
 ---
 title: Kotlin
-description: Port a Gradle module's top-level functions and @JvmStatic methods to Rust through the Java bridge, on the desktop JVM or on Android.
+description: Verify one nullable Kotlin integer method in Python on Unix or use the native JNI bridge.
 ---
 
 # Kotlin
+
+## Verify a nullable integer method in Python
+
+On Unix, use
+`python-anything bridge . units/IntStep.kt --kind py-worker --out port`
+for a standalone Kotlin object exposing one pure `@JvmStatic` method
+`(Int?) -> Int?`. Record the original with `python-anything record port`,
+implement the generated Python signature, then run `build port`, `diff port`
+and `gate port`. Use `kotlinc`, JDK 17+, Python 3.10+, ruff, pytest and mypy.
+Try `python-anything selftest --lang kotlin --strict`.
+
+Both JVM positions are boxed. Keep an explicit null distinct from zero;
+an increment at `Int.MAX_VALUE` must wrap to `Int.MIN_VALUE`. The port
+performs the wrap. The worker rejects Booleans, floats and integers outside
+the signed range. Overloads, defaults, top-level functions, source exceptions,
+Android, Windows and automatic rollout are outside this subset.
+
+## Native Rust bridge (default)
+
+Omit `--kind` for JNI. Android support below is native only.
 
 | | |
 | --- | --- |
 | Unit | a Gradle module of top-level functions and `@JvmStatic` methods |
 | Bridge | the Java bridge: typed JNI in Java wrapper classes calling the compiled Kotlin statics |
 | Today | Unit bridges, on the desktop JVM and on Android. Use `app record` and `app replay` for a whole app run by its command. |
-| Status | Tested on a Gradle unit fixture: `analyze`, detection, JNI-shaped exports, bridge, record and diff; needs `kotlinc` on PATH; CI on macOS only |
+| Status | Tested on a Gradle unit fixture: `analyze`, detection, JNI-shaped exports, bridge, record and diff; needs `kotlinc` on PATH; native CI on Ubuntu and macOS |
 
 A Gradle module with `.kt` sources and no `.java` sources is Kotlin; a mixed module stays Java, and `--lang` overrides it. Types come from the Kotlin signatures. The bridge is the Java one: `record` and `diff` compile the Kotlin sources with `kotlinc` and call them through a generated reflection driver, and the port is called from typed JNI in Java wrapper classes. Batches are `FnBatch(items)`, the generated Java class called without `new`; close them when done.
 

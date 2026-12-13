@@ -35,6 +35,7 @@ fn historical_templates_match_their_port_and_nothing_else() {
             crate::lang::Lang::Powershell,
             crate::lang::Lang::Go,
             crate::lang::Lang::Java,
+            crate::lang::Lang::Kotlin,
         ] {
             let mut other = m.clone();
             other.language = language;
@@ -209,6 +210,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
         crate::codegen_powershell::wrapper_path(&pinned),
         py_worker::GO_LOADER.to_owned(),
         py_worker::JVM_TRANSPORT.to_owned(),
+        crate::codegen_kotlin::TRANSPORT.to_owned(),
     ] {
         let foreign = dir.join(path);
         fs::create_dir_all(foreign.parent().unwrap()).unwrap();
@@ -232,17 +234,52 @@ fn java_pins_the_wrapper_and_transport_separately() {
     }))
     .unwrap();
     crate::codegen_java::py_check(&m).unwrap();
+    require_jvm_pins(
+        dir,
+        m,
+        "java/units/TextUnits.java",
+        py_worker::JVM_TRANSPORT,
+        crate::codegen_kotlin::TRANSPORT,
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn kotlin_pins_the_wrapper_and_transport_separately() {
+    let dir = crate::app::temp_dir("kotlin-runtime").unwrap();
+    let unit = "units/IntStep.kt";
+    let source = include_str!("../../tests/fixtures/lib/kotlin/units/IntStep.kt");
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema": crate::bridge::SCHEMA, "root": dir, "unit": unit,
+        "language": "kotlin", "kind": "py-worker", "crate_name": "units-py",
+        "exports": crate::lang::kotlin::exports(unit, source)
+    }))
+    .unwrap();
+    crate::codegen_kotlin::py_check(&m).unwrap();
+    require_jvm_pins(
+        dir,
+        m,
+        "kotlin/units/IntStep.java",
+        crate::codegen_kotlin::TRANSPORT,
+        py_worker::JVM_TRANSPORT,
+    );
+}
+
+#[cfg(unix)]
+fn require_jvm_pins(
+    dir: std::path::PathBuf,
+    m: Manifest,
+    wrapper: &str,
+    transport: &str,
+    foreign: &str,
+) {
     py_worker::refresh(&dir, &m).unwrap();
     let pinned = Manifest::load(&dir).unwrap();
     let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
     assert!(!check(&m).passed);
     assert!(check(&pinned).passed);
     let version = crate::state::port_version(&dir);
-    for path in [
-        py_worker::WORKER,
-        "java/units/TextUnits.java",
-        py_worker::JVM_TRANSPORT,
-    ] {
+    for path in [py_worker::WORKER, wrapper, transport] {
         let changed = "not generated";
         fs::write(dir.join(path), changed).unwrap();
         let mut edited = pinned.clone();
@@ -258,7 +295,12 @@ fn java_pins_the_wrapper_and_transport_separately() {
         assert!(check(&pinned).passed);
         assert_eq!(version, crate::state::port_version(&dir));
     }
-    fs::write(dir.join("index.cjs"), "unused").unwrap();
-    assert!(!check(&pinned).passed);
+    for path in [foreign, "index.cjs"] {
+        let file = dir.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "unused").unwrap();
+        assert!(!check(&pinned).passed);
+        fs::remove_file(file).unwrap();
+    }
     fs::remove_dir_all(dir).unwrap();
 }

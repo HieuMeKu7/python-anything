@@ -990,7 +990,7 @@ pub(crate) fn from_generator(
 /// Why `gate` does not run the held-out check for this unit, `None` when it does. `fuzz` drives
 /// every language's record and diff drivers, and `gate` runs this check only on the paths run end
 /// to end against a real port (`tests/fuzz.rs`, `tests/held_out.rs`): TypeScript/JavaScript napi
-/// and py-worker, Ruby, PHP, PowerShell, Go and Java py-worker, and Python PyO3. Failing a gate on an
+/// and py-worker, Ruby, PHP, PowerShell, Go, Java and Kotlin py-worker, and Python PyO3. Failing a gate on an
 /// untested path blocks ports for the wrong reason, so the others skip and say so.
 pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Option<String> {
     use crate::bridge::Kind;
@@ -999,7 +999,7 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
         (language, kind),
         (Lang::Ts, Kind::Napi | Kind::PyWorker)
             | (
-                Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go | Lang::Java,
+                Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go | Lang::Java | Lang::Kotlin,
                 Kind::PyWorker
             )
             | (Lang::Python, Kind::Pyo3)
@@ -1008,7 +1008,7 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     }
     Some(format!(
         "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, \
-         plus Ruby, PHP, PowerShell, Go and Java py-worker ports, and this one is \
+         plus Ruby, PHP, PowerShell, Go, Java and Kotlin py-worker ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -1237,7 +1237,10 @@ fn call_conforms(args: &[Value], params: &[Param], types: &[LocalType]) -> bool 
 
 /// The declared parameters of each export, with the types of its file in scope, to tell a call
 /// the signature allows from one it does not.
-struct Signatures(HashMap<String, (Vec<Param>, Vec<LocalType>)>);
+struct Signatures {
+    by_fn: HashMap<String, (Vec<Param>, Vec<LocalType>)>,
+    boxed_kotlin: bool,
+}
 
 impl Signatures {
     fn of(manifest: &Manifest) -> Self {
@@ -1250,13 +1253,20 @@ impl Signatures {
             });
             by_fn.insert(f.name.clone(), (f.params.clone(), in_scope.clone()));
         }
-        Self(by_fn)
+        Self {
+            by_fn,
+            boxed_kotlin: manifest.kind == crate::bridge::Kind::PyWorker
+                && manifest.language == crate::lang::Lang::Kotlin,
+        }
     }
 
     /// Whether a call to `name` with `args` is within its signature. A function this does not
     /// know is not judged.
     fn allows(&self, name: &str, args: &[Value]) -> bool {
-        self.0
+        if self.boxed_kotlin {
+            return self.by_fn.contains_key(name) && crate::harness_kotlin::boxed(args);
+        }
+        self.by_fn
             .get(name)
             .is_none_or(|(params, types)| call_conforms(args, params, types))
     }
@@ -1267,7 +1277,7 @@ impl Signatures {
         let Some(kwargs) = kwargs.and_then(Value::as_object) else {
             return true;
         };
-        self.0.get(name).is_none_or(|(params, types)| {
+        self.by_fn.get(name).is_none_or(|(params, types)| {
             kwargs.iter().all(|(key, value)| {
                 params.iter().find(|p| &p.name == key).is_none_or(|p| {
                     call_conforms(std::slice::from_ref(value), std::slice::from_ref(p), types)
@@ -1396,6 +1406,10 @@ fn perturbed_cases(
             let Some(perturbed) = perturbed else {
                 continue;
             };
+            // Negating MIN_VALUE would leave Kotlin's signed 32-bit range.
+            if signatures.boxed_kotlin && !crate::harness_kotlin::boxed(&perturbed) {
+                continue;
+            }
             let mut case = serde_json::json!({ "fn": f.name, "module": module, "args": perturbed });
             if let Some(kwargs) = kwargs {
                 case["kwargs"] = kwargs;

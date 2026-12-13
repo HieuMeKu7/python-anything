@@ -242,3 +242,37 @@ The worker uses standard input and output, not JNI, Node, named pipes or
 the original classpath. This verification path does not support external
 jars, nulls, boxed types, generics, Android, Windows, automatic switching,
 shadow or benchmarks. Omit `--kind` to keep the native JNI bridge.
+
+## Kotlin nullable integers
+
+This host-only path checks a standalone Kotlin object with one pure
+`@JvmStatic` method taking and returning `Int?`. Use Unix, a JDK (17+ with
+`java` and `javac`), `kotlinc`, Python 3.10+, ruff, pytest and mypy.
+Copy `units/` and `inputs.jsonl` from `tests/fixtures/lib/kotlin/` into a fresh
+folder. Run there:
+
+```sh
+python-anything bridge . units/IntStep.kt --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement the generated port.py; see the fixture's ports/int_step.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang kotlin --strict
+```
+
+The JVM method is `units.IntStep.increment(Integer)`, not a file facade
+or a primitive `int` method. Its argument is required: `null` maps to
+`None`, not an omitted argument, undefined marker or zero. In the example
+`increment(None)` returns `None`, `increment(0)` returns `1` and
+`increment(2147483647)` returns `-2147483648`. For a non-null value compute
+`(value + 1 + 2**31) % 2**32 - 2**31` in Python. The worker rejects a
+Boolean, float or out-of-range integer rather than casting or wrapping it.
+
+The original is compiled with `kotlinc`. Replay uses an isolated Java wrapper
+and a Kotlin-specific transport, both pinned separately from Java's worker.
+No original jar is needed to replay the recorded calls. Keep the original
+source for the gate's fresh and perturbed calls. This subset does not support
+top-level functions, overloaded or defaulted methods, source exceptions,
+external dependencies, Android, Windows, shadow, switching or benchmarking.
+Omit `--kind` for the native JNI bridge.

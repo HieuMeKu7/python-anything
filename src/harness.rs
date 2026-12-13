@@ -384,7 +384,14 @@ pub(crate) fn generate_cases_salted(
             decoded.push(format!("{} ({})", f.name, params.join(", ")));
         }
         let types = &scopes[&f.file];
-        let mut all = generate_salted(f, opts.count, types, salt);
+        let boxed_kotlin =
+            manifest.kind == Kind::PyWorker && manifest.language == crate::lang::Lang::Kotlin;
+        let mut all = if boxed_kotlin {
+            crate::codegen_kotlin::py_check(manifest)?;
+            crate::harness_kotlin::worker_args(opts.count, salt)
+        } else {
+            generate_salted(f, opts.count, types, salt)
+        };
         let mut seen: std::collections::HashSet<String> = all
             .iter()
             .map(|a| serde_json::to_string(a).unwrap_or_default())
@@ -399,11 +406,22 @@ pub(crate) fn generate_cases_salted(
         } else {
             Vec::new()
         };
-        for args in trap_args(&f.params, &base, regex)
+        let edges = if boxed_kotlin && !base.is_empty() {
+            [
+                Value::Null,
+                json!(0),
+                json!(-1),
+                json!(1),
+                json!(i32::MIN),
+                json!(i32::MAX),
+            ]
             .into_iter()
-            .chain(unsigned)
-            .filter(|_| salt == 0)
-        {
+            .map(|v| vec![v])
+            .collect()
+        } else {
+            trap_args(&f.params, &base, regex)
+        };
+        for args in edges.into_iter().chain(unsigned).filter(|_| salt == 0) {
             let args = Value::Array(args);
             if seen.insert(serde_json::to_string(&args).unwrap_or_default()) {
                 all.push(args);

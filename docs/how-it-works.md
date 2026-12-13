@@ -734,10 +734,10 @@ wrong in the quiet way: it keeps passing. `python-anything selftest` tests the c
 where the refusal happens. In a scratch folder under the system's temp directory (nothing of yours is read; it writes
 only there and to the shared build cache, and the first build needs the same crates any bridged
 port does), for each language whose toolchain is on
-`PATH` (TS/JS needs `node`, Python needs `python3`, Go, Ruby, Java, PHP and PowerShell workers need
+`PATH` (TS/JS needs `node`, Python needs `python3`, Go, Ruby, Java, Kotlin, PHP and PowerShell workers need
 their source runtimes and Python gate tools; other languages are listed as `not run`), it bridges and records a tiny
 built-in original (`shout`, `grade`, `half` for TS/JS and Python; `DivMod` and `Split` for Go; `adjust` for Ruby,
-`width` and `firstUnit` for Java,
+`width` and `firstUnit` for Java, `increment` for Kotlin,
 `totals` for PHP, `Get-LabelStream` and `Get-DistinctStream` for PowerShell), plants one wrong port at a time, and asks `diff` and,
 when `diff` passes, `gate`. A bug counts as caught only when the check meant to refuse it does:
 a hard-coded table has to fail `literals`, not merely a build. It exits 1 when a planted bug gets
@@ -757,6 +757,12 @@ a declared `IllegalArgumentException` from a same-text Python worker failure
 and rejects floats, Booleans and out-of-range results for primitive `int`.
 The one wrong annotation must fail only strict mypy. This opt-in worker
 needs a JDK on Unix, not JNI.
+
+For Kotlin, `python-anything selftest --lang kotlin --strict` distinguishes
+null from zero, checks signed 32-bit wraparound and rejects invalid results
+and unexpected exceptions. A wrong annotation must pass replay but fail
+strict mypy, and the good port must pass fresh and perturbed calls. This
+Unix worker requires `kotlinc` and a JDK.
 
 The Ruby worker has a separate, smaller table. Run
 `python-anything selftest --lang ruby --strict` to verify that `diff` catches a

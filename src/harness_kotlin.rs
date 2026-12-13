@@ -14,7 +14,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
 const WORK_DIR: &str = ".python-anything";
@@ -216,12 +216,140 @@ fn missing_classes(kotlinc: &str) -> bool {
 /// Java class files for a dexed on-device run: the support driver plus either the original
 /// Kotlin fat jar (`rust: false`) or the generated JNI wrappers (`rust: true`).
 pub(crate) fn android_classes(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Vec<PathBuf>> {
+    anyhow::ensure!(
+        m.kind != Kind::PyWorker,
+        "Kotlin worker replay is host-only"
+    );
     let cp = compile(crate_dir, m, rust)?;
     let mut files = files_with_ext(&cp.classes, "class");
     if let Some(jar) = cp.original_jar {
         files.push(jar);
     }
     Ok(files)
+}
+
+// Keep Kotlin's native/JNI classpaths independent of worker replay. Neither
+// an ambient classpath nor extra compiler options may add the original jar.
+fn isolated(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    for key in [
+        "CLASSPATH",
+        "_JAVA_OPTIONS",
+        "JAVA_TOOL_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "JDK_JAVAC_OPTIONS",
+        "JAVA_OPTS",
+        "KOTLIN_OPTS",
+        "KOTLIN_RUNNER",
+    ] {
+        cmd.env_remove(key);
+    }
+    cmd
+}
+
+/// The shared type dialect spells Kotlin Int? as int | undefined. Neither
+/// omitted arguments nor JavaScript markers are legal at this boxed JVM boundary.
+/// Salted probes need fresh words beyond the fixed integer trap list.
+pub(crate) fn worker_args(count: usize, salt: u64) -> Vec<Value> {
+    let mut rng = crate::harness::Rng::new(0x4B4F_544C_494E ^ salt.rotate_left(1));
+    (0..count)
+        .map(|_| {
+            let bytes = std::array::from_fn(|_| rng.below(256) as u8);
+            serde_json::json!([i32::from_le_bytes(bytes)])
+        })
+        .collect()
+}
+
+pub(crate) fn boxed(args: &[Value]) -> bool {
+    matches!(args, [v] if v.is_null() || v.as_i64().is_some_and(|n| i32::try_from(n).is_ok()))
+}
+
+fn worker_command(
+    dir: &Path,
+    m: &Manifest,
+    mode: &str,
+    cases: &Path,
+    out: &Path,
+    replay: bool,
+) -> Result<Command> {
+    use crate::codegen_kotlin as kt;
+    anyhow::ensure!(!cfg!(windows), "the Kotlin worker needs a Unix host");
+    kt::py_check(m)?;
+    anyhow::ensure!(
+        matches!((mode, replay), ("record", false) | ("diff", true)),
+        "invalid Kotlin worker mode"
+    );
+    let work = dir.canonical()?.join(WORK_DIR);
+    let support = work.join("kotlin-worker-support");
+    std::fs::create_dir_all(&support)?;
+    let json = support.join("PythonAnythingJson.java");
+    let driver = support.join("PythonAnythingDriver.java");
+    std::fs::write(&json, kt::JSON_JAVA)?;
+    std::fs::write(&driver, kt::py_driver(m, replay)?)?;
+    let classes = work.join(if replay {
+        "kotlin-python"
+    } else {
+        "kotlin-worker-original"
+    });
+    if classes.exists() {
+        std::fs::remove_dir_all(&classes)?;
+    }
+    std::fs::create_dir_all(&classes)?;
+    let mut sources = vec![json, driver];
+    let mut classpath = vec![classes.clone()];
+    let mut cmd = isolated("java");
+    if replay {
+        // Explicit allow-list: never discover files or add the original jar.
+        let staged = dir.canonical()?;
+        sources.extend(crate::py_worker::loader_paths(m).map(|path| staged.join(path)));
+        let py = crate::harness_py::python()?;
+        let interpreter = if Path::new(&py).is_absolute() {
+            PathBuf::from(py)
+        } else {
+            crate::process::find_on_path(&py, &std::env::var_os("PATH").unwrap_or_default(), None)
+                .context("cannot find Python for Kotlin worker")?
+        };
+        let mut property = OsString::from("-Dpython-anything.worker=");
+        property.push(staged.join(crate::py_worker::WORKER));
+        cmd.env("PYTHON_ANYTHING_PYTHON", interpreter).arg(property);
+    } else {
+        let root = m.root.canonical()?;
+        let source = root.join(&m.exports[0].file).canonical()?;
+        anyhow::ensure!(
+            source.starts_with(&root),
+            "Kotlin source outside the unit root"
+        );
+        let jar = classes.join("original.jar");
+        run(
+            isolated("kotlinc")
+                .arg("-include-runtime")
+                .arg("-d")
+                .arg(&jar)
+                .arg(source),
+            "kotlinc (Kotlin worker original)",
+        )?;
+        classpath.push(jar);
+    }
+    let cp = std::env::join_paths(classpath)?;
+    run(
+        isolated("javac")
+            .args(["-proc:none", "-implicit:none", "-encoding", "UTF-8", "-cp"])
+            .arg(&cp)
+            .arg("-d")
+            .arg(&classes)
+            .args(sources),
+        "javac (Kotlin worker driver)",
+    )?;
+    // The checked descriptor is embedded in the driver; no mutable lookup map.
+    cmd.args(["-XX:-UsePerfData", "-Dfile.encoding=UTF-8", "-cp"])
+        .arg(cp)
+        .arg("pythonanything.PythonAnythingDriver")
+        .arg(mode)
+        .arg("unused")
+        .arg(cases)
+        .arg(out)
+        .arg("0");
+    Ok(cmd)
 }
 
 fn driver_command(
@@ -233,6 +361,9 @@ fn driver_command(
     min_ms: u64,
     rust: bool,
 ) -> Result<Command> {
+    if m.kind == Kind::PyWorker {
+        return worker_command(crate_dir, m, mode, cases, out, rust);
+    }
     let cp = compile(crate_dir, m, rust)?;
     let work = crate_dir.join(WORK_DIR);
     let targets = work.join("targets.json");
@@ -284,6 +415,15 @@ pub fn record(
     cases: &[Value],
     sandbox: Option<&Path>,
 ) -> Result<PathBuf> {
+    if m.kind == Kind::PyWorker {
+        crate::codegen_kotlin::py_check(m)?;
+        anyhow::ensure!(
+            cases.iter().all(|c| c["fn"] == m.exports[0].name
+                && c["args"].as_array().is_some_and(|args| boxed(args))
+                && c.get("kwargs").is_none()),
+            "Kotlin worker requires one signed 32-bit integer or null"
+        );
+    }
     std::fs::create_dir_all(crate_dir.join(WORK_DIR))?;
     let out = crate_dir.join(CASES);
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
@@ -316,11 +456,24 @@ pub(crate) fn diff_from(
     }
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
     let _lock = crate::harness_c::driver_lock(crate_dir)?;
-    driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    if m.kind == Kind::PyWorker {
+        crate::codegen_kotlin::py_check(m)?;
+        crate::py_worker::ensure_built(crate_dir, m)?;
+        let staged = crate::py_worker::stage(crate_dir, m)?;
+        let result = driver(&staged, m, "diff", &cases, &out, 0, true);
+        let _ = std::fs::remove_dir_all(staged);
+        result?;
+    } else {
+        driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    }
     crate::harness::read_result(crate_dir, &out, "Kotlin driver (diff)")
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    anyhow::ensure!(
+        m.kind != Kind::PyWorker,
+        "Kotlin worker does not support JNI benchmarks"
+    );
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
@@ -346,6 +499,208 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SOURCE: &str = r#"package units
+
+object IntStep {
+    @JvmStatic
+    fun increment(value: Int?): Int? = value?.plus(1)
+}
+"#;
+
+    fn worker(root: &Path, source: &str) -> Manifest {
+        Manifest {
+            schema: String::new(),
+            root: root.to_path_buf(),
+            root_written: None,
+            unit: "units".into(),
+            language: crate::lang::Lang::Kotlin,
+            kind: Kind::PyWorker,
+            crate_name: "intstep-py".into(),
+            exports: crate::lang::kotlin::exports("units/IntStep.kt", source),
+            classes: Vec::new(),
+            js_only: Vec::new(),
+            batches: Vec::new(),
+            allocator: Default::default(),
+            float_tolerance: None,
+            ignore_key_order: false,
+            messages: true,
+            no_messages: false,
+            end_state: None,
+            domain: Default::default(),
+            py_runtime: None,
+        }
+    }
+
+    #[test]
+    fn kotlin_worker_generates_signed_ints_and_accepts_only_explicit_nulls() {
+        use serde_json::json;
+        let fresh = worker_args(100, 7);
+        assert!(fresh.iter().all(|v| boxed(v.as_array().unwrap())));
+        assert_ne!(fresh, worker_args(100, 6));
+        assert_eq!(fresh, worker_args(100, 7));
+        for input in [
+            json!([null]),
+            json!([0]),
+            json!([i32::MIN]),
+            json!([i32::MAX]),
+        ] {
+            assert!(boxed(input.as_array().unwrap()));
+        }
+        for input in [
+            json!([]),
+            json!([null, 0]),
+            json!([{"$undefined":true}]),
+            json!([false]),
+            json!([0.0]),
+            json!([2_147_483_648_i64]),
+            json!([-2_147_483_649_i64]),
+        ] {
+            assert!(!boxed(input.as_array().unwrap()));
+        }
+    }
+
+    #[test]
+    fn kotlin_worker_accepts_only_the_boxed_static_descriptor() {
+        use crate::codegen_kotlin as kt;
+        let root = Path::new(".");
+        let mut m = worker(root, SOURCE);
+        kt::py_check(&m).unwrap();
+        assert_eq!(kt::wrapper_path(&m), "kotlin/units/IntStep.java");
+        assert!(kt::py_wrapper(&m).contains("static Integer increment(Integer value)"));
+        assert!(!kt::py_transport().contains("JvmWorker"));
+        assert!(
+            !crate::py_worker::runtime(&m)
+                .digests
+                .contains_key(crate::py_worker::JVM_TRANSPORT)
+        );
+        for bad in [
+            SOURCE.replace("@JvmStatic", ""),
+            SOURCE.replace("value: Int?", "value: Int"),
+            SOURCE.replace("): Int?", "): Int"),
+            SOURCE
+                .replace("@JvmStatic", "@JvmStatic @JvmOverloads")
+                .replace("value: Int?", "value: Int? = null"),
+            "package units\nfun increment(value: Int?): Int? = value?.plus(1)\n".to_owned(),
+        ] {
+            assert!(kt::py_check(&worker(root, &bad)).is_err(), "{bad}");
+        }
+        m.exports[0].params[0].default = Some("null".into());
+        assert!(kt::py_check(&m).is_err());
+        m.exports[0].params[0].default = None;
+        m.exports[0].file = "../IntStep.kt".into();
+        assert!(kt::py_check(&m).is_err());
+        let mut m = worker(root, SOURCE);
+        m.exports.push(m.exports[0].clone());
+        assert!(kt::py_check(&m).is_err());
+        let mut m = worker(root, SOURCE);
+        m.kind = Kind::Ffi;
+        assert!(kt::py_check(&m).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kotlin_worker_replays_null_zero_and_wrapped_int_without_the_original_jar() -> Result<()> {
+        use crate::codegen_kotlin as kt;
+        use serde_json::json;
+        use std::fs;
+        for tools in [
+            &["kotlinc"][..],
+            &["java"][..],
+            &["javac"][..],
+            &["python3", "python"][..],
+        ] {
+            if !tools.iter().any(|name| crate::setup::on_path(name)) {
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
+                anyhow::ensure!(
+                    !required.split(',').any(|name| tools.contains(&name.trim())),
+                    "missing required runtime: {tools:?}"
+                );
+                eprintln!("skipped: {tools:?} unavailable");
+                return Ok(());
+            }
+        }
+        let root = crate::app::temp_dir("kotlin-worker-source")?;
+        let dir = crate::app::temp_dir("kotlin-worker-port")?;
+        let mut m = worker(&root, SOURCE);
+        kt::py_check(&m)?;
+        m.py_runtime = Some(crate::py_worker::runtime(&m));
+        fs::create_dir_all(root.join("units"))?;
+        fs::write(root.join("units/IntStep.kt"), SOURCE)?;
+        let inputs = [None, Some(0), Some(-1), Some(i32::MAX), Some(i32::MIN)]
+            .map(|arg| json!({"fn":"increment","args":[arg]}));
+        let path = record(&dir, &m, &inputs, None)?;
+        let text = fs::read_to_string(&path)?;
+        let rows: Vec<Value> = text
+            .lines()
+            .map(serde_json::from_str)
+            .collect::<serde_json::Result<_>>()?;
+        let expected = [None, Some(1), Some(0), Some(i32::MIN), Some(i32::MIN + 1)];
+        assert_eq!(rows.len(), expected.len());
+        for ((row, input), output) in rows.iter().zip(inputs).zip(expected) {
+            assert_eq!(row["args"], input["args"]);
+            assert_eq!(row.get("ok"), Some(&json!(output)));
+            assert_eq!(row["post"], true);
+        }
+        // Neither the source nor its fat jar exists when the Python port runs.
+        fs::remove_dir_all(root)?;
+        fs::remove_dir_all(dir.join(WORK_DIR).join("kotlin-worker-original"))?;
+        crate::py_worker::refresh(&dir, &m)?;
+        let port = dir.join("intstep_py/port.py");
+        fs::write(
+            &port,
+            r#"import sys
+def increment(value):
+    assert sys.flags.isolated and sys.flags.no_site
+    if value is None:
+        return None
+    return (value + 1 + 2**31) % 2**32 - 2**31
+"#,
+        )?;
+        let good = diff(&dir, &m)?;
+        assert_eq!((good.passed, good.failed), (5, 0), "{:?}", good.mismatches);
+
+        fs::write(
+            &port,
+            r#"def increment(value):
+    if value is None: return 0
+    if value == 0: return None
+    if value == -1: return False
+    return value + 1
+"#,
+        )?;
+        let wrong = diff(&dir, &m)?;
+        assert_eq!(
+            (wrong.passed, wrong.failed),
+            (1, 4),
+            "{:?}",
+            wrong.mismatches
+        );
+        assert_eq!(wrong.mismatches[0]["actual"], json!({"ok":0}));
+        assert_eq!(wrong.mismatches[1]["actual"], json!({"ok":null}));
+        for mismatch in &wrong.mismatches[2..] {
+            assert_eq!(mismatch["actual"]["failure"], "bridge");
+        }
+        fs::write(&port, "raise ImportError('missing dependency')\n")?;
+        let failed = diff(&dir, &m)?;
+        assert_eq!((failed.passed, failed.failed), (0, 5));
+        assert!(
+            failed
+                .mismatches
+                .iter()
+                .all(|row| row["actual"]["failure"] == "import")
+        );
+        fs::write(dir.join(kt::TRANSPORT), "changed")?;
+        assert!(
+            diff(&dir, &m)
+                .unwrap_err()
+                .to_string()
+                .contains("stale Kotlin worker files")
+        );
+        assert_eq!(fs::read_to_string(path)?, text);
+        fs::remove_dir_all(dir)?;
+        Ok(())
+    }
 
     #[test]
     fn needs_android_sdk_cases() {

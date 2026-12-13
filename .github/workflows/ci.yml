@@ -95,6 +95,22 @@ jobs:
         run: |
           java --version
           javac --version
+      - name: Install the pinned Kotlin JVM compiler
+        run: |
+          work="$RUNNER_TEMP/kotlin-2.5.0"
+          mkdir -p "$work"
+          cd "$work"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip \
+            --output compiler.zip
+          echo 'eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27  compiler.zip' | sha256sum --check
+          unzip -q compiler.zip
+          test -x kotlinc/bin/kotlinc
+          echo "$work/kotlinc/bin" >> "$GITHUB_PATH"
+      - name: Require the pinned Kotlin compiler on PATH
+        run: |
+          test "$(command -v kotlinc)" = "$RUNNER_TEMP/kotlin-2.5.0/kotlinc/bin/kotlinc"
+          kotlinc -version
       - name: Require PHP CLI for the worker and native tests
         run: |
           if ! command -v php >/dev/null; then
@@ -106,7 +122,7 @@ jobs:
           php -d ffi.enable=1 -r 'exit(class_exists("FFI") ? 0 : 1);'
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.

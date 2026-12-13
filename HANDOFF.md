@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby, PHP and PowerShell verification; Go and Java candidates, other languages pending (task 7) |
+| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java and Kotlin candidates, other languages pending (task 7) |
 
 ## Ruby verification
 
@@ -76,7 +76,18 @@ taking a non-null String and returning primitive int. See the
 and `tests/java_worker.rs`. Require `selftest --lang java --strict --json`
 to show nine caught rows, one passing port and an empty `not_run` list.
 The worker uses neither JNI nor automatic switching. Native JNI remains
-the default. This is not support for Kotlin, Android or arbitrary JVM types.
+the default. This Java path does not cover Android or arbitrary JVM types.
+
+## Kotlin verification candidate
+
+For a standalone object with one pure `@JvmStatic` method taking and returning
+`Int?`, run `bridge . units/IntStep.kt --kind py-worker` on Unix.
+The generated wrapper uses boxed Integer for both positions. Preserve null,
+zero and signed overflow separately. See the
+[Kotlin example](docs/python-anything/worker.md#kotlin-nullable-integers)
+and `tests/kotlin_worker.rs`. Require `selftest --lang kotlin --strict --json`
+to report eight caught rows, one passing port and an empty `not_run` list.
+JNI remains the default. The worker is for verification, not Android or rollout.
 
 ## What works
 
