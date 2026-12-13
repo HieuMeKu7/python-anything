@@ -195,7 +195,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                 <div className="flow-core-title">
                   <img src="/logo-mark.png" width={22} height={22} alt="" />
                   <span>
-                    <span className="rust">Rust</span> Anything
+                    <span className="rust">Python</span> Anything
                   </span>
                 </div>
                 <div className="flow-step done">
