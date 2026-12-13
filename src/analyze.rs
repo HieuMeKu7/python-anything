@@ -40,7 +40,7 @@ pub enum Status {
     Ready,
     /// Portable, with risks to handle first.
     Caution,
-    /// Depends on something with no Rust equivalent, or on dynamic code.
+    /// Depends on something with no target-language equivalent, or on dynamic code.
     Blocked,
     /// UI or editor code: stays in JS/TS.
     Keep,
@@ -60,6 +60,7 @@ impl Status {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Bridge {
+    PyWorker,
     NapiRs,
     WasmBindgen,
     /// Keep in the source language (named for JS, the first language; applies to all).
@@ -86,6 +87,7 @@ pub enum Bridge {
 impl Bridge {
     pub fn label(self) -> &'static str {
         match self {
+            Self::PyWorker => "py-worker",
             Self::NapiRs => "napi-rs",
             Self::WasmBindgen => "wasm-bindgen",
             Self::KeepInJs => "keep",
@@ -104,7 +106,7 @@ impl Bridge {
     /// The bridge a language uses for code that can move.
     pub fn for_lang(lang: Lang) -> Self {
         match lang {
-            Lang::Ts => Self::NapiRs,
+            Lang::Ts => Self::PyWorker,
             Lang::Python => Self::Pyo3,
             Lang::C => Self::CAbi,
             Lang::Go => Self::Cgo,
@@ -118,7 +120,12 @@ impl Bridge {
     }
 }
 
-/// The Rust counterpart of a dependency, from the language's table.
+/// Only TS/JS has moved to the Python target so far.
+pub(crate) fn target(lang: Lang) -> &'static str {
+    if lang == Lang::Ts { "Python" } else { "Rust" }
+}
+
+/// The target-language counterpart of a dependency, from the language's table.
 pub fn crate_for(lang: Lang, name: &str) -> Option<deps::CrateMatch> {
     match lang {
         Lang::Ts => deps::lookup(name),
@@ -215,9 +222,9 @@ pub struct UnitReport {
     pub direct_tests: usize,
     /// Units that import this one.
     pub fan_in: usize,
-    /// Loops and string-offset operations per 100 lines: a rough hint of compute-heavy code.
+    /// Loops and string-offset operations per 100 lines: descriptive only, not a ranking input.
     pub density: f64,
-    /// 0-100: readiness balanced with value (compute-heavy, tested, big enough to matter).
+    /// 0-100: readiness balanced with test coverage and size.
     /// `start_here` is ordered by it.
     pub priority: u32,
     /// Exported functions and classes, and how many of them can cross a bridge unchanged.
@@ -308,9 +315,9 @@ const COMPILED: [&str; 17] = [
 
 fn compiled_hint() -> &'static str {
     "python-anything ports source code: it parses functions, records what they do, and checks the \
-     Rust port against the running original. A compiled app (an APK, a JAR, an .exe) has no \
+     port against the running original. A compiled app (an APK, a JAR, an .exe) has no \
      source to port and no way to record it function by function. Point it at the app's source \
-     folder instead; for an app you only have as a binary, writing a new Rust app from its \
+     folder instead; for an app you only have as a binary, writing a new app from its \
      visible behavior is a separate project"
 }
 
@@ -412,7 +419,7 @@ fn cpp_hint(root: &Path, cpp: usize, c: usize) -> String {
         "{} holds {} and {}: it is a C++ codebase, and python-anything has no C++ adapter yet \
          (requested in #200). Its C adapter would read only the `.h` and `.c` files and come out \
          as parse errors and a wrong plan. To port the whole program, record it as a black box \
-         with `python-anything app record` and check the Rust version with `app replay`. To port \
+         with `python-anything app record` and check the port with `app replay`. To port \
          its plain C parts, point `analyze` at a folder of them",
         root.display(),
         crate::report::count(cpp, "C++ file"),
@@ -1240,8 +1247,6 @@ fn build(
         ws,
         units: &units,
         package_tests: &package_tests,
-        node_packages: &node_packages,
-        node_reach: &node_reach,
         waves: &waves,
         cycles: &cycles,
     };
@@ -1462,8 +1467,6 @@ struct Ctx<'a> {
     ws: &'a Workspace,
     units: &'a [UnitBuild],
     package_tests: &'a [usize],
-    node_packages: &'a BTreeSet<usize>,
-    node_reach: &'a [bool],
     waves: &'a [usize],
     cycles: &'a [Vec<usize>],
 }
@@ -1535,7 +1538,7 @@ fn score(u: usize, ctx: &Ctx) -> UnitReport {
         Status::Keep
     } else if !blocking_deps.is_empty() || unit.risks.contains_key(&Risk::DynamicCode) {
         for dep in &blocking_deps {
-            notes.push(format!("`{dep}` has no Rust equivalent."));
+            notes.push(format!("`{dep}` has no {} equivalent.", target(ctx.lang)));
         }
         if unit.risks.contains_key(&Risk::DynamicCode) {
             notes.push(
@@ -1564,9 +1567,11 @@ fn score(u: usize, ctx: &Ctx) -> UnitReport {
     if unknown_deps > 0 {
         let reg = ctx.lang.registry();
         notes.push(if unknown_deps == 1 {
-            format!("1 {reg} dependency not in the crate table: check it by hand.")
+            format!("1 {reg} dependency not in the package table: check it by hand.")
         } else {
-            format!("{unknown_deps} {reg} dependencies not in the crate table: check them by hand.")
+            format!(
+                "{unknown_deps} {reg} dependencies not in the package table: check them by hand."
+            )
         });
     }
     notes.extend(unit.decoded.iter().cloned());
@@ -1668,26 +1673,11 @@ fn score(u: usize, ctx: &Ctx) -> UnitReport {
         }
     };
     let density = per_100_lines(unit.loops + string_ops);
-    // What a port would speed up is loops. String offsets are counted in `density` for what they
-    // say about the code, but they are also a penalised risk: they must not buy priority.
-    let compute_density = per_100_lines(unit.loops);
     let bridge = if keep {
         Bridge::KeepInJs
-    } else if ctx.lang != Lang::Ts {
-        Bridge::for_lang(ctx.lang)
-    } else if ctx.node_reach[u] || ctx.node_packages.contains(&unit.package) {
-        Bridge::NapiRs
     } else {
-        Bridge::WasmBindgen
+        Bridge::for_lang(ctx.lang)
     };
-    if bridge == Bridge::WasmBindgen {
-        notes.push(
-            "Portable code: wasm-bindgen keeps it running in browsers and Node. It needs the \
-             wasm32-unknown-unknown target and wasm-bindgen; `bridge --kind napi` runs with what \
-             Node already has."
-                .into(),
-        );
-    }
 
     let mut files: Vec<String> = unit
         .files
@@ -1729,13 +1719,7 @@ fn score(u: usize, ctx: &Ctx) -> UnitReport {
         direct_tests: unit.direct_tests,
         fan_in: unit.fan_in,
         density,
-        priority: priority(
-            readiness,
-            compute_density,
-            unit.loc,
-            unit.direct_tests,
-            package_tests,
-        ),
+        priority: priority(readiness, unit.loc, unit.direct_tests, package_tests),
         exports: 0,
         bridgeable: 0,
         parse_errors: unit.parse_errors,
@@ -1756,6 +1740,17 @@ fn score(u: usize, ctx: &Ctx) -> UnitReport {
     }
 }
 
+// A public wrapper can score highly even though the report tells the reader to
+// port its workspace dependencies first. Order prerequisites before such wrappers;
+// caution is a fallback, never a reason to displace a ready unit.
+fn start_group(unit: &UnitReport) -> (bool, bool, bool) {
+    (
+        unit.status != Status::Ready,
+        !unit.workspace_deps.is_empty(),
+        unit.seam == 0,
+    )
+}
+
 fn start_here(units: &[UnitReport]) -> Vec<String> {
     let pick = |statuses: &[Status], min_loc: usize| -> Vec<&UnitReport> {
         let mut list: Vec<&UnitReport> = units
@@ -1763,12 +1758,11 @@ fn start_here(units: &[UnitReport]) -> Vec<String> {
             .filter(|u| statuses.contains(&u.status) && u.loc >= min_loc && u.bridgeable > 0)
             .collect();
         list.sort_by(|a, b| {
-            (b.seam > 0)
-                .cmp(&(a.seam > 0))
+            start_group(a)
+                .cmp(&start_group(b))
                 .then(b.priority.cmp(&a.priority))
                 .then(b.readiness.cmp(&a.readiness))
                 .then(a.wave.cmp(&b.wave))
-                .then(b.density.total_cmp(&a.density))
                 .then(a.id.cmp(&b.id))
         });
         list
@@ -1887,15 +1881,8 @@ fn dependency_reports(units: &[UnitReport], lang: Lang) -> Vec<DependencyReport>
     out
 }
 
-/// Readiness balanced with how much a port would gain.
-fn priority(
-    readiness: f64,
-    density: f64,
-    loc: usize,
-    direct_tests: usize,
-    package_tests: usize,
-) -> u32 {
-    let compute = (density * 4.0).min(50.0);
+/// 75 points for readiness, 15 for tests, 10 for a tractable first unit.
+fn priority(readiness: f64, loc: usize, direct_tests: usize, package_tests: usize) -> u32 {
     let tests = if direct_tests > 0 {
         30.0
     } else if package_tests > 0 {
@@ -1909,8 +1896,8 @@ fn priority(
         80..600 => 20.0,
         _ => 10.0,
     };
-    let value = compute + tests + size;
-    (readiness * 0.5 + value * 0.5).round().clamp(0.0, 100.0) as u32
+    let value = tests + size;
+    (readiness * 0.75 + value * 0.5).round().clamp(0.0, 100.0) as u32
 }
 
 /// For each node, whether it or anything reachable from it is flagged.
@@ -2272,9 +2259,9 @@ mod tests {
 
     #[test]
     fn priority_keeps_the_size_bands_and_the_test_bonus() {
-        // Issue #786: with readiness, density and tests at 0 the score is half the size value, and
+        // Issue #786: with readiness and tests at 0 the score is half the size value, and
         // the value is `loc / 4` below 80 lines, 20 from 80 to 599 and 10 from 600.
-        let size = |loc| priority(0.0, 0.0, loc, 0, 0);
+        let size = |loc| priority(0.0, loc, 0, 0);
         assert_eq!(size(0), 0, "no lines, no value");
         assert_eq!(size(40), 5, "40 lines: value 10, halved");
         assert_eq!(size(60), 8, "60 lines: value 15, halved and rounded");
@@ -2287,21 +2274,12 @@ mod tests {
     }
 
     #[test]
-    fn priority_scores_tests_and_compute_density() {
-        // Compute density is capped at 50, so a dense unit cannot outweigh everything else.
-        assert_eq!(priority(0.0, 100.0, 0, 0, 0), 25);
-        assert_eq!(priority(0.0, 12.5, 0, 0, 0), 25, "12.5 * 4 = 50, the cap");
-        // Direct tests are worth twice a package's tests, and half of each lands in the score.
-        assert_eq!(priority(0.0, 0.0, 0, 1, 0), 15);
-        assert_eq!(priority(0.0, 0.0, 0, 0, 1), 8, "15 / 2 rounds to 8");
-        assert_eq!(priority(0.0, 0.0, 0, 1, 1), 15, "a direct test wins");
-        // Readiness is the other half, and the result stays in 0 to 100.
-        assert_eq!(priority(100.0, 0.0, 0, 0, 0), 50);
-        assert_eq!(
-            priority(100.0, 100.0, 79, 1, 1),
-            100,
-            "99.875 rounds to 100"
-        );
+    fn priority_scores_readiness_and_tests() {
+        assert_eq!(priority(0.0, 0, 1, 0), 15);
+        assert_eq!(priority(0.0, 0, 0, 1), 8, "7.5 rounds to 8");
+        assert_eq!(priority(0.0, 0, 1, 1), 15, "a direct test wins");
+        assert_eq!(priority(100.0, 0, 0, 0), 75);
+        assert_eq!(priority(100.0, 80, 1, 1), 100);
     }
 
     #[test]
@@ -2350,7 +2328,7 @@ mod tests {
             "{:?}",
             svelte.notes
         );
-        assert_eq!(svelte.reasons, ["`svelte` has no Rust equivalent."]);
+        assert_eq!(svelte.reasons, ["`svelte` has no Python equivalent."]);
         let ready = report
             .units
             .iter()
@@ -2533,7 +2511,7 @@ mod tests {
             ),
             (
                 "src/one.ts",
-                "1 npm dependency not in the crate table: check it by hand.",
+                "1 npm dependency not in the package table: check it by hand.",
             ),
             (
                 "src/one.ts",
@@ -2541,7 +2519,7 @@ mod tests {
             ),
             (
                 "src/two.ts",
-                "2 npm dependencies not in the crate table: check them by hand.",
+                "2 npm dependencies not in the package table: check them by hand.",
             ),
             (
                 "src/two.ts",

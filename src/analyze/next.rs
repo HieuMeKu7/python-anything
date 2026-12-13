@@ -30,8 +30,6 @@ fn settled_by(a: &UnitReport, b: &UnitReport) -> &'static str {
         "its higher readiness"
     } else if a.wave != b.wave {
         "its earlier wave"
-    } else if a.density.total_cmp(&b.density).is_ne() {
-        "its denser loops and string work"
     } else {
         "name order alone"
     }
@@ -64,7 +62,7 @@ fn pick(r: &Report, i: usize, u: &UnitReport, next: Option<&UnitReport>) -> Next
     let mut undecided = Vec::new();
     let mut look_at = Vec::new();
     if let Some(next) = next
-        && (u.seam > 0) == (next.seam > 0)
+        && super::start_group(u) == super::start_group(next)
     {
         let gap = u.priority.abs_diff(next.priority);
         if gap == 0 {
@@ -106,7 +104,8 @@ fn pick(r: &Report, i: usize, u: &UnitReport, next: Option<&UnitReport>) -> Next
         .collect();
     if !unknown.is_empty() {
         undecided.push(format!(
-            "No Rust crate is known for {}: find one, or port {} first.",
+            "No {} equivalent is known for {}: find one, or port {} first.",
+            super::target(r.language),
             names(&unknown),
             if unknown.len() == 1 { "it" } else { "them" }
         ));

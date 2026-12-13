@@ -5,23 +5,24 @@ use std::collections::{BTreeMap, BTreeSet};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget, AwaitExpression,
-    BinaryExpression, CallExpression, Class, Declaration, DoWhileStatement, ExportAllDeclaration,
-    ExportFromDeclaration, Expression, ForInStatement, ForOfStatement, ForStatement, Function,
-    IdentifierReference, ImportDeclaration, ImportExpression, NewExpression, Program,
-    RegExpLiteral, SimpleAssignmentTarget, Statement, StaticMemberExpression, TSAnyKeyword,
-    TSFunctionType, TSMethodSignature, ThrowStatement, TryStatement, UnaryExpression,
-    UpdateExpression, VariableDeclarationKind, WhileStatement, YieldExpression,
+    BinaryExpression, CallExpression, Class, ConditionalExpression, Declaration, DoWhileStatement,
+    ExportAllDeclaration, ExportFromDeclaration, Expression, ForInStatement, ForOfStatement,
+    ForStatement, Function, IdentifierReference, IfStatement, ImportDeclaration, ImportExpression,
+    LogicalExpression, NewExpression, Program, RegExpLiteral, SimpleAssignmentTarget, Statement,
+    StaticMemberExpression, TSAnyKeyword, TSFunctionType, TSMethodSignature, TemplateLiteral,
+    ThrowStatement, TryStatement, UnaryExpression, UpdateExpression, VariableDeclarationKind,
+    WhileStatement, YieldExpression,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
 use oxc_span::{SourceType, Span};
 use oxc_syntax::{
-    operator::{BinaryOperator, UnaryOperator},
+    operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator},
     scope::ScopeFlags,
 };
 use serde::Serialize;
 
-use crate::risks::{Risk, regex_classes_differ, regex_folds_differently, regex_needs_fancy};
+use crate::risks::{Risk, regex_folds_differently, regex_has_escape, regex_needs_fancy};
 
 /// A runtime a file depends on directly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -272,11 +273,28 @@ impl Collector {
         });
     }
 
+    fn check_truthiness(&mut self, test: &Expression<'_>, span: Span) {
+        // Comparisons and negation already yield booleans. The operands of a logical
+        // expression are visited separately, so do not count the surrounding test twice.
+        match test {
+            Expression::BooleanLiteral(_) | Expression::LogicalExpression(_) => {}
+            Expression::BinaryExpression(e)
+                if e.operator.is_equality()
+                    || e.operator.is_compare()
+                    || e.operator.is_relational() => {}
+            Expression::UnaryExpression(e) if e.operator == UnaryOperator::LogicalNot => {}
+            _ => self.add(Risk::Truthiness, span),
+        }
+    }
+
     fn check_regex(&mut self, pattern: &str, flags: &str, span: Span) {
-        // `\d`, `\w` and `\b` are ASCII in JS and Unicode in the `regex` crate.
+        // Give whitespace its own fix; do not charge the generic risk for it as well.
+        if regex_has_escape(pattern, "sS") {
+            self.add(Risk::RegexWhitespace, span);
+        }
         if regex_needs_fancy(pattern, flags)
             || regex_folds_differently(pattern, flags)
-            || regex_classes_differ(pattern)
+            || regex_has_escape(pattern, "dDwWbB")
         {
             self.add(Risk::RegexSyntax, span);
         }
@@ -602,7 +620,7 @@ impl<'a> Visit<'a> for Collector {
                 match (identifier(&member.object), property) {
                     (Some("JSON"), _) => self.add(Risk::Json, it.span),
                     (Some("Object"), "keys" | "values" | "entries" | "fromEntries") => {
-                        self.add(Risk::OrderedCollections, it.span);
+                        self.add(Risk::ObjectKeyOrder, it.span);
                     }
                     (
                         Some("Object"),
@@ -672,13 +690,10 @@ impl<'a> Visit<'a> for Collector {
                     (Some("Math"), f) if MATH_TRANSCENDENTAL.contains(&f) => {
                         self.add(Risk::NumberSemantics, it.span);
                     }
-                    (_, "toString") if is_number_literal(it.arguments.first()) => {
+                    (_, "toString" | "toPrecision" | "toExponential") => {
                         self.add(Risk::NumberSemantics, it.span);
                     }
-                    (_, "toPrecision" | "toExponential") => {
-                        self.add(Risk::NumberSemantics, it.span);
-                    }
-                    // `a.sort()` compares as strings (UTF-16 code units); Rust's `sort` does not.
+                    // `a.sort()` compares as strings (UTF-16 code units); Python's `sort` does not.
                     (_, "sort" | "toSorted") if it.arguments.is_empty() => {
                         self.add(Risk::OrderedCollections, it.span);
                     }
@@ -700,7 +715,8 @@ impl<'a> Visit<'a> for Collector {
             Expression::Identifier(id) => match id.name.as_str() {
                 "eval" => self.add(Risk::DynamicCode, it.span),
                 "Date" => self.add(Risk::ClockAndRandom, it.span),
-                "parseInt" | "parseFloat" => self.add(Risk::NumberSemantics, it.span),
+                "Boolean" => self.add(Risk::Truthiness, it.span),
+                "String" | "parseInt" | "parseFloat" => self.add(Risk::NumberSemantics, it.span),
                 "atob" | "btoa" => self.add(Risk::WebApis, it.span),
                 "require" => match string_arg(it.arguments.first()) {
                     Some(specifier) => self.import(specifier, false, true),
@@ -764,7 +780,13 @@ impl<'a> Visit<'a> for Collector {
         {
             self.add(Risk::SharedState, it.span);
         }
-        if matches!(it.property.name.as_str(), "indices" | "lastIndex") {
+        if it.property.name == "lastIndex" {
+            self.add(Risk::RegexSyntax, it.span);
+        }
+        if matches!(
+            it.property.name.as_str(),
+            "length" | "indices" | "lastIndex"
+        ) {
             self.add(Risk::StringOffsets, it.span);
         }
         walk::walk_static_member_expression(self, it);
@@ -821,7 +843,7 @@ impl<'a> Visit<'a> for Collector {
 
     fn visit_for_in_statement(&mut self, it: &ForInStatement<'a>) {
         self.facts.loops += 1;
-        self.add(Risk::OrderedCollections, it.span);
+        self.add(Risk::ObjectKeyOrder, it.span);
         walk::walk_for_in_statement(self, it);
     }
 
@@ -832,20 +854,59 @@ impl<'a> Visit<'a> for Collector {
 
     fn visit_for_statement(&mut self, it: &ForStatement<'a>) {
         self.facts.loops += 1;
+        if let Some(test) = &it.test {
+            self.check_truthiness(test, it.span);
+        }
         walk::walk_for_statement(self, it);
     }
 
     fn visit_while_statement(&mut self, it: &WhileStatement<'a>) {
         self.facts.loops += 1;
+        self.check_truthiness(&it.test, it.span);
         walk::walk_while_statement(self, it);
     }
 
     fn visit_do_while_statement(&mut self, it: &DoWhileStatement<'a>) {
         self.facts.loops += 1;
+        self.check_truthiness(&it.test, it.span);
         walk::walk_do_while_statement(self, it);
     }
 
+    fn visit_if_statement(&mut self, it: &IfStatement<'a>) {
+        self.check_truthiness(&it.test, it.span);
+        walk::walk_if_statement(self, it);
+    }
+
+    fn visit_conditional_expression(&mut self, it: &ConditionalExpression<'a>) {
+        self.check_truthiness(&it.test, it.span);
+        walk::walk_conditional_expression(self, it);
+    }
+
+    fn visit_logical_expression(&mut self, it: &LogicalExpression<'a>) {
+        if it.operator == LogicalOperator::Coalesce {
+            self.add(Risk::Undefined, it.span);
+        } else {
+            self.check_truthiness(&it.left, it.span);
+        }
+        walk::walk_logical_expression(self, it);
+    }
+
+    fn visit_template_literal(&mut self, it: &TemplateLiteral<'a>) {
+        if !it.expressions.is_empty() {
+            self.add(Risk::NumberSemantics, it.span);
+        }
+        walk::walk_template_literal(self, it);
+    }
+
     fn visit_binary_expression(&mut self, it: &BinaryExpression<'a>) {
+        if it.operator.is_equality() {
+            self.add(Risk::Equality, it.span);
+        } else if matches!(
+            it.operator,
+            BinaryOperator::Division | BinaryOperator::Remainder
+        ) {
+            self.add(Risk::DivisionSemantics, it.span);
+        }
         if it.operator.is_bitwise() {
             self.add(Risk::NumberSemantics, it.span);
         } else if it.operator.is_in()
@@ -863,6 +924,11 @@ impl<'a> Visit<'a> for Collector {
     fn visit_unary_expression(&mut self, it: &UnaryExpression<'a>) {
         if it.operator.is_bitwise() {
             self.add(Risk::NumberSemantics, it.span);
+        }
+        match it.operator {
+            UnaryOperator::LogicalNot => self.check_truthiness(&it.argument, it.span),
+            UnaryOperator::Void => self.add(Risk::Undefined, it.span),
+            _ => {}
         }
         walk::walk_unary_expression(self, it);
     }
@@ -884,6 +950,16 @@ impl<'a> Visit<'a> for Collector {
         }
         if it.operator.is_bitwise() {
             self.add(Risk::NumberSemantics, it.span);
+        }
+        match it.operator {
+            AssignmentOperator::Division | AssignmentOperator::Remainder => {
+                self.add(Risk::DivisionSemantics, it.span)
+            }
+            AssignmentOperator::LogicalAnd | AssignmentOperator::LogicalOr => {
+                self.add(Risk::Truthiness, it.span)
+            }
+            AssignmentOperator::LogicalNullish => self.add(Risk::Undefined, it.span),
+            _ => {}
         }
         walk::walk_assignment_expression(self, it);
     }
@@ -908,6 +984,8 @@ impl<'a> Visit<'a> for Collector {
             self.facts.platforms.insert(Platform::Browser);
         } else if NODE_GLOBALS.contains(&name) {
             self.facts.platforms.insert(Platform::Node);
+        } else if name == "undefined" {
+            self.add(Risk::Undefined, it.span);
         } else if name == "Symbol" {
             self.add(Risk::Reflection, it.span);
         }
@@ -1014,13 +1092,36 @@ mod tests {
     #[test]
     fn the_common_js_traps_each_raise_a_risk() {
         let traps: &[(&str, Risk)] = &[
+            ("const f = (x, y) => x === y", Risk::Equality),
+            ("const f = (x, y) => x != y", Risk::Equality),
+            ("const f = x => !x", Risk::Truthiness),
+            ("const f = x => x && 1", Risk::Truthiness),
+            ("const f = x => x ? 1 : 0", Risk::Truthiness),
+            ("function f(x) { if (x) return 1 }", Risk::Truthiness),
+            ("const f = x => x ?? 0", Risk::Undefined),
+            ("const f = () => undefined", Risk::Undefined),
+            ("const f = () => void 0", Risk::Undefined),
+            ("const f = x => Object.keys(x)", Risk::ObjectKeyOrder),
+            (
+                "function f(x) { for (const k in x) return k }",
+                Risk::ObjectKeyOrder,
+            ),
+            ("const f = x => x.length", Risk::StringOffsets),
+            ("const f = n => n.toString()", Risk::NumberSemantics),
+            ("const f = n => String(n)", Risk::NumberSemantics),
+            ("const f = n => `${n}`", Risk::NumberSemantics),
+            ("const f = n => n % 3", Risk::DivisionSemantics),
+            ("const f = n => n / 3", Risk::DivisionSemantics),
+            ("const f = n => n %= 3", Risk::DivisionSemantics),
+            ("const f = x => x.lastIndex", Risk::RegexSyntax),
+            (r#"const f = new RegExp("\\S+")"#, Risk::RegexWhitespace),
             (
                 "export const a = (s: string) => /^\\d+$/.test(s)",
                 Risk::RegexSyntax,
             ),
             (
                 "export const a = (s: string) => s.split(/\\s+/)",
-                Risk::RegexSyntax,
+                Risk::RegexWhitespace,
             ),
             (
                 "export const a = (s: string) => s.replace(/\\bfoo\\b/g, '')",
@@ -1142,12 +1243,14 @@ mod tests {
             let facts = scan("t.ts", code);
             assert!(facts.risks.contains_key(risk), "{code}: {:?}", facts.risks);
         }
-        // Not traps: a comparator, strict equality, a constant.
+        // Not traps: a comparator, a constant, literal backslashes or comments.
         for code in [
+            r"const f = /\\s+/",
+            r#"const f = new RegExp("\\\\S+")"#,
+            r"// const f = x => x.split(/\s+/)",
+            "const f = x => x < 2 ? 1 : 0",
             "export const a = (xs: number[]) => xs.sort((p, q) => p - q)",
-            "export const a = (x: number, y: number) => x === y",
             "const k = 1\nexport const a = () => k",
-            "export const a = (n: number) => n.toString()",
             // A `process` of the code's own is not the running process.
             "export const a = (h: Registry) => h.process.getuid()",
         ] {
