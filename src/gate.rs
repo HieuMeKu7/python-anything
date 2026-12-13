@@ -2673,6 +2673,15 @@ pub fn enable_preflight(crate_dir: &Path, manifest: &Manifest, whole: bool) -> P
             crate::app::cli_path(crate_dir)
         ));
     }
+    if manifest.kind == crate::bridge::Kind::PyWorker {
+        for check in python::static_checks(crate_dir, manifest, &mut pre.notes, false) {
+            if !check.passed && (whole || check.name != "ported") {
+                pre.problems
+                    .push(format!("{}: {}", check.name, check.detail));
+            }
+        }
+        return pre;
+    }
     for check in [
         literals_check(crate_dir, manifest),
         Some(runtime_check(crate_dir, manifest)),
