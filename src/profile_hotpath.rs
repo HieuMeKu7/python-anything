@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use crate::codegen::{PortApi, PortFn, parse_port};
 
-pub const SCHEMA: &str = "rust-anything/profile-hotpath@1";
+pub const SCHEMA: &str = "python-anything/profile-hotpath@1";
 const HOTPATH_VERSION: &str = "0.33";
 const MEASURE: &str = "#[hotpath::measure] ";
 const ROUNDS: usize = 4;
@@ -87,7 +87,7 @@ pub fn profile(crate_dir: &Path) -> Result<Report> {
     let cases = crate_dir.join(crate::harness::CASES);
     if !cases.exists() {
         bail!(
-            "no {} in {} (run `rust-anything record {}` first)",
+            "no {} in {} (run `python-anything record {}` first)",
             crate::harness::CASES,
             crate_dir.display(),
             crate::app::cli_path(&crate_dir)
@@ -255,7 +255,7 @@ fn shadow_manifest(text: &str, crate_dir: &Path) -> Result<(String, String)> {
         .and_then(|p| p.get("name"))
         .and_then(Item::as_str)
         .context("the crate's Cargo.toml has no package name")?;
-    let package = format!("rust-anything-hotpath-{name}");
+    let package = format!("python-anything-hotpath-{name}");
     let edition = doc
         .get("package")
         .and_then(|p| p.get("edition"))
@@ -1269,7 +1269,7 @@ mod tests {
     fn the_copy_has_its_own_name_absolute_paths_and_hotpath() {
         let toml = "[package]\nname = \"calc-rs\"\nedition = \"2024\"\n\n[lib]\ncrate-type = [\"cdylib\"]\n\n[dependencies]\nhelper = { path = \"../helper\" }\nserde_json = { version = \"1\", features = [\"preserve_order\"] }\n\n[build-dependencies]\nnapi-build = \"2\"\n\n[profile.release]\nlto = true\n";
         let (package, out) = shadow_manifest(toml, Path::new("/x/calc")).unwrap();
-        assert_eq!(package, "rust-anything-hotpath-calc-rs");
+        assert_eq!(package, "python-anything-hotpath-calc-rs");
         let doc: toml_edit::DocumentMut = out.parse().unwrap();
         assert_eq!(doc["package"]["edition"].as_str(), Some("2024"));
         assert_eq!(

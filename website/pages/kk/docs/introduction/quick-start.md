@@ -1,6 +1,6 @@
 ---
 title: Жылдам бастау
-description: rust-anything-ті орнатыңыз, оны кодинг-агентіңізде тіркеңіз және алғашқы бірлікте циклды іске қосыңыз.
+description: python-anything-ті орнатыңыз, оны кодинг-агентіңізде тіркеңіз және алғашқы бірлікте циклды іске қосыңыз.
 ---
 
 # Жылдам бастау
@@ -10,7 +10,7 @@ description: rust-anything-ті орнатыңыз, оны кодинг-аген
 Мынаны Claude Code, Codex, Cursor немесе Gemini CLI ішіне қойыңыз:
 
 ```text
-Install rust-anything: run `cargo install rust-anything`, then `rust-anything setup`.
+Install python-anything: run `cargo install python-anything`, then `python-anything setup`.
 Tell me when to restart you.
 ```
 
@@ -19,13 +19,13 @@ Tell me when to restart you.
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything   # crates.io-дан
-rust-anything setup           # Claude Code, Codex, Cursor және Gemini CLI ішінде тіркейді
+cargo install python-anything   # crates.io-дан
+python-anything setup           # Claude Code, Codex, Cursor және Gemini CLI ішінде тіркейді
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -35,9 +35,9 @@ Rust toolchain әлі жоқ па? macOS, Linux және Windows үшін дай
 
 ## Агентіңізден сұраңыз
 
-- *"Осы CLI-ды rust-anything көмегімен басынан аяғына дейін Rust тілінде қайта жаз және оның дәл солай жұмыс істейтінін дәлелде."*
-- *"Бұл іздеу баяу сияқты. Оны rust-anything көмегімен профайлда және hot loop-ты Rust-қа көшір."*
-- *"rust-anything көмегімен `src/parser/` бумасын Rust-қа көшіру жоспарын жаса; бірінші бірлікті порттап, дәлелде."*
+- *"Осы CLI-ды python-anything көмегімен басынан аяғына дейін Rust тілінде қайта жаз және оның дәл солай жұмыс істейтінін дәлелде."*
+- *"Бұл іздеу баяу сияқты. Оны python-anything көмегімен профайлда және hot loop-ты Rust-қа көшір."*
+- *"python-anything көмегімен `src/parser/` бумасын Rust-қа көшіру жоспарын жаса; бірінші бірлікті порттап, дәлелде."*
 - *"`rust/text-rs` ішіндегі Rust портын түпнұсқамен бенчмарк арқылы салыстыр да, оны шығару керек пе, айт."*
 
 ## Немесе қадамдарды өзіңіз орындаңыз
@@ -45,17 +45,17 @@ Rust toolchain әлі жоқ па? macOS, Linux және Windows үшін дай
 x18n-нің `fuzzyScore` функциясындағы қадамдар: `profile` hot loop-ты табады, `bridge --batch` crate-ті генерациялайды, `gate` өтеді, ал бенчмарк оны TypeScript-пен салыстырады.
 
 ```sh
-rust-anything profile . -- node bench.mjs              # не ыстық және оны кім шақырады
-rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
+python-anything profile . -- node bench.mjs              # не ыстық және оны кім шақырады
+python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
 # src/port.rs жазыңыз (немесе агентіңізге тапсырыңыз), содан кейін:
-rust-anything record rust/fuzzy-rs && rust-anything build rust/fuzzy-rs
-rust-anything diff rust/fuzzy-rs                       # әр жазылған кейс сәйкес келуі керек
-rust-anything bench rust/fuzzy-rs                      # жылдамырақ па? вердикт айтады
-rust-anything gate rust/fuzzy-rs                       # дайын дегеніміз осының өтуі
+python-anything record rust/fuzzy-rs && python-anything build rust/fuzzy-rs
+python-anything diff rust/fuzzy-rs                       # әр жазылған кейс сәйкес келуі керек
+python-anything bench rust/fuzzy-rs                      # жылдамырақ па? вердикт айтады
+python-anything gate rust/fuzzy-rs                       # дайын дегеніміз осының өтуі
 ```
 
 Әр қадам [Цикл](/docs/concepts/the-loop) бетінде түсіндірілген.
 
 ::: tip Бірдеңе жетіспесе
-Runtime, агент баптауы немесе MCP сервер жоқ не ескірген болғандықтан бір қадам құласа, [`rust-anything doctor`](/docs/introduction/doctor) іске қосыңыз.
+Runtime, агент баптауы немесе MCP сервер жоқ не ескірген болғандықтан бір қадам құласа, [`python-anything doctor`](/docs/introduction/doctor) іске қосыңыз.
 :::

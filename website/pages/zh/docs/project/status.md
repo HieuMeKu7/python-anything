@@ -1,6 +1,6 @@
 ---
 title: 项目状态
-description: rust-anything 目前哪些功能可用，以及每一部分最近一次是如何检验的。
+description: python-anything 目前哪些功能可用，以及每一部分最近一次是如何检验的。
 ---
 
 # 项目状态

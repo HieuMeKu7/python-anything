@@ -426,7 +426,7 @@ pub fn handle(request: &Value) -> Option<Value> {
         "resources/list" => {
             json!({ "resources": crate::setup::SKILL_FILES.iter().map(|(file, _)| json!({
             "uri": format!("{SKILL_ROOT}{file}"),
-            "name": format!("rust-anything/{file}"),
+            "name": format!("python-anything/{file}"),
             "mimeType": "text/markdown",
         })).collect::<Vec<_>>() })
         }
@@ -463,7 +463,7 @@ fn capabilities() -> Value {
 }
 
 fn server_info() -> Value {
-    json!({ "name": "rust-anything", "version": env!("CARGO_PKG_VERSION") })
+    json!({ "name": "python-anything", "version": env!("CARGO_PKG_VERSION") })
 }
 
 /// Every version this server speaks, the stateless one first.
@@ -520,7 +520,7 @@ fn stateless_result(method: &str, mut result: Value) -> Value {
 }
 
 /// Where the workflow skill's files live for the MCP skills extension.
-const SKILL_ROOT: &str = "skill://rust-anything/";
+const SKILL_ROOT: &str = "skill://python-anything/";
 
 /// A result with the cache fields the skills extension and 2026-07-28 require.
 fn fresh(mut result: Value) -> Value {
@@ -573,7 +573,7 @@ struct FailureKind {
     matches: fn(&str) -> bool,
     next: Option<&'static str>,
     /// The next step when the path came from `repo`: the app tools build `{app}`, which
-    /// `rust-anything build {path}` cannot build.
+    /// `python-anything build {path}` cannot build.
     next_for_repo: Option<&'static str>,
 }
 
@@ -618,7 +618,8 @@ const FAILURES: &[FailureKind] = &[
         code: "not_bridged",
         retryable: false,
         matches: |t| {
-            t.starts_with("no rust-anything.json in ") && t.contains(crate::bridge::PASS_THE_CRATE)
+            t.starts_with("no python-anything.json in ")
+                && t.contains(crate::bridge::PASS_THE_CRATE)
         },
         next: None,
         next_for_repo: None,
@@ -631,7 +632,7 @@ const FAILURES: &[FailureKind] = &[
         code: "obligations_open",
         retryable: false,
         matches: |t| t.lines().any(lift::is_obligation_blocker),
-        next: Some("rust-anything obligations {path} --check"),
+        next: Some("python-anything obligations {path} --check"),
         next_for_repo: None,
     },
     // `diff`'s watchdog stopped the port on one case: the same call loops on it again, and the
@@ -642,7 +643,7 @@ const FAILURES: &[FailureKind] = &[
         retryable: false,
         matches: |t| t.contains(crate::harness::DIFF_STOPPED),
         next: Some(
-            "fix the port on the case the message names; if it is only slow there, set RUST_ANYTHING_CASE_TIMEOUT (seconds) higher",
+            "fix the port on the case the message names; if it is only slow there, set PYTHON_ANYTHING_CASE_TIMEOUT (seconds) higher",
         ),
         next_for_repo: None,
     },
@@ -651,7 +652,7 @@ const FAILURES: &[FailureKind] = &[
         retryable: true,
         matches: |t| t.contains("still running after"),
         next: Some(
-            "retry; if it times out again, restart the MCP server with RUST_ANYTHING_COMMAND_TIMEOUT set higher",
+            "retry; if it times out again, restart the MCP server with PYTHON_ANYTHING_COMMAND_TIMEOUT set higher",
         ),
         next_for_repo: None,
     },
@@ -661,16 +662,16 @@ const FAILURES: &[FailureKind] = &[
         matches: |t| {
             ((t.contains("no recorded cases") || t.contains("no cases in"))
                 && t.contains("app record` first"))
-                || (t.contains("rust-anything app record ") && t.contains(" -- <command>` first"))
+                || (t.contains("python-anything app record ") && t.contains(" -- <command>` first"))
         },
-        next: Some("rust-anything app record {path} -- <command that runs the original>"),
+        next: Some("python-anything app record {path} -- <command that runs the original>"),
         next_for_repo: None,
     },
     FailureKind {
         code: "no_recording",
         retryable: false,
         // The sentence in front of the hint differs per site and the hint does not: `bench`, `diff`
-        // and `enable --partial` say "no cases.jsonl in ... (run `rust-anything record` first)"
+        // and `enable --partial` say "no cases.jsonl in ... (run `python-anything record` first)"
         // while the rest say "no recorded cases", and this rule listed only the second, so MCP
         // `diff` on a crate that has a manifest and no recording answered `failed` with no next
         // step where the CLI has said `not_recorded` all along. Matching the hint covers every site
@@ -679,30 +680,31 @@ const FAILURES: &[FailureKind] = &[
             // The hint ends the message, so a crate path that happens to read like it is not
             // mistaken for it (reviews of #1645 and #1766).
             t.contains("no recorded cases")
-                || t.trim_end().ends_with("(run `rust-anything record` first)")
+                || t.trim_end()
+                    .ends_with("(run `python-anything record` first)")
         },
-        next: Some("rust-anything record {path}"),
+        next: Some("python-anything record {path}"),
         next_for_repo: None,
     },
     FailureKind {
         code: "stale_recording",
         retryable: false,
         matches: crate::recording::is_stale_problem,
-        next: Some("rust-anything record {path}"),
+        next: Some("python-anything record {path}"),
         next_for_repo: None,
     },
     FailureKind {
         code: "stale_build",
         retryable: false,
         matches: |t| t.contains("is older than the crate's sources"),
-        next: Some("rust-anything build {path}"),
+        next: Some("python-anything build {path}"),
         next_for_repo: None,
     },
     FailureKind {
         code: "not_built",
         retryable: false,
-        matches: |t| t.contains("no built library in") && t.contains("run `rust-anything build"),
-        next: Some("rust-anything build {path}"),
+        matches: |t| t.contains("no built library in") && t.contains("run `python-anything build"),
+        next: Some("python-anything build {path}"),
         next_for_repo: None,
     },
     FailureKind {
@@ -715,15 +717,15 @@ const FAILURES: &[FailureKind] = &[
     FailureKind {
         code: "missing_tool",
         retryable: false,
-        matches: |t| t.contains("` not found") && t.contains("`rust-anything doctor`"),
-        next: Some("rust-anything doctor"),
+        matches: |t| t.contains("` not found") && t.contains("`python-anything doctor`"),
+        next: Some("python-anything doctor"),
         next_for_repo: None,
     },
     FailureKind {
         code: "build_failed",
         retryable: false,
         matches: |t| t.contains("cargo build") && t.contains("failed"),
-        next: Some("fix the compiler errors in the message, then rust-anything build {path}"),
+        next: Some("fix the compiler errors in the message, then python-anything build {path}"),
         next_for_repo: Some("fix the compiler errors in the message; they are in {app}"),
     },
     FailureKind {
@@ -748,7 +750,7 @@ const FAILURES: &[FailureKind] = &[
         matches: |t| {
             t.contains("recorded cases match") && t.contains("switch it on once they all do")
         },
-        next: Some("rust-anything diff {path}"),
+        next: Some("python-anything diff {path}"),
         next_for_repo: None,
     },
     // `Manifest::missing` ends both of its sentences with this hint, and `error_code` names them
@@ -761,11 +763,11 @@ const FAILURES: &[FailureKind] = &[
         // (the manifest is there and cannot be parsed), so only the two "missing" sentences count
         // (review of #1561).
         matches: |t| {
-            t.contains("run `rust-anything bridge` first")
-                && (t.contains("no rust-anything.json in") || t.contains("no folder "))
+            t.contains("run `python-anything bridge` first")
+                && (t.contains("no python-anything.json in") || t.contains("no folder "))
         },
         // `bridge` takes the repository and a unit id; the hint names both (review of #1561).
-        next: Some("rust-anything bridge <root> <unit>"),
+        next: Some("python-anything bridge <root> <unit>"),
         next_for_repo: None,
     },
     // Last: "no folder" and "No such file or directory" are what is left when nothing more
@@ -1005,7 +1007,7 @@ fn tools() -> Value {
 }
 
 fn tool_schemas() -> Value {
-    let crate_dir = json!({ "type": "string", "description": "Folder of the generated crate (holds rust-anything.json)." });
+    let crate_dir = json!({ "type": "string", "description": "Folder of the generated crate (holds python-anything.json)." });
     json!([
         {
             "name": "analyze",
@@ -1017,7 +1019,7 @@ fn tool_schemas() -> Value {
                 "package": { "type": "array", "items": { "type": "string" }, "description": "Plan only these packages (name or folder). Without `package` or `include`, the plan covers the published code: packages not marked private, from their entry files (package.json exports/main/bin, tsconfig paths), leaving out demo, docs and example folders and tool configs; `scope` says what was left out." },
                 "include": { "type": "array", "items": { "type": "string" }, "description": "Plan only files matching these gitignore-style patterns. `**` plans everything." },
                 "exclude": { "type": "array", "items": { "type": "string" }, "description": "Leave out files matching these gitignore-style patterns." },
-                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; RUST_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
+                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; PYTHON_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
             }, "required": ["root"] },
         },
         {
@@ -1143,7 +1145,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "enable",
-            "description": "Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built Rust module, for every caller, with no import changed. `RUST_ANYTHING_MODE=old` or `RUST_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.",
+            "description": "Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built Rust module, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "only": { "type": "array", "items": { "type": "string" }, "description": "Switch on only these exported functions." },
@@ -1192,16 +1194,16 @@ fn tool_schemas() -> Value {
                 "keep": { "type": "string", "enum": ["mismatches", "all"], "description": "Append the mismatching fresh cases, or all of them, to cases.jsonl." },
                 "resolve_from": { "type": "string", "description": "Resolve npm packages the original imports from this folder's node_modules." },
                 "sandbox": { "type": "boolean", "description": "Run the original in every round as record's sandbox does: no network, its repository read-only and a CPU limit and, on Linux only, a memory limit. Fails when bubblewrap (Linux) or sandbox-exec (macOS) is missing rather than fuzzing unsandboxed." },
-                "generator": { "type": "string", "description": "Command that prints each round's inputs in record's --inputs format ({\"fn\": .., \"args\": [..]}, kwargs and class lines), in place of the built-in generator; it runs with RUST_ANYTHING_SEED and RUST_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run." },
+                "generator": { "type": "string", "description": "Command that prints each round's inputs in record's --inputs format ({\"fn\": .., \"args\": [..]}, kwargs and class lines), in place of the built-in generator; it runs with PYTHON_ANYTHING_SEED and PYTHON_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run." },
                 "explore_states": { "type": "integer", "description": "TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it." },
                 "explore_depth": { "type": "integer", "description": "The longest call sequence state exploration follows (default 8)." },
-                "journal": { "type": "string", "description": "A shadow module's mismatch journal (the file RUST_ANYTHING_SHADOW_JOURNAL named): replay its calls in place of generated inputs (no generator, seed or time with it). Each call runs twice through the original and is compared only when both answers agree; `keep` appends the ones the port still gets wrong. The result's `journal` counts the lines, the new calls, and those not compared because the original answered differently twice." },
+                "journal": { "type": "string", "description": "A shadow module's mismatch journal (the file PYTHON_ANYTHING_SHADOW_JOURNAL named): replay its calls in place of generated inputs (no generator, seed or time with it). Each call runs twice through the original and is compared only when both answers agree; `keep` appends the ones the port still gets wrong. The result's `journal` counts the lines, the new calls, and those not compared because the original answered differently twice." },
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
             }, "required": ["crate"] },
         },
         {
             "name": "shadow",
-            "description": "Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches. TS, Python, Go and Ruby read RUST_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Drust-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. RUST_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file RUST_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.",
+            "description": "Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.",
             "inputSchema": { "type": "object", "properties": { "crate": crate_dir, "out": { "type": "string", "description": "Where to write the module. The default depends on the language: `<crate>/shadow/<name>.shadow.ts` (TypeScript), `<crate>/shadow/<name>_shadow.py` (Python), `<crate>/shadow/<name>_shadow.c` (C), `<crate>/go/shadow/<pkg>.go` (Go), `<crate>/ruby/<lib>_shadow.rb` (Ruby), and a folder, `<crate>/java/`, for Java and Kotlin. PHP, C#, PowerShell and Swift have no shadow module yet and stop with an error." },
                 "sample": { "type": "number", "description": "TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone. Every call when omitted." },
                 "until": { "type": "string", "description": "TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone." },
@@ -1218,14 +1220,14 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "log",
-            "description": "The audit log of a repository (rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, each unit `go` switches on, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the rust-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.",
+            "description": "The audit log of a repository (rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, each unit `go` switches on, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the python-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root, or a crate folder made by `bridge`." }
             }, "required": ["repo"] },
         },
         {
             "name": "cases",
-            "description": "What a recording holds, per function or class: cases, how many threw and the errors thrown most, where the cases came from (`sources`: generated, inputs, tests, fuzz), warnings for a function that mostly throws, and with `stats` the kinds of value each argument took (string, integer, float, boolean, null, array, object, or a marker such as `$utf16`, `$bigint`, `$date`), the items of array arguments, the kinds of result, the error classes and where markers appear. Read-only; use it instead of scripting over cases.jsonl. With `minimize`, lists the cases that add nothing new (exact duplicates, and generated cases whose argument shapes and outcome another case has) without changing anything; `rust-anything cases --minimize --write` drops them.",
+            "description": "What a recording holds, per function or class: cases, how many threw and the errors thrown most, where the cases came from (`sources`: generated, inputs, tests, fuzz), warnings for a function that mostly throws, and with `stats` the kinds of value each argument took (string, integer, float, boolean, null, array, object, or a marker such as `$utf16`, `$bigint`, `$date`), the items of array arguments, the kinds of result, the error classes and where markers appear. Read-only; use it instead of scripting over cases.jsonl. With `minimize`, lists the cases that add nothing new (exact duplicates, and generated cases whose argument shapes and outcome another case has) without changing anything; `python-anything cases --minimize --write` drops them.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "stats": { "type": "boolean", "description": "Also count, per function, the kinds of each argument, the items of array arguments, the kinds of the results, the error classes and where codec markers appear." },
@@ -1266,8 +1268,8 @@ fn tool_schemas() -> Value {
                 "held_out_cases": { "type": "integer", "minimum": 0, "description": "Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off." },
                 "held_out_seed": { "type": "integer", "minimum": 0, "description": "Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run." },
                 "accept_known_failures": { "type": "integer", "minimum": 0, "description": "Number of entries added to known-failures.txt since the last passing gate. Without it, those fail the gate: a case that starts failing is a regression." },
-                "accept_missing_baseline": { "type": "string", "description": "The tests baseline (.rust-anything/tests.json) is gone although the last gate here passed, for this reason, which goes into the verdict and the audit log." },
-                "history": { "type": "boolean", "description": "Return the passing, known-failing and failing counts of the last gate runs (.rust-anything/progress.jsonl) instead of running the gate." },
+                "accept_missing_baseline": { "type": "string", "description": "The tests baseline (.python-anything/tests.json) is gone although the last gate here passed, for this reason, which goes into the verdict and the audit log." },
+                "history": { "type": "boolean", "description": "Return the passing, known-failing and failing counts of the last gate runs (.python-anything/progress.jsonl) instead of running the gate." },
             }, "required": ["crate"] },
         },
         {
@@ -1295,7 +1297,7 @@ fn tool_schemas() -> Value {
                 "traps": { "type": "boolean", "description": "Add semantic-trap cases (default true)." },
                 "http": { "type": "boolean", "description": "The app is a server: `run` starts it (it takes its port from PORT or {port}); cases are requests from curl lines in its docs, `inputs` ({\"name\", \"method\", \"path\", \"headers\", \"body\" | \"body_base64\" | \"body_file\"}) and traps. Inputs may include flow settings (expect_status, capture, response_refs) to use response IDs in later path segments. Pass `false` to drop a saved server recording and record as a CLI again." },
                 "port": { "type": "integer", "description": "A port the server always listens on (implies http); 0 removes a saved fixed port." },
-                "effects": { "type": "array", "items": { "type": "string" }, "description": "Record what leaves the process: \"http\" (a local sink set as HTTP_PROXY, http_proxy and RUST_ANYTHING_HTTP_SINK), \"smtp\" (a local mail server, SMTP_HOST and SMTP_PORT, recording decoded headers and MIME parts) and \"smtp-raw\" (raw MIME DATA). Each case stores what reached them, in order, and replay compares it." },
+                "effects": { "type": "array", "items": { "type": "string" }, "description": "Record what leaves the process: \"http\" (a local sink set as HTTP_PROXY, http_proxy and PYTHON_ANYTHING_HTTP_SINK), \"smtp\" (a local mail server, SMTP_HOST and SMTP_PORT, recording decoded headers and MIME parts) and \"smtp-raw\" (raw MIME DATA). Each case stores what reached them, in order, and replay compares it." },
                 "effect_env": { "type": "array", "items": { "type": "string" }, "description": "Point the app's own settings at a sink: VAR=http-url, VAR=smtp-host, VAR=smtp-port or VAR=smtp-url." },
                 "effect_response": { "type": "array", "items": { "type": "string" }, "description": "Canned responses for the HTTP effect sink: \"METHOD /path=STATUS [BODY|@FILE]\" (e.g. \"POST /v1/charges=201 @fixtures/charge.json\", \"POST /hooks/*=500\"). Matched in order with `*` wildcards, falling back to `200 {}`. Enables the outbound HTTP effect (`effects: [\"http\"]`, not server mode); saved for replay." },
                 "db_reset": { "type": "string", "description": "Shell command that resets the database before each case (each start for servers), run in the folder the case runs in; a script it names by a relative path with a script extension (.py, .sh, .js, .ts, .rb, .php, .pl, .ps1, .bat, .cmd, .sql and similar) is the repository's, while other relative paths, extensionless scripts included, are the case folder's. Cases then run one at a time." },
@@ -1335,7 +1337,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "app_wire",
-            "description": "After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (`src/units/<unit>.rs`, yours to write: parse args, call `<crate>::port`, print what the original prints), regenerates the routing with a kill switch `RUST_ANYTHING_UNIT_<NAME>=original`, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.",
+            "description": "After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (`src/units/<unit>.rs`, yours to write: parse args, call `<crate>::port`, print what the original prints), regenerates the routing with a kill switch `PYTHON_ANYTHING_UNIT_<NAME>=original`, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "unit": { "type": "string", "description": "Unit crate folder, its name under rust/, or the unit id it was bridged from." },
@@ -1358,25 +1360,25 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "obligations",
-            "description": "List what the original offers, read from its source: exports, commands, flags, routes, environment variables and the places where it fails on purpose (schema rust-anything/obligations@1); with `evidence`, the recorded cases linked to each obligation and the ones no case exercises, each with a candidate input (rust-anything/evidence@1). Read-only: nothing is written and nothing runs. Do not conclude that the original is listed in full: only exports can be `complete`; commands, flags, routes and environment variables are what the detectors recognised, and only a person can attest them. Do not conclude that a listed obligation is ported, or that one with a case is right: the list says what to exercise, not that it was. Waiving, attesting and binding cases to an obligation by hand (rust/obligations-bindings.toml) are decisions for the user, never yours.",
+            "description": "List what the original offers, read from its source: exports, commands, flags, routes, environment variables and the places where it fails on purpose (schema python-anything/obligations@1); with `evidence`, the recorded cases linked to each obligation and the ones no case exercises, each with a candidate input (python-anything/evidence@1). Read-only: nothing is written and nothing runs. Do not conclude that the original is listed in full: only exports can be `complete`; commands, flags, routes and environment variables are what the detectors recognised, and only a person can attest them. Do not conclude that a listed obligation is ported, or that one with a case is right: the list says what to exercise, not that it was. Waiving, attesting and binding cases to an obligation by hand (rust/obligations-bindings.toml) are decisions for the user, never yours.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "lang": { "type": "string", "enum": ["ts", "python", "c", "go", "ruby", "java", "kotlin", "php", "csharp", "powershell", "swift"], "description": "Source language; detected from the repository when omitted." },
-                "evidence": { "type": "boolean", "description": "Return the evidence (rust-anything/evidence@1) instead of the ledger." },
-                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; RUST_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
+                "evidence": { "type": "boolean", "description": "Return the evidence (python-anything/evidence@1) instead of the ledger." },
+                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; PYTHON_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
             }, "required": ["repo"] },
         },
         {
             "name": "obligations_check",
-            "description": "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry entry explains. Returns the standing (rust-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in rust/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and `attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be read is an error, and so is a folder with no source of a supported language, nothing listed and nothing recorded (no case, no stored fallback and no bindings file). Read-only. `clear: true` means no listed blocker is left, not that the original was listed in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: ask the user, and never run `rust-anything obligations waive` or `attest`, or write a binding, on your own to make this clear.",
+            "description": "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry entry explains. Returns the standing (python-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in rust/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and `attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be read is an error, and so is a folder with no source of a supported language, nothing listed and nothing recorded (no case, no stored fallback and no bindings file). Read-only. `clear: true` means no listed blocker is left, not that the original was listed in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: ask the user, and never run `python-anything obligations waive` or `attest`, or write a binding, on your own to make this clear.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
-                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; RUST_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
+                "detail": { "type": "string", "enum": ["auto", "summary", "complete"], "description": "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; PYTHON_ANYTHING_RESULT_BUDGET_BYTES sets it), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size." },
             }, "required": ["repo"] },
         },
         {
             "name": "obligations_fallbacks",
-            "description": "Read the fallback journals a generated front door wrote (set RUST_ANYTHING_FALLBACK_JOURNAL to a file when running it) and sort each distinct command line or request: refused by the original, already recorded, explained by the registry, or outside the registry (rust-anything/fallbacks@1). With `write`, the entries outside the registry are stored in rust/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds command lines as typed, so the user should review it before committing. With `inputs`, a new file of app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the runs it came from did, and a stdin or a body is never in it.",
+            "description": "Read the fallback journals a generated front door wrote (set PYTHON_ANYTHING_FALLBACK_JOURNAL to a file when running it) and sort each distinct command line or request: refused by the original, already recorded, explained by the registry, or outside the registry (python-anything/fallbacks@1). With `write`, the entries outside the registry are stored in rust/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds command lines as typed, so the user should review it before committing. With `inputs`, a new file of app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the runs it came from did, and a stdin or a body is never in it.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "journals": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Journal files (JSON lines), as the CLI takes them: absolute, or relative to the server's working directory." },
@@ -1402,7 +1404,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "new",
-            "description": "Start a new app in Rust, spec first: makes a binary crate in an empty or missing folder with spec/SPEC.md (what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (trycmd cases: <name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example to replace) and a main that fails every case until the app is written. Write SPEC.md and the cases with the user, then ask the user to approve them in a terminal with `rust-anything spec approve <dir>`: there is no tool for that step.",
+            "description": "Start a new app in Rust, spec first: makes a binary crate in an empty or missing folder with spec/SPEC.md (what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (trycmd cases: <name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example to replace) and a main that fails every case until the app is written. Write SPEC.md and the cases with the user, then ask the user to approve them in a terminal with `python-anything spec approve <dir>`: there is no tool for that step.",
             "inputSchema": { "type": "object", "properties": {
                 "dir": { "type": "string", "description": "Folder for the app: empty or not there yet." },
                 "name": { "type": "string", "description": "Package and binary name; defaults to the folder's name." }
@@ -1622,7 +1624,7 @@ fn is_clear(standing: &obligations::standing::Standing, lines: &[String]) -> boo
     !standing.blocks() && lines.is_empty()
 }
 
-/// `obligations_check`: the standing (`rust-anything/standing@1`) with `clear` and
+/// `obligations_check`: the standing (`python-anything/standing@1`) with `clear` and
 /// `lift_blockers`. A standing that cannot be computed is an error, never a `clear`; an open
 /// registry is not an error.
 fn check_standing(repo: &Path, shown: &str) -> Result<Value> {
@@ -2664,8 +2666,8 @@ mod tests {
         let gate_history = tool_result(
             "gate",
             json!({
-                "schema": "rust-anything/gate-history@1",
-                "file": ".rust-anything/progress.jsonl",
+                "schema": "python-anything/gate-history@1",
+                "file": ".python-anything/progress.jsonl",
                 "runs": [
                     { "at": "2026-01-01T00:00:00Z", "passing": 2, "known_failing": 0, "failing": 1, "total": 3, "passed": false },
                     { "at": "2026-01-02T00:00:00Z", "passing": 3, "known_failing": 0, "failing": 0, "total": 3, "passed": true }
@@ -2884,7 +2886,7 @@ mod tests {
             std::env::temp_dir().join(format!("ra-mcp-record-refusals-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let manifest = r#"{"schema": "rust-anything/bridge@1", "root": ".", "unit": "tally.go", "language": "go", "kind": "ffi", "crate_name": "tally-rs", "exports": []}"#;
+        let manifest = r#"{"schema": "python-anything/bridge@1", "root": ".", "unit": "tally.go", "language": "go", "kind": "ffi", "crate_name": "tally-rs", "exports": []}"#;
         std::fs::write(dir.join(bridge::MANIFEST), manifest).unwrap();
         for arguments in [
             json!({ "crate": &dir, "pin_clock": true }),
@@ -2927,8 +2929,11 @@ mod tests {
         assert_eq!(stopped["code"], "case_timed_out", "{stopped}");
         assert_eq!(stopped["retryable"], false, "{stopped}");
         let next = stopped["next"].as_str().unwrap_or_default();
-        assert!(next.contains("RUST_ANYTHING_CASE_TIMEOUT"), "{stopped}");
-        assert!(!next.contains("RUST_ANYTHING_COMMAND_TIMEOUT"), "{stopped}");
+        assert!(next.contains("PYTHON_ANYTHING_CASE_TIMEOUT"), "{stopped}");
+        assert!(
+            !next.contains("PYTHON_ANYTHING_COMMAND_TIMEOUT"),
+            "{stopped}"
+        );
         // A command that ran out of time is still a timeout.
         let slow = failure(
             "`cargo test -p rust/slug` is still running after 300s",
@@ -3028,7 +3033,7 @@ mod tests {
         }
         let manifest = |unit: &str, language: &str| {
             format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "{unit}", "language": "{language}", "kind": "ffi", "crate_name": "x-rs", "exports": []}}"#
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "{unit}", "language": "{language}", "kind": "ffi", "crate_name": "x-rs", "exports": []}}"#
             )
         };
         std::fs::write(go.join(bridge::MANIFEST), manifest("tally.go", "go")).unwrap();
@@ -3079,7 +3084,7 @@ mod tests {
         // Issue #684: `"unit": 5` used to read as a missing unit, and `"name": 7` was dropped, so the
         // bridge was written under the default name. Both are refused before anything is written.
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-mcp-684-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-mcp-684-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let root = dir.to_str().unwrap();
         let err = |tool: &str, args: Value| call(tool, &args).unwrap_err().to_string();
@@ -3239,7 +3244,7 @@ mod tests {
     #[test]
     fn bridge_refuses_a_bad_allocator_before_writing_anything() {
         let out =
-            std::env::temp_dir().join(format!("rust-anything-mcp-alloc-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-mcp-alloc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
         let err = call(
@@ -3343,7 +3348,7 @@ mod tests {
     #[test]
     fn bridge_refuses_a_bad_kind_before_writing_anything() {
         let out =
-            std::env::temp_dir().join(format!("rust-anything-mcp-kind-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-mcp-kind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
         for bad in [json!("nap"), json!(42)] {
@@ -3360,7 +3365,7 @@ mod tests {
     #[test]
     fn speaks_mcp() {
         let init = handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } })).unwrap();
-        assert_eq!(init["result"]["serverInfo"]["name"], "rust-anything");
+        assert_eq!(init["result"]["serverInfo"]["name"], "python-anything");
         assert!(
             handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none()
         );
@@ -3493,7 +3498,7 @@ mod tests {
             assert_eq!(r["resultType"], "complete", "{r}");
             assert_eq!(
                 r["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
-                "rust-anything"
+                "python-anything"
             );
             assert_eq!(r["ttlMs"].is_u64(), cached, "{r}");
             assert_eq!(r["cacheScope"].is_string(), cached, "{r}");
@@ -3504,7 +3509,7 @@ mod tests {
     fn stateless_requests_with_a_bad_meta_are_refused_and_initialize_stays_legacy() {
         let ask = |method: &str, meta: Value| {
             handle(&json!({ "jsonrpc": "2.0", "id": 7, "method": method,
-                "params": { "uri": "skill://rust-anything/nope.md", "_meta": meta } }))
+                "params": { "uri": "skill://python-anything/nope.md", "_meta": meta } }))
             .unwrap()
         };
         let mut old = stateless_meta();
@@ -3758,7 +3763,7 @@ mod tests {
         let result = tool_call("obligations_check", json!({ "repo": repo }));
         assert_eq!(result["isError"], false, "{result}");
         let s = &result["structuredContent"];
-        assert_eq!(s["schema"], "rust-anything/standing@1");
+        assert_eq!(s["schema"], "python-anything/standing@1");
         assert_eq!(s["clear"], false, "{s}");
         let lines = s["lift_blockers"].as_array().unwrap();
         assert!(!lines.is_empty(), "{s}");
@@ -3808,13 +3813,13 @@ mod tests {
         assert_eq!(ledger["isError"], false, "{ledger}");
         assert_eq!(
             ledger["structuredContent"]["schema"],
-            "rust-anything/obligations@1"
+            "python-anything/obligations@1"
         );
         let evidence = tool_call("obligations", json!({ "repo": repo, "evidence": true }));
         assert_eq!(evidence["isError"], false, "{evidence}");
         assert_eq!(
             evidence["structuredContent"]["schema"],
-            "rust-anything/evidence@1"
+            "python-anything/evidence@1"
         );
         let bad = tool_call("obligations", json!({ "repo": repo, "lang": "cobol" }));
         assert_eq!(bad["isError"], true);
@@ -3879,7 +3884,8 @@ mod tests {
             replay: None,
             stage: None,
         };
-        let mut blockers = vec!["unit-rs: gate fails (clippy): run `rust-anything gate x`".into()];
+        let mut blockers =
+            vec!["unit-rs: gate fails (clippy): run `python-anything gate x`".into()];
         blockers.extend(lines.clone());
         let err = lift_result(refused(blockers.clone()))
             .unwrap_err()
@@ -3890,7 +3896,7 @@ mod tests {
         let f = failure(&err, &json!({ "repo": "repo" }));
         assert_eq!(f["code"], "obligations_open");
         assert_eq!(f["retryable"], false);
-        assert_eq!(f["next"], "rust-anything obligations repo --check");
+        assert_eq!(f["next"], "python-anything obligations repo --check");
         // Without a sentence of the registry, a refusal stays a result.
         let plain = lift_result(refused(vec!["replay: 2 of 9 cases failed".into()])).unwrap();
         assert_eq!(plain["lifted"], false);
@@ -3934,52 +3940,52 @@ mod tests {
                 "13/22 recorded cases match; switch it on once they all do, or pass partial, only, or force",
                 "cases_mismatch",
                 false,
-                Some("rust-anything diff rust/slug"),
+                Some("python-anything diff rust/slug"),
             ),
             // `enable` says the batch index differs in between, which is still a mismatch.
             (
                 "13/22 recorded cases match (custom batch index differs); switch it on once they all do, or pass partial, only, or force",
                 "cases_mismatch",
                 false,
-                Some("rust-anything diff rust/slug"),
+                Some("python-anything diff rust/slug"),
             ),
             (
-                "no recorded cases to compare; run `rust-anything record` first",
+                "no recorded cases to compare; run `python-anything record` first",
                 "no_recording",
                 false,
-                Some("rust-anything record rust/slug"),
+                Some("python-anything record rust/slug"),
             ),
             // `bench`, `diff` and `enable --partial` name `cases.jsonl` instead of saying "no
             // recorded cases", which is the same condition and the same next step.
             (
-                "no cases.jsonl in rust/slug (run `rust-anything record` first)",
+                "no cases.jsonl in rust/slug (run `python-anything record` first)",
                 "no_recording",
                 false,
-                Some("rust-anything record rust/slug"),
+                Some("python-anything record rust/slug"),
             ),
             (
-                "no cases in rust/app-cases: run `rust-anything app record` first",
+                "no cases in rust/app-cases: run `python-anything app record` first",
                 "no_recording",
                 false,
-                Some("rust-anything app record rust/slug -- <command that runs the original>"),
+                Some("python-anything app record rust/slug -- <command that runs the original>"),
             ),
             (
-                "no recorded cases in app/rust/app-cases: run `rust-anything app record app -- <command>` first",
+                "no recorded cases in app/rust/app-cases: run `python-anything app record app -- <command>` first",
                 "no_recording",
                 false,
-                Some("rust-anything app record rust/slug -- <command that runs the original>"),
+                Some("python-anything app record rust/slug -- <command that runs the original>"),
             ),
             (
-                "no rust-anything.json in app/rust/app-cases: run `rust-anything app record app -- <command>` first, or pass --build",
+                "no python-anything.json in app/rust/app-cases: run `python-anything app record app -- <command>` first, or pass --build",
                 "no_recording",
                 false,
-                Some("rust-anything app record rust/slug -- <command that runs the original>"),
+                Some("python-anything app record rust/slug -- <command that runs the original>"),
             ),
             (
-                "slug changed since it was recorded: re-run `rust-anything record rust/slug`",
+                "slug changed since it was recorded: re-run `python-anything record rust/slug`",
                 "stale_recording",
                 false,
-                Some("rust-anything record rust/slug"),
+                Some("python-anything record rust/slug"),
             ),
             (
                 "running ./bench.sh: check the workload command (`./bench.sh` not found in /tmp/app)",
@@ -3988,28 +3994,30 @@ mod tests {
                 None,
             ),
             (
-                "`cargo` not found on PATH; run `rust-anything doctor`",
+                "`cargo` not found on PATH; run `python-anything doctor`",
                 "missing_tool",
                 false,
-                Some("rust-anything doctor"),
+                Some("python-anything doctor"),
             ),
             (
-                "running cargo: `cargo` not found on PATH; install it with `rustup`, or run `rust-anything doctor`",
+                "running cargo: `cargo` not found on PATH; install it with `rustup`, or run `python-anything doctor`",
                 "missing_tool",
                 false,
-                Some("rust-anything doctor"),
+                Some("python-anything doctor"),
             ),
             (
-                "no built library in rust/slug/target/release (run `rust-anything build rust/slug` first)",
+                "no built library in rust/slug/target/release (run `python-anything build rust/slug` first)",
                 "not_built",
                 false,
-                Some("rust-anything build rust/slug"),
+                Some("python-anything build rust/slug"),
             ),
             (
                 "cargo build failed (exit status: 101):\nerror[E0308]",
                 "build_failed",
                 false,
-                Some("fix the compiler errors in the message, then rust-anything build rust/slug"),
+                Some(
+                    "fix the compiler errors in the message, then python-anything build rust/slug",
+                ),
             ),
             (
                 "`node x.mjs` was still running after 600s and was stopped",
@@ -4061,7 +4069,7 @@ mod tests {
         assert!(failure("something else broke", &args)["next"].is_null());
 
         // A call whose path is a repository builds the app in `rust/app`, which
-        // `rust-anything build` cannot build: the hint names the folder and the call instead.
+        // `python-anything build` cannot build: the hint names the folder and the call instead.
         let repo = json!({ "repo": "repo" });
         let app = failure("cargo build in repo/rust/app failed:\nerror[E0308]", &repo);
         assert_eq!(app["code"], "build_failed");
@@ -4076,7 +4084,7 @@ mod tests {
             !app["next"]
                 .as_str()
                 .unwrap()
-                .contains("rust-anything build")
+                .contains("python-anything build")
         );
         // The folder is quoted with the repository it sits in, so a spaced path stays one word.
         let spaced = failure(
@@ -4110,13 +4118,13 @@ mod tests {
             assert_eq!(f["code"], "obligations_open", "{text}");
             assert_eq!(f["retryable"], false, "{text}");
             assert_eq!(
-                f["next"], "rust-anything obligations rust/slug --check",
+                f["next"], "python-anything obligations rust/slug --check",
                 "{text}"
             );
         }
         assert_eq!(
             failure(
-                "rust/slug: gate fails (clippy): run `rust-anything gate x`",
+                "rust/slug: gate fails (clippy): run `python-anything gate x`",
                 &args
             )["code"],
             "failed"
@@ -4125,14 +4133,14 @@ mod tests {
         assert_eq!(
             failure("no recorded cases to compare", &spaced)["next"],
             if cfg!(windows) && std::env::var_os("MSYSTEM").is_none() {
-                "rust-anything record \"my app/rust/slug\""
+                "python-anything record \"my app/rust/slug\""
             } else {
-                "rust-anything record 'my app/rust/slug'"
+                "python-anything record 'my app/rust/slug'"
             }
         );
         assert_eq!(
             failure("no recorded cases to compare", &json!({}))["next"],
-            "rust-anything record <crate>"
+            "python-anything record <crate>"
         );
     }
 
@@ -4152,7 +4160,7 @@ mod tests {
             assert_eq!(
                 s["next"],
                 format!(
-                    "rust-anything app record {} -- <command that runs the original>",
+                    "python-anything app record {} -- <command that runs the original>",
                     crate::app::cli_path(&repo)
                 ),
                 "{tool}: {s}"
@@ -4166,19 +4174,19 @@ mod tests {
         // Review of #1645: `Manifest::missing` puts the path in the message, so a path holding the
         // hint would otherwise classify as a missing recording.
         let odd = failure(
-            "no folder /tmp/run `rust-anything record` first (run `rust-anything bridge` first)",
+            "no folder /tmp/run `python-anything record` first (run `python-anything bridge` first)",
             &json!({ "crate": "rust/slug" }),
         );
         assert_ne!(odd["code"], "no_recording", "{odd}");
         // A path that reads like the hint inside its own parentheses is the harder shape: the
         // message ends with the bridge hint there (review of #1766).
         let harder = failure(
-            "no folder /tmp/(run `rust-anything record` first (run `rust-anything bridge` first)",
+            "no folder /tmp/(run `python-anything record` first (run `python-anything bridge` first)",
             &json!({ "crate": "rust/slug" }),
         );
         assert_ne!(harder["code"], "no_recording", "{harder}");
         let plain = failure(
-            "no cases.jsonl in rust/slug (run `rust-anything record` first)",
+            "no cases.jsonl in rust/slug (run `python-anything record` first)",
             &json!({ "crate": "rust/slug" }),
         );
         assert_eq!(plain["code"], "no_recording", "{plain}");
@@ -4189,7 +4197,7 @@ mod tests {
         // Review of #1561: `Manifest::load` adds the bridge hint to read errors too, and those are
         // not a missing manifest.
         let unreadable = failure(
-            "reading rust/slug/rust-anything.json (run `rust-anything bridge` first)",
+            "reading rust/slug/python-anything.json (run `python-anything bridge` first)",
             &json!({ "crate": "rust/slug" }),
         );
         assert_ne!(unreadable["code"], "not_bridged", "{unreadable}");
@@ -4217,20 +4225,23 @@ mod tests {
         assert_eq!(
             gone["message"],
             format!(
-                "no folder {} (run `rust-anything bridge` first)",
+                "no folder {} (run `python-anything bridge` first)",
                 missing.display()
             )
         );
         assert_eq!(gone["code"], "not_bridged", "{gone}");
         assert_eq!(gone["retryable"], false, "{gone}");
-        assert_eq!(gone["next"], "rust-anything bridge <root> <unit>", "{gone}");
+        assert_eq!(
+            gone["next"], "python-anything bridge <root> <unit>",
+            "{gone}"
+        );
 
         // A folder that is there but holds no manifest takes the same decision, not `failed`.
         let empty = call("report", &dir);
         assert_eq!(
             empty["message"],
             format!(
-                "no {} in {} (run `rust-anything bridge` first)",
+                "no {} in {} (run `python-anything bridge` first)",
                 bridge::MANIFEST,
                 dir.display()
             )
@@ -4261,14 +4272,14 @@ mod tests {
 
     #[test]
     fn a_crate_with_nothing_recorded_is_told_to_record_through_mcp_too() {
-        // `error_code` in main.rs names "no cases.jsonl in <crate> (run `rust-anything record`
+        // `error_code` in main.rs names "no cases.jsonl in <crate> (run `python-anything record`
         // first)" `not_recorded`, and the MCP classifier knew only the "no recorded cases" wording
         // of the same condition, so `diff` answered `failed` with no next step. A crate the bridge
         // never made keeps saying `not_bridged`: `diff` loads the manifest first, as the CLI does.
         let dir = std::env::temp_dir().join(format!("ra-mcp-unrecorded-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let manifest = r#"{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
+        let manifest = r#"{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
         std::fs::write(dir.join(bridge::MANIFEST), manifest).unwrap();
         let call = |tool: &str, path: &Path| {
             handle(&json!({
@@ -4283,14 +4294,14 @@ mod tests {
         assert_eq!(
             unrecorded["message"],
             format!(
-                "no cases.jsonl in {} (run `rust-anything record` first)",
+                "no cases.jsonl in {} (run `python-anything record` first)",
                 dir.display()
             )
         );
         assert_eq!(unrecorded["code"], "no_recording", "{unrecorded}");
         assert_eq!(unrecorded["retryable"], false, "{unrecorded}");
         let next = unrecorded["next"].as_str().unwrap_or_default();
-        assert!(next.starts_with("rust-anything record "), "{unrecorded}");
+        assert!(next.starts_with("python-anything record "), "{unrecorded}");
         assert!(next.contains(&dir.display().to_string()), "{unrecorded}");
 
         let missing = dir.join("not-bridged");
@@ -4298,12 +4309,15 @@ mod tests {
         assert_eq!(
             gone["message"],
             format!(
-                "no folder {} (run `rust-anything bridge` first)",
+                "no folder {} (run `python-anything bridge` first)",
                 missing.display()
             )
         );
         assert_eq!(gone["code"], "not_bridged", "{gone}");
-        assert_eq!(gone["next"], "rust-anything bridge <root> <unit>", "{gone}");
+        assert_eq!(
+            gone["next"], "python-anything bridge <root> <unit>",
+            "{gone}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -4314,7 +4328,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ra-mcp-force-name-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let manifest = r#"{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
+        let manifest = r#"{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
         std::fs::write(dir.join(bridge::MANIFEST), manifest).unwrap();
         std::fs::write(dir.join("cases.jsonl"), "{\"a\":1}\n").unwrap();
         // The recording had two lines; one was removed.
@@ -4355,8 +4369,8 @@ mod tests {
             "{result}"
         );
         let skill = &result["skills"][0];
-        assert_eq!(skill["uri"], "skill://rust-anything/SKILL.md");
-        assert_eq!(skill["frontmatter"]["name"], "rust-anything");
+        assert_eq!(skill["uri"], "skill://python-anything/SKILL.md");
+        assert_eq!(skill["frontmatter"]["name"], "python-anything");
         assert!(
             skill["frontmatter"]["description"]
                 .as_str()
@@ -4366,9 +4380,9 @@ mod tests {
         let files = skill["resources"].as_array().unwrap();
         let python = files
             .iter()
-            .find(|f| f["uri"] == "skill://rust-anything/languages/python.md")
+            .find(|f| f["uri"] == "skill://python-anything/languages/python.md")
             .expect("languages/python.md in the manifest");
-        let text = include_str!("../skills/rust-anything/languages/python.md");
+        let text = include_str!("../skills/python-anything/languages/python.md");
         assert_eq!(python["size"], text.len());
         let digest = python["digest"].as_str().unwrap();
         assert!(
@@ -4377,17 +4391,17 @@ mod tests {
         );
 
         let get = handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "skills/get",
-            "params": { "uri": "skill://rust-anything/SKILL.md" } }))
+            "params": { "uri": "skill://python-anything/SKILL.md" } }))
         .unwrap();
         assert_eq!(
             get["result"]["skill"]["uri"],
-            "skill://rust-anything/SKILL.md"
+            "skill://python-anything/SKILL.md"
         );
         assert_eq!(get["result"]["resultType"], "complete");
 
         let read = handle(
             &json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/read",
-            "params": { "uri": "skill://rust-anything/languages/python.md" } }),
+            "params": { "uri": "skill://python-anything/languages/python.md" } }),
         )
         .unwrap();
         let content = &read["result"]["contents"][0];
@@ -4396,7 +4410,7 @@ mod tests {
 
         let missing = handle(
             &json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read",
-            "params": { "uri": "skill://rust-anything/nope.md" } }),
+            "params": { "uri": "skill://python-anything/nope.md" } }),
         )
         .unwrap();
         assert_eq!(missing["error"]["code"], -32002);
@@ -4444,7 +4458,7 @@ mod tests {
             .as_str()
             .unwrap();
         assert!(text.contains("`src/slug.ts`") && text.contains("/repo"));
-        assert!(text.contains("# Migration to Rust with rust-anything"));
+        assert!(text.contains("# Migration to Rust with python-anything"));
         assert!(!text.starts_with("---"));
         let whole = get(4, "port_whole_app", json!({ "path": "/repo" }));
         let text = whole["result"]["messages"][0]["content"]["text"]
@@ -4455,7 +4469,7 @@ mod tests {
         // lift.
         let opening = text.split("Follow this guide").next().unwrap();
         assert!(
-            opening.contains("rust-anything obligations /repo --check")
+            opening.contains("python-anything obligations /repo --check")
                 && opening.contains("lists nothing")
                 && opening.contains("Waiving an obligation, attesting a family or binding")
                 && opening.contains("`app lift` has passed"),
@@ -4558,7 +4572,7 @@ mod tests {
     #[test]
     fn a_record_waits_for_the_recording_before_it_changes_the_settings() {
         let dir = crate::app::temp_dir("mcp-record-lock").unwrap();
-        let manifest = r#"{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
+        let manifest = r#"{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#;
         let path = dir.join(crate::bridge::MANIFEST);
         std::fs::write(&path, manifest).unwrap();
         let held = crate::fuzz::RecordingLock::take(&dir).unwrap();

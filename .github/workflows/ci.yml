@@ -54,7 +54,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      RUST_ANYTHING_REQUIRE: node,cargo
+      PYTHON_ANYTHING_REQUIRE: node,cargo
     steps:
       - uses: actions/checkout@v7
       - run: sh scripts/check-secrets.sh --all
@@ -74,7 +74,7 @@ jobs:
   js-compat:
     runs-on: ubuntu-latest
     env:
-      RUST_ANYTHING_REQUIRE: node
+      PYTHON_ANYTHING_REQUIRE: node
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -95,7 +95,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: macos-latest
     env:
-      RUST_ANYTHING_REQUIRE: node,python3,go,ruby,java,cc,cargo,pwsh,swiftc,php,dotnet,kotlinc
+      PYTHON_ANYTHING_REQUIRE: node,python3,go,ruby,java,cc,cargo,pwsh,swiftc,php,dotnet,kotlinc
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -134,13 +134,13 @@ jobs:
       - name: Gate every demo port
         run: |
           for crate in demo/fixtures/*-rs; do
-            rust-anything gate "$crate"
+            python-anything gate "$crate"
           done
 
   windows:
     runs-on: windows-latest
     env:
-      RUST_ANYTHING_REQUIRE: node,python,go,ruby,java,cargo
+      PYTHON_ANYTHING_REQUIRE: node,python,go,ruby,java,cargo
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -176,7 +176,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
-      RUST_ANYTHING_REQUIRE: pwsh,cargo
+      PYTHON_ANYTHING_REQUIRE: pwsh,cargo
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -208,5 +208,5 @@ jobs:
       - name: Gate the fixture ports
         run: |
           for crate in demo/fixtures/async-rs; do
-            rust-anything gate "$crate"
+            python-anything gate "$crate"
           done

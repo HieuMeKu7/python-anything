@@ -10,11 +10,11 @@ description: Ті самі команди доводять HTTP-сервери. 
 порт):
 
 ```sh
-rust-anything app record . --http -- node server.js
-rust-anything app replay .
-rust-anything app front-door .                                    # axum: кожен маршрут проксіюється
-rust-anything app wire . api --route 'GET /users/{id}' --route '*'
-rust-anything app lift .
+python-anything app record . --http -- node server.js
+python-anything app replay .
+python-anything app front-door .                                    # axum: кожен маршрут проксіюється
+python-anything app wire . api --route 'GET /users/{id}' --route '*'
+python-anything app lift .
 ```
 
 - Запити беруться з рядків `curl` у документації застосунку (`curl -X POST -d ... http://localhost:8080/x`),

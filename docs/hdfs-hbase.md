@@ -1,4 +1,4 @@
-# Apache HDFS and HBase: what rust-anything can and cannot do today
+# Apache HDFS and HBase: what python-anything can and cannot do today
 
 Answer to [#472](https://github.com/erkamyaman/rust-anything/issues/472). Back to the
 [whole-apps guide](whole-apps.md). Nothing here was run on HDFS or HBase: this says which
@@ -7,7 +7,7 @@ belongs in [STATUS.md](STATUS.md) once there is one.
 
 ## The short answer
 
-rust-anything does not write a distributed filesystem or a database. It orders a port, records
+python-anything does not write a distributed filesystem or a database. It orders a port, records
 what the original does, and checks every Rust unit against that recording; the agent writes the
 Rust. A rewrite of HDFS or HBase as a whole is far beyond one port: they are Java systems of many
 processes (NameNode, DataNode, HMaster, RegionServer), with consensus, replication and failure
@@ -16,12 +16,12 @@ piece at a time**, starting with pieces that are pure functions of their input.
 
 ## What applies today
 
-| Piece | How it is checked | Status in rust-anything |
+| Piece | How it is checked | Status in python-anything |
 | --- | --- | --- |
 | A pure Java function or class (a checksum, a block or key encoding, a path or name normaliser, a comparator) | `bridge` (JNI), `record`, `diff`, `gate`, `bench` | Java units are supported ([STATUS.md](STATUS.md)); this is the place to start |
 | A command-line tool run against one local input (a file-format dump, a key-range calculator) | `app record`, `app replay`, `front-door` | CLIs are supported |
 | The HTTP surfaces: WebHDFS on the NameNode and DataNode, the HBase REST gateway | `app record --http`, `app replay`, `app shadow` | HTTP servers are supported, with `--fresh` for state kept in files and `--ready-timeout` for a slow JVM start |
-| A running cluster's behaviour across nodes (replication, failover, region splits, the write-ahead log under crashes) | nothing in rust-anything | Not covered |
+| A running cluster's behaviour across nodes (replication, failover, region splits, the write-ahead log under crashes) | nothing in python-anything | Not covered |
 
 ## Where it stops
 

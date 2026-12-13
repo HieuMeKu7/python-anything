@@ -6,9 +6,9 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::gate::{self, Check, GateOptions};
-use rust_anything::harness::{self, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::gate::{self, Check, GateOptions};
+use python_anything::harness::{self, RecordOptions};
 
 const SOURCE: &str =
     "export function sum3(a: number, b: number, c: number): number {\n  return a + b + c\n}\n";
@@ -30,7 +30,7 @@ fn recorded(name: &str, port: &str) -> (PathBuf, PathBuf) {
 }
 
 fn recorded_from(name: &str, source: &str, port: &str, count: usize) -> (PathBuf, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("src")).unwrap();
     std::fs::write(
@@ -73,7 +73,7 @@ fn recorded_from(name: &str, source: &str, port: &str, count: usize) -> (PathBuf
 /// A Python repository with one file, bridged with PyO3 into `<repo>/rust/unit`, with a port, its
 /// recording and a build. Needs `python3` and cargo.
 fn recorded_py(name: &str, source: &str, port: &str, count: usize) -> (PathBuf, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(
@@ -215,7 +215,7 @@ fn a_port_that_matches_every_recorded_case_but_not_other_inputs_fails_gate() {
 fn a_held_out_seed_with_the_check_off_is_refused_before_any_check() {
     // Refused before the crate is read: no port, no node needed.
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-held-out-seed-off-{}",
+        "python-anything-held-out-seed-off-{}",
         std::process::id()
     ));
     let err = gate::gate_with(
@@ -259,7 +259,7 @@ fn a_correct_port_passes_the_held_out_check_and_says_what_it_tried() {
     );
     // The held-out inputs are not left behind in the driver's scratch files either.
     for name in ["record-inputs.json", "record-part.jsonl", "diff.json"] {
-        assert!(!dir.join(".rust-anything").join(name).exists(), "{name}");
+        assert!(!dir.join(".python-anything").join(name).exists(), "{name}");
     }
     std::fs::remove_dir_all(&repo).unwrap();
 }
@@ -277,8 +277,8 @@ fn a_port_that_loops_on_an_unseen_input_fails_the_check_instead_of_hanging_gate(
     let out = common::cli()
         .args(["gate", "--json", "--held-out-seed", &SEED.to_string()])
         .arg(&dir)
-        .env("RUST_ANYTHING_CASE_TIMEOUT", "1")
-        .env_remove("RUST_ANYTHING_COMMAND_TIMEOUT")
+        .env("PYTHON_ANYTHING_CASE_TIMEOUT", "1")
+        .env_remove("PYTHON_ANYTHING_COMMAND_TIMEOUT")
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
@@ -346,7 +346,7 @@ fn a_correct_python_port_passes_the_held_out_check_with_float_arguments() {
     let cases = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
     assert!(cases.contains("\"kwargs\""), "keyword-only cases: {cases}");
 
-    let outcome = rust_anything::fuzz::held_out(&rust_anything::fuzz::HeldOutOptions {
+    let outcome = python_anything::fuzz::held_out(&python_anything::fuzz::HeldOutOptions {
         crate_dir: &dir,
         cases: 50,
         seed: Some(SEED),
@@ -385,7 +385,7 @@ fn an_all_keyword_python_function_gets_perturbed_held_out_inputs() {
         8,
     );
     let before = std::fs::read(dir.join(harness::CASES)).unwrap();
-    let outcome = rust_anything::fuzz::held_out(&rust_anything::fuzz::HeldOutOptions {
+    let outcome = python_anything::fuzz::held_out(&python_anything::fuzz::HeldOutOptions {
         crate_dir: &dir,
         cases: 50,
         seed: Some(SEED),
@@ -406,7 +406,7 @@ fn an_all_keyword_python_function_gets_perturbed_held_out_inputs() {
 #[test]
 fn a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why() {
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-held-out-skip-{}",
+        "python-anything-held-out-skip-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -433,11 +433,11 @@ fn a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why() {
     .unwrap();
     let manifest = bridge::Manifest::load(&dir).unwrap();
     assert_eq!(
-        rust_anything::fuzz::unsupported(manifest.language, manifest.kind),
+        python_anything::fuzz::unsupported(manifest.language, manifest.kind),
         None,
         "a Python PyO3 port is run end to end, so it no longer skips"
     );
-    let why = rust_anything::fuzz::unsupported(manifest.language, Kind::Ffi)
+    let why = python_anything::fuzz::unsupported(manifest.language, Kind::Ffi)
         .expect("a JSON dispatcher has not been run end to end");
     assert!(why.contains("Python"), "{why}");
     assert!(why.contains("JSON dispatcher"), "{why}");
@@ -450,7 +450,7 @@ fn inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass() {
         return;
     }
     // The original hangs once a flag file exists, as if it timed out on every fresh input.
-    let flag = std::env::temp_dir().join(format!("rust-anything-hang-{}", std::process::id()));
+    let flag = std::env::temp_dir().join(format!("python-anything-hang-{}", std::process::id()));
     let _ = std::fs::remove_file(&flag);
     let source = format!(
         "import {{ existsSync }} from 'node:fs'\n\
@@ -466,7 +466,7 @@ fn inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass() {
     );
     std::fs::write(&flag, "").unwrap();
     let case_timeout = |cmd: &mut std::process::Command| {
-        cmd.env("RUST_ANYTHING_CASE_TIMEOUT", "0.5");
+        cmd.env("PYTHON_ANYTHING_CASE_TIMEOUT", "0.5");
     };
 
     let before = std::fs::read(dir.join(harness::CASES)).unwrap();
@@ -483,7 +483,7 @@ fn inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass() {
         "a failed fuzz leaves the recording as it was"
     );
 
-    let held = rust_anything::fuzz::held_out(&rust_anything::fuzz::HeldOutOptions {
+    let held = python_anything::fuzz::held_out(&python_anything::fuzz::HeldOutOptions {
         crate_dir: &dir,
         cases: 3,
         seed: Some(3),
@@ -532,10 +532,10 @@ const PY_ADD_I64: &str = "pub fn add(a: i64, b: i64) -> Result<i64, String> {\n 
 fn held_out_seeds(
     dir: &Path,
     seeds: std::ops::RangeInclusive<u64>,
-) -> Vec<rust_anything::fuzz::HeldOutOutcome> {
+) -> Vec<python_anything::fuzz::HeldOutOutcome> {
     seeds
         .map(|seed| {
-            rust_anything::fuzz::held_out(&rust_anything::fuzz::HeldOutOptions {
+            python_anything::fuzz::held_out(&python_anything::fuzz::HeldOutOptions {
                 crate_dir: dir,
                 cases: 50,
                 seed: Some(seed),
@@ -553,7 +553,7 @@ fn an_int_beyond_i64_entry_keeps_held_out_draws_that_overflow_from_failing_gate(
         return;
     }
     let (repo, dir) = recorded_py("held-out-py-int-beyond", PY_ADD, PY_ADD_I64, 2);
-    let known = dir.join(rust_anything::recording::KNOWN_DIFFS);
+    let known = dir.join(python_anything::recording::KNOWN_DIFFS);
     let before = std::fs::read(dir.join(harness::CASES)).unwrap();
 
     let without = held_out_seeds(&dir, 1..=5);
@@ -631,7 +631,7 @@ fn an_int_beyond_i64_entry_does_not_hide_a_wrong_port_where_the_result_fits() {
         2,
     );
     std::fs::write(
-        dir.join(rust_anything::recording::KNOWN_DIFFS),
+        dir.join(python_anything::recording::KNOWN_DIFFS),
         "{\"fn\": \"add\", \"when\": \"int-beyond-i64\", \"reason\": \"i64 is enough for the real inputs\"}\n",
     )
     .unwrap();
@@ -659,7 +659,7 @@ fn an_int_beyond_i64_entry_only_held_out_draws_need_is_not_reported_as_unused() 
     assert!(!fits.is_empty());
     std::fs::write(&cases, fits).unwrap();
     std::fs::write(
-        dir.join(rust_anything::recording::KNOWN_DIFFS),
+        dir.join(python_anything::recording::KNOWN_DIFFS),
         "{\"fn\": \"add\", \"when\": \"int-beyond-i64\", \"reason\": \"i64 is enough for the real inputs\"}\n",
     )
     .unwrap();
@@ -702,7 +702,7 @@ fn a_declared_domain_narrows_record_and_the_held_out_check() {
                 \"a+\" => Ok(s.contains('a')),\n        \
                 \"^x\" => Ok(s.starts_with('x')),\n        \
                 other => Err(format!(\"no engine for {other}\")),\n    }\n}\n";
-    let repo = std::env::temp_dir().join(format!("rust-anything-domain-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-domain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("src")).unwrap();
     std::fs::write(
@@ -754,7 +754,7 @@ fn a_declared_domain_narrows_record_and_the_held_out_check() {
     let domain = [serde_json::json!("a+"), serde_json::json!("^x")];
     assert!(record().iter().any(|p| !domain.contains(p)));
 
-    let manifest = dir.join("rust-anything.json");
+    let manifest = dir.join("python-anything.json");
     let mut m: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
     m["domain"] = serde_json::json!({ "params": { "find": { "pattern": domain } } });
@@ -763,7 +763,7 @@ fn a_declared_domain_narrows_record_and_the_held_out_check() {
     assert!(patterns.len() > 2, "{patterns:?}");
     assert!(patterns.iter().all(|p| domain.contains(p)), "{patterns:?}");
 
-    let generator = "node -e \"for (const s of ['xa', 'b']) console.log(JSON.stringify({ fn: 'find', args: ['^x', s + process.env.RUST_ANYTHING_SEED] }))\"";
+    let generator = "node -e \"for (const s of ['xa', 'b']) console.log(JSON.stringify({ fn: 'find', args: ['^x', s + process.env.PYTHON_ANYTHING_SEED] }))\"";
     m["domain"]["generator"] = serde_json::json!(generator);
     std::fs::write(&manifest, m.to_string()).unwrap();
     let cases = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
@@ -793,7 +793,7 @@ fn a_declared_domain_narrows_record_and_the_held_out_check() {
     std::fs::remove_dir_all(&repo).unwrap();
     assert!(passed, "{detail}");
     assert!(
-        detail.contains("drawn within the domain in rust-anything.json (find.pattern: 2 values)"),
+        detail.contains("drawn within the domain in python-anything.json (find.pattern: 2 values)"),
         "{detail}"
     );
 }

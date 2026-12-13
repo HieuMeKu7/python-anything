@@ -6,7 +6,7 @@ export const head = defineHead(() => ({
     {
       name: 'description',
       content:
-        'Erkam Yaman is a software engineer in Istanbul, an Angular contributor and the founder of Rust Anything, a free tool that rewrites apps in Rust checked against the original.',
+        'Erkam Yaman is a software engineer in Istanbul, an Angular contributor and the founder of Python Anything, a free tool that rewrites apps in Rust checked against the original.',
     },
   ],
 }))

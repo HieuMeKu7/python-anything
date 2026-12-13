@@ -10,12 +10,12 @@ use serde_json::Value;
 use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 /// Environment variable overriding the Python interpreter executable.
-pub(crate) const PYTHON_ENV: &str = "RUST_ANYTHING_PYTHON";
+pub(crate) const PYTHON_ENV: &str = "PYTHON_ANYTHING_PYTHON";
 
-/// Returns the validated Python interpreter configured via `RUST_ANYTHING_PYTHON`, if set.
+/// Returns the validated Python interpreter configured via `PYTHON_ANYTHING_PYTHON`, if set.
 pub(crate) fn python_override() -> Result<Option<std::ffi::OsString>> {
     let Some(raw) = std::env::var_os(PYTHON_ENV) else {
         return Ok(None);
@@ -31,7 +31,7 @@ pub(crate) fn python_override() -> Result<Option<std::ffi::OsString>> {
     Ok(Some(resolved))
 }
 
-/// Selects the Python interpreter from `RUST_ANYTHING_PYTHON` or implicit discovery.
+/// Selects the Python interpreter from `PYTHON_ANYTHING_PYTHON` or implicit discovery.
 pub(crate) fn python() -> Result<std::ffi::OsString> {
     if let Some(configured) = python_override()? {
         return Ok(configured);
@@ -150,7 +150,7 @@ fn driver(crate_dir: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// A file under `.rust-anything/` that only this run uses, removed when dropped: two runs on
+/// A file under `.python-anything/` that only this run uses, removed when dropped: two runs on
 /// one crate never read each other's.
 struct RunFile(PathBuf);
 
@@ -216,8 +216,8 @@ pub fn record(crate_dir: &Path, cases: &[Value], sandbox: Option<&Path>) -> Resu
                 .arg("record")
                 .arg(inputs)
                 .arg(part)
-                .env("RUST_ANYTHING_COVERAGE", &coverage_dir)
-                .env("RUST_ANYTHING_COVERAGE_FILES", &coverage_files.0)
+                .env("PYTHON_ANYTHING_COVERAGE", &coverage_dir)
+                .env("PYTHON_ANYTHING_COVERAGE_FILES", &coverage_files.0)
                 .env("PYTHONHASHSEED", "0")
                 // Recording must not leave `__pycache__` folders in the source tree.
                 .env("PYTHONDONTWRITEBYTECODE", "1");
@@ -316,7 +316,7 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -324,7 +324,7 @@ pub(crate) fn diff_from(
     if !native.exists() {
         let dir = native.parent().unwrap_or(crate_dir);
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             dir.display(),
             crate::app::cli_path(crate_dir)
         );
@@ -356,7 +356,7 @@ pub fn bench(crate_dir: &Path, manifest: &Manifest, min_ms: u64) -> Result<Vec<B
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -364,7 +364,7 @@ pub fn bench(crate_dir: &Path, manifest: &Manifest, min_ms: u64) -> Result<Vec<B
     if !native.exists() {
         let dir = native.parent().unwrap_or(crate_dir);
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             dir.display(),
             crate::app::cli_path(crate_dir)
         );
@@ -614,17 +614,17 @@ PIN_CASE = None
 
 
 def pin_clock():
-    """With RUST_ANYTHING_NOW_MS set: a fixed clock and mulberry32 behind `random`, restarted
-    from RUST_ANYTHING_SEED by PIN_CASE before each case (see rust-anything's `pinned.rs`)."""
+    """With PYTHON_ANYTHING_NOW_MS set: a fixed clock and mulberry32 behind `random`, restarted
+    from PYTHON_ANYTHING_SEED by PIN_CASE before each case (see python-anything's `pinned.rs`)."""
     global PIN_CASE
-    now = os.environ.get("RUST_ANYTHING_NOW_MS")
+    now = os.environ.get("PYTHON_ANYTHING_NOW_MS")
     if now is None:
         return
     import datetime as dt
     import random as rnd
     now_ms = int(now)
     seconds = now_ms / 1000
-    seed = int(os.environ.get("RUST_ANYTHING_SEED", "0")) & 0xFFFFFFFF
+    seed = int(os.environ.get("PYTHON_ANYTHING_SEED", "0")) & 0xFFFFFFFF
     time.time = lambda: seconds
     time.time_ns = lambda: now_ms * 1_000_000
     base_datetime, base_date = dt.datetime, dt.date
@@ -684,7 +684,7 @@ def pin_clock():
     def pin_case(index):
         state[0] = seed
         inst.gauss_next = None
-        os.environ["RUST_ANYTHING_CASE"] = str(index)
+        os.environ["PYTHON_ANYTHING_CASE"] = str(index)
 
     PIN_CASE = pin_case
 
@@ -935,15 +935,15 @@ def code_lines(path):
 
 
 def coverage_start():
-    """Notes the lines the cases run in the unit's files (`RUST_ANYTHING_COVERAGE_FILES`), with
+    """Notes the lines the cases run in the unit's files (`PYTHON_ANYTHING_COVERAGE_FILES`), with
     the standard library only: `sys.monitoring` from 3.12, `sys.settrace` before. Each line is
     noted once (on 3.12+ its event is then turned off, so a long recording does not slow down).
-    Returns a function that writes the report to `RUST_ANYTHING_COVERAGE` when a line was reached
+    Returns a function that writes the report to `PYTHON_ANYTHING_COVERAGE` when a line was reached
     since the last write: `record` calls it after each case, so a driver killed on a case that
     timed out keeps what the cases before it reached. Under `--sandbox` that folder is read-only,
     as it is for Node's V8 coverage, and no report is written."""
-    out_dir = os.environ.get("RUST_ANYTHING_COVERAGE")
-    files_path = os.environ.get("RUST_ANYTHING_COVERAGE_FILES")
+    out_dir = os.environ.get("PYTHON_ANYTHING_COVERAGE")
+    files_path = os.environ.get("PYTHON_ANYTHING_COVERAGE_FILES")
     if not out_dir or not files_path:
         return None
     import atexit
@@ -964,7 +964,7 @@ def coverage_start():
         if not free:
             return None
         tool = monitoring.COVERAGE_ID if monitoring.COVERAGE_ID in free else free[0]
-        monitoring.use_tool_id(tool, "rust-anything")
+        monitoring.use_tool_id(tool, "python-anything")
 
         def line(code, number):
             f = watched(code.co_filename)
@@ -1024,7 +1024,7 @@ def record(inputs_path, out_path):
     save_coverage = coverage_start()
     cases = json.load(open(inputs_path, encoding="utf-8"))
     modules = {}
-    progress = os.environ.get("RUST_ANYTHING_PROGRESS")
+    progress = os.environ.get("PYTHON_ANYTHING_PROGRESS")
     with open(out_path, "w", encoding="utf-8") as out:
         for index, c in enumerate(cases):
             if progress:
@@ -1103,7 +1103,7 @@ def diff(cases_path, out_path, package_dir, name, key_order, sources_path=None, 
     sort = key_order == "sort"
     messages = error_text == "messages"
     summary = {"total": 0, "passed": 0, "failed": 0, "missing": [], "mismatches": [], "legacy_cases": 0, "empty_writes": 0}
-    progress = os.environ.get("RUST_ANYTHING_PROGRESS")
+    progress = os.environ.get("PYTHON_ANYTHING_PROGRESS")
     progress = os.open(progress, os.O_WRONLY | os.O_APPEND | os.O_CREAT) if progress else None
     for index, line in enumerate(recorded):
         if not line.strip():
@@ -1308,7 +1308,7 @@ mod tests {
             return;
         }
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-driver-py-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-driver-py-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let driver = dir.join("driver.py");
         std::fs::write(&driver, DRIVER_PY).unwrap();
@@ -1477,7 +1477,7 @@ print(json.dumps(out))
             return;
         }
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-driver-py-fields-{}",
+            "python-anything-driver-py-fields-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();

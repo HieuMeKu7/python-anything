@@ -43,7 +43,7 @@ use facts::{FileFacts, PythonClass};
 use surface::{Found, Surface};
 
 /// Version of the registry format.
-pub const SCHEMA: &str = "rust-anything/obligations@1";
+pub const SCHEMA: &str = "python-anything/obligations@1";
 /// Where `--write` puts the registry, from the root of the repository.
 pub const LEDGER_FILE: &str = "rust/OBLIGATIONS.json";
 
@@ -326,7 +326,7 @@ struct Inventory {
 }
 
 /// The reason for an unknown-package site, after `package <name> `.
-const UNKNOWN_PACKAGE: &str = "is not one rust-anything knows: it may declare commands, flags or \
+const UNKNOWN_PACKAGE: &str = "is not one python-anything knows: it may declare commands, flags or \
                                routes, or read the environment";
 
 /// The families that an unknown package may declare or read.
@@ -2172,7 +2172,7 @@ mod tests {
 
     fn sample(files: &[(&str, &str)], tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-obligations-{}-{tag}",
+            "python-anything-obligations-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

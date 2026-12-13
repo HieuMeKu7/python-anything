@@ -26,7 +26,7 @@ pub use scope::{LeftOut, PackageScope, Reason, Scope, ScopeReport};
 pub use seam::SeamItem;
 
 /// Version of the JSON output. Bump on any breaking change to its shape.
-pub const SCHEMA: &str = "rust-anything/analyze@1";
+pub const SCHEMA: &str = "python-anything/analyze@1";
 const SAMPLES_PER_RISK: usize = 3;
 /// Units smaller than this are not suggested as a first port.
 const MIN_CANDIDATE_LOC: usize = 20;
@@ -307,7 +307,7 @@ const COMPILED: [&str; 17] = [
 ];
 
 fn compiled_hint() -> &'static str {
-    "rust-anything ports source code: it parses functions, records what they do, and checks the \
+    "python-anything ports source code: it parses functions, records what they do, and checks the \
      Rust port against the running original. A compiled app (an APK, a JAR, an .exe) has no \
      source to port and no way to record it function by function. Point it at the app's source \
      folder instead; for an app you only have as a binary, writing a new Rust app from its \
@@ -409,10 +409,10 @@ fn cpp_and_c_sources(root: &Path) -> (usize, usize) {
 
 fn cpp_hint(root: &Path, cpp: usize, c: usize) -> String {
     format!(
-        "{} holds {} and {}: it is a C++ codebase, and rust-anything has no C++ adapter yet \
+        "{} holds {} and {}: it is a C++ codebase, and python-anything has no C++ adapter yet \
          (requested in #200). Its C adapter would read only the `.h` and `.c` files and come out \
          as parse errors and a wrong plan. To port the whole program, record it as a black box \
-         with `rust-anything app record` and check the Rust version with `app replay`. To port \
+         with `python-anything app record` and check the Rust version with `app replay`. To port \
          its plain C parts, point `analyze` at a folder of them",
         root.display(),
         crate::report::count(cpp, "C++ file"),
@@ -858,7 +858,7 @@ fn check_bridgeable(
                 Lang::Ts if dup_defaults && bridgeable == 0 => {
                     "The unit has more than one default \
                      export, and `bridge` keeps them all in TypeScript: bridge each file \
-                     on its own (`rust-anything bridge <root> <file>`)."
+                     on its own (`python-anything bridge <root> <file>`)."
                         .to_string()
                 }
                 Lang::Ts => "Every export is JS-shaped (functions, plugin objects, iterators): \
@@ -2118,7 +2118,8 @@ mod tests {
     fn a_root_below_a_skipped_name_is_still_counted() {
         // Review on #1070: only components inside `root` count. A project that lives under a folder
         // called `docs` is found by `--lang python`, so it has to be counted.
-        let outer = std::env::temp_dir().join(format!("rust-anything-docs-{}", std::process::id()));
+        let outer =
+            std::env::temp_dir().join(format!("python-anything-docs-{}", std::process::id()));
         let dir = outer.join("docs");
         let _ = std::fs::remove_dir_all(&outer);
         std::fs::create_dir_all(&dir).unwrap();
@@ -2136,7 +2137,7 @@ mod tests {
     fn a_virtual_environment_is_not_counted_as_python_sources() {
         // Found by reviewing #1070: Python discovery skips `venv`, so counting `venv/lib/a.py` would
         // tell a reader to pick Python, which then finds no source files at all.
-        let dir = std::env::temp_dir().join(format!("rust-anything-venv-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("python-anything-venv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("venv/lib")).unwrap();
         std::fs::write(dir.join("venv/lib/a.py"), "x = 1\n").unwrap();
@@ -2151,7 +2152,8 @@ mod tests {
     #[test]
     fn a_directory_named_like_a_source_file_is_not_counted() {
         // The walk yields directories as well as files, so `src/example.py/` used to count as a file.
-        let dir = std::env::temp_dir().join(format!("rust-anything-dirpy-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-dirpy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("example.py")).unwrap();
         std::fs::write(dir.join("real.py"), "def f():\n    return 1\n").unwrap();
@@ -2168,7 +2170,7 @@ mod tests {
     fn a_cpp_codebase_is_not_analyzed_as_c() {
         // Issue #2078: JavaScriptCore (C++ with `.h` headers) was detected as C, and the C adapter
         // read its headers, failed on 1,992 of 2,014 files and planned around the errors.
-        let dir = std::env::temp_dir().join(format!("rust-anything-cpp-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("python-anything-cpp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("runtime")).unwrap();
         std::fs::write(
@@ -2213,7 +2215,8 @@ mod tests {
         // Found by probing, not from an issue: a Python project that carries a `package.json` for its
         // tooling was analysed as TypeScript/JavaScript and answered "No unit to port was found" with
         // no reason at all.
-        let dir = std::env::temp_dir().join(format!("rust-anything-mixed-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-mixed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("package.json"), r#"{"name":"m","type":"module"}"#).unwrap();
@@ -2593,7 +2596,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             crate_dir.join(crate::bridge::MANIFEST),
-            "{\n  \"schema\": \"rust-anything/bridge@1\",\n  \"root\": \"../..\",\n  \"unit\": \"util.js\",\n  \"language\": \"ts\",\n  \"kind\": \"wasm\",\n  \"crate_name\": \"util-rs\",\n  \"exports\": []\n}\n",
+            "{\n  \"schema\": \"python-anything/bridge@1\",\n  \"root\": \"../..\",\n  \"unit\": \"util.js\",\n  \"language\": \"ts\",\n  \"kind\": \"wasm\",\n  \"crate_name\": \"util-rs\",\n  \"exports\": []\n}\n",
         )
         .unwrap();
         // A folder with no manifest is nobody's crate: it still stands for itself.

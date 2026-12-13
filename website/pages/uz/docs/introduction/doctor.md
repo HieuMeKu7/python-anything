@@ -1,13 +1,13 @@
 ---
 title: Doctor
-description: rust-anything doctor til runtime'larini, agent sozlamalarini va MCP serverni tekshiradi hamda har bir muammoni tuzatadigan buyruqni ko'rsatadi.
+description: python-anything doctor til runtime'larini, agent sozlamalarini va MCP serverni tekshiradi hamda har bir muammoni tuzatadigan buyruqni ko'rsatadi.
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` til runtime'larini, agent sozlamalarini va MCP serverni tekshiradi hamda har bir muammoni tuzatadigan buyruqni chiqaradi. Kerakli narsa yetishmasa, u 1 kodi bilan tugaydi.

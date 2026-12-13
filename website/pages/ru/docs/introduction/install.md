@@ -1,6 +1,6 @@
 ---
 title: Установка
-description: Установка rust-anything из crates.io, npm или бинарника из релиза, а также среды выполнения, нужные каждому языку.
+description: Установка python-anything из crates.io, npm или бинарника из релиза, а также среды выполнения, нужные каждому языку.
 ---
 
 # Установка
@@ -10,13 +10,13 @@ description: Установка rust-anything из crates.io, npm или бин�
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ npm устанавливает тот же бинарник, для JavaScript-�
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Из исходников
@@ -47,7 +47,7 @@ cargo install --path .
 и Visual Studio Build Tools с рабочей нагрузкой **Desktop development with C++**; компилятор C
 и компоновщик нужны для мостов C и нативных расширений на Rust. Установите среду выполнения
 исходного языка, с которого вы мигрируете. Python может быть доступен как `python3` или как
-`python`; rust-anything находит оба. GNU-таргет для Windows в CI не проверяется.
+`python`; python-anything находит оба. GNU-таргет для Windows в CI не проверяется.
 
 Запустите набор интеграционных тестов нативных мостов из Developer PowerShell:
 
@@ -66,11 +66,11 @@ PowerShell и убедитесь, что `where.exe link` находит ком�
 включая путь с пробелами и символами Unicode, и удаляют сгенерированные артефакты после
 успешного прогона.
 
-Для агентов `rust-anything setup` регистрирует всё (см. Быстрый старт). Чтобы вместо этого добавить MCP-сервер
+Для агентов `python-anything setup` регистрирует всё (см. Быстрый старт). Чтобы вместо этого добавить MCP-сервер
 вручную в один проект (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Все инструменты, их параметры и то, что они могут затронуть: [docs/tools.md](/docs/reference/mcp-tools). Сервер также
@@ -78,12 +78,12 @@ PowerShell и убедитесь, что `where.exe link` находит ком�
 ## Обновление и удаление
 
 ```sh
-cargo install rust-anything                                    # обновить (Cargo)
-npm install -g rust-anything@latest                            # обновить (npm)
-rust-anything setup                                            # обновить настройки агентов
-rust-anything setup --remove && cargo uninstall rust-anything  # удалить (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # удалить (npm)
+cargo install python-anything                                    # обновить (Cargo)
+npm install -g python-anything@latest                            # обновить (npm)
+python-anything setup                                            # обновить настройки агентов
+python-anything setup --remove && cargo uninstall python-anything  # удалить (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # удалить (npm)
 ```
 
-`setup --remove` удаляет только записи rust-anything; сохранённые копии
-(`<file>.rust-anything.bak`) остаются, пока вы их не удалите.
+`setup --remove` удаляет только записи python-anything; сохранённые копии
+(`<file>.python-anything.bak`) остаются, пока вы их не удалите.

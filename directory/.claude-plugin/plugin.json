@@ -1,7 +1,7 @@
 {
-  "name": "rust-anything",
+  "name": "python-anything",
   "version": "5.3.1",
-  "description": "Migrate your app to Rust, one piece at a time, checked against the original's recorded behavior at every step: profile, bridge, record, diff, bench, shadow and gate, for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, with whole-app record and replay for apps in each; profile covers TypeScript/JavaScript, Python, Go, Java and Ruby, and shadow covers every language but PHP, C#, PowerShell and Swift. Uses the rust-anything CLI (cargo install rust-anything or npm install -g rust-anything).",
+  "description": "Migrate your app to Rust, one piece at a time, checked against the original's recorded behavior at every step: profile, bridge, record, diff, bench, shadow and gate, for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, with whole-app record and replay for apps in each; profile covers TypeScript/JavaScript, Python, Go, Java and Ruby, and shadow covers every language but PHP, C#, PowerShell and Swift. Uses the python-anything CLI (cargo install python-anything or npm install -g python-anything).",
   "author": {
     "name": "Erkam Yaman",
     "email": "hello@rustanything.ai",

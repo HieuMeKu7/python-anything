@@ -1,5 +1,5 @@
 //! The PowerShell side of the JSON dispatcher: a wrapper script with the original functions,
-//! each calling `rust_anything_call` through P/Invoke methods that Reflection.Emit declares when
+//! each calling `python_anything_call` through P/Invoke methods that Reflection.Emit declares when
 //! the wrapper loads (no C# compiler, no `Add-Type`), and the driver `record`, `diff` and `bench`
 //! run in `pwsh`.
 
@@ -10,21 +10,21 @@ use crate::bridge::Manifest;
 /// Encodes and decodes values as the other bridges do (`$num` markers for NaN, the infinities
 /// and -0), and makes one call into a library. Kept in one script variable so that a module that
 /// exports every function does not export these too.
-const CODEC_PS1: &str = r#"if ($null -eq $script:RustAnythingCodec) {
-    $script:RustAnythingCodec = @{}
-    $script:RustAnythingCodec.Options = [System.Text.Json.JsonSerializerOptions]::new()
-    $script:RustAnythingCodec.Options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
-    $script:RustAnythingCodec.Integers = [System.Collections.Generic.HashSet[type]]::new([type[]]@(
+const CODEC_PS1: &str = r#"if ($null -eq $script:PythonAnythingCodec) {
+    $script:PythonAnythingCodec = @{}
+    $script:PythonAnythingCodec.Options = [System.Text.Json.JsonSerializerOptions]::new()
+    $script:PythonAnythingCodec.Options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+    $script:PythonAnythingCodec.Integers = [System.Collections.Generic.HashSet[type]]::new([type[]]@(
         [int], [long], [int16], [byte], [sbyte], [uint16], [uint32], [uint64], [System.Numerics.BigInteger]))
-    $script:RustAnythingCodec.Escaped = '["\\\p{Cc}\p{Cs}]'
-    $script:RustAnythingCodec.Scalar = [regex]'^\{"ok":(?:(true|false|null)|(-?\d{1,18})|(-?\d+(?:\.\d+(?:[eE][-+]?\d+)?|[eE][-+]?\d+))|"([^"\\\p{Cc}]*)")\}$'
-    $script:RustAnythingCodec.String = {
+    $script:PythonAnythingCodec.Escaped = '["\\\p{Cc}\p{Cs}]'
+    $script:PythonAnythingCodec.Scalar = [regex]'^\{"ok":(?:(true|false|null)|(-?\d{1,18})|(-?\d+(?:\.\d+(?:[eE][-+]?\d+)?|[eE][-+]?\d+))|"([^"\\\p{Cc}]*)")\}$'
+    $script:PythonAnythingCodec.String = {
         param([string]$Text)
-        [System.Text.Json.JsonSerializer]::Serialize($Text, [string], $script:RustAnythingCodec.Options)
+        [System.Text.Json.JsonSerializer]::Serialize($Text, [string], $script:PythonAnythingCodec.Options)
     }
-    $script:RustAnythingCodec.Write = {
+    $script:PythonAnythingCodec.Write = {
         param($Value, [System.Text.StringBuilder]$Out)
-        $codec = $script:RustAnythingCodec
+        $codec = $script:PythonAnythingCodec
         if ($null -eq $Value) {
             [void]$Out.Append('null')
             return
@@ -112,15 +112,15 @@ const CODEC_PS1: &str = r#"if ($null -eq $script:RustAnythingCodec) {
             [void]$Out.Append('{"$object":').Append((& $codec.String $b.GetType().FullName)).Append('}')
         }
     }
-    $script:RustAnythingCodec.Json = {
+    $script:PythonAnythingCodec.Json = {
         param($Value)
         $out = [System.Text.StringBuilder]::new()
-        & $script:RustAnythingCodec.Write $Value $out
+        & $script:PythonAnythingCodec.Write $Value $out
         $out.ToString()
     }
-    $script:RustAnythingCodec.DocumentOptions = [System.Text.Json.JsonDocumentOptions]::new()
-    $script:RustAnythingCodec.DocumentOptions.MaxDepth = 100000
-    $script:RustAnythingCodec.Element = {
+    $script:PythonAnythingCodec.DocumentOptions = [System.Text.Json.JsonDocumentOptions]::new()
+    $script:PythonAnythingCodec.DocumentOptions.MaxDepth = 100000
+    $script:PythonAnythingCodec.Element = {
         param([System.Text.Json.JsonElement]$Element)
         switch ($Element.ValueKind) {
             'String' { return $Element.GetString() }
@@ -137,28 +137,28 @@ const CODEC_PS1: &str = r#"if ($null -eq $script:RustAnythingCodec) {
             'False' { return $false }
             'Array' {
                 $list = [System.Collections.Generic.List[object]]::new()
-                foreach ($x in $Element.EnumerateArray()) { $list.Add((& $script:RustAnythingCodec.Element $x)) }
+                foreach ($x in $Element.EnumerateArray()) { $list.Add((& $script:PythonAnythingCodec.Element $x)) }
                 return , $list.ToArray()
             }
             'Object' {
                 $map = [System.Management.Automation.OrderedHashtable]::new()
-                foreach ($p in $Element.EnumerateObject()) { $map[$p.Name] = & $script:RustAnythingCodec.Element $p.Value }
+                foreach ($p in $Element.EnumerateObject()) { $map[$p.Name] = & $script:PythonAnythingCodec.Element $p.Value }
                 return , $map
             }
         }
     }
-    $script:RustAnythingCodec.Parse = {
+    $script:PythonAnythingCodec.Parse = {
         param([string]$Json)
-        $document = [System.Text.Json.JsonDocument]::Parse($Json, $script:RustAnythingCodec.DocumentOptions)
+        $document = [System.Text.Json.JsonDocument]::Parse($Json, $script:PythonAnythingCodec.DocumentOptions)
         try {
-            $v = & $script:RustAnythingCodec.Element $document.RootElement
+            $v = & $script:PythonAnythingCodec.Element $document.RootElement
         } finally {
             $document.Dispose()
         }
         if ($null -eq $v) { return }
         , $v
     }
-    $script:RustAnythingCodec.Unmark = {
+    $script:PythonAnythingCodec.Unmark = {
         param($Value)
         if ($null -eq $Value) { return }
         if ($Value -is [System.Collections.IDictionary]) {
@@ -171,36 +171,36 @@ const CODEC_PS1: &str = r#"if ($null -eq $script:RustAnythingCodec) {
                 }
             }
             if ($Value.Count -eq 1 -and $Value.Contains('$undefined')) { return }
-            foreach ($k in @($Value.Keys)) { $Value[$k] = & $script:RustAnythingCodec.Unmark $Value[$k] }
+            foreach ($k in @($Value.Keys)) { $Value[$k] = & $script:PythonAnythingCodec.Unmark $Value[$k] }
             return , $Value
         }
         if ($Value -is [array]) {
-            for ($i = 0; $i -lt $Value.Count; $i++) { $Value[$i] = & $script:RustAnythingCodec.Unmark $Value[$i] }
+            for ($i = 0; $i -lt $Value.Count; $i++) { $Value[$i] = & $script:PythonAnythingCodec.Unmark $Value[$i] }
             return , $Value
         }
         $Value
     }
-    $script:RustAnythingCodec.Error = {
+    $script:PythonAnythingCodec.Error = {
         param([string]$Message)
         if ($Message -match '(?s)^([A-Za-z_][\w.+]*): (.*)$') {
             $type = $Matches[1] -as [type]
             $text = $Matches[2]
             if ($null -ne $type -and [Exception].IsAssignableFrom($type)) {
                 if ([ArgumentException].IsAssignableFrom($type) -and $text -match "(?s)^(.*) \(Parameter '([^']*)'\)$") {
-                    $named = & $script:RustAnythingCodec.Bare $type $Matches[1] $Matches[2]
+                    $named = & $script:PythonAnythingCodec.Bare $type $Matches[1] $Matches[2]
                     if ($null -ne $named -and $named.Message -ceq $text) { return $named }
                 }
                 $built = $null
                 try { $built = [Activator]::CreateInstance($type, [object[]]@($text)) } catch { }
                 if ($null -ne $built -and $built.Message -ceq $text) { return $built }
-                $bare = & $script:RustAnythingCodec.Bare $type $text $null
+                $bare = & $script:PythonAnythingCodec.Bare $type $text $null
                 if ($null -ne $bare -and $bare.Message -ceq $text) { return $bare }
                 if ($null -ne $built) { return $built }
             }
         }
         [System.Management.Automation.RuntimeException]::new($Message)
     }
-    $script:RustAnythingCodec.Bare = {
+    $script:PythonAnythingCodec.Bare = {
         param([type]$Type, [string]$Text, $Parameter)
         try {
             $e = [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject($Type)
@@ -210,34 +210,34 @@ const CODEC_PS1: &str = r#"if ($null -eq $script:RustAnythingCodec) {
             $e
         } catch { }
     }
-    $script:RustAnythingCodec.Load = {
+    $script:PythonAnythingCodec.Load = {
         param([string]$Path)
         if (-not (Test-Path -LiteralPath $Path)) {
-            throw "rust-anything: no built library at $Path (run ``rust-anything build``)"
+            throw "python-anything: no built library at $Path (run ``python-anything build``)"
         }
-        $name = 'RustAnything' + [guid]::NewGuid().ToString('N')
+        $name = 'PythonAnything' + [guid]::NewGuid().ToString('N')
         $assembly = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly([System.Reflection.AssemblyName]::new($name), 'Run')
         $type = $assembly.DefineDynamicModule($name).DefineType("$name.Native", 'Public,Class,Abstract,Sealed')
-        $call = $type.DefinePInvokeMethod('rust_anything_call', $Path, 'Public,Static,PinvokeImpl,HideBySig',
+        $call = $type.DefinePInvokeMethod('python_anything_call', $Path, 'Public,Static,PinvokeImpl,HideBySig',
             'Standard', [IntPtr], [type[]]@([byte[]], [byte[]]), 'Cdecl', 'Ansi')
         $call.SetImplementationFlags('PreserveSig')
-        $free = $type.DefinePInvokeMethod('rust_anything_free', $Path, 'Public,Static,PinvokeImpl,HideBySig',
+        $free = $type.DefinePInvokeMethod('python_anything_free', $Path, 'Public,Static,PinvokeImpl,HideBySig',
             'Standard', [void], [type[]]@([IntPtr]), 'Cdecl', 'Ansi')
         $free.SetImplementationFlags('PreserveSig')
         $type.CreateType()
     }
-    $script:RustAnythingCodec.Call = {
+    $script:PythonAnythingCodec.Call = {
         param($Native, [string]$Name, [object[]]$Arguments)
-        $codec = $script:RustAnythingCodec
+        $codec = $script:PythonAnythingCodec
         $utf8 = [System.Text.Encoding]::UTF8
         $json = [System.Text.StringBuilder]::new()
         & $codec.Write $Arguments $json
-        $ptr = $Native::rust_anything_call($utf8.GetBytes($Name + [char]0), $utf8.GetBytes($json.Append([char]0).ToString()))
-        if ($ptr -eq [IntPtr]::Zero) { throw "rust-anything: no answer from ``$Name``" }
+        $ptr = $Native::python_anything_call($utf8.GetBytes($Name + [char]0), $utf8.GetBytes($json.Append([char]0).ToString()))
+        if ($ptr -eq [IntPtr]::Zero) { throw "python-anything: no answer from ``$Name``" }
         try {
             $text = [System.Runtime.InteropServices.Marshal]::PtrToStringUTF8($ptr)
         } finally {
-            $Native::rust_anything_free($ptr)
+            $Native::python_anything_free($ptr)
         }
         $scalar = $codec.Scalar.Match($text)
         if ($scalar.Success) {
@@ -269,7 +269,7 @@ pub fn wrapper_path(m: &Manifest) -> String {
 }
 
 fn native_var(m: &Manifest) -> String {
-    format!("RustAnything_{}", m.lib_name())
+    format!("PythonAnything_{}", m.lib_name())
 }
 
 pub fn wrapper(m: &Manifest) -> String {
@@ -277,16 +277,16 @@ pub fn wrapper(m: &Manifest) -> String {
     let var = native_var(m);
     let safe_unit = m.unit.replace(['\r', '\n'], " ");
     let mut out = format!(
-        "# The Rust port of `{safe_unit}`, generated by rust-anything: the same functions, each calling the\n\
+        "# The Rust port of `{safe_unit}`, generated by python-anything: the same functions, each calling the\n\
          # Rust library through P/Invoke. Dot-source it after the original functions are defined\n\
-         # (`rust-anything enable` does that), or on its own. Regenerate with `rust-anything refresh`.\n\n\
+         # (`python-anything enable` does that), or on its own. Regenerate with `python-anything refresh`.\n\n\
          {CODEC_PS1}\n\
          if ($null -eq $script:{var}) {{\n    \
-         $script:{var} = & $script:RustAnythingCodec.Load (Join-Path $PSScriptRoot $(if ($IsWindows) {{ '{lib}.dll' }} elseif ($IsMacOS) {{ 'lib{lib}.dylib' }} else {{ 'lib{lib}.so' }}))\n\
+         $script:{var} = & $script:PythonAnythingCodec.Load (Join-Path $PSScriptRoot $(if ($IsWindows) {{ '{lib}.dll' }} elseif ($IsMacOS) {{ 'lib{lib}.dylib' }} else {{ 'lib{lib}.so' }}))\n\
          }}\n",
     );
     for f in &m.exports {
-        let mut args_var = "rustAnythingArgs".to_string();
+        let mut args_var = "pythonAnythingArgs".to_string();
         while f
             .params
             .iter()
@@ -305,7 +305,7 @@ pub fn wrapper(m: &Manifest) -> String {
         }
         let _ = writeln!(
             out,
-            "    & $script:RustAnythingCodec.Call $script:{var} '{}' ${args_var}\n}}",
+            "    & $script:PythonAnythingCodec.Call $script:{var} '{}' ${args_var}\n}}",
             f.name.replace('\'', "''")
         );
     }
@@ -330,7 +330,7 @@ pub fn targets(m: &Manifest) -> serde_json::Value {
 }
 
 pub fn driver() -> String {
-    format!("{DRIVER_HEAD}\n{CODEC_PS1}\n{DRIVER_LOAD}& {{\n{DRIVER_PS1}}} @RustAnythingRun\n")
+    format!("{DRIVER_HEAD}\n{CODEC_PS1}\n{DRIVER_LOAD}& {{\n{DRIVER_PS1}}} @PythonAnythingRun\n")
 }
 
 const DRIVER_HEAD: &str = r#"param(
@@ -343,7 +343,7 @@ const DRIVER_HEAD: &str = r#"param(
 )
 "#;
 
-const DRIVER_LOAD: &str = r#"$RustAnythingRun = @{ Mode = $Mode; TargetsPath = $TargetsPath; CasesPath = $CasesPath; OutPath = $OutPath; MinMs = $MinMs }
+const DRIVER_LOAD: &str = r#"$PythonAnythingRun = @{ Mode = $Mode; TargetsPath = $TargetsPath; CasesPath = $CasesPath; OutPath = $OutPath; MinMs = $MinMs }
 foreach ($file in $Files) {
     if ($file.EndsWith('.psm1', [StringComparison]::OrdinalIgnoreCase)) {
         Import-Module -Name $file -Force -Global -DisableNameChecking -ErrorAction Stop
@@ -354,7 +354,7 @@ foreach ($file in $Files) {
 "#;
 
 const DRIVER_PS1: &str = r#"param([string]$Mode, [string]$TargetsPath, [string]$CasesPath, [string]$OutPath, [int]$MinMs)
-$codec = $script:RustAnythingCodec
+$codec = $script:PythonAnythingCodec
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 $targets = & $codec.Parse ([System.IO.File]::ReadAllText($TargetsPath))
 $commands = @{}
@@ -362,7 +362,7 @@ foreach ($name in $targets.Keys) {
     $commands[$name] = Get-Command -Name $name -CommandType Function -ErrorAction Stop | Select-Object -First 1
 }
 
-function RustAnythingSplat($Target, $Arguments) {
+function PythonAnythingSplat($Target, $Arguments) {
     $splat = [ordered]@{}
     $params = $Target['params']
     for ($i = 0; $i -lt $Arguments.Count -and $i -lt $params.Count; $i++) {
@@ -373,7 +373,7 @@ function RustAnythingSplat($Target, $Arguments) {
     $splat
 }
 
-function RustAnythingInvoke($Command, $Splat) {
+function PythonAnythingInvoke($Command, $Splat) {
     $text = [System.Text.StringBuilder]::new()
     $result = [ordered]@{}
     try {
@@ -414,18 +414,18 @@ function RustAnythingInvoke($Command, $Splat) {
     $result
 }
 
-function RustAnythingFields($Fields) {
+function PythonAnythingFields($Fields) {
     $parts = foreach ($k in $Fields.Keys) { (& $codec.String $k) + ':' + $Fields[$k] }
     '{' + ($parts -join ',') + '}'
 }
 
-function RustAnythingCases([string]$Path) {
+function PythonAnythingCases([string]$Path) {
     foreach ($line in [System.IO.File]::ReadLines($Path)) {
         if ($line.Trim() -ne '') { , (& $codec.Parse $line) }
     }
 }
 
-function RustAnythingExpected($Case) {
+function PythonAnythingExpected($Case) {
     $fields = [ordered]@{}
     foreach ($k in 'ok', 'error', 'error_type', 'output') {
         if ($Case.Contains($k)) { $fields[$k] = & $codec.Json $Case[$k] }
@@ -434,13 +434,13 @@ function RustAnythingExpected($Case) {
 }
 
 # JSON to compare: with object keys sorted when `record --ignore-key-order` asked.
-function RustAnythingSorted([string]$Json) {
-    if ($env:RUST_ANYTHING_KEY_ORDER -cne 'sort') { return $Json }
+function PythonAnythingSorted([string]$Json) {
+    if ($env:PYTHON_ANYTHING_KEY_ORDER -cne 'sort') { return $Json }
     $document = [System.Text.Json.JsonDocument]::Parse($Json, $codec.DocumentOptions)
     try {
         $stream = [System.IO.MemoryStream]::new()
         $writer = [System.Text.Json.Utf8JsonWriter]::new($stream)
-        RustAnythingWriteSorted $writer $document.RootElement
+        PythonAnythingWriteSorted $writer $document.RootElement
         $writer.Flush()
         [System.Text.Encoding]::UTF8.GetString($stream.ToArray())
     } catch {
@@ -450,40 +450,40 @@ function RustAnythingSorted([string]$Json) {
     }
 }
 
-function RustAnythingWriteSorted($Writer, [System.Text.Json.JsonElement]$Element) {
+function PythonAnythingWriteSorted($Writer, [System.Text.Json.JsonElement]$Element) {
     if ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
         $names = [string[]]@(foreach ($p in $Element.EnumerateObject()) { $p.Name })
         [Array]::Sort($names, [StringComparer]::Ordinal)
         $Writer.WriteStartObject()
         foreach ($name in $names) {
             $Writer.WritePropertyName($name)
-            RustAnythingWriteSorted $Writer $Element.GetProperty($name)
+            PythonAnythingWriteSorted $Writer $Element.GetProperty($name)
         }
         $Writer.WriteEndObject()
     } elseif ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
         $Writer.WriteStartArray()
-        foreach ($x in $Element.EnumerateArray()) { RustAnythingWriteSorted $Writer $x }
+        foreach ($x in $Element.EnumerateArray()) { PythonAnythingWriteSorted $Writer $x }
         $Writer.WriteEndArray()
     } else {
         $Element.WriteTo($Writer)
     }
 }
 
-function RustAnythingSame($Expected, $Got) {
+function PythonAnythingSame($Expected, $Got) {
     if ($Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:')) { return $false }
     $eo = if ($Expected.Contains('output')) { $Expected['output'] } else { '""' }
     $go = if ($Got.Contains('output')) { $Got['output'] } else { '""' }
     if ($eo -cne $go) { return $false }
     if ($Expected.Contains('error')) {
         return $Got.Contains('error') -and $Expected['error_type'] -ceq $Got['error_type'] -and
-            ($env:RUST_ANYTHING_MESSAGES -ne '1' -or $Expected['error'] -ceq $Got['error'])
+            ($env:PYTHON_ANYTHING_MESSAGES -ne '1' -or $Expected['error'] -ceq $Got['error'])
     }
-    -not $Got.Contains('error') -and (RustAnythingSorted $Expected['ok']) -ceq (RustAnythingSorted $Got['ok'])
+    -not $Got.Contains('error') -and (PythonAnythingSorted $Expected['ok']) -ceq (PythonAnythingSorted $Got['ok'])
 }
 
 switch ($Mode) {
     'record' {
-        $progress = $env:RUST_ANYTHING_PROGRESS
+        $progress = $env:PYTHON_ANYTHING_PROGRESS
         $writer = [System.IO.StreamWriter]::new($OutPath, $false, $utf8)
         $writer.AutoFlush = $true
         $cases = & $codec.Parse ([System.IO.File]::ReadAllText($CasesPath))
@@ -493,7 +493,7 @@ switch ($Mode) {
             $name = [string]$c['fn']
             $arguments = @()
             if ($c.Contains('args')) { $arguments = $c['args'] }
-            $got = RustAnythingInvoke $commands[$name] (RustAnythingSplat $targets[$name] $arguments)
+            $got = PythonAnythingInvoke $commands[$name] (PythonAnythingSplat $targets[$name] $arguments)
             if ($got.Contains('unloaded_command')) {
                 $unloaded = & $codec.Parse $got['unloaded_command']
                 [Console]::Error.WriteLine("error: the unit called ``$unloaded``, which the recording did not load: recording it would write a function that is missing from the harness into cases.jsonl as behavior of $name.")
@@ -502,7 +502,7 @@ switch ($Mode) {
             }
             $line = [ordered]@{ fn = & $codec.String $name; args = & $codec.Json $arguments }
             foreach ($k in $got.Keys) { $line[$k] = $got[$k] }
-            $writer.WriteLine((RustAnythingFields $line))
+            $writer.WriteLine((PythonAnythingFields $line))
         }
         $writer.Close()
     }
@@ -510,23 +510,23 @@ switch ($Mode) {
         $total = 0
         $passed = 0
         $mismatches = [System.Collections.Generic.List[string]]::new()
-        foreach ($c in RustAnythingCases $CasesPath) {
+        foreach ($c in PythonAnythingCases $CasesPath) {
             $total++
             $name = [string]$c['fn']
             $arguments = @()
             if ($c.Contains('args')) { $arguments = $c['args'] }
-            $got = RustAnythingInvoke $commands[$name] (RustAnythingSplat $targets[$name] $arguments)
-            $expected = RustAnythingExpected $c
-            if (RustAnythingSame $expected $got) {
+            $got = PythonAnythingInvoke $commands[$name] (PythonAnythingSplat $targets[$name] $arguments)
+            $expected = PythonAnythingExpected $c
+            if (PythonAnythingSame $expected $got) {
                 $passed++
             } else {
                 $m = [ordered]@{
                     fn = & $codec.String $name
                     args = & $codec.Json $arguments
-                    expected = RustAnythingFields $expected
-                    actual = RustAnythingFields $got
+                    expected = PythonAnythingFields $expected
+                    actual = PythonAnythingFields $got
                 }
-                $mismatches.Add((RustAnythingFields $m))
+                $mismatches.Add((PythonAnythingFields $m))
             }
         }
         $summary = '{"total":' + $total + ',"passed":' + $passed + ',"failed":' + ($total - $passed) +
@@ -535,12 +535,12 @@ switch ($Mode) {
     }
     'bench' {
         $groups = [ordered]@{}
-        foreach ($c in RustAnythingCases $CasesPath) {
+        foreach ($c in PythonAnythingCases $CasesPath) {
             $name = [string]$c['fn']
             if (-not $groups.Contains($name)) { $groups[$name] = [System.Collections.Generic.List[object]]::new() }
             $arguments = @()
             if ($c.Contains('args')) { $arguments = $c['args'] }
-            $groups[$name].Add((RustAnythingSplat $targets[$name] $arguments))
+            $groups[$name].Add((PythonAnythingSplat $targets[$name] $arguments))
         }
         $parts = [System.Collections.Generic.List[string]]::new()
         foreach ($name in $groups.Keys) {
@@ -668,7 +668,7 @@ mod tests {
 
         // Header and loader
         assert!(
-            ps.contains("if ($null -eq $script:RustAnything_calc_tools)"),
+            ps.contains("if ($null -eq $script:PythonAnything_calc_tools)"),
             "{ps}"
         );
 
@@ -676,14 +676,14 @@ mod tests {
         assert!(ps.contains("function add {"), "{ps}");
         assert!(ps.contains("    param([int]$a, [int]$b)"), "{ps}");
         assert!(
-            ps.contains("    $rustAnythingArgs = [object[]]::new(2)"),
+            ps.contains("    $pythonAnythingArgs = [object[]]::new(2)"),
             "{ps}"
         );
-        assert!(ps.contains("    $rustAnythingArgs[0] = ${a}"), "{ps}");
-        assert!(ps.contains("    $rustAnythingArgs[1] = ${b}"), "{ps}");
+        assert!(ps.contains("    $pythonAnythingArgs[0] = ${a}"), "{ps}");
+        assert!(ps.contains("    $pythonAnythingArgs[1] = ${b}"), "{ps}");
         assert!(
             ps.contains(
-                "    & $script:RustAnythingCodec.Call $script:RustAnything_calc_tools 'add' $rustAnythingArgs"
+                "    & $script:PythonAnythingCodec.Call $script:PythonAnything_calc_tools 'add' $pythonAnythingArgs"
             ),
             "{ps}"
         );
@@ -692,12 +692,12 @@ mod tests {
         assert!(ps.contains("function version {"), "{ps}");
         assert!(ps.contains("    param()"), "{ps}");
         assert!(
-            ps.contains("    $rustAnythingArgs = [object[]]::new(0)"),
+            ps.contains("    $pythonAnythingArgs = [object[]]::new(0)"),
             "{ps}"
         );
         assert!(
             ps.contains(
-                "    & $script:RustAnythingCodec.Call $script:RustAnything_calc_tools 'version' $rustAnythingArgs"
+                "    & $script:PythonAnythingCodec.Call $script:PythonAnything_calc_tools 'version' $pythonAnythingArgs"
             ),
             "{ps}"
         );

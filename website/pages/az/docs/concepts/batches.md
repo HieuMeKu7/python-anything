@@ -6,7 +6,7 @@ description: Hər element üçün bir dəfə çağırılan port JIT-ə uduzur. B
 # Batch-lər və hot path-lar
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # və ya: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # və ya: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` `param` dəyərlərini bir dəfə qəbul edib Rust-da saxlayan sinif yaradır: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Hər sorğu üçün `run(<other args>)` bütün nəticələri bir massiv kimi qaytarır, `rank(<other args>, min)` isə element indekslərini, ən yaxşısı birinci olmaqla, qaytarır. O, bütün nüvələrdə işləyir, xətalar isə orijinalınkıdır. C-dən başqa hər dil batch-lər alır.
@@ -16,9 +16,9 @@ dövrü köçürməkdir: `profile` onu tapır, `--batch` isə elementləri bir d
 və funksiyanı hər çağırışda hamısının üzərində bütün nüvələrdə, typed array nəticələri ilə işlədən sinif yaradır.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: işləmənin dörddə biri, `matched` tərəfindən hər açar üçün çağırılır: batch edin
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

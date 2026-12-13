@@ -2,7 +2,7 @@
 //! (`lib.rs`, `index.cjs`) from the port's Rust signatures.
 //!
 //! The binding layer follows `port.rs`, not the TS: change a port's types, run
-//! `rust-anything refresh`, and the bindings and loader follow. Values cross three ways:
+//! `python-anything refresh`, and the bindings and loader follow. Values cross three ways:
 //!
 //! - native: strings, numbers, booleans and lists or options of those, with no extra cost;
 //! - JSON text: anything structured, as one string each way (`JSON.parse` is fast in V8), with
@@ -134,7 +134,7 @@ pub fn port_rs(m: &Manifest) -> String {
         "//! The Rust port of `{}`.\n//!\n\
          //! Replace each `unimplemented!` with the port of the source function. Return `Err` where\n\
          //! the source throws or raises: the caller gets an error there too. After changing a\n\
-         //! signature, run `rust-anything refresh` to regenerate the bindings. `rust-anything diff` checks\n\
+         //! signature, run `python-anything refresh` to regenerate the bindings. `python-anything diff` checks\n\
          //! behavior against what the source recorded.\n\n\
          #![forbid(unsafe_code)]\n",
         m.unit
@@ -681,7 +681,7 @@ fn class_rust_name(m: &Manifest, js: &str) -> String {
 
 /// The `fn`s `lib.rs` defines next to the bindings: the panic and run helpers `codegen.rs` writes
 /// (`run`, `run_async`, `panic_message`) and the binary wire `codegen_tswire` appends
-/// (`rust_anything_wire_init`/`_flush` for napi, `rust_anything_wire_memory`/`_in`/`_out` for
+/// (`python_anything_wire_init`/`_flush` for napi, `python_anything_wire_memory`/`_in`/`_out` for
 /// wasm, and `wire_io` for both). Read out of the very text that goes into `lib.rs`, so a helper
 /// added there is reserved without a second list to keep in sync.
 fn runtime_fn_names(runtime: &str) -> Vec<&str> {
@@ -751,8 +751,8 @@ pub struct Modules {
 
 pub fn lib_rs(m: &Manifest, api: &PortApi, modules: &Modules) -> String {
     let mut out = format!(
-        "//! JS bindings for `{}`: generated from the signatures in `port.rs` by rust-anything.\n\
-         //! Regenerate with `rust-anything refresh` after changing them.\n\n",
+        "//! JS bindings for `{}`: generated from the signatures in `port.rs` by python-anything.\n\
+         //! Regenerate with `python-anything refresh` after changing them.\n\n",
         m.unit
     );
     out.push_str(match m.kind {
@@ -1419,11 +1419,11 @@ fn needs_wrap(f: &PortFn) -> bool {
 pub fn index_cjs(m: &Manifest, api: &PortApi) -> String {
     let load = match m.kind {
         Kind::Napi => format!(
-            "// Loads the native module built by `rust-anything build`.\nconst native = require('./{}.node')\n",
+            "// Loads the native module built by `python-anything build`.\nconst native = require('./{}.node')\n",
             m.lib_name()
         ),
         Kind::Wasm | Kind::Pyo3 | Kind::CAbi | Kind::Ffi | Kind::PyWorker => format!(
-            "// Loads the wasm-bindgen (nodejs target) output built by `rust-anything build`.\nconst native = require('./pkg/{}.js')\n",
+            "// Loads the wasm-bindgen (nodejs target) output built by `python-anything build`.\nconst native = require('./pkg/{}.js')\n",
             m.lib_name()
         ),
     };
@@ -1541,7 +1541,7 @@ pub fn compile_once(m: &Manifest, api: &PortApi) -> Vec<CompileOnce> {
                 function: f.clone(),
                 at,
                 compile: compile.clone(),
-                class: format!("RustAnythingCompiled{class}"),
+                class: format!("PythonAnythingCompiled{class}"),
             })
         });
         out.extend(found);
@@ -1597,7 +1597,7 @@ pub fn compile_once_rs(api: &PortApi, once: &[CompileOnce]) -> String {
             );
             let _ = writeln!(
                 out,
-                "\n#[napi(js_name = \"rustAnything_{}\")]\npub fn rust_anything_{}({}) -> napi::Result<{}> {{\n    run(move || {{\n{body}    }})\n}}",
+                "\n#[napi(js_name = \"pythonAnything_{}\")]\npub fn python_anything_{}({}) -> napi::Result<{}> {{\n    run(move || {{\n{body}    }})\n}}",
                 o.compile.rust_name,
                 o.compile.rust_name,
                 binding_params(&o.compile).join(", "),
@@ -1628,7 +1628,7 @@ pub fn compile_once_rs(api: &PortApi, once: &[CompileOnce]) -> String {
             .collect();
         let _ = writeln!(
             out,
-            "\n#[napi(js_name = \"rustAnythingCompiled_{}\")]\npub fn rust_anything_compiled_{}({}) -> napi::Result<{}> {{\n    run(move || {{\n{body}    }})\n}}",
+            "\n#[napi(js_name = \"pythonAnythingCompiled_{}\")]\npub fn python_anything_compiled_{}({}) -> napi::Result<{}> {{\n    run(move || {{\n{body}    }})\n}}",
             o.function.js_name,
             o.function.rust_name.trim_start_matches("r#"),
             params.join(", "),
@@ -1659,7 +1659,7 @@ pub fn compile_once_cjs(once: &[CompileOnce]) -> String {
             };
             let compile_json = o.compile.params.iter().any(|(_, t)| wire(t) == Wire::Json);
             format!(
-                "  {}: [{}, \"rustAnything_{}\", \"rustAnythingCompiled_{}\", [{}], \"{result}\", {compile_json}],",
+                "  {}: [{}, \"pythonAnything_{}\", \"pythonAnythingCompiled_{}\", [{}], \"{result}\", {compile_json}],",
                 serde_json::to_string(&o.function.js_name).unwrap_or_default(),
                 o.at,
                 o.compile.rust_name,
@@ -2460,7 +2460,7 @@ pub fn cargo_toml(m: &Manifest, api: &PortApi) -> String {
         ""
     };
     format!(
-        "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nedition = \"2024\"\nrust-version = \"{MIN_RUST}\"\npublish = false\ndescription = \"Rust port of `{}`, generated by rust-anything\"\n\n\
+        "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nedition = \"2024\"\nrust-version = \"{MIN_RUST}\"\npublish = false\ndescription = \"Rust port of `{}`, generated by python-anything\"\n\n\
          [lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[dependencies]\n{deps}{build}\n\
          [profile.release]\nlto = true\n\n[lints.clippy]\nall = {{ level = \"warn\", priority = -1 }}\n\n[lints.rust]\nunused_lifetimes = \"warn\"\ntrivial_numeric_casts = \"warn\"\n",
         m.crate_name, m.unit
@@ -2720,8 +2720,8 @@ mod tests {
                     "run",
                     "panic_message",
                     "wire_io",
-                    "rust_anything_wire_init",
-                    "rust_anything_wire_flush",
+                    "python_anything_wire_init",
+                    "python_anything_wire_flush",
                 ],
                 "number",
             ),
@@ -2730,9 +2730,9 @@ mod tests {
                 Kind::Wasm,
                 &[
                     "wire_io",
-                    "rust_anything_wire_memory",
-                    "rust_anything_wire_in",
-                    "rust_anything_wire_out",
+                    "python_anything_wire_memory",
+                    "python_anything_wire_in",
+                    "python_anything_wire_out",
                 ],
                 "Record<string, number>",
             ),

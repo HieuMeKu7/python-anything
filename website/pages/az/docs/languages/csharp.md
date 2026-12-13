@@ -17,10 +17,10 @@ description: "C# önizləmədədir. analyze .csproj layihələrini oxuyur, C# CL
 Qurulmuş tətbiqi qeydə alın:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Vahidləri P/Invoke vasitəsilə port etmək növbədədir. O vaxta qədər `bridge` C# vahidlərini aydın mesajla rədd edir.

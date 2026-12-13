@@ -6,9 +6,9 @@ description: "generated edge cases, semantic traps, original-ஓட சொந்
 # Record
 
 ```sh
-rust-anything record <crate>
-rust-anything record <crate> --from-tests -- npx jest      # அல்லது: -- pytest
-rust-anything record <crate> --inputs extra.jsonl
+python-anything record <crate>
+python-anything record <crate> --from-tests -- npx jest      # அல்லது: -- pytest
+python-anything record <crate> --inputs extra.jsonl
 ```
 
 `record` original functions-ஐ run பண்ணி, ஒவ்வொண்ணும் return பண்றதையும் throw பண்றதையும் crate பக்கத்துல `cases.jsonl`-ல save பண்ணும்: இது தான் port match பண்ண வேண்டிய behavior. அப்புறமா ஒரு mismatch வந்தா அது behavior வித்தியாசம்: port-ஐ சரி பண்ணுங்க, எப்பவும் recording-ஐ மாத்தாதீங்க.

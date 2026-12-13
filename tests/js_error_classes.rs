@@ -7,8 +7,8 @@ mod common;
 
 use std::path::Path;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::{codegen, harness};
+use python_anything::bridge::{self, Kind};
+use python_anything::{codegen, harness};
 
 const PORT: &str = r#"/// Port of class `Counter`.
 pub struct Counter {
@@ -76,7 +76,7 @@ fn class_constructors_and_methods_throw_the_class_their_err_names() {
         "{guard}"
     );
     let dir = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-js-error-classes-{}",
+        "python-anything-js-error-classes-{}",
         std::process::id()
     )));
     std::fs::create_dir_all(&*dir).unwrap();
@@ -121,7 +121,7 @@ fn class_constructors_and_methods_throw_the_class_their_err_names() {
 
 fn project(name: &str, files: &[(&str, &str)]) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-js-errors-{name}-{}",
+        "python-anything-js-errors-{name}-{}",
         std::process::id()
     )));
     for (path, text) in files {

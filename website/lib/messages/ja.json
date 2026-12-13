@@ -17,8 +17,8 @@
     "closeMenu": "メニューを閉じる",
     "menu": "メニュー",
     "language": "言語",
-    "home": "Rust Anything ホーム",
-    "github": "GitHub の Rust Anything",
+    "home": "Python Anything ホーム",
+    "github": "GitHub の Python Anything",
     "onThisPage": "このページの内容",
     "editPage": "GitHub でこのページを編集",
     "previous": "前へ",
@@ -55,7 +55,7 @@
       "project": "プロジェクト"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything とは",
+      "/docs/introduction/what-is-python-anything": "python-anything とは",
       "/docs/introduction/quick-start": "クイックスタート",
       "/docs/introduction/install": "インストール",
       "/docs/introduction/agents": "エージェントの設定",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "アプリを Rust で書き直す。",
     "title2": "同じ挙動であることを証明する。",
-    "sub": "Rust Anything はコードの挙動を記録し、記録したすべてのケースを Rust の移植版に対してリプレイします。Rust を書くのはエージェントです。出力が一致するまで何も出荷されません。",
+    "sub": "Python Anything はコードの挙動を記録し、記録したすべてのケースを Rust の移植版に対してリプレイします。Rust を書くのはエージェントです。出力が一致するまで何も出荷されません。",
     "cta": "クイックスタートを読む",
     "source": "GitHub のソースコード",
     "sourceLanguage": "移植元の言語",
@@ -139,10 +139,10 @@
     "installTitle": "インストール",
     "installDesc": "CLI をインストールし、MCP サーバーとワークフロースキルを Claude Code、Codex、Cursor、Gemini CLI、OpenCode に登録します。",
     "installNote": "macOS、Linux、Windows 向けのビルド済みバイナリは各 [GitHub リリース]({releases}) にあります。",
-    "agentPrompt": "Rust Anything をインストールして: `cargo install rust-anything` を実行し、次に `rust-anything setup` を実行してください。",
+    "agentPrompt": "Python Anything をインストールして: `cargo install python-anything` を実行し、次に `python-anything setup` を実行してください。",
     "agentRestart": "再起動が必要なタイミングを教えてください。",
     "loopTitle": "移植はこうして完了する",
-    "loopDesc": "元の実装が常に正解の基準です。Rust Anything はコードを翻訳しません。エージェントが推測できない情報と、移植の完了を判定するゲートを提供します。",
+    "loopDesc": "元の実装が常に正解の基準です。Python Anything はコードを翻訳しません。エージェントが推測できない情報と、移植の完了を判定するゲートを提供します。",
     "steps": [
       {
         "title": "記録",
@@ -271,7 +271,7 @@
       "java": "JNI とバイナリワイヤ。JDK ファサード: 4,492/4,492"
     },
     "sponsorsTitle": "スポンサー",
-    "sponsorsDesc": "Rust Anything は無料のオープンソースです。お役に立ちましたら、ぜひスポンサーをご検討ください。皆様のご支援が開発を支えます。",
+    "sponsorsDesc": "Python Anything は無料のオープンソースです。お役に立ちましたら、ぜひスポンサーをご検討ください。皆様のご支援が開発を支えます。",
     "companySponsor": "企業スポンサー",
     "partner": "パートナー",
     "domainSponsor": "ドメインスポンサー",

@@ -6,7 +6,7 @@ description: "bridge உட்பட, record ஆன cases-ஐ original மற்
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` bridge உட்பட, record ஆன cases-ஐ original மற்றும் build ஆன Rust module-ல நேரம் அளந்து, rows கூட ஒரு verdict மற்றும் ஆலோசனையையும் கொடுக்கும்: ship பண்ணுங்க, மெதுவா இருக்கிற functions-ஐ source language-லயே வச்சுக்கோங்க, அல்லது பெரிய unit-ஆ port பண்ணுங்க. 1-க்குக் கீழ இருக்கிற speedup-ன்னா, callers call பண்ற விதத்துல port மெதுவா இருக்குன்னு அர்த்தம். `--min-ms` ஒரு function மற்றும் side-க்கான குறைந்தபட்ச அளவிடப்பட்ட நேரத்தை set பண்ணும் (default 200).

@@ -127,7 +127,7 @@ pub fn ruby_rs(m: &Manifest, api: &PortApi) -> Result<(String, String), String> 
             code,
             "\n/// `{js}` over many `{param}` values kept in Rust: `run` maps them all in one call, on\n\
              /// all cores; `rank` returns the indexes of results >= `min`, best first.\n\
-             #[magnus::wrap(class = \"RustAnythingNative{camel}::{class}\", free_immediately, size)]\n\
+             #[magnus::wrap(class = \"PythonAnythingNative{camel}::{class}\", free_immediately, size)]\n\
              pub struct {class} {{\n    inner: {index},\n}}\n\n\
              impl {class} {{\n    \
              fn new(ruby: &Ruby, {items_param}) -> Result<Self, Error> {{\n{items_convert}        \
@@ -202,7 +202,7 @@ pub fn ruby_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
             .map(|p| p.name.as_str())
             .collect();
         let native = format!(
-            "RustAnythingNative{}::{}",
+            "PythonAnythingNative{}::{}",
             crate::codegen_ruby::camel(&lib),
             s.class
         );
@@ -371,7 +371,7 @@ fn go_fixed_params(
 }
 
 /// The results' C out-parameters: Go-owned for numbers and booleans; for strings, the results
-/// stay in Rust until Go has a buffer of their total size (`rust_anything_b_take_strings`).
+/// stay in Rust until Go has a buffer of their total size (`python_anything_b_take_strings`).
 fn go_out_params(result_c: &str, l: &GoLocals) -> (String, String) {
     match result_c {
         "string" => (
@@ -432,7 +432,7 @@ pub fn go_prototypes(m: &Manifest, api: &PortApi) -> String {
     let mut out = String::new();
     if !batches.is_empty() {
         out.push_str(
-            "void rust_anything_b_take_strings(void *res, uint8_t *buf, size_t len, size_t *lens, size_t cap);\n",
+            "void python_anything_b_take_strings(void *res, uint8_t *buf, size_t len, size_t *lens, size_t cap);\n",
         );
     }
     for g in &batches {
@@ -443,11 +443,11 @@ pub fn go_prototypes(m: &Manifest, api: &PortApi) -> String {
         let names: Vec<&str> = g.fixed.iter().map(|(n, ..)| n.as_str()).collect();
         let l = GoLocals::new(&names);
         let (outs, _) = go_out_params(g.result_c, &l);
-        let _ = writeln!(out, "void *rust_anything_b_{name}_new({items});");
-        let _ = writeln!(out, "void rust_anything_b_{name}_free(void *h);");
+        let _ = writeln!(out, "void *python_anything_b_{name}_new({items});");
+        let _ = writeln!(out, "void python_anything_b_{name}_free(void *h);");
         let _ = writeln!(
             out,
-            "int rust_anything_b_{name}_run(const void *{h}{pre}, {outs}, char **{err});",
+            "int python_anything_b_{name}_run(const void *{h}{pre}, {outs}, char **{err});",
             h = l.h,
             err = l.err
         );
@@ -458,7 +458,7 @@ pub fn go_prototypes(m: &Manifest, api: &PortApi) -> String {
             let min = local("min", &names);
             let _ = writeln!(
                 out,
-                "int rust_anything_b_{name}_rank(const void *{h}{pre}, double {min}, uint32_t *{order}, size_t {cap}, size_t *{n}, char **{err});",
+                "int python_anything_b_{name}_rank(const void *{h}{pre}, double {min}, uint32_t *{order}, size_t {cap}, size_t *{n}, char **{err});",
                 h = l.h,
                 order = l.order_out,
                 cap = l.cap,
@@ -529,10 +529,10 @@ unsafe fn batch_out<T: Copy>(out: *mut T, cap: usize, values: &[T]) {
 ///
 /// `res` comes from a batch's `run` and is taken once; `buf` holds `len` bytes, the results'
 /// total from `run`, and `lens` holds `cap` values.
-// SAFETY: exported unmangled under a name only rust-anything defines.
+// SAFETY: exported unmangled under a name only python-anything defines.
 #[unsafe(no_mangle)]
 // SAFETY: callers uphold the contract under `# Safety`.
-pub unsafe extern "C" fn rust_anything_b_take_strings(res: *mut Vec<String>, buf: *mut u8, len: usize, lens: *mut usize, cap: usize) {
+pub unsafe extern "C" fn python_anything_b_take_strings(res: *mut Vec<String>, buf: *mut u8, len: usize, lens: *mut usize, cap: usize) {
     use rayon::prelude::*;
     if res.is_null() {
         return;
@@ -590,7 +590,7 @@ pub fn go_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
         let write = if g.result_c == "string" {
             format!(
                 "            // SAFETY: Go passes valid `{res}` and `{total}`, and takes the results with\n            \
-                 // `rust_anything_b_take_strings`.\n            \
+                 // `python_anything_b_take_strings`.\n            \
                  unsafe {{\n                *{total} = values.iter().map(String::len).sum();\n                \
                  *{res} = Box::into_raw(Box::new(values));\n            }}",
                 res = l.res,
@@ -605,20 +605,20 @@ pub fn go_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
         let _ = write!(
             out,
             "\n/// Builds a `{class}`: the items cross once.\n///\n/// # Safety\n///\n/// Called by the generated Go wrapper with valid pointers.\n\
-             // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+             // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
              // SAFETY: callers uphold the contract under `# Safety`.\n\
-             pub unsafe extern \"C\" fn rust_anything_b_{name}_new({items}) -> *mut {index} {{\n    \
+             pub unsafe extern \"C\" fn python_anything_b_{name}_new({items}) -> *mut {index} {{\n    \
              // SAFETY: Go passes its items' memory (see above).\n    let items = unsafe {{ {read_items} }};\n    \
              std::panic::catch_unwind(|| {index}::new(items))\n        .map_or(std::ptr::null_mut(), |index| Box::into_raw(Box::new(index)))\n}}\n\n\
-             /// Frees a `{class}`.\n///\n/// # Safety\n///\n/// `h` comes from `rust_anything_b_{name}_new`, once.\n\
-             // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+             /// Frees a `{class}`.\n///\n/// # Safety\n///\n/// `h` comes from `python_anything_b_{name}_new`, once.\n\
+             // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
              // SAFETY: callers uphold the contract under `# Safety`.\n\
-             pub unsafe extern \"C\" fn rust_anything_b_{name}_free(h: *mut {index}) {{\n    if !h.is_null() {{\n        \
+             pub unsafe extern \"C\" fn python_anything_b_{name}_free(h: *mut {index}) {{\n    if !h.is_null() {{\n        \
              // SAFETY: `h` was boxed by `_new` and is freed once.\n        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(unsafe {{ Box::from_raw(h) }})));\n    }}\n}}\n\n\
              /// `{name}` over every item: 0, or 1 with the error in `err`.\n///\n/// # Safety\n///\n/// Called by the generated Go wrapper with a live handle and valid pointers.\n\
-             // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+             // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
              // SAFETY: callers uphold the contract under `# Safety`.\n\
-             pub unsafe extern \"C\" fn rust_anything_b_{name}_run({h}: *const {index}{pre}, {outs}, {err}: *mut *mut c_char) -> i32 {{\n    \
+             pub unsafe extern \"C\" fn python_anything_b_{name}_run({h}: *const {index}{pre}, {outs}, {err}: *mut *mut c_char) -> i32 {{\n    \
              if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, \"{class} is closed\".into()) }};\n    }}\n{convert}    \
              // SAFETY: Go keeps the batch alive during the call.\n    let {handle} = unsafe {{ &*{h} }};\n    \
              match crate::run(|| {handle}.run({args})) {{\n        Ok(values) => {{\n{write}\n            0\n        }}\n        \
@@ -636,9 +636,9 @@ pub fn go_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
                 out,
                 "\n/// Indexes of the items whose result is at least `min`, best first: 0, or 1 with the error.\n///\n/// # Safety\n///\n\
                  /// Called by the generated Go wrapper with a live handle and valid pointers.\n\
-                 // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+                 // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
                  // SAFETY: callers uphold the contract under `# Safety`.\n\
-                 pub unsafe extern \"C\" fn rust_anything_b_{name}_rank({h}: *const {index}{pre}, {min}: f64, {order_out}: *mut u32, {cap}: usize, {n}: *mut usize, {err}: *mut *mut c_char) -> i32 {{\n    \
+                 pub unsafe extern \"C\" fn python_anything_b_{name}_rank({h}: *const {index}{pre}, {min}: f64, {order_out}: *mut u32, {cap}: usize, {n}: *mut usize, {err}: *mut *mut c_char) -> i32 {{\n    \
                  if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, \"{class} is closed\".into()) }};\n    }}\n{convert}    \
                  // SAFETY: Go keeps the batch alive during the call.\n    let {handle} = unsafe {{ &*{h} }};\n    \
                  match crate::run(|| {handle}.run({args})) {{\n        Ok(out) => {{\n            {rank}\n            \
@@ -672,7 +672,7 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
                 "\ttotal := 0\n\tfor _, s := range items {{\n\t\ttotal += len(s)\n\t}}\n\
                  \tbytes := make([]byte, 0, total)\n\tlens := make([]C.size_t, len(items))\n\
                  \tfor i, s := range items {{\n\t\tbytes = append(bytes, s...)\n\t\tlens[i] = C.size_t(len(s))\n\t}}\n\
-                 \th := C.rust_anything_b_{name}_new(rustAnythingBytes(bytes), C.size_t(len(bytes)), rustAnythingPtr(lens), C.size_t(len(items)))\n"
+                 \th := C.python_anything_b_{name}_new(pythonAnythingBytes(bytes), C.size_t(len(bytes)), pythonAnythingPtr(lens), C.size_t(len(items)))\n"
             ),
             c => {
                 let cty = match c {
@@ -682,7 +682,7 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
                 };
                 format!(
                     "\tvalues := make([]{cty}, len(items))\n\tfor i, v := range items {{\n\t\tvalues[i] = {cty}(v)\n\t}}\n\
-                     \th := C.rust_anything_b_{name}_new(rustAnythingPtr(values), C.size_t(len(items)))\n"
+                     \th := C.python_anything_b_{name}_new(pythonAnythingPtr(values), C.size_t(len(items)))\n"
                 )
             }
         };
@@ -697,7 +697,7 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
                 args,
                 ", {}",
                 match t.c {
-                    "string" => format!("rustAnythingStr({n}), C.size_t(len({n}))"),
+                    "string" => format!("pythonAnythingStr({n}), C.size_t(len({n}))"),
                     "int64_t" => format!("C.int64_t({n})"),
                     "double" => format!("C.double({n})"),
                     _ => format!("C.bool({n})"),
@@ -722,10 +722,10 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
         let fail = |zero: &str, status: &str, errp: &str| {
             if g.fallible {
                 format!(
-                    "\tif {status} == 1 {{\n\t\treturn {zero}, rustAnythingToErr(rustAnythingErr({errp}))\n\t}}\n"
+                    "\tif {status} == 1 {{\n\t\treturn {zero}, pythonAnythingToErr(pythonAnythingErr({errp}))\n\t}}\n"
                 )
             } else {
-                format!("\tif {status} == 1 {{\n\t\tpanic(rustAnythingErr({errp}))\n\t}}\n")
+                format!("\tif {status} == 1 {{\n\t\tpanic(pythonAnythingErr({errp}))\n\t}}\n")
             }
         };
         let ok = if g.fallible { ", nil" } else { "" };
@@ -739,13 +739,13 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
         let result = &g.result;
         let run_body = match g.result_c {
             "string" => format!(
-                "\t{recv}.mu.RLock()\n\tdefer {recv}.mu.RUnlock()\n\tif {recv}.h == nil {{\n\t\tpanic(\"rust-anything: {class} is closed\")\n\t}}\n\
+                "\t{recv}.mu.RLock()\n\tdefer {recv}.mu.RUnlock()\n\tif {recv}.h == nil {{\n\t\tpanic(\"python-anything: {class} is closed\")\n\t}}\n\
                  \tvar {errp} *C.char\n\tvar {res} unsafe.Pointer\n\tvar {total} C.size_t\n\
-                 \t{status} := C.rust_anything_b_{name}_run({recv}.h{args}, &{res}, &{total}, &{errp})\n\
+                 \t{status} := C.python_anything_b_{name}_run({recv}.h{args}, &{res}, &{total}, &{errp})\n\
                  \truntime.KeepAlive({recv})\n{fail}\
                  \t// Rust writes the results straight into Go memory; each result is a slice of it.\n\
                  \t{buf} := make([]byte, int({total}))\n\t{lens} := make([]C.size_t, {recv}.n)\n\
-                 \tC.rust_anything_b_take_strings({res}, rustAnythingBytes({buf}), {total}, rustAnythingPtr({lens}), C.size_t({recv}.n))\n\
+                 \tC.python_anything_b_take_strings({res}, pythonAnythingBytes({buf}), {total}, pythonAnythingPtr({lens}), C.size_t({recv}.n))\n\
                  \t{all} := unsafe.String(unsafe.SliceData({buf}), len({buf}))\n\
                  \t{out_var} := make([]{result}, {recv}.n)\n\t{at} := 0\n\tfor {i_var}, {n_var} := range {lens} {{\n\t\t{out_var}[{i_var}] = {result}({all}[{at} : {at}+int({n_var})])\n\t\t{at} += int({n_var})\n\t}}\n\
                  \treturn {out_var}{ok}\n",
@@ -758,9 +758,9 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
                     _ => "C.bool",
                 };
                 format!(
-                    "\t{recv}.mu.RLock()\n\tdefer {recv}.mu.RUnlock()\n\tif {recv}.h == nil {{\n\t\tpanic(\"rust-anything: {class} is closed\")\n\t}}\n\
+                    "\t{recv}.mu.RLock()\n\tdefer {recv}.mu.RUnlock()\n\tif {recv}.h == nil {{\n\t\tpanic(\"python-anything: {class} is closed\")\n\t}}\n\
                      \tvar {errp} *C.char\n\t{values} := make([]{cty}, {recv}.n)\n\
-                     \t{status} := C.rust_anything_b_{name}_run({recv}.h{args}, rustAnythingPtr({values}), C.size_t({recv}.n), &{errp})\n\
+                     \t{status} := C.python_anything_b_{name}_run({recv}.h{args}, pythonAnythingPtr({values}), C.size_t({recv}.n), &{errp})\n\
                      \truntime.KeepAlive({recv})\n{fail}\
                      \t{out_var} := make([]{result}, {recv}.n)\n\tfor {i_var}, {v_var} := range {values} {{\n\t\t{out_var}[{i_var}] = {result}({v_var})\n\t}}\n\
                      \treturn {out_var}{ok}\n",
@@ -786,9 +786,9 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
             format!(
                 "\n// Rank returns the indexes of the items whose result is at least min, highest first.\n\
                  func ({r_recv} *{class}) Rank({}) {} {{\n\
-                 \t{r_recv}.mu.RLock()\n\tdefer {r_recv}.mu.RUnlock()\n\tif {r_recv}.h == nil {{\n\t\tpanic(\"rust-anything: {class} is closed\")\n\t}}\n\
+                 \t{r_recv}.mu.RLock()\n\tdefer {r_recv}.mu.RUnlock()\n\tif {r_recv}.h == nil {{\n\t\tpanic(\"python-anything: {class} is closed\")\n\t}}\n\
                  \tvar {r_errp} *C.char\n\t{r_order} := make([]C.uint32_t, {r_recv}.n)\n\tvar {r_n} C.size_t\n\
-                 \t{r_status} := C.rust_anything_b_{name}_rank({r_recv}.h{args}, C.double({min}), rustAnythingPtr({r_order}), C.size_t({r_recv}.n), &{r_n}, &{r_errp})\n\
+                 \t{r_status} := C.python_anything_b_{name}_rank({r_recv}.h{args}, C.double({min}), pythonAnythingPtr({r_order}), C.size_t({r_recv}.n), &{r_n}, &{r_errp})\n\
                  \truntime.KeepAlive({r_recv})\n{}\
                  \t{r_out} := make([]int, int({r_n}))\n\tfor {r_i} := range {r_out} {{\n\t\t{r_out}[{r_i}] = int({r_order}[{r_i}])\n\t}}\n\treturn {r_out}{ok}\n}}\n",
                 rank_params.join(", "),
@@ -805,9 +805,9 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
              // Close when done (a finalizer frees it otherwise).\n\
              type {class} struct {{\n\tmu sync.RWMutex\n\th unsafe.Pointer\n\tn int\n}}\n\n\
              // New{class} copies the items into Rust.\nfunc New{class}(items []{item_go}) *{class} {{\n{items}\
-             \tif h == nil {{\n\t\tpanic(\"rust-anything: building {class} failed\")\n\t}}\n\
+             \tif h == nil {{\n\t\tpanic(\"python-anything: building {class} failed\")\n\t}}\n\
              \tb := &{class}{{h: h, n: len(items)}}\n\truntime.SetFinalizer(b, (*{class}).Close)\n\treturn b\n}}\n\n\
-             // Close frees the items on the Rust side.\nfunc (b *{class}) Close() {{\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tif b.h != nil {{\n\t\tC.rust_anything_b_{name}_free(b.h)\n\t\tb.h = nil\n\t\truntime.SetFinalizer(b, nil)\n\t}}\n}}\n\n\
+             // Close frees the items on the Rust side.\nfunc (b *{class}) Close() {{\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tif b.h != nil {{\n\t\tC.python_anything_b_{name}_free(b.h)\n\t\tb.h = nil\n\t\truntime.SetFinalizer(b, nil)\n\t}}\n}}\n\n\
              // Run returns {name}'s result for every item, in order.\nfunc ({recv} *{class}) Run({params}) {ret} {{\n{run_body}}}\n{rank}",
             item = g.e.params[g.s.item].name,
             params = params.join(", "),
@@ -817,10 +817,10 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
     if !out.is_empty() {
         out.insert_str(
             0,
-            "\n// rustAnythingPtr is a slice's first element for C; nil when empty.\n\
-             func rustAnythingPtr[T any](s []T) *T {\n\tif len(s) == 0 {\n\t\treturn nil\n\t}\n\treturn &s[0]\n}\n\n\
-             // rustAnythingBytes is a byte slice for C; nil when empty.\n\
-             func rustAnythingBytes(b []byte) *C.uint8_t {\n\tif len(b) == 0 {\n\t\treturn nil\n\t}\n\treturn (*C.uint8_t)(unsafe.Pointer(&b[0]))\n}\n",
+            "\n// pythonAnythingPtr is a slice's first element for C; nil when empty.\n\
+             func pythonAnythingPtr[T any](s []T) *T {\n\tif len(s) == 0 {\n\t\treturn nil\n\t}\n\treturn &s[0]\n}\n\n\
+             // pythonAnythingBytes is a byte slice for C; nil when empty.\n\
+             func pythonAnythingBytes(b []byte) *C.uint8_t {\n\tif len(b) == 0 {\n\t\treturn nil\n\t}\n\treturn (*C.uint8_t)(unsafe.Pointer(&b[0]))\n}\n",
         );
     }
     Ok(out)
@@ -1276,8 +1276,8 @@ pub fn java_files(m: &Manifest, api: &PortApi) -> Result<Vec<(String, String)>, 
             format!(
                 "\n    /** Indexes of the items whose result is at least {{@code min}}, highest result first. */\n    \
                  public int[] rank({}) {{\n        this.state.lock.readLock().lock();\n        try {{\n            \
-                 String[] {r_slot} = RustAnythingError.slot();\n            \
-                 int[] {r_out} = nRank(this.state.requireHandle(){args}, {min}, {r_slot});\n            RustAnythingError.check({r_slot});\n            \
+                 String[] {r_slot} = PythonAnythingError.slot();\n            \
+                 int[] {r_out} = nRank(this.state.requireHandle(){args}, {min}, {r_slot});\n            PythonAnythingError.check({r_slot});\n            \
                  java.lang.ref.Reference.reachabilityFence(this);\n            return {r_out};\n        }} finally {{\n            \
                  this.state.lock.readLock().unlock();\n        }}\n    }}\n\n    \
                  private static native int[] nRank(long {r_handle}{native_params}, double {min}, String[] {r_slot});\n",
@@ -1290,8 +1290,8 @@ pub fn java_files(m: &Manifest, api: &PortApi) -> Result<Vec<(String, String)>, 
         let run_body = if strings {
             format!(
                 "        this.state.lock.readLock().lock();\n        try {{\n            \
-                 String[] {slot} = RustAnythingError.slot();\n            int[] {lens_var} = new int[this.count];\n            \
-                 char[] {chars} = nRun(this.state.requireHandle(){args}, {lens_var}, {slot});\n            RustAnythingError.check({slot});\n            \
+                 String[] {slot} = PythonAnythingError.slot();\n            int[] {lens_var} = new int[this.count];\n            \
+                 char[] {chars} = nRun(this.state.requireHandle(){args}, {lens_var}, {slot});\n            PythonAnythingError.check({slot});\n            \
                  java.lang.ref.Reference.reachabilityFence(this);\n            \
                  // One array from Rust; each result is a slice of it.\n            \
                  String[] {out_var} = new String[this.count];\n            int {at} = 0;\n            for (int {i_var} = 0; {i_var} < this.count; {i_var}++) {{\n                \
@@ -1301,8 +1301,8 @@ pub fn java_files(m: &Manifest, api: &PortApi) -> Result<Vec<(String, String)>, 
         } else {
             format!(
                 "        this.state.lock.readLock().lock();\n        try {{\n            \
-                 String[] {slot} = RustAnythingError.slot();\n            {ret}[] {out_var} = nRun(this.state.requireHandle(){args}, {slot});\n            \
-                 RustAnythingError.check({slot});\n            java.lang.ref.Reference.reachabilityFence(this);\n            return {out_var};\n        }} finally {{\n            \
+                 String[] {slot} = PythonAnythingError.slot();\n            {ret}[] {out_var} = nRun(this.state.requireHandle(){args}, {slot});\n            \
+                 PythonAnythingError.check({slot});\n            java.lang.ref.Reference.reachabilityFence(this);\n            return {out_var};\n        }} finally {{\n            \
                  this.state.lock.readLock().unlock();\n        }}\n",
                 ret = g.result.java
             )
@@ -1313,12 +1313,12 @@ pub fn java_files(m: &Manifest, api: &PortApi) -> Result<Vec<(String, String)>, 
         }
         let _ = write!(
             src,
-            "import rustanything.RustAnythingError;\n\n\
-             /**\n * {{@code {name}}} over many {{@code {item}}} values kept in Rust, generated by rust-anything: built once,\n \
+            "import pythonanything.PythonAnythingError;\n\n\
+             /**\n * {{@code {name}}} over many {{@code {item}}} values kept in Rust, generated by python-anything: built once,\n \
              * then each {{@link #run}} maps them all in one call, on all cores. Safe for concurrent use;\n \
              * close it when done (a Cleaner frees it otherwise).\n */\n\
              public final class {class} implements AutoCloseable {{\n    \
-             static {{\n        try {{\n            Class.forName(\"rustanything.{native}\");\n        }} catch (ClassNotFoundException e) {{\n            \
+             static {{\n        try {{\n            Class.forName(\"pythonanything.{native}\");\n        }} catch (ClassNotFoundException e) {{\n            \
              throw new ExceptionInInitializerError(e);\n        }}\n    }}\n\n    \
              private static final java.lang.ref.Cleaner CLEANER = java.lang.ref.Cleaner.create();\n\n    \
              /** The Rust handle; freed once, by {{@link #close}} or the Cleaner. */\n    \
@@ -1520,7 +1520,7 @@ mod tests {
         );
         let rs = generated(&go, |m, api| go_rs(m, api).unwrap());
         assert_eq!(
-            params_of(&rs, "fn rust_anything_b_Spaced_run("),
+            params_of(&rs, "fn python_anything_b_Spaced_run("),
             [
                 "h: *const SpacedDefaultIndex",
                 "total: i64",
@@ -1733,7 +1733,7 @@ pub fn score(text: String, opts: serde_json::Value, error: i64, guard: i64) -> f
         );
         assert!(
             go_src.contains(
-                "status_ := C.rust_anything_b_Spaced_run(b_.h, C.int64_t(b), C.int64_t(status),"
+                "status_ := C.python_anything_b_Spaced_run(b_.h, C.int64_t(b), C.int64_t(status),"
             ),
             "{go_src}"
         );
@@ -1788,7 +1788,7 @@ pub fn score(text: String, opts: serde_json::Value, error: i64, guard: i64) -> f
         );
         assert!(java_src.contains("new int[this.count]"), "{java_src}");
         assert!(
-            java_src.contains("String[] slot_ = RustAnythingError.slot();"),
+            java_src.contains("String[] slot_ = PythonAnythingError.slot();"),
             "{java_src}"
         );
         assert!(

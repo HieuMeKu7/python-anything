@@ -1,26 +1,26 @@
 # Install, update and develop
 
-Every way to install rust-anything, keep it up to date, remove it, and build it from source. Back to the [README](../README.md).
+Every way to install python-anything, keep it up to date, remove it, and build it from source. Back to the [README](../README.md).
 
 ## Install the CLI
 
-Choose one installation method. With Rust and Cargo installed, run `cargo install rust-anything`.
-For a prebuilt binary, use `npm install -g rust-anything` or download one from
+Choose one installation method. With Rust and Cargo installed, run `cargo install python-anything`.
+For a prebuilt binary, use `npm install -g python-anything` or download one from
 [GitHub Releases](https://github.com/erkamyaman/rust-anything/releases/latest).
 For a local checkout, see [building from source](#install).
 
-Run `rust-anything doctor` to check your tools. It can exit with code 1 if it detects
+Run `python-anything doctor` to check your tools. It can exit with code 1 if it detects
 an agent without an MCP or skill configuration. If those are the only required items
-missing, you can still run `rust-anything analyze .` in a project you trust and
+missing, you can still run `python-anything analyze .` in a project you trust and
 [try a small port](examples/first-port.md).
 
-To [connect your agents](#agents), preview the changes with `rust-anything setup --dry-run`.
-Run `rust-anything setup` to apply them, then run `rust-anything doctor` again.
+To [connect your agents](#agents), preview the changes with `python-anything setup --dry-run`.
+Run `python-anything setup` to apply them, then run `python-anything doctor` again.
 
 ## Package managers
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # Homebrew (macOS, Linux)
+brew install erkamyaman/tap/python-anything                              # Homebrew (macOS, Linux)
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Scoop (Windows)
 scoop install erkamyaman/rust-anything
 nix run github:erkamyaman/rust-anything -- --version                    # Nix, one run
@@ -34,7 +34,7 @@ On Debian and Ubuntu, each [release](https://github.com/erkamyaman/rust-anything
 has a `.deb` for x86_64 (`amd64`) and arm64. Download the one for your machine, then:
 
 ```sh
-sudo apt install ./rust-anything_*_amd64.deb   # or ./rust-anything_*_arm64.deb
+sudo apt install ./python-anything_*_amd64.deb   # or ./python-anything_*_arm64.deb
 ```
 
 There is no apt repository yet, so `apt upgrade` does not update it; install the next release's
@@ -48,14 +48,14 @@ To build the CLI from your local checkout, run this in the repository root.
 cargo install --path .
 ```
 
-The plugin starts `rust-anything mcp` from `PATH`. If the binary is missing in a cloud
+The plugin starts `python-anything mcp` from `PATH`. If the binary is missing in a cloud
 environment, add an installation command to the environment's setup script.
 The npm package ships prebuilt binaries for macOS (arm64, x64), Linux with glibc (arm64, x64) and
-Windows x64 only; on Linux musl (such as Alpine) or any other platform, use `cargo install rust-anything`.
+Windows x64 only; on Linux musl (such as Alpine) or any other platform, use `cargo install python-anything`.
 On Windows the plugin cannot start npm's `.cmd` shim, so use Scoop or Cargo there.
 
 `record`, `diff` and `bench` run the original in its own runtime: Node 22.6+ for TS (it runs `.ts`
-sources directly, adding `--experimental-strip-types` on 22.6 to 22.17), Python 3.9+ for Python
+sources directly, adding `--experimental-strip-types` on 22.6 to 22.17), Python 3.10+ for Python
 and C (ctypes), Go 1.22+, Ruby 3+, JDK 17+ (`javac` and `java`), `kotlinc` for Kotlin, PHP 8+
 with the FFI extension, the .NET SDK (`dotnet`) for C#, PowerShell 7.4+ (`pwsh`), and Swift 5.9+ (`swiftc`, from Xcode or a
 Swift toolchain). `profile` passes `--cpu-prof` to a `node` command as arguments when that Node refuses it in `NODE_OPTIONS` (22.14 does); through a wrapper such as `npx` or `npm run` it needs a Node that allows it there (24 does). C also needs a C compiler. wasm bridges also need `rustup target add wasm32-unknown-unknown` and
@@ -68,7 +68,7 @@ Native Windows CI uses the `x86_64-pc-windows-msvc` Rust target. Install the sta
 toolchain and Visual Studio Build Tools with the **Desktop development with C++** workload; the
 C compiler and linker are required for C bridges and native Rust extensions. Install the runtime
 for the source language you are migrating. Python may be available as either `python3` or
-`python`; rust-anything detects both. The GNU Windows target is not exercised by CI. C units
+`python`; python-anything detects both. The GNU Windows target is not exercised by CI. C units
 record and diff only on Linux or macOS (WSL on Windows): the C driver runs each case in a forked
 process, and Windows has no fork.
 
@@ -91,19 +91,19 @@ successful run.
 
 ## Agents
 
-An agent needs two things: the MCP server (`rust-anything mcp`, every step as a tool) and the
-skill in [`skills/rust-anything/`](../skills/rust-anything) (the workflow in `SKILL.md`, with
+An agent needs two things: the MCP server (`python-anything mcp`, every step as a tool) and the
+skill in [`skills/python-anything/`](../skills/python-anything) (the workflow in `SKILL.md`, with
 `whole-app.md` for a whole app, `new-app.md` for a new app (`new`, `spec approve`, `spec check`)
-and one file per language in `languages/`). Every route below still needs the `rust-anything` CLI
+and one file per language in `languages/`). Every route below still needs the `python-anything` CLI
 installed.
 
-### `rust-anything setup`
+### `python-anything setup`
 
-`rust-anything setup` registers the MCP server with Claude Code, Codex, Cursor, Gemini CLI and
+`python-anything setup` registers the MCP server with Claude Code, Codex, Cursor, Gemini CLI and
 OpenCode, and copies the skill to `~/.claude/skills/`, `~/.codex/skills/`, `~/.cursor/skills/`
 and `~/.config/opencode/skills/`. `setup` does not install the skill for Gemini. To try it
-without installing, `npx rust-anything@latest setup` sets
-each agent to start `npx -y rust-anything@<version> mcp`, because npm may clear the copy npx ran.
+without installing, `npx python-anything@latest setup` sets
+each agent to start `npx -y python-anything@<version> mcp`, because npm may clear the copy npx ran.
 
 ### Plugins
 
@@ -112,12 +112,12 @@ carries the skill and the MCP server:
 
 ```sh
 claude plugin marketplace add erkamyaman/rust-anything
-claude plugin install rust-anything@rust-anything
+claude plugin install python-anything@python-anything
 ```
 
 The same MCP server and skill ship as a Codex plugin from `.agents/plugins/marketplace.json`
 (`codex plugin marketplace add erkamyaman/rust-anything`, then
-`codex plugin add rust-anything@rust-anything`).
+`codex plugin add python-anything@python-anything`).
 
 ### The skill alone
 
@@ -129,8 +129,8 @@ npx skills add erkamyaman/rust-anything                    # into this project, 
 npx skills add erkamyaman/rust-anything -g -a claude-code   # into ~/.claude/skills/, for one agent
 ```
 
-Or copy [`skills/rust-anything/`](../skills/rust-anything) yourself, as a whole folder named
-`rust-anything`, into a folder the agent reads. One copy in `~/.agents/skills/` reaches Codex,
+Or copy [`skills/python-anything/`](../skills/python-anything) yourself, as a whole folder named
+`python-anything`, into a folder the agent reads. One copy in `~/.agents/skills/` reaches Codex,
 Cursor, GitHub Copilot, Gemini CLI and OpenCode.
 
 | Agent | Your home folder | A project |
@@ -150,7 +150,7 @@ route from its documentation and source (version 1.3.7), not from a run.
 To add the MCP server to one project (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 OpenCode takes a local server under `mcp.servers` and the whole argv in one `command` array, in
@@ -161,7 +161,7 @@ that shape):
 {
   "mcp": {
     "servers": {
-      "rust-anything": { "type": "local", "command": ["rust-anything", "mcp"] }
+      "python-anything": { "type": "local", "command": ["python-anything", "mcp"] }
     }
   }
 }
@@ -172,7 +172,7 @@ offers two prompts, `port_unit` and `port_whole_app`, built from the skill.
 
 The server also serves the skill itself through MCP's skills extension
 (`io.modelcontextprotocol/skills`): `skills/list` and `skills/get` describe it at
-`skill://rust-anything/SKILL.md`, and `resources/read` returns `SKILL.md`, `whole-app.md`,
+`skill://python-anything/SKILL.md`, and `resources/read` returns `SKILL.md`, `whole-app.md`,
 `new-app.md` and each `languages/` file. A client that supports the extension (VS Code shows
 server skills as slash commands) gets the skill from the MCP server alone, with no plugin and no
 copied files.
@@ -180,21 +180,21 @@ copied files.
 ### Cloud sessions
 
 A cloud agent session (Claude Code on the web, Codex cloud) starts from a fresh container, and the
-MCP server in `.mcp.json` fails with `Executable not found in $PATH` until `rust-anything` is
+MCP server in `.mcp.json` fails with `Executable not found in $PATH` until `python-anything` is
 installed there. Install it in the environment's setup script, which runs before the session
 starts:
 
 ```sh
-npm install -g rust-anything          # prebuilt binary, seconds
-cargo install rust-anything --locked  # or build it (a few minutes)
-cargo install --path . --locked       # in a clone of rust-anything itself
+npm install -g python-anything          # prebuilt binary, seconds
+cargo install python-anything --locked  # or build it (a few minutes)
+cargo install --path . --locked       # in a clone of python-anything itself
 ```
 
-`rust-anything doctor` then lists the runtimes the port needs that the container lacks.
+`python-anything doctor` then lists the runtimes the port needs that the container lacks.
 
 ## In CI
 
-The repository is also a GitHub Action that runs `rust-anything gate` on each crate and fails the
+The repository is also a GitHub Action that runs `python-anything gate` on each crate and fails the
 job when any of them fails, so a port cannot drift from the original unnoticed. The runner needs
 Rust, plus the runtime of the original (Node is already on GitHub's images):
 
@@ -220,24 +220,24 @@ scripts/test-area.sh gate         # one area's suites; with no area, the list
 
 A debug build (`cargo build`) is enough to try a change on a real port, and some tests fail for
 reasons of the machine (root, `JAVA_TOOL_OPTIONS`, a POSIX locale): see "A fast loop" in
-[CONTRIBUTING.md](../CONTRIBUTING.md#a-fast-loop), or `rust-anything explain dev`.
+[CONTRIBUTING.md](../CONTRIBUTING.md#a-fast-loop), or `python-anything explain dev`.
 
 Design choices and their reasons: [DECISIONS.md](../DECISIONS.md).
 
 ## Update or remove
 
 ```sh
-cargo install rust-anything                                    # update (Cargo)
-npm install -g rust-anything@latest                            # update (npm)
-brew upgrade rust-anything                                     # update (Homebrew)
-scoop update rust-anything                                     # update (Scoop)
-rust-anything setup                                            # refresh agent settings
-rust-anything setup --remove && cargo uninstall rust-anything  # remove (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # remove (npm)
-rust-anything setup --remove && brew uninstall rust-anything   # remove (Homebrew)
-rust-anything setup --remove && scoop uninstall rust-anything  # remove (Scoop)
-rust-anything setup --remove && sudo apt remove rust-anything  # remove (.deb)
+cargo install python-anything                                    # update (Cargo)
+npm install -g python-anything@latest                            # update (npm)
+brew upgrade python-anything                                     # update (Homebrew)
+scoop update python-anything                                     # update (Scoop)
+python-anything setup                                            # refresh agent settings
+python-anything setup --remove && cargo uninstall python-anything  # remove (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # remove (npm)
+python-anything setup --remove && brew uninstall python-anything   # remove (Homebrew)
+python-anything setup --remove && scoop uninstall python-anything  # remove (Scoop)
+python-anything setup --remove && sudo apt remove python-anything  # remove (.deb)
 ```
 
-`setup --remove` takes out only rust-anything's entries; the copies it saved
-(`<file>.rust-anything.bak`) stay until you delete them.
+`setup --remove` takes out only python-anything's entries; the copies it saved
+(`<file>.python-anything.bak`) stay until you delete them.

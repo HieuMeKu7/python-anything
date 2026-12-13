@@ -1,13 +1,15 @@
 //! A file that cannot be read cleanly must show up in `analyze` and stop `bridge`, not shorten the
 //! export list or make the unit look ready.
 
-use rust_anything::analyze::{Status, analyze};
-use rust_anything::bridge;
-use rust_anything::lang::Lang;
+use python_anything::analyze::{Status, analyze};
+use python_anything::bridge;
+use python_anything::lang::Lang;
 
 fn folder(name: &str, files: &[(&str, &[u8])]) -> std::path::PathBuf {
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-skips-{}-{name}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-skips-{}-{name}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     for (path, bytes) in files {
         let full = root.join(path);
@@ -216,7 +218,7 @@ fn analyze_decodes_a_utf_16_file_with_a_byte_order_mark() {
     assert!(
         u.risks
             .iter()
-            .any(|r| r.risk == rust_anything::risks::Risk::DynamicCode),
+            .any(|r| r.risk == python_anything::risks::Risk::DynamicCode),
         "{u:?}"
     );
 }
@@ -231,7 +233,7 @@ fn a_utf_16_file_cut_in_the_middle_of_a_code_unit_is_flagged() {
     let mut cut = text.clone();
     cut.push(b'x');
     let broken = folder("utf16-cut", &[("m.py", &cut)]);
-    let read = |root: &std::path::Path| rust_anything::analyze::read_source(&root.join("m.py"));
+    let read = |root: &std::path::Path| python_anything::analyze::read_source(&root.join("m.py"));
     let (_, whole_flag) = read(&whole).unwrap();
     let (_, cut_flag) = read(&broken).unwrap();
     let _ = std::fs::remove_dir_all(&whole);

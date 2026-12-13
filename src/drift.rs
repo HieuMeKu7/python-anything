@@ -69,12 +69,12 @@ pub fn drift(opts: &DriftOptions) -> Result<DriftOutcome> {
             && state.kind == crate::front_door::AppKind::Library
         {
             bail!(
-                "{} is a library: `app drift` checks CLIs and servers; use `rust-anything map --check` to find units whose original changed",
+                "{} is a library: `app drift` checks CLIs and servers; use `python-anything map --check` to find units whose original changed",
                 state.name
             );
         }
         bail!(
-            "no {} in {}: run `rust-anything app record {} -- <command>` first",
+            "no {} in {}: run `python-anything app record {} -- <command>` first",
             app::CONFIG_FILE,
             dir.display(),
             app::cli_path(opts.repo)
@@ -278,7 +278,7 @@ fn report(
         }
         None => {
             out += &format!(
-                "Build: none (pass --build, or create rust/app with `rust-anything app front-door {repo}`)\n\n"
+                "Build: none (pass --build, or create rust/app with `python-anything app front-door {repo}`)\n\n"
             )
         }
     }
@@ -289,14 +289,14 @@ fn report(
     let inputs_note = "pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed";
     if !outcome.changed.is_empty() {
         out += &format!(
-            "## Changed upstream\n\nThe original no longer gives what was recorded. If the change is intended, record again (`rust-anything app record {repo}`; {inputs_note}) and port it.\n"
+            "## Changed upstream\n\nThe original no longer gives what was recorded. If the change is intended, record again (`python-anything app record {repo}`; {inputs_note}) and port it.\n"
         );
         diffs(&mut out, &outcome.changed, original);
     }
     if !outcome.recording.is_empty() {
         let wording = touched(outcome.recording.len());
         out += &format!(
-            "\n## Recording changed\n\n{}, so the original was not compared with what `record` wrote, and whether it changed upstream is not known. {} and run `rust-anything app drift {repo}` again, or {} again (`rust-anything app record {repo}`; {inputs_note}) after checking what the original gives.\n",
+            "\n## Recording changed\n\n{}, so the original was not compared with what `record` wrote, and whether it changed upstream is not known. {} and run `python-anything app drift {repo}` again, or {} again (`python-anything app record {repo}`; {inputs_note}) after checking what the original gives.\n",
             wording.lead, wording.restore, wording.again
         );
         diffs(&mut out, &outcome.recording, original);
@@ -309,7 +309,7 @@ fn report(
     }
     if !outcome.new.is_empty() {
         out += &format!(
-            "\n## New examples\n\nDocumented but not recorded; `rust-anything app record {repo}` ({inputs_note}) adds them.\n\n"
+            "\n## New examples\n\nDocumented but not recorded; `python-anything app record {repo}` ({inputs_note}) adds them.\n\n"
         );
         for n in &outcome.new {
             out += &format!("- `{n}`\n");
@@ -383,7 +383,7 @@ mod tests {
         );
         assert!(
             text.contains(
-                "Build: none (pass --build, or create rust/app with `rust-anything app front-door cli`)\n"
+                "Build: none (pass --build, or create rust/app with `python-anything app front-door cli`)\n"
             ),
             "{text}"
         );
@@ -447,7 +447,7 @@ mod tests {
         );
         assert!(
             one.contains(
-                ". Restore the file and run `rust-anything app drift cli` again, or record it again (`rust-anything app record cli`;"
+                ". Restore the file and run `python-anything app drift cli` again, or record it again (`python-anything app record cli`;"
             ),
             "{one}"
         );
@@ -464,7 +464,7 @@ mod tests {
         );
         assert!(
             two.contains(
-                ". Restore the files and run `rust-anything app drift cli` again, or record them again (`rust-anything app record cli`;"
+                ". Restore the files and run `python-anything app drift cli` again, or record them again (`python-anything app record cli`;"
             ),
             "{two}"
         );
@@ -488,7 +488,7 @@ mod tests {
         assert!(text.contains("### greet (recording edited)"), "{text}");
         assert!(
             text.contains(
-                "run `rust-anything app drift cli` again, or record it again (`rust-anything app record cli`; pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed)"
+                "run `python-anything app drift cli` again, or record it again (`python-anything app record cli`; pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed)"
             ),
             "{text}"
         );
@@ -526,7 +526,7 @@ mod tests {
         assert!(text.contains("## Changed upstream\n"), "{text}");
         assert!(
             text.contains(
-                "record again (`rust-anything app record cli`; pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed) and port it"
+                "record again (`python-anything app record cli`; pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed) and port it"
             ),
             "{text}"
         );
@@ -572,7 +572,7 @@ mod tests {
         );
         assert!(
             text.contains(
-                "\n## New examples\n\nDocumented but not recorded; `rust-anything app record cli` (pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed) adds them.\n"
+                "\n## New examples\n\nDocumented but not recorded; `python-anything app record cli` (pass the same `--inputs <file>` if the recording used one, or the cases that came from it are removed) adds them.\n"
             ),
             "{text}"
         );

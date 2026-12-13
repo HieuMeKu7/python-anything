@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="سلطعون rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="سلطعون python-anything">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -40,10 +40,10 @@
 ## الرعاة
 
 <p align="center">صُنع في Türkiye 🇹🇷 بواسطة <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything مجاني ومفتوح المصدر. إن كان يفيدك في عملك، فرعايتك تبقيه مستمرًا.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything مجاني ومفتوح المصدر. إن كان يفيدك في عملك، فرعايتك تبقيه مستمرًا.</p>
 
-<p align="center"><sub><b>لا توجد عملة أو توكن لـ Rust Anything.</b> أي شخص يعرض أو يبيع واحدة لا علاقة له بهذا المشروع، فلا تثق بأي شيء مشبوه يستخدم اسمه.</sub></p>
+<p align="center"><sub><b>لا توجد عملة أو توكن لـ Python Anything.</b> أي شخص يعرض أو يبيع واحدة لا علاقة له بهذا المشروع، فلا تثق بأي شيء مشبوه يستخدم اسمه.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -95,24 +95,24 @@ Rust Anything مجاني ومفتوح المصدر. إن كان يفيدك في 
 الصق هذا في وكيل البرمجة لديك:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 أو ثبّته بنفسك:
 
 ```sh
-cargo install rust-anything   # أو: npm install -g rust-anything
-rust-anything setup           # يضيفه إلى Claude Code وCodex وCursor وGemini CLI وOpenCode
-rust-anything doctor          # يفحص بيئات التشغيل التي يحتاجها الأصل، مع طريقة الإصلاح لكل منها
+cargo install python-anything   # أو: npm install -g python-anything
+python-anything setup           # يضيفه إلى Claude Code وCodex وCursor وGemini CLI وOpenCode
+python-anything doctor          # يفحص بيئات التشغيل التي يحتاجها الأصل، مع طريقة الإصلاح لكل منها
 ```
 
 أو باستخدام مدير حزم (ملف `.deb` مرفق بكل [إصدار](https://github.com/erkamyaman/rust-anything/releases/latest)؛ التفاصيل في [التثبيت](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -127,15 +127,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/ar-dark.svg">
-    <img src="assets/how-it-works/ar-light.svg" width="880" alt="يخطط analyze لما يجب نقله؛ ثم يبني rust-anything go الجسر ويسجّل ويترك وكيلك ينقل ويمرّر النقل على gate، ويكرر ذلك حتى تتطابق كل حالة مسجّلة؛ ثم يحوّل enable الاستدعاءات إلى Rust">
+    <img src="assets/how-it-works/ar-light.svg" width="880" alt="يخطط analyze لما يجب نقله؛ ثم يبني python-anything go الجسر ويسجّل ويترك وكيلك ينقل ويمرّر النقل على gate، ويكرر ذلك حتى تتطابق كل حالة مسجّلة؛ ثم يحوّل enable الاستدعاءات إلى Rust">
   </picture>
 </p>
 
 **ما الذي يُعدّ منجزًا.** السلوك، لا اختباراتك. يشغّل `record` الأصل على مدخلات مولّدة ومعطاة، ويحفظ ما يعيده كل استدعاء وما يرميه وما يطبعه. يكتمل النقل عندما ينجح `gate`: تتطابق كل حالة مسجّلة (بما في ذلك أنواع الأخطاء)، وتنجح جميعها: fmt وclippy و`cargo test` وفحص `unsafe` وفحص البدائل الفارغة (stub) وفحص الإجابات المسجّلة الملصوقة في النقل. تُتجاهل رسائل الأخطاء افتراضيًا. يقارنها `record --messages` في كل `diff` و`gate` لاحق. تقارن Go وSwift الرسائل مع `--messages` أو بدونه، باستثناء أخطاء trap في Swift. وتُشغَّل اختباراتك أيضًا.
 
-**ليس برهانًا.** يتحقق Rust Anything من أن الـ port يطابق البرنامج الأصلي في الحالات التي شغّلها. أما [Anneal](https://github.com/google/anneal) فيثبت صحة كود Rust مقابل مواصفة، مثل خلو كود `unsafe` من السلوك غير المعرّف. يمكن للـ port الذي يُبقي على `unsafe` أن يحصل على الاثنين: عندما يكون Anneal مثبتًا، يشغّله `gate` ويطبع سطر `anneal`.
+**ليس برهانًا.** يتحقق Python Anything من أن الـ port يطابق البرنامج الأصلي في الحالات التي شغّلها. أما [Anneal](https://github.com/google/anneal) فيثبت صحة كود Rust مقابل مواصفة، مثل خلو كود `unsafe` من السلوك غير المعرّف. يمكن للـ port الذي يُبقي على `unsafe` أن يحصل على الاثنين: عندما يكون Anneal مثبتًا، يشغّله `gate` ويطبع سطر `anneal`.
 
-**اختيار مفسّر Python.** اضبط `RUST_ANYTHING_PYTHON` على ملف Python التنفيذي في بيئتك الافتراضية. يستخدم تسجيل Python ومقارنته و`gate` والبناء والتفعيل ذلك المفسّر. يعرض `doctor` الملف التنفيذي المختار. في `record --from-tests`، يعمل أمر الاختبار الذي تمرّره بعد `--` كما هو.
+**اختيار مفسّر Python.** اضبط `PYTHON_ANYTHING_PYTHON` على ملف Python التنفيذي في بيئتك الافتراضية. يستخدم تسجيل Python ومقارنته و`gate` والبناء والتفعيل ذلك المفسّر. يعرض `doctor` الملف التنفيذي المختار. في `record --from-tests`، يعمل أمر الاختبار الذي تمرّره بعد `--` كما هو.
 
 **اختباراتك تصبح حالات.** يشغّل `record --from-tests -- npx jest` (أو `pytest`) مجموعة اختبارات الأصل نفسه، ويسجّل كل استدعاء تجريه للوحدة. ويثبّت `--pin-clock` الساعة والأرقام العشوائية في الجانبين، حتى تتطابق الشيفرة التي تعتمد على التاريخ.
 
@@ -150,19 +150,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **الآثار الجانبية تُحتسب.** النقل الذي ينسى إرسال الـ webhook أو البريد الإلكتروني يجب أن يفشل. يوجّه `app record --effects http,smtp` (أو `--effect-env WEBHOOK_URL=http-url`) التطبيق إلى بدائل محلية تسجّل كل استدعاء ورسالة صادرة، ويسجّل `--db-dump "sqlite3 app.db .dump"` قاعدة البيانات بعد كل طلب؛ ثم تتحقق إعادة التشغيل (replay) من أن النقل يفعل الشيء نفسه.
 
-**ما الذي ينتظره `app lift`.** يسرد `rust-anything obligations <repo>` ما يقدّمه الأصل (العناصر المُصدَّرة، والأوامر، والخيارات، والمسارات، ومتغيرات البيئة، والمواضع التي يفشل فيها عن قصد)، ويربط `--evidence` كل عنصر بالحالات المسجّلة التي تختبره. ويبيّن `obligations --check` ما الذي لا يزال يمنع `app lift`: عنصر لا تختبره أي حالة، أو عائلة لم يشهد عليها أحد، أو ملف متوقَّع فيه سطر `...`، أو رجوع إلى الأصل (fallback) سلكه الباب الأمامي ولا تفسّره أي حالة. العناصر المُصدَّرة وحدها يمكن سردها بالكامل؛ أما الباقي فهو ما تتعرّف عليه أدوات الكشف، ويشهد عليه شخص (`obligations attest`) أو يُعفي عنصرًا منه مع ذكر السبب (`obligations waive`)؛ وكل قرار يكتب ADR. يقدّم خادم MCP الأدوات `obligations` و`obligations_check` و`obligations_fallbacks`؛ الأداتان الأوليان تقرآن فقط، والثالثة لا تكتب إلا إذا أُعطيت `write` أو `inputs`، ولا تُعفي أيٌّ منها ولا تشهد ولا تربط حالة بالتزام: القرار متروك لك. والنقل الذي أُنجز بإصدار سابق يتوقف عند `app lift` التالي حتى لا يسرد `obligations <repo> --check` شيئًا.
+**ما الذي ينتظره `app lift`.** يسرد `python-anything obligations <repo>` ما يقدّمه الأصل (العناصر المُصدَّرة، والأوامر، والخيارات، والمسارات، ومتغيرات البيئة، والمواضع التي يفشل فيها عن قصد)، ويربط `--evidence` كل عنصر بالحالات المسجّلة التي تختبره. ويبيّن `obligations --check` ما الذي لا يزال يمنع `app lift`: عنصر لا تختبره أي حالة، أو عائلة لم يشهد عليها أحد، أو ملف متوقَّع فيه سطر `...`، أو رجوع إلى الأصل (fallback) سلكه الباب الأمامي ولا تفسّره أي حالة. العناصر المُصدَّرة وحدها يمكن سردها بالكامل؛ أما الباقي فهو ما تتعرّف عليه أدوات الكشف، ويشهد عليه شخص (`obligations attest`) أو يُعفي عنصرًا منه مع ذكر السبب (`obligations waive`)؛ وكل قرار يكتب ADR. يقدّم خادم MCP الأدوات `obligations` و`obligations_check` و`obligations_fallbacks`؛ الأداتان الأوليان تقرآن فقط، والثالثة لا تكتب إلا إذا أُعطيت `write` أو `inputs`، ولا تُعفي أيٌّ منها ولا تشهد ولا تربط حالة بالتزام: القرار متروك لك. والنقل الذي أُنجز بإصدار سابق يتوقف عند `app lift` التالي حتى لا يسرد `obligations <repo> --check` شيئًا.
 
 **الأصل لا يتوقف عن التغيّر؟** يعيد `app drift` تشغيل الأصل مقابل تسجيله ويعرض ما صار يجيب بشكل مختلف، و[GitHub Action](install.md#in-ci) يشغّل `gate` مع كل push.
 
-**القرار لك.** عندما تصحّح سلوك النقل، يحتفظ به `rules --add "<rule>"`، ويتضمّنه كل موجّه (prompt) لاحق للوكيل. كل ما يكتبه rust-anything موجود في `<repo>/rust/`.
+**القرار لك.** عندما تصحّح سلوك النقل، يحتفظ به `rules --add "<rule>"`، ويتضمّنه كل موجّه (prompt) لاحق للوكيل. كل ما يكتبه python-anything موجود في `<repo>/rust/`.
 
 **تقرير أو ترحيل، الخيار لك.** يكتفي `analyze` و`profile` بالتقرير: خطة مرتّبة لما يجب نقله، وما هو الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي. إنهما أمران عاديان، فلا يكلّف التقرير أي رموز (tokens). أما `go` فيرحّل وحدة واحدة: يبني جسرًا لأكثر دالة استهلاكًا للوقت، ويسجّلها، ويسلّم النقل إلى وكيلك، ثم يُجمّعه ويقارنه ويمرّره على `gate`، ولا يفعّله إلا عندما يتطابق كل شيء. يحتاج `go` إلى `profile`، لذا يعمل مع TS/JS وPython وGo وRuby وJava؛ ويفعّل الوحدة في مكانها مع TS/JS وPython (و`disable` يوقفها من جديد)، ومع البقية يتوقف بعد `gate` و`bench`. أما وحدات PowerShell فتمرّ عبر `bridge` و`record` و`diff` و`gate` و`enable` يدويًا: فـ`profile` لا يشغّل PowerShell.
 
 **كم يستغرق التشغيل.** تشغيل واحد لـ `go` ينقل وحدة واحدة، بحدّ أقصى `--rounds` من أدوار الوكيل (3 افتراضيًا): دور للنقل، ثم دور لكل diff أو gate يفشل. التطبيق كله تشغيل واحد لكل وحدة، فيمكنك التوقف بعد أيٍّ منها.
 
-**نموذج رخيص للخطة، ونموذج قوي للنقل.** الخطة لا تحتاج إلى نموذج. للنقل، مرّر أي أمر وكيل: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**نموذج رخيص للخطة، ونموذج قوي للنقل.** الخطة لا تحتاج إلى نموذج. للنقل، مرّر أي أمر وكيل: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**الوكلاء.** يضيفه `rust-anything setup` إلى Claude Code وCodex وCursor وGemini CLI وOpenCode. ويمكن لأي عميل MCP آخر تشغيل `rust-anything mcp`، وتُثبَّت المهارة أيضًا وحدها عبر `npx skills add erkamyaman/rust-anything` (انظر [التثبيت](install.md)).
+**الوكلاء.** يضيفه `python-anything setup` إلى Claude Code وCodex وCursor وGemini CLI وOpenCode. ويمكن لأي عميل MCP آخر تشغيل `python-anything mcp`، وتُثبَّت المهارة أيضًا وحدها عبر `npx skills add erkamyaman/rust-anything` (انظر [التثبيت](install.md)).
 
 ## كيف فعلتها Shopify
 
@@ -173,7 +173,7 @@ nix run github:erkamyaman/rust-anything                                # Nix
 - نصف استهلاك CPU ونصف زمن الاستجابة الوسيط مقارنةً بـ Ruby، وانخفض زمن استجابة الخادم الوسيط بنسبة 48%؛
 - نحو 350 مليار طلب خلال أيام Black Friday وCyber Monday الخمسة، دون incident واحد.
 
-لم تستخدم Shopify أداة Rust Anything. إنه النهج نفسه، مُعدًّا لتطبيقك: الـ case المسجلة هي الـ spec، و`diff` و`gate` و`app replay` تحكم على كل تغيير محليًا، و`fuzz --keep` و`shadow` و`app shadow --keep` تجد الـ case التي لم يكتبها أحد، والـ front door ينقل وحدة واحدة في كل مرة مع kill switch. ما يعلّمه مقالهم، وأي أمر يقوم بكل جزء: [دليل الـ porting](porting-guide.md) و[rollout](rollout.md).
+لم تستخدم Shopify أداة Python Anything. إنه النهج نفسه، مُعدًّا لتطبيقك: الـ case المسجلة هي الـ spec، و`diff` و`gate` و`app replay` تحكم على كل تغيير محليًا، و`fuzz --keep` و`shadow` و`app shadow --keep` تجد الـ case التي لم يكتبها أحد، والـ front door ينقل وحدة واحدة في كل مرة مع kill switch. ما يعلّمه مقالهم، وأي أمر يقوم بكل جزء: [دليل الـ porting](porting-guide.md) و[rollout](rollout.md).
 
 ## اللغات
 
@@ -197,27 +197,27 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 | الأمر | ما يفعله |
 | --- | --- |
-| `rust-anything go -- <workload>` | يحلّل الأداء، ويبني جسرًا لأكثر دالة استهلاكًا للوقت، ويسجّلها، ويسلّم النقل إلى وكيلك، ويمرّره على gate، ثم يفعّله |
-| `rust-anything analyze <repo>` | خطة ترحيل مرتّبة: الوحدات، والجاهزية، والمخاطر، والاعتماديات |
-| `rust-anything profile <repo> -- <workload>` | ما الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي، وما الذي يجب نقله أو تجميعه |
-| `rust-anything bridge <repo> <unit>` | حزمة crate بلغة Rust مع روابط (bindings) لوحدة واحدة، والبدائل الفارغة في `src/port.rs` |
-| `rust-anything record <crate>` | يسجّل ما يعيده الأصل وما يرميه وما يطبعه (`--inputs`، `--from-tests`، `--pin-clock`) |
-| `rust-anything explore <crate>` | كل حالة تصل إليها الفئة، كلٌّ بأقصر سلسلة استدعاءات (`--dot` يرسم المخطط) |
-| `rust-anything diff <crate>` | يعيد تشغيل كل حالة مسجّلة مقابل وحدة Rust (module) |
-| `rust-anything bench <crate>` | يقيس زمن الأصل وRust على الحالات المسجّلة، بما في ذلك الجسر |
-| `rust-anything fuzz <crate>` | مدخلات جديدة عبر الجانبين: ما لم يغطّه التسجيل |
-| `rust-anything gate <crate>` | تعريف الإنجاز |
-| `rust-anything selftest` | زرع منافذ خاطئة في مجلد مؤقت والتحقق من أن `diff` و`gate` يرفضان كلًّا منها |
-| `rust-anything enable` / `disable <crate>` | يحوّل الاستدعاءات إلى Rust، أو يعيدها |
-| `rust-anything report <crate>` | `REPORT.md` وبطاقة لطلب سحب (pull request) |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | ينقل أداة CLI أو خادمًا بالكامل |
-| `rust-anything obligations <repo>` | يسرد ما يقدّمه الأصل، ومع `--check` ما الذي لا يزال يمنع `app lift` |
-| `rust-anything result <id>` | يقرأ جزءًا من نتيجة أكبر من أن تُعطى كاملة (يحفظها `--detail summary` أو `auto`)، بمؤشر JSON و`--match` وبالصفحات |
-| `rust-anything rules <repo> --add "<rule>"` | سلوك صحّحته، تحتفظ به كل عملية نقل لاحقة |
-| `rust-anything map <repo>` | كل وحدة، وحزمتها crate، وحالاتها، وآخر diff |
-| `rust-anything cases <crate>` | لكل دالة: الحالات، ونسبة ما رمى خطأ، وأكثر الأخطاء تكرارًا؛ يضيف `--stats` أنواع القيم لكل وسيط ونتيجة؛ ويسرد `--minimize` الحالات التي لا تضيف شيئًا جديدًا |
-| `rust-anything log <repo>` | كل تفعيل أو إيقاف، وكل نتيجة لـ wire وlift وgate، من `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | التثبيت للوكلاء، وفحص بيئات التشغيل، وخادم MCP |
+| `python-anything go -- <workload>` | يحلّل الأداء، ويبني جسرًا لأكثر دالة استهلاكًا للوقت، ويسجّلها، ويسلّم النقل إلى وكيلك، ويمرّره على gate، ثم يفعّله |
+| `python-anything analyze <repo>` | خطة ترحيل مرتّبة: الوحدات، والجاهزية، والمخاطر، والاعتماديات |
+| `python-anything profile <repo> -- <workload>` | ما الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي، وما الذي يجب نقله أو تجميعه |
+| `python-anything bridge <repo> <unit>` | حزمة crate بلغة Rust مع روابط (bindings) لوحدة واحدة، والبدائل الفارغة في `src/port.rs` |
+| `python-anything record <crate>` | يسجّل ما يعيده الأصل وما يرميه وما يطبعه (`--inputs`، `--from-tests`، `--pin-clock`) |
+| `python-anything explore <crate>` | كل حالة تصل إليها الفئة، كلٌّ بأقصر سلسلة استدعاءات (`--dot` يرسم المخطط) |
+| `python-anything diff <crate>` | يعيد تشغيل كل حالة مسجّلة مقابل وحدة Rust (module) |
+| `python-anything bench <crate>` | يقيس زمن الأصل وRust على الحالات المسجّلة، بما في ذلك الجسر |
+| `python-anything fuzz <crate>` | مدخلات جديدة عبر الجانبين: ما لم يغطّه التسجيل |
+| `python-anything gate <crate>` | تعريف الإنجاز |
+| `python-anything selftest` | زرع منافذ خاطئة في مجلد مؤقت والتحقق من أن `diff` و`gate` يرفضان كلًّا منها |
+| `python-anything enable` / `disable <crate>` | يحوّل الاستدعاءات إلى Rust، أو يعيدها |
+| `python-anything report <crate>` | `REPORT.md` وبطاقة لطلب سحب (pull request) |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | ينقل أداة CLI أو خادمًا بالكامل |
+| `python-anything obligations <repo>` | يسرد ما يقدّمه الأصل، ومع `--check` ما الذي لا يزال يمنع `app lift` |
+| `python-anything result <id>` | يقرأ جزءًا من نتيجة أكبر من أن تُعطى كاملة (يحفظها `--detail summary` أو `auto`)، بمؤشر JSON و`--match` وبالصفحات |
+| `python-anything rules <repo> --add "<rule>"` | سلوك صحّحته، تحتفظ به كل عملية نقل لاحقة |
+| `python-anything map <repo>` | كل وحدة، وحزمتها crate، وحالاتها، وآخر diff |
+| `python-anything cases <crate>` | لكل دالة: الحالات، ونسبة ما رمى خطأ، وأكثر الأخطاء تكرارًا؛ يضيف `--stats` أنواع القيم لكل وسيط ونتيجة؛ ويسرد `--minimize` الحالات التي لا تضيف شيئًا جديدًا |
+| `python-anything log <repo>` | كل تفعيل أو إيقاف، وكل نتيجة لـ wire وlift وgate، من `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | التثبيت للوكلاء، وفحص بيئات التشغيل، وخادم MCP |
 
 ## الرخصة
 

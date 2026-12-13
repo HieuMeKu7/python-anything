@@ -1,6 +1,6 @@
 //! The crate against the Node that runs the test: generated cases go through Node
 //! (`oracle/node_eval.js`, `oracle/semantics.js`) and through the crate, and every result must be
-//! the same. Skipped with a note when Node 24 is not found, unless `RUST_ANYTHING_REQUIRE` names
+//! the same. Skipped with a note when Node 24 is not found, unless `PYTHON_ANYTHING_REQUIRE` names
 //! `node`. The full regex run (657,180 cases) is `oracle/run-all.sh`; this is the part CI runs.
 
 use std::io::Write;
@@ -19,7 +19,7 @@ const ORACLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/oracle");
 
 fn node() -> Option<String> {
     let program = std::env::var("JS_COMPAT_NODE").unwrap_or_else(|_| "node".into());
-    let required = std::env::var("RUST_ANYTHING_REQUIRE").is_ok_and(|list| {
+    let required = std::env::var("PYTHON_ANYTHING_REQUIRE").is_ok_and(|list| {
         list.split(',')
             .any(|r| r.trim().eq_ignore_ascii_case("node"))
     });
@@ -38,7 +38,7 @@ fn node() -> Option<String> {
     };
     assert!(
         !required,
-        "node is required (RUST_ANYTHING_REQUIRE) but {why}"
+        "node is required (PYTHON_ANYTHING_REQUIRE) but {why}"
     );
     eprintln!("skipped: {why}");
     None

@@ -8,9 +8,9 @@ description: "app record முழு app-ஐயும் அதோட documente
 `record` மற்றும் `diff` ஒரு unit-ஐ நிரூபிக்கும்; `app record` மற்றும் `app replay` எந்த மொழியில இருக்கிற CLIs மற்றும் servers-க்கும் முழு app-ஐ நிரூபிக்கும்: App அதோட command-ஆல run ஆகுற ஒரு black box.
 
 ```sh
-rust-anything app record . -- python3 cli.py          # original-ஐ run பண்ற command
-rust-anything app replay .                            # original 100% pass ஆகணும்
-rust-anything app replay . --build "target/release/mytool"
+python-anything app record . -- python3 cli.py          # original-ஐ run பண்ற command
+python-anything app replay .                            # original 100% pass ஆகணும்
+python-anything app replay . --build "target/release/mytool"
 ```
 
 ## Cases எங்க இருந்து வருது
@@ -42,7 +42,7 @@ Cases எல்லாமே `rust/app-cases/`-ல இருக்கிற [tryc
 ## Replay
 
 - `app replay` எந்த build-ஐயும் cases மேல run பண்ணி, `passed/total` print பண்ணி, fail ஆகுற ஒவ்வொரு case-க்கும் diff-ஓட `rust/app-cases/replay-report.md` எழுதும், ஏதாவது mismatch இருந்தா non-zero exit ஆகும்.
-- [Front door](/docs/whole-apps/front-door) செய்யுற மாதிரி, `RUST_ANYTHING_FALLBACK_LOG` சொல்லுற file-ல append பண்ற (original-க்கு fallback ஆகுற ஒவ்வொரு தடவைக்கும் ஒரு வரி) ஒரு build-க்கு, அதோட fallback rate-உம் report ஆகும்.
+- [Front door](/docs/whole-apps/front-door) செய்யுற மாதிரி, `PYTHON_ANYTHING_FALLBACK_LOG` சொல்லுற file-ல append பண்ற (original-க்கு fallback ஆகுற ஒவ்வொரு தடவைக்கும் ஒரு வரி) ஒரு build-க்கு, அதோட fallback rate-உம் report ஆகும்.
 - `app replay --case <name>` report தர்ற பெயரை வச்சு ஒரு case-ஐ மட்டும் திரும்ப run பண்ணும்: எல்லாத்தையும் மறுபடியும் run பண்றதுக்கு முன்னாடி ஒரு mismatch-ஐ சரி பண்ண வேகமான, திரும்பத் திரும்பச் செய்யக்கூடிய loop.
 
 ## CI-ல Replay
@@ -50,7 +50,7 @@ Cases எல்லாமே `rust/app-cases/`-ல இருக்கிற [tryc
 Report-ல timings இல்ல temporary paths எதுவும் இருக்காது: ஒரே build-ஓட ரெண்டு replays-உம் ஒரே file-ஐத் தான் எழுதும். அதை commit பண்ணிட்டு, CI-ல run பண்ணுங்க:
 
 ```sh
-rust-anything app replay .
+python-anything app replay .
 git diff --exit-code rust/app-cases/replay-report.md
 ```
 

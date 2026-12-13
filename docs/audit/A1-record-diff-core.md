@@ -31,7 +31,7 @@ check); `src/enable.rs` 57-210; `src/card.rs` 85-150; `src/walk.rs` `filtered`. 
 record loop (own loop), `android_device.rs`, the other 20k lines of `app.rs`.
 
 Experiments: I copied the existing debug binary into
-`/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A1/ra` and used throw-away projects
+`/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A1/ra` and used throw-away projects
 `e1`..`e5`, `t1`, `a1`..`a3` in that folder (not in the repo; cargo output went to the user cache, not to the repo's `target/`).
 Nothing in the repo was modified except this report.
 
@@ -59,7 +59,7 @@ Nothing in the repo was modified except this report.
 
 ### A1-01 [H1] [HIGH] [CONFIRMED] The diff verdict is read from a file the driver may not have written this run
 - Where: `src/harness.rs:1554-1556` (`run(&mut cmd, "node")?; read_to_string(&out)`), the same shape in `src/harness_py.rs:162-182`
-  and in every other `harness_*.rs::diff` (`diff.json` is built at `crate_dir/.rust-anything/diff.json`; no `remove_file` before the run;
+  and in every other `harness_*.rs::diff` (`diff.json` is built at `crate_dir/.python-anything/diff.json`; no `remove_file` before the run;
   only `harness_go.rs:143` removes something else). `bench.json` likewise (`harness.rs:1244-1266`).
 - What happens: the driver writes `diff.json` only at its very end. If the driver process exits 0 before that (the port or original
   calls `exit(0)`, `os._exit(0)`, `process.exit(0)`), `run` sees success and the previous run's `diff.json` is parsed as this
@@ -121,7 +121,7 @@ Nothing in the repo was modified except this report.
 
 ### A1-05 [H1][H2] [HIGH] [CONFIRMED] `--float-tolerance` can be almost 1, is persisted, and is invisible in every verdict
 - Where: `src/tolerance.rs:11-21` (`(0.0..1.0)` allowed; `near` = `|e-a| <= tol * max(|e|,|a|,1)`), `src/main.rs:1090-1094`
-  and `src/mcp.rs:1030-1038` (saved into `rust-anything.json`), `src/harness.rs:1410-1431` (`settle` reads the saved value for every
+  and `src/mcp.rs:1030-1038` (saved into `python-anything.json`), `src/harness.rs:1410-1431` (`settle` reads the saved value for every
   caller), `src/gate.rs:960-964` (gate calls `diff` with `None` and so inherits it). `grep -i tolerance` in `gate.rs`, `report.rs`,
   `card.rs`, `enable.rs`, `go.rs` finds no line that prints it.
 - Failing scenario (reproduced, `e3`): `def scale(x: float) -> float: return x * 2.0 + 0.5`; `record --float-tolerance 0.9`; port returns
@@ -223,8 +223,8 @@ Nothing in the repo was modified except this report.
   failing cases reach: the coverage data is already collected for TS). Show "N throw sites, M reached" in the detail.
 
 ### A1-14 [H6][H5] [MEDIUM] [CONFIRMED] State the gate relies on is gitignored, and dropped inputs are not persisted
-- Where: generated `.gitignore` contains `.rust-anything/` (seen in `e4/port/.gitignore`); `src/gate.rs:260` (`TESTS_BASELINE =
-  .rust-anything/tests.json`), `gate.rs:771-785` (missing baseline -> `passed: true`), `known_diffs_added` (`gate.rs:727-733`, missing baseline -> 0),
+- Where: generated `.gitignore` contains `.python-anything/` (seen in `e4/port/.gitignore`); `src/gate.rs:260` (`TESTS_BASELINE =
+  .python-anything/tests.json`), `gate.rs:771-785` (missing baseline -> `passed: true`), `known_diffs_added` (`gate.rs:727-733`, missing baseline -> 0),
   `src/harness.rs:2302` (`timed-out.json` written, never read by gate/report/card/map).
 - What happens: in a fresh clone or a fresh agent container (the common case) there is no baseline, so "fewer tests", "more ignored",
   "known-diffs added since last gate" cannot fire. The inputs left out by the 10 s per-case limit (`case_timeout`, machine-speed
@@ -255,13 +255,13 @@ Nothing in the repo was modified except this report.
   "run every outside program through `crate::process`". A looping port hangs `diff` forever (no false pass, but an unattended `go` stalls).
 - After a per-case timeout the driver restarts in a fresh process at the next case (`harness.rs:2294-2297`), so a stateful original
   (module-level cache/counter) records later cases from fresh state while `diff` replays all of them in one process.
-- Fix: route `run` through `process::output` with `RUST_ANYTHING_COMMAND_TIMEOUT`; when a timeout restart happened, mark the cases
+- Fix: route `run` through `process::output` with `PYTHON_ANYTHING_COMMAND_TIMEOUT`; when a timeout restart happened, mark the cases
   after it as "state restarted" in the recording report.
 
 ### A1-18 [H5] [LOW] [PLAUSIBLE] Environment is not part of the recording
 - `pin::apply` sets `TZ=UTC` only with `--pin-clock` (`src/pin.rs:103-116`); otherwise the original runs under the recorder's TZ, locale,
   `node`/`python` and ICU versions, none of which are saved. Replaying on another machine can fail (conservative) or, if the
-  port hard-codes the recorder's zone, pass only where recorded. `RUST_ANYTHING_CASE` is also exposed to the port while pinned, so a
+  port hard-codes the recorder's zone, pass only where recorded. `PYTHON_ANYTHING_CASE` is also exposed to the port while pinned, so a
   port could look up answers by case index (contrived; the literals check would see a table).
 - Fix: store `node --version`, `python --version`, `TZ`, `LANG` and the pinned values in `recorded-from.json`; warn on mismatch in
   `diff`.

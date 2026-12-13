@@ -2,7 +2,7 @@
 
 Status: proposed. The first slice (CLI apps) is built in the same pull request.
 
-rust-anything proves a port by the original's recorded behavior: the agent writes the Rust, and
+python-anything proves a port by the original's recorded behavior: the agent writes the Rust, and
 `diff` and `gate` decide whether it is done. This proposal brings the same idea to software that
 has no original yet. The agent still writes the code; what decides is a spec the user approved,
 checked by a command, never the agent's own word.
@@ -31,9 +31,9 @@ for an agent to build from. What makes them good at building with agents:
 | A plan the person can follow | `brief.rs` step 2 | 3 to 7 steps in plain words, kept current, so the person sees what is left. |
 | Rules for agents | craft-anything [AGENTS.md](https://github.com/storytold/craft-anything/blob/main/AGENTS.md), [pitfalls](https://github.com/storytold/craft-anything/blob/main/docs/pitfalls.md) | Never present partial or placeholder behavior as success; tests assert relations; every mistake becomes a rule. |
 
-## What fits rust-anything
+## What fits python-anything
 
-rust-anything already has most of the machinery, for ports:
+python-anything already has most of the machinery, for ports:
 
 - `app replay` runs any binary against trycmd case files (`<name>.toml` with arguments, stdin,
   exit code, and `.stdout`/`.stderr` beside it) and reports where each first differs. It needs no
@@ -45,7 +45,7 @@ rust-anything already has most of the machinery, for ports:
 What is missing is the oracle. For a port it is the original; for a new app it has to be the
 user. So the new mode is **spec first, approved by the user, then frozen**:
 
-| Concept | Fits? | In rust-anything |
+| Concept | Fits? | In python-anything |
 | --- | --- | --- |
 | Spec or oracle first | Yes, core | `spec/cases/`: examples of what the app does, written before the code. |
 | Proof has a source | Yes, core | A case counts only once the user approved it (`spec approve`, a CLI step the MCP server does not offer). Drafts run and are reported, but never make the app done. An approved case edited later fails until approved again, and so does one whose `fs.base` input folder changed: its hash covers that folder's files. |
@@ -78,7 +78,7 @@ my-app/
     RULES.md                  corrections (`rules --add`)
     approved.json             a hash per approved case, written by `spec approve`
     cases/                    trycmd cases, the same format `app record` writes
-      rust-anything.json
+      python-anything.json
       add-two.toml  add-two.stdout
 ```
 
@@ -86,9 +86,9 @@ my-app/
 
 | Command | What it does |
 | --- | --- |
-| `rust-anything new <dir> [--name <bin>]` | Makes a binary crate with `spec/`: SPEC.md, an example case, and a `main` that fails every case. Refuses a folder that has files. |
-| `rust-anything spec approve <dir> [--case <name>]...` | The user's step: lists the cases and records a hash of each (`spec/approved.json`). CLI only. |
-| `rust-anything spec check <dir> [--case <name>] [--json]` | Builds, replays every case against the binary, runs fmt, clippy, tests and the `unsafe` audit, and says whether the app is done: every approved case passes, none changed since its approval, no open question, every Rust check passes. Otherwise it names the next step. |
+| `python-anything new <dir> [--name <bin>]` | Makes a binary crate with `spec/`: SPEC.md, an example case, and a `main` that fails every case. Refuses a folder that has files. |
+| `python-anything spec approve <dir> [--case <name>]...` | The user's step: lists the cases and records a hash of each (`spec/approved.json`). CLI only. |
+| `python-anything spec check <dir> [--case <name>] [--json]` | Builds, replays every case against the binary, runs fmt, clippy, tests and the `unsafe` audit, and says whether the app is done: every approved case passes, none changed since its approval, no open question, every Rust check passes. Otherwise it names the next step. |
 | `app replay`, `rules` | Unchanged; they find `spec/` in a new app. |
 
 MCP: `new` and `spec_check` become tools; `spec approve` stays a terminal command so the approval
@@ -96,7 +96,7 @@ is the user's.
 
 ### Skill
 
-A new file, `skills/rust-anything/new-app.md` (also in `plugin/` and `directory/`), linked from
+A new file, `skills/python-anything/new-app.md` (also in `plugin/` and `directory/`), linked from
 SKILL.md like `whole-app.md`:
 
 1. Grill the user: what goes in, what comes out, errors, what is out of scope. Write SPEC.md;

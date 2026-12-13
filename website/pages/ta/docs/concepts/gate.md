@@ -6,7 +6,7 @@ description: "ஒரு port-க்கு gate தான் done-க்கான
 # Gate
 
 ```sh
-rust-anything gate <crate>
+python-anything gate <crate>
 ```
 
 Done என்றால் `gate` pass ஆகணும். அது check பண்றது:

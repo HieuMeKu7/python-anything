@@ -32,7 +32,7 @@ export default function Footer({ locale = 'en' }: { locale?: string }) {
     {
       title: ui.footerProduct,
       links: [
-        ['Rust Anything Pro', '/pro'],
+        ['Python Anything Pro', '/pro'],
         [ui.quickStart, L('/docs/introduction/quick-start')],
         [ui.cliReference, L('/docs/reference/cli')],
         [ui.footerLanguages, L('/docs/languages/overview')],

@@ -20,7 +20,7 @@ names and grepped for assertion shapes (named in the table when I rely on it).
 | Docs/CI | `docs/how-it-works.md` (all), `.github/workflows/ci.yml` lines 30-175, `CONTRIBUTING.md` 44-52 and 186-194 |
 | Source I traced to confirm a claim | `src/harness.rs` 780-840 and 1435-1460 (stale build), `src/main.rs` 1518-1570 (`enable`), `src/front_door.rs` 1135-1200 (`wire` gate), `src/gate.rs` 558-640 and 900-1060 and 1105-1200, `src/enable.rs` 50-120 and 205-300, `src/audit.rs` 200-215, `src/process.rs` 499-521, `src/harness.rs` 1725-1750 (traps), `src/risks.rs` 360-420 |
 
-No `cargo` command was run in the repository. I used the existing `target/debug/rust-anything` binary
+No `cargo` command was run in the repository. I used the existing `target/debug/python-anything` binary
 (read-only commands, in the scratchpad) for two small experiments, described in A9b-05 and A9b-09.
 
 ## Summary
@@ -50,7 +50,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   `src/front_door.rs:1147-1162` (`wire`: "does not pass gate ... fix it before wiring"). Docs:
   `docs/how-it-works.md` loop table, "6. Switch" ("It refuses while a recorded case differs") and the whole-app
   diagram ("gate passes, so the unit answers in Rust").
-- What happens: `rust_anything::enable::enable()` (the library function every test calls) is `enable_only(None)` and
+- What happens: `python_anything::enable::enable()` (the library function every test calls) is `enable_only(None)` and
   does **not** diff. The diff-then-refuse step lives only in the CLI arm in `main.rs`. `tests/audit.rs` calls the CLI
   five times and every call is `enable --force`. `tests/switch.rs:602-615` runs `enable` with and without
   `--force`/`--only`/`--partial` but only on a Go crate, to assert the "use the shadow module" error, and it asserts
@@ -64,7 +64,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
 - Evidence: `main.rs:1545` `if !force { harness::build(...)?; let d = harness::diff(&diff_opts)?; if d.failed > 0 || !d.missing.is_empty() { bail!(...) } }`;
   `grep -rn '"enable"' tests/*.rs` gives only `audit.rs` (all `--force`) and `switch.rs:602`.
 - Fix: two CLI-level tests. (1) bridge `mini`'s `util.ts`, record, put an all-stub port.rs, build, run
-  `rust-anything enable <crate>` and assert exit != 0, stderr contains "recorded cases match", and the original file
+  `python-anything enable <crate>` and assert exit != 0, stderr contains "recorded cases match", and the original file
   is byte-identical (no marker block, no `audit.jsonl` line). Then fix the port, re-run, assert success. (2) call
   `front_door::wire` with `skip_gate: false` on a unit whose `port.rs` has an unformatted line; assert
   `Err` containing "does not pass gate (fmt)" and that `state.units` did not change. Cheap, and node-only for (1).
@@ -96,7 +96,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   `tests/fixtures/swift-package/rust/audit.jsonl` (in `git ls-files`, added by commit `ffcdff7`).
 - What happens: the test bridges with `root = tests/fixtures/swift-package` and `out = <temp>`; `gate` then appends
   to `<manifest.root>/rust/audit.jsonl`, which is inside the repository checkout. The committed line reads
-  `"crate_dir":"../../../../../../../../../private/var/folders/0h/fq2gb_pj68z3c53wf8wjqg1r0000gn/T/rust-anything-swift-10958"`
+  `"crate_dir":"../../../../../../../../../private/var/folders/0h/fq2gb_pj68z3c53wf8wjqg1r0000gn/T/python-anything-swift-10958"`
   (a macOS per-user temp folder, via `audit::relative`, `src/audit.rs:206-212`, which prints `../` plus the rest when
   the crate is outside the repo). Every local run of this test on a Mac appends another line to a tracked file.
 - Why it matters: `docs/how-it-works.md` says the log "holds no user name, email or absolute path ... meant to be
@@ -108,12 +108,12 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   `/var/folders/` and `/tmp/` to the secrets script, and delete the tracked file. Assertion to add to `audit.rs`:
   gate a crate whose folder is outside the repo and assert the line contains no `..` segment.
 
-### A9b-04 [H6] [MEDIUM] [CONFIRMED] Large parts of the suite skip silently in CI; some skips bypass the `RUST_ANYTHING_REQUIRE` mechanism
+### A9b-04 [H6] [MEDIUM] [CONFIRMED] Large parts of the suite skip silently in CI; some skips bypass the `PYTHON_ANYTHING_REQUIRE` mechanism
 
 - Where: `.github/workflows/ci.yml` lines 54, 75, 115, 151; `tests/common/mod.rs`; `src/profile.rs:2679-2685`;
   `src/harness.rs:3013-3017`; `tests/profile.rs:119`; `tests/sandbox.rs:13-21`; `tests/go_unsigned.rs:81-84`;
   `tests/untyped_js_types.rs:71`.
-- What happens: `common::have(x)` fails the test only if `x` is listed in `RUST_ANYTHING_REQUIRE`. CI lists
+- What happens: `common::have(x)` fails the test only if `x` is listed in `PYTHON_ANYTHING_REQUIRE`. CI lists
   `node,cargo` (Ubuntu `check`), `node,python3,go,ruby,java,cc,cargo,pwsh` (macOS), `node,python,go,ruby,java,cargo`
   (Windows, 5 test targets only), `pwsh,cargo` (PowerShell job). Runtimes the tests probe that no job requires or
   installs: `dotnet` (4 call sites), `php` (3), `kotlinc` (1), `swiftc` (1), `npm` (1), plus Android device/SDK and the
@@ -134,7 +134,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   (or a CI step) that reads it and compares against an allow-list in the repo (`tests/skips.allowed`); a new skip
   then fails CI. (2) Route the inline node checks and `sandbox_runs()` through `common`. (3) Replace the bare
   `return` after the bridge half in `go_unsigned`/`untyped_js_types` with the same helper. (4) Add `php` and
-  `dotnet` to the macOS `RUST_ANYTHING_REQUIRE` if the image has them, install them otherwise.
+  `dotnet` to the macOS `PYTHON_ANYTHING_REQUIRE` if the image has them, install them otherwise.
 
 ### A9b-05 [H1] [LOW-MEDIUM] [CONFIRMED] Vacuous `.is_err()` assertions in the MCP argument tests
 
@@ -142,9 +142,9 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   `:2321-2327` and `:2337-2339` inside `numeric_args_reject_wrong_types_negatives_and_overflow`.
 - What happens: e.g. `call("diff", {"crate": ".", "float_tolerance": "1e-9"}).is_err()`,
   `call("fuzz", {"crate": ".", "seed": "42"}).is_err()`, `call("app_record", {"repo": ".", "args": "db.json"}).is_err()`.
-  `"."` is the repository root, which has no `rust-anything.json`, so these calls fail whatever the argument types are.
-  Experiment (scratchpad, existing debug binary): in an empty folder, `rust-anything diff . --float-tolerance 1e-9`
-  exits 2 with "reading .../rust-anything.json (run `rust-anything bridge` first)"; the same for `fuzz . --time 10` and
+  `"."` is the repository root, which has no `python-anything.json`, so these calls fail whatever the argument types are.
+  Experiment (scratchpad, existing debug binary): in an empty folder, `python-anything diff . --float-tolerance 1e-9`
+  exits 2 with "reading .../python-anything.json (run `python-anything bridge` first)"; the same for `fuzz . --time 10` and
   `bench . --min-ms 5`. The same applies to the valid-typed value, so the assertion cannot see the type check.
 - Failing scenario: the regression issues #671-#686 describe (a wrong-typed value silently dropped by `as_str()`,
   e.g. `"seed": "42"` read as "no seed") comes back in `fuzz`/`diff`/`bench`; these assertions stay green. The helpers
@@ -192,12 +192,12 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
 ### A9b-08 [H3] [LOW] [CONFIRMED, currently harmless] The skill test checks command names, not flags
 
 - Where: `tests/skill.rs:95-135` (`every_command_the_skill_names_exists`).
-- What happens: it takes the word after `rust-anything` (and after `app`) and checks it is a subcommand. Flags in
+- What happens: it takes the word after `python-anything` (and after `app`) and checks it is a subcommand. Flags in
   `SKILL.md` and `languages/*.md` are not checked. Experiment: I extracted every `--flag` from
-  `skills/rust-anything/**/*.md` (35), ran `--help` for every top-level and `app` subcommand with the existing binary
+  `skills/python-anything/**/*.md` (35), ran `--help` for every top-level and `app` subcommand with the existing binary
   and looked each one up: all 35 exist except `--urls`, which is a flag of the user's `dotnet` server in
   `whole-app.md:129`. So today the skill is consistent; nothing keeps it so.
-- Fix: extend the test to look up each `--flag` on a line that starts with `rust-anything <sub>` in that
+- Fix: extend the test to look up each `--flag` on a line that starts with `python-anything <sub>` in that
   subcommand's `--help` text.
 
 ### A9b-09 [H1] [LOW] [CONFIRMED] Tests named after real ports use a stand-in that is the original
@@ -250,7 +250,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
 | enable refuses while a recorded case differs | none; `--force` skips it in every test | - | NONE (A9b-01) |
 | `--only`/`--partial` pick matching functions | `src/enable.rs:select_matching_handles_partial_and_only_modes` | unit | covered |
 | disable restores files byte for byte | `tests/switch.rs:disable_after_enable_only_*`, `powershell.rs` (`original` equality) | e2e | covered |
-| unit switch / kill switch `RUST_ANYTHING_UNIT_<NAME>=original` | `tests/library.rs:shadows_honor_the_unit_kill_switch` (text only), `tests/app.rs:front_door_then_wire` (runs it), `powershell.rs` | e2e | covered |
+| unit switch / kill switch `PYTHON_ANYTHING_UNIT_<NAME>=original` | `tests/library.rs:shadows_honor_the_unit_kill_switch` (text only), `tests/app.rs:front_door_then_wire` (runs it), `powershell.rs` | e2e | covered |
 | every switch is logged, file append-only, no user/path | `tests/audit.rs:enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` | e2e | covered, but a crate outside the repo leaks `../...` (A9b-03) |
 | `app wire`: gate passes before the unit answers in Rust | `tests/library.rs:a_c_library_lifts_to_one_pure_rust_crate` (pass); failing gate: none | e2e | refusal NONE (A9b-01) |
 | `app lift` refuses while glue hands cases to the original / cases fall back | `tests/app.rs:lift_end_to_end` (blockers asserted by text) | e2e | covered |
@@ -312,7 +312,7 @@ No `cargo` command was run in the repository. I used the existing `target/debug/
   and on `sandbox_ready()`. `tools.rs` rewrites `docs/tools.md` only with `UPDATE_TOOLS_DOC`. Builds write to the
   shared cargo cache in the user's cache folder (by design, `how-it-works.md` "One build cache"); `harness::build` in
   tests does not set `CARGO_TARGET_DIR`.
-- **Test commands never run:** no test runs `rust-anything setup` (writes agent config) or `clean` end to end.
+- **Test commands never run:** no test runs `python-anything setup` (writes agent config) or `clean` end to end.
 
 ## Verification improvements (ranked)
 

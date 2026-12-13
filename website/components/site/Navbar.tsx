@@ -104,7 +104,7 @@ export default function Navbar({
 }) {
   const L = (p: string) => withLocale(p, locale)
   const LINKS = [
-    { title: ui.docs, href: L('/docs/introduction/what-is-rust-anything'), match: '/docs/' },
+    { title: ui.docs, href: L('/docs/introduction/what-is-python-anything'), match: '/docs/' },
     { title: ui.languages, href: L('/docs/languages/overview'), match: '/docs/languages/' },
     { title: ui.realWorld, href: L('/docs/real-world/overview'), match: '/docs/real-world/' },
   ]

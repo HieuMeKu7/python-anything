@@ -17,8 +17,8 @@
     "closeMenu": "أغلق القائمة",
     "menu": "القائمة",
     "language": "اللغة",
-    "home": "الصفحة الرئيسية لـ Rust Anything",
-    "github": "Rust Anything على GitHub",
+    "home": "الصفحة الرئيسية لـ Python Anything",
+    "github": "Python Anything على GitHub",
     "onThisPage": "في هذه الصفحة",
     "editPage": "حرّر هذه الصفحة على GitHub",
     "previous": "السابق",
@@ -55,7 +55,7 @@
       "project": "المشروع"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "ما هو Rust Anything",
+      "/docs/introduction/what-is-python-anything": "ما هو Python Anything",
       "/docs/introduction/quick-start": "البدء السريع",
       "/docs/introduction/install": "التثبيت",
       "/docs/introduction/agents": "إعداد الوكيل",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "أعد كتابة تطبيقك بلغة Rust.",
     "title2": "وأثبت أنه يتصرف بالطريقة نفسها.",
-    "sub": "يسجّل Rust Anything ما تفعله شيفرتك، ثم يعيد تشغيل كل حالة مسجلة على نسخة Rust. وكيلك هو من يكتب Rust. ولا يُشحن شيء قبل أن تتطابق المخرجات.",
+    "sub": "يسجّل Python Anything ما تفعله شيفرتك، ثم يعيد تشغيل كل حالة مسجلة على نسخة Rust. وكيلك هو من يكتب Rust. ولا يُشحن شيء قبل أن تتطابق المخرجات.",
     "cta": "اقرأ البدء السريع",
     "source": "الشيفرة المصدرية على GitHub",
     "sourceLanguage": "لغة المصدر",
@@ -139,10 +139,10 @@
     "installTitle": "التثبيت",
     "installDesc": "ثبّت CLI، ثم سجّل خادم MCP ومهارة سير العمل في Claude Code وCodex وCursor وGemini CLI وOpenCode.",
     "installNote": "تتوفر ملفات ثنائية جاهزة لـ macOS وLinux وWindows في كل [إصدار على GitHub]({releases}).",
-    "agentPrompt": "ثبّت Rust Anything: شغّل `cargo install rust-anything` ثم `rust-anything setup`.",
+    "agentPrompt": "ثبّت Python Anything: شغّل `cargo install python-anything` ثم `python-anything setup`.",
     "agentRestart": "أخبرني متى يجب أن أعيد تشغيلك.",
     "loopTitle": "كيف يتم النقل",
-    "loopDesc": "يبقى الأصل هو المرجع. لا يترجم Rust Anything الشيفرة: بل يقدّم ما لا يستطيع الوكيل تخمينه، وبوابة تخبرك متى اكتمل النقل.",
+    "loopDesc": "يبقى الأصل هو المرجع. لا يترجم Python Anything الشيفرة: بل يقدّم ما لا يستطيع الوكيل تخمينه، وبوابة تخبرك متى اكتمل النقل.",
     "steps": [
       {
         "title": "سجّل",
@@ -271,7 +271,7 @@
       "java": "JNI وwire ثنائي. واجهة JDK: 4,492/4,492"
     },
     "sponsorsTitle": "الرعاة",
-    "sponsorsDesc": "Rust Anything مجاني ومفتوح المصدر. إذا ساعدك في عملك، ففكّر في رعايته. دعمك يبقي التطوير مستمرًا.",
+    "sponsorsDesc": "Python Anything مجاني ومفتوح المصدر. إذا ساعدك في عملك، ففكّر في رعايته. دعمك يبقي التطوير مستمرًا.",
     "companySponsor": "راعي الشركة",
     "partner": "شريك",
     "domainSponsor": "راعي النطاق",

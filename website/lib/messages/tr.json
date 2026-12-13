@@ -17,8 +17,8 @@
     "closeMenu": "Menüyü kapat",
     "menu": "Menü",
     "language": "Dil",
-    "home": "Rust Anything ana sayfa",
-    "github": "GitHub'da Rust Anything",
+    "home": "Python Anything ana sayfa",
+    "github": "GitHub'da Python Anything",
     "onThisPage": "Bu sayfada",
     "editPage": "Bu sayfayı GitHub'da düzenleyin",
     "previous": "Önceki",
@@ -55,7 +55,7 @@
       "project": "Proje"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything nedir",
+      "/docs/introduction/what-is-python-anything": "python-anything nedir",
       "/docs/introduction/quick-start": "Hızlı başlangıç",
       "/docs/introduction/install": "Kurulum",
       "/docs/introduction/agents": "Ajanınızı kurun",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Uygulamanızı Rust ile yeniden yazın.",
     "title2": "Aynı davrandığını kanıtlayın.",
-    "sub": "Rust Anything kodunuzun ne yaptığını kaydeder, ardından kaydedilen her vakayı Rust portuna karşı yeniden oynatır. Rust'ı ajanınız yazar. Çıktılar eşleşene kadar hiçbir şey yayınlanmaz.",
+    "sub": "Python Anything kodunuzun ne yaptığını kaydeder, ardından kaydedilen her vakayı Rust portuna karşı yeniden oynatır. Rust'ı ajanınız yazar. Çıktılar eşleşene kadar hiçbir şey yayınlanmaz.",
     "cta": "Hızlı başlangıcı okuyun",
     "source": "GitHub'daki kaynak kod",
     "sourceLanguage": "Kaynak dil",
@@ -139,10 +139,10 @@
     "installTitle": "Kurulum",
     "installDesc": "CLI'ı kurun, ardından MCP sunucusunu ve iş akışı skill'ini Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a kaydedin.",
     "installNote": "macOS, Linux ve Windows için hazır derlenmiş binary'ler her [GitHub release]({releases}) sayfasında bulunur.",
-    "agentPrompt": "Rust Anything'i kur: `cargo install rust-anything`, ardından `rust-anything setup` çalıştır.",
+    "agentPrompt": "Python Anything'i kur: `cargo install python-anything`, ardından `python-anything setup` çalıştır.",
     "agentRestart": "Seni ne zaman yeniden başlatmam gerektiğini söyle.",
     "loopTitle": "Bir port nasıl tamamlanır",
-    "loopDesc": "Doğruluğun kaynağı orijinal kod olarak kalır. Rust Anything kodu çevirmez: bir ajanın tahmin edemeyeceklerini ve bir portun ne zaman bittiğini söyleyen bir gate'i sağlar.",
+    "loopDesc": "Doğruluğun kaynağı orijinal kod olarak kalır. Python Anything kodu çevirmez: bir ajanın tahmin edemeyeceklerini ve bir portun ne zaman bittiğini söyleyen bir gate'i sağlar.",
     "steps": [
       {
         "title": "Kaydet",
@@ -271,7 +271,7 @@
       "java": "JNI ve ikili bir wire. JDK cephesi: 4,492/4,492"
     },
     "sponsorsTitle": "Sponsorlar",
-    "sponsorsDesc": "Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa lütfen sponsor olmayı düşünün. Desteğiniz geliştirmenin sürmesini sağlar.",
+    "sponsorsDesc": "Python Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa lütfen sponsor olmayı düşünün. Desteğiniz geliştirmenin sürmesini sağlar.",
     "companySponsor": "Şirket sponsoru",
     "partner": "Partner",
     "domainSponsor": "Alan adı sponsoru",

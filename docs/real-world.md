@@ -1,6 +1,6 @@
 # Real-world runs
 
-What happened when rust-anything met real code, and what changed in the tool because of it.
+What happened when python-anything met real code, and what changed in the tool because of it.
 
 ## x18n (the case-study repository)
 
@@ -26,7 +26,7 @@ Found in the tool, and fixed:
 
 [vercel/ms](https://github.com/vercel/ms) (5.5k stars, commit `4ff48ce`) turns `"2 days"` into
 milliseconds and back; most Node projects pull it in through some dependency. Ported end to end
-with rust-anything 1.5.1; the crate is in
+with python-anything 1.5.1; the crate is in
 [`demo/real-world/vercel-ms-rs`](../demo/real-world/vercel-ms-rs).
 
 | Step | Result |
@@ -81,7 +81,7 @@ only when a program parses many durations in one go.
 
 [Fuse.js](https://github.com/krisk/Fuse) (20k stars, about 20 million npm downloads a week,
 commit `edf2fb6`) is the fuzzy-search library behind countless search boxes. Ported with
-rust-anything 1.6 (unreleased); the crate is in [`demo/real-world/fuse-rs`](../demo/real-world/fuse-rs).
+python-anything 1.6 (unreleased); the crate is in [`demo/real-world/fuse-rs`](../demo/real-world/fuse-rs).
 
 `analyze` put every folder of `src/` in one import cycle, so Fuse cannot be ported file by file.
 The port takes the path a search spends its time on instead: a 54-line adapter
@@ -519,7 +519,7 @@ Another compiler may differ on those inputs.
 
 **Speed.** `scripts/bench.sh` links ffmpeg's own `libavutil.a` (built by its configure and make: Apple
 clang 21, `-O3`) and one LTO staticlib of all the ports (rustc 1.100, built with the `shadow`
-feature so it exports only `rust_anything_*` names) into one C program, and runs the same calls
+feature so it exports only `python_anything_*` names) into one C program, and runs the same calls
 on both until 200 ms pass, five times, printing the median. Apple M4 (10 cores), macOS, two
 runs, load average 9 to 13 at the start (other builds were running), so read differences under
 5% as noise. Hashes call ffmpeg's context API directly on a
@@ -615,7 +615,7 @@ eight are faster, and the other 16 are slower by 3 to 40%, the slowest the 1 ns 
 - `record` put every header folder on `-I`, so `libavutil/time.h` shadowed `<time.h>` and the
   originals did not compile; such folders now go on `-iquote`, and `CFLAGS` is honored
   (`-DHAVE_AV_CONFIG_H`).
-- `rust-anything build .` failed for C crates (the relative path was read from a scratch folder).
+- `python-anything build .` failed for C crates (the relative path was read from a scratch folder).
 - `analyze` blocked every C unit with a `goto` as "dynamic code", ranked CPU-specific code first,
   did not resolve `#include "libavutil/x.h"` from inside `libavutil` (so no test counted), and
   told C units their exports were "JS-shaped".
@@ -694,7 +694,7 @@ What the port had to get right, all caught by recorded cases:
 - `1e400` comes out of oxc's ESTree JSON as `1e+400`, which serde_json refuses; it is read as
   infinity.
 
-Found in rust-anything, and fixed (all in the [changelog](../CHANGELOG.md)):
+Found in python-anything, and fixed (all in the [changelog](../CHANGELOG.md)):
 
 - `bridge` and `analyze` found no functions in a CommonJS module (`module.exports = { a, b }`),
   so no ESLint unit could be bridged; they now read `module.exports = { ... }`,
@@ -723,7 +723,7 @@ front door is not lifted: ESLint stays installed and answers those runs.
 [Maskito](https://github.com/taiga-family/maskito) (Apache-2.0, `@maskito/core` and `@maskito/kit`
 at commit `5bb93e4`) formats what people type into text fields: numbers with separators, dates,
 times, date ranges, date-times and fixed patterns such as phone numbers. Ported on 2026-12-07 with
-the unreleased rust-anything after 5.2.0; the crate is in
+the unreleased python-anything after 5.2.0; the crate is in
 [`demo/real-world/maskito-rs`](../demo/real-world/maskito-rs). An observer session read the
 porting session's transcript as it went and wrote down what got in the way:
 [`docs/research/maskito-port-observer.md`](research/maskito-port-observer.md).
@@ -812,7 +812,7 @@ The three builds, made before `bridge` asked for mimalloc's `local_dynamic_tls` 
 into one process only with more static TLS than glibc sets aside
 (`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=4096`; the last fix below).
 
-rust-anything's own `bench` times every export on its recorded cases, crossing included (two runs
+python-anything's own `bench` times every export on its recorded cases, crossing included (two runs
 on the same machine, load 1.24 and 1.20 as each ended):
 
 | Function | Recorded cases | Speedup, run 1 / run 2 |
@@ -909,7 +909,7 @@ Found in the tool, and fixed (each with a test that fails without the fix):
   conversion (a `Date` became `{}`, a BigInt threw), and its string items and results turned lone
   surrogates into U+FFFD without a word.
 - `diff` waited for ever on a port that looped on one case of 16,256; it now stops the case after
-  `RUST_ANYTHING_CASE_TIMEOUT` and names it.
+  `PYTHON_ANYTHING_CASE_TIMEOUT` and names it.
 - `gate`'s `size` counted the adapter alone (462 lines against 9,829 of Rust: 21.3x), because its
   import walk did not follow tsconfig `paths`, and the recording's fingerprint did not cover the 175
   files of Maskito the adapter imports. The same walk listed a file once per path that reached it, so

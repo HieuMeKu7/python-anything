@@ -8,13 +8,13 @@ Prettier sections), `docs/STATUS.md`, the root README row.
 
 What was READ in full:
 - eslint-rs: `app/src/{main,original,cli}.rs`, `app/src/glue/mod.rs`, `app/src/units/mod.rs`, all manifests
-  (`app/rust-anything.json`, `eslint-stdin-rs/{rust-anything,recorded-from}.json` header, all `Cargo.toml`),
+  (`app/python-anything.json`, `eslint-stdin-rs/{python-anything,recorded-from}.json` header, all `Cargo.toml`),
   `eslint-stdin-rs/src/{lib,port}.rs`, `wrappers/eslint-stdin.js`, `index.cjs`, `build.rs`,
   `linter-rs/src/cli.rs` (656 lines, 100%), `linter-rs/examples/check.rs`, `scripts/{setup.sh,unit-inputs.cjs,
   harvest-rule-tests.cjs,gen-real-inputs.cjs,gen-core-inputs.cjs,espree-dump.cjs}`, `DECISIONS.md`, `README.md`.
 - prettier-rs: `app/src/{main,original,units/mod,units/js_format}.rs`, `app/src/units/js_format/config.rs`
-  (505 lines, 100%), `app/rust-anything.json`, all `Cargo.toml`, `js-format-rs/src/port.rs` (119), first 80 lines of
-  `js-format-rs/src/js.rs` (it is byte-identical to `doc-printer-rs/src/js.rs`), `js-format-rs/rust-anything.json`
+  (505 lines, 100%), `app/python-anything.json`, all `Cargo.toml`, `js-format-rs/src/port.rs` (119), first 80 lines of
+  `js-format-rs/src/js.rs` (it is byte-identical to `doc-printer-rs/src/js.rs`), `js-format-rs/python-anything.json`
   and header of both `recorded-from.json`, `prettier-js-rs/src/lib.rs` (233, 100%), `options.rs::from_cli`,
   `examples/check.rs`, `scripts/gen-config-inputs.mjs` (100%), `equiv/README.md`, `equiv/mutants/README.md`,
   `equiv/fuzz/results.md`, head of `equiv/mutants/triage.tsv`, `equiv/cases.jsonl` (stats only), `DECISIONS.md`
@@ -166,7 +166,7 @@ re-run here; I checked them for internal consistency only (see "Numbers" below).
 - H4 in the ports: grep over every `.rs` of `eslint-rs` and `prettier-rs` (ports, glue, units) for `Command::new`, `std::process`, `std::fs`, `std::env`, `include_str!`, `include_bytes!`, `include!`, `todo!`, `unimplemented!`:
   the only process spawn is `app/src/original.rs` (the front-door fallback, declared in READMEs and docs); `std::fs` is only in the Prettier config resolver; `include_str!` only for `emoji-regex.txt`, `es5-identifier.txt` (and test fixtures). No embedded JS engine, no vendored JS, no `node` call in any port crate. Dependencies of the port crates: oxc 0.158, serde_json, regex, napi (bridge only), `ignore` and `clap` (front door).
 - Data tables are real data, not recorded results: `markdown/entities.rs` (2,222 named entities of character-entities 1.2.4), `id_chars.rs` (identifier ranges generated from `@babel/parser` and `typescript` by `scripts/gen-id-chars.mjs`), `doc-printer-rs/src/wide.rs` (get-east-asian-width), `emoji-regex.txt`, `markdown/languages.rs` (Prettier's language list).
-- Fallback accounting: every path that runs the original goes through `run_with`, which appends a line to `RUST_ANYTHING_FALLBACK_LOG` first (`original.rs`); `report_fallbacks()` opens the log at start so a build that never falls back still reports. A case counted as Rust must produce stdout/stderr/exit equal to the recording; the glue never emits output on a decline (`Err` → `run_with_stdin` with the bytes already read). `ExitCode::SUCCESS` for the Prettier success path is right (Prettier prints nothing to stderr on success in recorded cases, and the replay compares stderr).
+- Fallback accounting: every path that runs the original goes through `run_with`, which appends a line to `PYTHON_ANYTHING_FALLBACK_LOG` first (`original.rs`); `report_fallbacks()` opens the log at start so a build that never falls back still reports. A case counted as Rust must produce stdout/stderr/exit equal to the recording; the glue never emits output on a decline (`Err` → `run_with_stdin` with the bytes already read). `ExitCode::SUCCESS` for the Prettier success path is right (Prettier prints nothing to stderr on success in recorded cases, and the replay compares stderr).
 - ESLint glue declines before reading stdin for any flag it does not know (`parse_args(&args).ok()?`) and after for non-UTF-8, parse errors, unsupported rule options. `cli.rs` rejects `--stdin-filename` with absolute, `..`, `.git`, `node_modules`, backslash or non `.js/.mjs/.cjs` names. I ran about 100 early-error snippets (non-regex) and every one declined or matched ESLint 10.1.0 byte for byte.
 - `unit` bridging of `lintStdin` and `format`: the wrapper runs ESLint's own `cli.execute` in process; the Rust port returns `Err("not ported")` on declines, which never appear in the recording by construction (see A10a-04 for the consequence).
 - Prettier `lib.rs`: BOM and `endOfLine: auto` handling, whitespace-only input returning an empty string, `ACCEPTED_DIAGNOSTICS` (16 oxc messages accepted deliberately, each listed; anything else bails), `soundness::check` before printing, "comment not printed" bail. The fuzz table in `equiv/fuzz/results.md` shows these were exercised (1.8M then 2.0M runs per pass, after-fix mismatch 0 on the final JS/TS streams).

@@ -8,10 +8,10 @@ description: app front-door ставит Rust-бинарник перед ори
 Сначала перенесите точку входа в Rust, затем передавайте ей команды по одному модулю за раз:
 
 ```sh
-rust-anything app front-door .                            # rust/app: every command runs the original
-rust-anything app wire . textkit --command upper          # after textkit-rs passes gate
+python-anything app front-door .                            # rust/app: every command runs the original
+python-anything app wire . textkit --command upper          # after textkit-rs passes gate
 # напишите связующий код в rust/app/src/units/textkit.rs, затем:
-rust-anything app wire . textkit                          # 100% again, lower fallback rate
+python-anything app wire . textkit                          # 100% again, lower fallback rate
 ```
 
 ## Входная точка
@@ -27,7 +27,7 @@ rust-anything app wire . textkit                          # 100% again, lower fa
 3. один раз пишет `src/units/<unit>.rs`, который заполняете вы или ваш агент: разобрать аргументы, вызвать `<crate>::port`, напечатать то, что печатает оригинал;
 4. направляет команды в него, затем собирает и воспроизводит.
 
-Запустите его снова после написания связующего кода: 100% пройденных и более низкая доля фолбэка. `RUST_ANYTHING_UNIT_<NAME>=original` возвращает подключённый модуль к оригиналу до подъёма.
+Запустите его снова после написания связующего кода: 100% пройденных и более низкая доля фолбэка. `PYTHON_ANYTHING_UNIT_<NAME>=original` возвращает подключённый модуль к оригиналу до подъёма.
 
 Подключите собственное имя приложения как команду (`--command mytool`) для argv, в котором не названа команда: без аргументов, неизвестные команды, ошибки использования.
 

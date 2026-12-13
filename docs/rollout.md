@@ -7,7 +7,7 @@ which check stops each way a defect ships. Writing the port is in the
 Shopify moved its storefront from Ruby to Rust shop by shop, through routing rules on its edge
 proxy, and every rule could be withdrawn
 ([90 days to Black Friday](https://shopify.engineering/rust)). The practices below are theirs;
-the commands are where Rust Anything does the same for your app. Rust Anything does not route
+the commands are where Python Anything does the same for your app. Python Anything does not route
 production traffic itself: percentage splits and canaries belong to your load balancer or proxy.
 
 ## Strangler fig at the router
@@ -22,11 +22,11 @@ languages, the shadow module or the generated wrapper takes the original's place
 
 ## Every move is an undoable rule
 
-A traffic move that cannot be withdrawn in seconds is a risk on its own. With Rust Anything:
+A traffic move that cannot be withdrawn in seconds is a risk on its own. With Python Anything:
 
-- `RUST_ANYTHING_UNIT_<NAME>=original` sends one unit back to the original, in the front door and
+- `PYTHON_ANYTHING_UNIT_<NAME>=original` sends one unit back to the original, in the front door and
   in every shadow module but C's, with no rebuild;
-- `RUST_ANYTHING_MODE=old` turns Rust off for a shadow module, and `shadow` runs both and returns
+- `PYTHON_ANYTHING_MODE=old` turns Rust off for a shadow module, and `shadow` runs both and returns
   the original's answer;
 - `disable <crate>` removes the block `enable` added, byte for byte;
 - `log <repo>` lists every switch on or off, wire, lift and gate result from `rust/audit.jsonl`.
@@ -46,7 +46,7 @@ moved. Before the first unit goes live:
 
 - run the way back once: `enable`, then `disable`, and check that `git diff` shows nothing;
 - send a wired unit back and replay:
-  `app replay . --build "env RUST_ANYTHING_UNIT_<NAME>=original rust/app/target/release/app"`
+  `app replay . --build "env PYTHON_ANYTHING_UNIT_<NAME>=original rust/app/target/release/app"`
   must still pass;
 - write down who flips it, where, and how long it takes.
 
@@ -67,7 +67,7 @@ and every one of them failed for a reason that had nothing to do with the port.
 - `shadow` does this for a unit inside the app: the caller gets the original's result, and the
   Rust result is compared. For TS/JS and Python, `--sample` compares a share of calls, `--until`
   stops comparing after a day, and `--side-effects` keeps the port away from exports that write,
-  send or charge. `RUST_ANYTHING_SHADOW_JOURNAL=<file>` logs each mismatching function call, and
+  send or charge. `PYTHON_ANYTHING_SHADOW_JOURNAL=<file>` logs each mismatching function call, and
   `fuzz --journal <file> --keep` keeps the ones the original answers the same twice and the port
   gets wrong as recorded cases. A mismatch in a class method or constructor is printed but not
   journaled.
@@ -90,8 +90,8 @@ deleted after cut-over.
 ## Ways a defect ships, and what stops it
 
 Shopify's post lists eight ways a defect ships and the instrument that stops each one. This is
-the same exercise for a port made with Rust Anything. Each row names the check that stops it; the
-last rows are what Rust Anything does not stop.
+the same exercise for a port made with Python Anything. Each row names the check that stops it; the
+last rows are what Python Anything does not stop.
 
 | How a defect ships | What stops it |
 | --- | --- |
@@ -107,6 +107,6 @@ last rows are what Rust Anything does not stop.
 | A correction the user made is lost in the next unit | `rules`: every later prompt carries `rust/RULES.md` |
 | Something the original offers that no case exercises (an export, a flag, a route, an environment variable) | `gate`'s `coverage` check for exports; `obligations --check`, which `app lift` also runs |
 | The port is slower as its callers call it | `bench`, bridge included, and `gate`'s `budgets` check against the budgets in `gate-settings.json` |
-| A move that cannot be undone | `RUST_ANYTHING_UNIT_<NAME>=original`, `disable`, `log` |
+| A move that cannot be undone | `PYTHON_ANYTHING_UNIT_<NAME>=original`, `disable`, `log` |
 | A hand-written version of a routine the original took from its standard library (Ruby sees no extension in `..png`) | `gate`'s `stdlib copies` check names the copy and the inputs where it usually differs (a note, or a failure with `"block_stdlib_copies": true`); a case with that input, added with `--inputs`, proves it |
 | Load, concurrency, memory and failure behavior | Not compared. Load tests, fault injection and a failover rehearsal ([Behavior beyond output](porting-guide.md#behavior-beyond-output)) |

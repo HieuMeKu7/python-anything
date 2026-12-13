@@ -2,7 +2,7 @@ mod common;
 
 use std::process::Command;
 
-use rust_anything::{bridge, harness};
+use python_anything::{bridge, harness};
 
 const SOURCE: &str = "package ctr
 
@@ -60,8 +60,8 @@ import (
 \t\"os\"
 \t\"sync\"
 
-\tport \"rust-anything.local/ctr_rs\"
-\tshadow \"rust-anything.local/ctr_rs/shadow\"
+\tport \"python-anything.local/ctr_rs\"
+\tshadow \"python-anything.local/ctr_rs/shadow\"
 )
 
 func main() {
@@ -87,7 +87,8 @@ func main() {
 
 #[test]
 fn go_ports_run_once_per_call_and_the_shadow_leaves_stdout_alone() {
-    let root = std::env::temp_dir().join(format!("rust-anything-go-shadow-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-go-shadow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("ctr")).unwrap();
     std::fs::write(root.join("go.mod"), "module example.com/ctr\n\ngo 1.21\n").unwrap();
@@ -113,7 +114,7 @@ fn go_ports_run_once_per_call_and_the_shadow_leaves_stdout_alone() {
     }
     std::fs::write(out.join("src/port.rs"), PORT).unwrap();
     harness::build(&out).unwrap();
-    rust_anything::shadow::shadow(&out, None).unwrap();
+    python_anything::shadow::shadow(&out, None).unwrap();
     let app = root.join("app");
     std::fs::create_dir_all(&app).unwrap();
     let quoted = |p: &std::path::Path| {
@@ -128,8 +129,8 @@ fn go_ports_run_once_per_call_and_the_shadow_leaves_stdout_alone() {
     std::fs::write(
         app.join("go.mod"),
         format!(
-            "module example.com/app\n\ngo 1.21\n\nrequire (\n\texample.com/ctr v0.0.0\n\trust-anything.local/ctr_rs v0.0.0\n)\n\n\
-             replace example.com/ctr => {}\n\nreplace rust-anything.local/ctr_rs => {}\n",
+            "module example.com/app\n\ngo 1.21\n\nrequire (\n\texample.com/ctr v0.0.0\n\tpython-anything.local/ctr_rs v0.0.0\n)\n\n\
+             replace example.com/ctr => {}\n\nreplace python-anything.local/ctr_rs => {}\n",
             quoted(&root),
             quoted(&out.join("go"))
         ),
@@ -142,7 +143,7 @@ fn go_ports_run_once_per_call_and_the_shadow_leaves_stdout_alone() {
         .env("GOWORK", "off")
         .env("GOFLAGS", "-mod=mod")
         .env("CGO_ENABLED", "1")
-        .env_remove("RUST_ANYTHING_MODE")
+        .env_remove("PYTHON_ANYTHING_MODE")
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&run.stdout).into_owned();

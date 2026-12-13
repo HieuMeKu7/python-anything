@@ -5,7 +5,7 @@ description: "முதல் recording-ல இருந்து pure Rust bina
 
 # முழு app-ஐயும் port பண்ணுங்க
 
-Original-ஐ reference-ஆ வச்சுட்டு, அதே மாதிரி வேலை செய்யுற pure Rust app உருவாக்குறதுதான் இலக்கு. உங்க agent Rust எழுதும்; rust-anything வேலையை வரிசைப்படுத்தி, scaffold பண்ணி, ஒவ்வொரு step-ஐயும் நிரூபிக்கும். CLIs, HTTP servers மற்றும் libraries.
+Original-ஐ reference-ஆ வச்சுட்டு, அதே மாதிரி வேலை செய்யுற pure Rust app உருவாக்குறதுதான் இலக்கு. உங்க agent Rust எழுதும்; python-anything வேலையை வரிசைப்படுத்தி, scaffold பண்ணி, ஒவ்வொரு step-ஐயும் நிரூபிக்கும். CLIs, HTTP servers மற்றும் libraries.
 
 ```
 analyze --whole-app ──> app record ──> app front-door ──> per unit: the loop, then app wire ──> app lift
@@ -17,7 +17,7 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 ## 1. Plan
 
 ```sh
-rust-anything analyze . --whole-app
+python-anything analyze . --whole-app
 ```
 
 `--whole-app` app-ஓட வடிவம் (CLI, server இல்ல library) மற்றும் entry points, ஒவ்வொரு external dependency-யும் (import பண்ணது இல்ல declare பண்ணது) அதோட Rust crate மற்றும் பொருத்தத்தோட, port பண்ண வேண்டிய வரிசையை pieces-ஆ (ஒண்ணுக்கொண்ணு import பண்ற units ஒண்ணா நகரும்), அப்புறம் recommended பதிலோட எண்ணிட்ட முடிவுகளைச் சேர்க்கும்: keep பண்ண வேண்டிய units, block ஆன units, crate இல்லாத இல்ல partial crate இருக்கிற dependencies.
@@ -33,7 +33,7 @@ rust-anything analyze . --whole-app
 
 ## Agent இதை எப்படி step by step செய்யும்
 
-[whole-app skill](https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/whole-app.md) agent-ஐ வழிநடத்தும், முதல்ல உங்களால மட்டும் எடுக்க முடியுற முடிவுகள்ல இருந்து ஆரம்பிக்கும்:
+[whole-app skill](https://github.com/erkamyaman/rust-anything/blob/main/skills/python-anything/whole-app.md) agent-ஐ வழிநடத்தும், முதல்ல உங்களால மட்டும் எடுக்க முடியுற முடிவுகள்ல இருந்து ஆரம்பிக்கும்:
 
 - **Grilling**: port எதைச் சார்ந்திருக்கோ அந்த எல்லா முடிவும் settle ஆகுற வரைக்கும் agent சுற்றா கேள்விகள் கேட்கும், ஒவ்வொரு கேள்விக்கும் அதோட recommended பதிலோட, அப்புறம் ஒவ்வொரு முடிவையும் `rust/DECISIONS.md`-ல ஒரு ADR-ஆ எழுதும்; original-ஓட terms-ஐ Rust பெயர்களோட map பண்ற `rust/GLOSSARY.md`-உம் இருக்கும்.
 - **Research**: background agents ஒவ்வொரு dependency-யோட primary sources-ஐயும் படிச்சு, அவங்க கண்டுபிடிச்ச எல்லா semantic trap-ஓடவும் `rust/research/<topic>.md` எழுதும்.

@@ -9,12 +9,12 @@ use std::process::Command;
 #[cfg(unix)]
 use std::process::{Child, ExitStatus};
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
 
 /// A TS repository with one file, bridged with napi into `<repo>/rust/unit`.
 fn bridged(name: &str, file: &str, source: &str, port: &str) -> (PathBuf, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("src")).unwrap();
     std::fs::write(
@@ -54,7 +54,7 @@ fn bridged_py(
     source: &str,
     port: &str,
 ) -> (PathBuf, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(
@@ -172,14 +172,14 @@ fn evidence(dir: &Path) -> String {
         "port.rs has the planted branch: {}\n",
         port.contains("a > 1.0")
     );
-    if let Ok(target) = rust_anything::cache::target_for(dir) {
+    if let Ok(target) = python_anything::cache::target_for(dir) {
         out += &format!(
             "target: {} (shared: {})\n",
             target.dir.display(),
             target.shared
         );
     }
-    let owners = rust_anything::cache::shared_dir().join("owners.json");
+    let owners = python_anything::cache::shared_dir().join("owners.json");
     out += &format!(
         "owners.json: {}\n",
         std::fs::read_to_string(owners)
@@ -190,7 +190,7 @@ fn evidence(dir: &Path) -> String {
 }
 
 fn behavior(dir: &Path) -> bool {
-    let gate = rust_anything::gate::gate(dir, &[]).unwrap();
+    let gate = python_anything::gate::gate(dir, &[]).unwrap();
     let check = gate
         .checks
         .iter()
@@ -277,7 +277,7 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
     assert!(!behavior(&dir), "gate checks the kept cases");
 
     // Each gate appended its result to the repository's audit log.
-    let log = rust_anything::audit::read(&repo).unwrap();
+    let log = python_anything::audit::read(&repo).unwrap();
     let gates: Vec<_> = log.entries.iter().filter(|e| e.change == "gate").collect();
     assert_eq!(gates.len(), 2, "{:?}", log.entries);
     assert!(
@@ -285,7 +285,7 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
             .iter()
             .all(|e| e.crate_dir.as_deref() == Some("rust/unit"))
     );
-    let cases = |e: &rust_anything::audit::Entry| e.cases.map(|c| (c.matched, c.total));
+    let cases = |e: &python_anything::audit::Entry| e.cases.map(|c| (c.matched, c.total));
     let (matched, total) = cases(gates[0]).unwrap();
     assert_eq!(matched, total, "{:?}", gates[0]);
     let (matched, total) = cases(gates[1]).unwrap();
@@ -303,10 +303,10 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
     // The last gate is saved in the crate, stamped with the port version it ran on, with the
     // behavior check as numbers and no absolute repository path.
     let saved: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join(rust_anything::state::LAST_GATE)).unwrap(),
+        &std::fs::read_to_string(dir.join(python_anything::state::LAST_GATE)).unwrap(),
     )
     .unwrap();
-    assert_eq!(saved["schema"], "rust-anything/gate@1");
+    assert_eq!(saved["schema"], "python-anything/gate@1");
     assert_eq!(saved["passed"], false);
     assert!(
         saved["failed"]
@@ -316,7 +316,7 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
             .any(|f| f == "behavior"),
         "{saved}"
     );
-    assert_eq!(saved["port"], rust_anything::state::port_version(&dir));
+    assert_eq!(saved["port"], python_anything::state::port_version(&dir));
     let total_now = saved["behavior"]["total"].as_u64().unwrap();
     assert_eq!(
         total_now - saved["behavior"]["matched"].as_u64().unwrap(),
@@ -346,7 +346,7 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
     let (check_events, last) = ev_lines.split_at(ev_lines.len() - 1);
     let result_ev = &last[0];
     assert_eq!(result_ev["event"], "result", "{result_ev}");
-    assert_eq!(result_ev["schema"], "rust-anything/gate@1", "{result_ev}");
+    assert_eq!(result_ev["schema"], "python-anything/gate@1", "{result_ev}");
     assert_eq!(result_ev["passed"], false, "{result_ev}");
     assert!(
         result_ev["failed"]
@@ -390,7 +390,7 @@ fn fuzz_finds_a_mismatch_the_recording_missed_and_keep_makes_gate_fail() {
     let missing_lines: Vec<&str> = missing_stdout.lines().collect();
     assert_eq!(missing_lines.len(), 1, "{missing_stdout}");
     let err_ev: serde_json::Value = serde_json::from_str(missing_lines[0]).unwrap();
-    assert_eq!(err_ev["schema"], "rust-anything/error@1", "{err_ev}");
+    assert_eq!(err_ev["schema"], "python-anything/error@1", "{err_ev}");
 
     // Also check the printed line once without --json.
     std::fs::write(dir.join(harness::CASES), &before).unwrap();
@@ -506,7 +506,7 @@ fn fuzz_finds_a_python_mismatch_the_recording_missed_and_keep_makes_gate_fail() 
     );
     assert!(!behavior(&dir), "gate checks the kept cases");
 
-    let log = rust_anything::audit::read(&repo).unwrap();
+    let log = python_anything::audit::read(&repo).unwrap();
     let gates: Vec<_> = log.entries.iter().filter(|e| e.change == "gate").collect();
     assert_eq!(gates.len(), 2, "{:?}", log.entries);
     assert!(
@@ -514,7 +514,7 @@ fn fuzz_finds_a_python_mismatch_the_recording_missed_and_keep_makes_gate_fail() 
             .iter()
             .all(|e| e.crate_dir.as_deref() == Some("rust/unit"))
     );
-    let cases = |e: &rust_anything::audit::Entry| e.cases.map(|c| (c.matched, c.total));
+    let cases = |e: &python_anything::audit::Entry| e.cases.map(|c| (c.matched, c.total));
     let (matched, total) = cases(gates[0]).unwrap();
     assert_eq!(matched, total, "{:?}", gates[0]);
     let (matched, total) = cases(gates[1]).unwrap();
@@ -652,7 +652,7 @@ fn a_failing_later_round_keeps_the_cases_earlier_rounds_kept() {
         return;
     }
     let marker = std::env::temp_dir().join(format!(
-        "rust-anything-fuzz-later-round-{}.marker",
+        "python-anything-fuzz-later-round-{}.marker",
         std::process::id()
     ));
     let _ = std::fs::remove_file(&marker);
@@ -676,7 +676,7 @@ fn a_failing_later_round_keeps_the_cases_earlier_rounds_kept() {
     let recording = dir.join(harness::CASES);
     let before = std::fs::read_to_string(&recording).unwrap();
     let out = common::cli()
-        .env("RUST_ANYTHING_COMMAND_TIMEOUT", "5")
+        .env("PYTHON_ANYTHING_COMMAND_TIMEOUT", "5")
         .args([
             "fuzz",
             "--seed",
@@ -723,10 +723,10 @@ fn pinned_clock_and_random_numbers_are_recorded_and_matched_by_a_rust_port() {
          let first = (pinned::random() * sides).floor();\n    \
          Ok(first + (pinned::random() * sides).floor())\n}\n",
     );
-    let helper = rust_anything::pin::set(&dir, true).unwrap();
-    assert_eq!(helper, Some(dir.join(rust_anything::pin::HELPER)));
+    let helper = python_anything::pin::set(&dir, true).unwrap();
+    assert_eq!(helper, Some(dir.join(python_anything::pin::HELPER)));
     let first = record(&dir, 20);
-    assert_eq!(first.pinned, Some(rust_anything::pin::Pin::default()));
+    assert_eq!(first.pinned, Some(python_anything::pin::Pin::default()));
     let cases = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
     assert!(cases.contains("@1700000000000/1700000000000#"), "{cases}");
     record(&dir, 20);
@@ -746,11 +746,11 @@ fn pinned_clock_and_random_numbers_are_recorded_and_matched_by_a_rust_port() {
         .status()
         .unwrap();
     assert!(fmt.success());
-    let gate = rust_anything::gate::gate(&dir, &[]).unwrap();
+    let gate = python_anything::gate::gate(&dir, &[]).unwrap();
     assert!(gate.passed, "{:?}", gate.checks);
 
-    rust_anything::pin::set(&dir, false).unwrap();
-    assert!(!dir.join(rust_anything::pin::FILE).exists());
+    python_anything::pin::set(&dir, false).unwrap();
+    assert!(!dir.join(python_anything::pin::FILE).exists());
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
@@ -814,10 +814,10 @@ fn pinned_clock_and_random_numbers_are_recorded_and_matched_by_a_python_port() {
          let second = low + pinned::randbelow(span as u64) as i64;\n    \
          Ok(first + second)\n}\n",
     );
-    let helper = rust_anything::pin::set(&dir, true).unwrap();
-    assert_eq!(helper, Some(dir.join(rust_anything::pin::HELPER)));
+    let helper = python_anything::pin::set(&dir, true).unwrap();
+    assert_eq!(helper, Some(dir.join(python_anything::pin::HELPER)));
     let first = record(&dir, 20);
-    assert_eq!(first.pinned, Some(rust_anything::pin::Pin::default()));
+    assert_eq!(first.pinned, Some(python_anything::pin::Pin::default()));
     let cases = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
     assert!(
         cases.contains(
@@ -842,11 +842,11 @@ fn pinned_clock_and_random_numbers_are_recorded_and_matched_by_a_python_port() {
         .status()
         .unwrap();
     assert!(fmt.success());
-    let gate = rust_anything::gate::gate(&dir, &[]).unwrap();
+    let gate = python_anything::gate::gate(&dir, &[]).unwrap();
     assert!(gate.passed, "{:?}", gate.checks);
 
-    rust_anything::pin::set(&dir, false).unwrap();
-    assert!(!dir.join(rust_anything::pin::FILE).exists());
+    python_anything::pin::set(&dir, false).unwrap();
+    assert!(!dir.join(python_anything::pin::FILE).exists());
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
@@ -854,7 +854,8 @@ fn pinned_clock_and_random_numbers_are_recorded_and_matched_by_a_python_port() {
 fn a_negative_or_nan_time_names_the_range_and_the_value() {
     // `--time -1` (with a space) used to be refused by clap as an unexpected argument, and the
     // other spellings got "`--time` takes seconds". The check runs before the crate is read.
-    let dir = std::env::temp_dir().join(format!("rust-anything-fuzz-time-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-fuzz-time-{}", std::process::id()));
     let dir_arg = dir.to_str().unwrap();
     for (args, value) in [
         (vec!["fuzz", dir_arg, "--time", "-1"], "-1"),
@@ -891,11 +892,13 @@ fn unsupported_bridge_names_the_language_and_the_bridge_in_words() {
             "exports": [],
         });
         std::fs::write(
-            dir.join(rust_anything::bridge::MANIFEST),
+            dir.join(python_anything::bridge::MANIFEST),
             manifest.to_string(),
         )
         .unwrap();
-        let err = rust_anything::pin::set(&dir, true).unwrap_err().to_string();
+        let err = python_anything::pin::set(&dir, true)
+            .unwrap_err()
+            .to_string();
         let _ = std::fs::remove_dir_all(&dir);
         err
     }
@@ -920,7 +923,7 @@ fn unsupported_bridge_names_the_language_and_the_bridge_in_words() {
 }
 
 /// What a gate run says about one check.
-fn check_of(gate: &rust_anything::gate::GateOutcome, name: &str) -> Option<bool> {
+fn check_of(gate: &python_anything::gate::GateOutcome, name: &str) -> Option<bool> {
     gate.checks
         .iter()
         .find(|c| c.name == name)
@@ -940,10 +943,10 @@ fn gate_fails_closed_on_the_recording_known_diffs_and_a_port_that_runs_the_origi
     );
     record(&dir, 5);
     harness::build(&dir).unwrap();
-    let gate = |args: &rust_anything::gate::GateOptions| {
-        rust_anything::gate::gate_with(&dir, &[], args).unwrap()
+    let gate = |args: &python_anything::gate::GateOptions| {
+        python_anything::gate::gate_with(&dir, &[], args).unwrap()
     };
-    let none = rust_anything::gate::GateOptions::default();
+    let none = python_anything::gate::GateOptions::default();
 
     // A recording as `record` wrote it, and a port that computes: every new check passes.
     let first = gate(&none);
@@ -955,7 +958,7 @@ fn gate_fails_closed_on_the_recording_known_diffs_and_a_port_that_runs_the_origi
             first.checks
         );
     }
-    let text = rust_anything::gate::text(&first);
+    let text = python_anything::gate::text(&first);
     assert!(text.starts_with("comparison: exact\n"), "{text}");
 
     // The fingerprint file is deleted: before, no `recording` row at all and "Gate passed".
@@ -982,7 +985,7 @@ fn gate_fails_closed_on_the_recording_known_diffs_and_a_port_that_runs_the_origi
         g.checks
     );
     assert!(!g.passed);
-    assert!(rust_anything::gate::text(&g).contains("1 known difference in known-diffs.jsonl"));
+    assert!(python_anything::gate::text(&g).contains("1 known difference in known-diffs.jsonl"));
     std::fs::remove_file(dir.join("known-diffs.jsonl")).unwrap();
 
     // A port that runs the original: the behavior check was green for it.
@@ -1219,10 +1222,10 @@ fn ctrl_c_during_fuzz_leaves_the_recording_as_it_was() {
 }
 
 /// A generator that prints `count` calls of `tag` on strings shaped like `ID-<n>`, a domain the
-/// built-in generator never draws from, picked from `RUST_ANYTHING_SEED`.
+/// built-in generator never draws from, picked from `PYTHON_ANYTHING_SEED`.
 const ID_GENERATOR: &str = "\
-const seed = Number(process.env.RUST_ANYTHING_SEED)
-const count = Number(process.env.RUST_ANYTHING_CASES)
+const seed = Number(process.env.PYTHON_ANYTHING_SEED)
+const count = Number(process.env.PYTHON_ANYTHING_CASES)
 if (!Number.isInteger(seed) || !Number.isInteger(count)) process.exit(2)
 let x = seed
 for (let i = 0; i < count; i++) {
@@ -1427,7 +1430,7 @@ fn a_shadow_journal_becomes_cases_only_where_the_original_repeats_itself_and_the
          pub fn roll(n: i64) -> Result<i64, String> {\n    Ok(n)\n}\n",
     );
     harness::build(&dir).unwrap();
-    let shadow = rust_anything::shadow::shadow(&dir, None).unwrap();
+    let shadow = python_anything::shadow::shadow(&dir, None).unwrap();
     let journal = repo.join("mismatches.jsonl");
     let out = Command::new(common::python().unwrap())
         .args([
@@ -1438,8 +1441,8 @@ fn a_shadow_journal_becomes_cases_only_where_the_original_repeats_itself_and_the
         ])
         .arg(shadow.path.parent().unwrap())
         .env("PYTHONDONTWRITEBYTECODE", "1")
-        .env_remove("RUST_ANYTHING_MODE")
-        .env(rust_anything::shadow::JOURNAL_ENV, &journal)
+        .env_remove("PYTHON_ANYTHING_MODE")
+        .env(python_anything::shadow::JOURNAL_ENV, &journal)
         .output()
         .unwrap();
     assert!(

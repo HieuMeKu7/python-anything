@@ -4,9 +4,9 @@
 
 mod common;
 
-use rust_anything::bridge;
-use rust_anything::harness;
-use rust_anything::harness::RecordOptions;
+use python_anything::bridge;
+use python_anything::harness;
+use python_anything::harness::RecordOptions;
 
 #[test]
 fn a_recorded_unit_resolves_a_sibling_class_without_composers_autoloader() {
@@ -14,7 +14,7 @@ fn a_recorded_unit_resolves_a_sibling_class_without_composers_autoloader() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-php-record-autoload-{}",
+        "python-anything-php-record-autoload-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);

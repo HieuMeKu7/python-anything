@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use rust_anything::bridge;
-use rust_anything::lang::{Lang, OVERLOADED};
+use python_anything::bridge;
+use python_anything::lang::{Lang, OVERLOADED};
 
 /// Bridges `file` (holding `source`) in a fresh folder and returns the bridged export names and
 /// the names kept in the original with their reasons.
@@ -13,7 +13,7 @@ fn bridge_one(
 ) -> anyhow::Result<(Vec<String>, Vec<String>)> {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-overloads-{}-{}-{}",
+        "python-anything-overloads-{}-{}-{}",
         file.replace('.', "-"),
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)

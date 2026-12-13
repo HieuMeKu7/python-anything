@@ -17,10 +17,10 @@ description: C# preview ýagdaýynda. analyze .csproj taslamalaryny okaýar, C# 
 Gurlan programmany ýazga alyň:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Birlikleri P/Invoke arkaly geçirmek indiki nobatda. Oňa çenli `bridge` C# birliklerini düşnükli habar bilen ret edýär.

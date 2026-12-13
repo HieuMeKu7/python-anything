@@ -1,16 +1,16 @@
 import { MCP_URL, PORTAL_URL } from '../../lib/pro'
 import CopyButton from './CopyButton'
 
-const NAME = 'rust-anything-pro'
+const NAME = 'python-anything-pro'
 const CHECK = `Use ${NAME} to call crate_lookup for the npm package express. Show the tool result.`
-const ENV = 'RUST_ANYTHING_PRO_KEY'
+const ENV = 'PYTHON_ANYTHING_PRO_KEY'
 const ENV_NOTE = `Set ${ENV} to your key in the environment that starts the client. Restart the client from that environment. Keep the key out of shell history and project files.`
 
 const clients = [
   {
     label: 'Claude Code',
     where: 'Run in your terminal (Bash or Zsh)',
-    code: `claude mcp add --transport http --scope user ${NAME} \\\n  ${MCP_URL} \\\n  --header 'Authorization: Bearer \${RUST_ANYTHING_PRO_KEY}'`,
+    code: `claude mcp add --transport http --scope user ${NAME} \\\n  ${MCP_URL} \\\n  --header 'Authorization: Bearer \${PYTHON_ANYTHING_PRO_KEY}'`,
     note: `${ENV_NOTE} Keep the single quotes so the command saves the variable reference. Check /mcp in Claude Code.`,
   },
   {
@@ -24,7 +24,7 @@ const clients = [
     where: 'Merge into ~/.cursor/mcp.json',
     code: JSON.stringify(
       {
-        mcpServers: { [NAME]: { url: MCP_URL, headers: { Authorization: 'Bearer ${env:RUST_ANYTHING_PRO_KEY}' } } },
+        mcpServers: { [NAME]: { url: MCP_URL, headers: { Authorization: 'Bearer ${env:PYTHON_ANYTHING_PRO_KEY}' } } },
       },
       null,
       2,
@@ -40,7 +40,7 @@ const clients = [
           [NAME]: {
             type: 'http',
             url: MCP_URL,
-            headers: { Authorization: 'Bearer ${RUST_ANYTHING_PRO_KEY}' },
+            headers: { Authorization: 'Bearer ${PYTHON_ANYTHING_PRO_KEY}' },
             tools: ['*'],
           },
         },
@@ -78,7 +78,7 @@ export default function SetupGuide() {
             the same shell. Repeat in each new shell session.
           </p>
           <pre className="mt-3 rounded-md bg-screen p-4 text-screen-fg whitespace-pre-wrap">
-            <code>{`printf 'Pro key: ' && IFS= read -rs RUST_ANYTHING_PRO_KEY && export RUST_ANYTHING_PRO_KEY && printf '\\n'`}</code>
+            <code>{`printf 'Pro key: ' && IFS= read -rs PYTHON_ANYTHING_PRO_KEY && export PYTHON_ANYTHING_PRO_KEY && printf '\\n'`}</code>
           </pre>
         </details>
         <div className="mt-4 divide-y divide-line border-y border-line">

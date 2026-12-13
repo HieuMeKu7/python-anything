@@ -15,9 +15,9 @@ use crate::app::{self, ReplayOptions, ReplayOutcome};
 use crate::front_door_http as http_door;
 
 pub const APP_DIR: &str = "rust/app";
-pub const STATE_FILE: &str = "rust-anything.json";
-pub const KILL_SWITCH_PREFIX: &str = "RUST_ANYTHING_UNIT_";
-const SCHEMA: &str = "rust-anything/front-door@1";
+pub const STATE_FILE: &str = "python-anything.json";
+pub const KILL_SWITCH_PREFIX: &str = "PYTHON_ANYTHING_UNIT_";
+const SCHEMA: &str = "python-anything/front-door@1";
 const GLUE_MARKER: &str = "unimplemented!(\"glue for";
 
 /// How a unit is reached in a CLI, for the errors of `wire` and `lift`: whole commands, never
@@ -35,7 +35,7 @@ pub(crate) fn is_stub(glue: &str) -> bool {
     squash(glue).contains(&squash(GLUE_MARKER))
 }
 
-/// `rust/app/rust-anything.json`: the commands the front door routes and the units wired to them.
+/// `rust/app/python-anything.json`: the commands the front door routes and the units wired to them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct State {
     pub schema: String,
@@ -77,17 +77,17 @@ impl AppKind {
 pub fn wire_hint(repo: &Path, kind: AppKind, root: Option<&str>) -> String {
     let repo = app::cli_path(repo);
     match (kind, root) {
-        (AppKind::Library, _) => format!("rust-anything app wire {repo} <unit crate>"),
+        (AppKind::Library, _) => format!("python-anything app wire {repo} <unit crate>"),
         // `cli_arg` quotes so that cmd keeps the route one argument too.
         (AppKind::Http, _) => format!(
-            "rust-anything app wire {repo} <unit> --route {}",
+            "python-anything app wire {repo} <unit> --route {}",
             app::cli_arg("GET /path/{param}")
         ),
         (AppKind::Cli, Some(root)) => format!(
-            "rust-anything app wire {repo} <unit> --command {}",
+            "python-anything app wire {repo} <unit> --command {}",
             app::cli_path(root)
         ),
-        (AppKind::Cli, None) => format!("rust-anything app wire {repo} <unit> --command <name>"),
+        (AppKind::Cli, None) => format!("python-anything app wire {repo} <unit> --command <name>"),
     }
 }
 
@@ -114,7 +114,7 @@ pub struct WiredUnit {
     pub kept: Vec<String>,
 }
 
-/// `rust/app/rust-anything.json`, where `app front-door` keeps the front door's state. One
+/// `rust/app/python-anything.json`, where `app front-door` keeps the front door's state. One
 /// spelling for `load`, `save` and any command that only needs to know whether it is there.
 pub(crate) fn state_file(repo: &Path) -> PathBuf {
     repo.join(APP_DIR).join(STATE_FILE)
@@ -124,7 +124,7 @@ pub(crate) fn state_file(repo: &Path) -> PathBuf {
 /// front door but no cases, and a wire or a lift with neither, all name `app record`.
 pub(crate) fn no_recorded_cases(repo: &Path, as_given: &Path) -> String {
     format!(
-        "no recorded cases in {}: run `rust-anything app record {} -- <command>` first",
+        "no recorded cases in {}: run `python-anything app record {} -- <command>` first",
         app::cases_dir(repo).display(),
         app::cli_path(as_given)
     )
@@ -158,7 +158,7 @@ impl State {
         let path = state_file(repo);
         let text = match std::fs::read_to_string(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
-                "no front door in {}: run `rust-anything app front-door {}` first",
+                "no front door in {}: run `python-anything app front-door {}` first",
                 crate::app::cli_path(repo.join(APP_DIR)),
                 crate::app::cli_path(repo)
             ),
@@ -188,7 +188,7 @@ impl WireLock {
         use sha2::{Digest, Sha256};
         let hash = Sha256::digest(repo.as_os_str().as_encoded_bytes());
         let hex: String = hash.iter().take(16).map(|b| format!("{b:02x}")).collect();
-        let path = std::env::temp_dir().join(format!("rust-anything-wire-{hex}.lock"));
+        let path = std::env::temp_dir().join(format!("python-anything-wire-{hex}.lock"));
         let file = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -232,7 +232,7 @@ fn package_name(name: &str) -> String {
     out
 }
 
-/// `RUST_ANYTHING_UNIT_<NAME>`, the variable that sends a unit back to the original.
+/// `PYTHON_ANYTHING_UNIT_<NAME>`, the variable that sends a unit back to the original.
 pub fn kill_switch(crate_name: &str) -> String {
     let name = crate_name.strip_suffix("-rs").unwrap_or(crate_name);
     format!(
@@ -445,7 +445,7 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     original::report_fallbacks();
     let argv: Vec<OsString> = std::env::args_os().collect();
-    if std::env::var_os(\"RUST_ANYTHING_MODE\").is_none_or(|mode| mode != \"old\")
+    if std::env::var_os(\"PYTHON_ANYTHING_MODE\").is_none_or(|mode| mode != \"old\")
         && let Ok(matches) = cli::command().try_get_matches_from(&argv)
     {
         let (command, sub) = matches.subcommand().unwrap_or((cli::ROOT, &matches));
@@ -468,13 +468,13 @@ use std::io::Write;
 use std::path::{{Path, PathBuf}};
 use std::process::{{Command, ExitCode, ExitStatus}};
 
-const ROOT: &str = match option_env!(\"RUST_ANYTHING_REPO\") {{
+const ROOT: &str = match option_env!(\"PYTHON_ANYTHING_REPO\") {{
     Some(root) => root,
     None => concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../..\"),
 }};
 const RUN: &[&str] = &[{}];
 const FALLBACK_LOG: &str = \"{}\";
-const ORIGINAL_BASE: &str = \"RUST_ANYTHING_ORIGINAL_BASE\";
+const ORIGINAL_BASE: &str = \"PYTHON_ANYTHING_ORIGINAL_BASE\";
 
 /// Where an installed package finds `node_modules/...`: the folder its launcher resolved the
 /// original from, else the nearest one above this binary while it sits inside `node_modules`.
@@ -523,7 +523,7 @@ fn log() -> Option<std::fs::File> {{
         .ok()
 }}
 
-/// Tells `rust-anything app replay` this build counts its fallbacks, even when it makes none.
+/// Tells `python-anything app replay` this build counts its fallbacks, even when it makes none.
 pub fn report_fallbacks() {{
     let _ = log();
 }}
@@ -767,7 +767,7 @@ pub(crate) fn keep_helper_modules(existing: &str, generated: &str, units: &[&str
 
 fn units_rs(state: &State) -> String {
     let mut out = format!(
-        "//! Generated by `rust-anything app wire` from {STATE_FILE}; it is rewritten on every wire.\n\n\
+        "//! Generated by `python-anything app wire` from {STATE_FILE}; it is rewritten on every wire.\n\n\
          use std::process::ExitCode;\n\n\
          use clap::ArgMatches;\n\n"
     );
@@ -830,9 +830,9 @@ pub(crate) fn rustfmt(file: &Path) {
         .output();
 }
 
-/// Set when rust-anything builds a front door: the repository the original runs from, so a
+/// Set when python-anything builds a front door: the repository the original runs from, so a
 /// `rust/` that is a symlink to a folder elsewhere still finds it.
-pub(crate) const REPO_ENV: &str = "RUST_ANYTHING_REPO";
+pub(crate) const REPO_ENV: &str = "PYTHON_ANYTHING_REPO";
 
 pub(crate) fn cargo_build(app_dir: &Path, target_dir: Option<&Path>) -> Result<PathBuf> {
     build_binary(&mut cargo_build_command(app_dir, target_dir), app_dir)
@@ -960,7 +960,7 @@ pub fn front_door_as(opts: &FrontDoorOptions, command_flag: &str) -> Result<Fron
             let shape = crate::whole_app::whole_app(&repo, &report).shape;
             ensure!(
                 opts.library || shape == "library",
-                "no recorded cases in {}: run `rust-anything app record` first (or --library if this {shape} is used as a library)",
+                "no recorded cases in {}: run `python-anything app record` first (or --library if this {shape} is used as a library)",
                 app::cases_dir(&repo).display()
             );
             return library_front_door(&repo, opts, &report);
@@ -1016,7 +1016,7 @@ pub fn front_door_as(opts: &FrontDoorOptions, command_flag: &str) -> Result<Fron
     }
     let (commands, flags, note) = infer_cli(&app::recorded_args(&repo)?, opts.commands);
     let description = toml_edit::Value::from(format!(
-        "Front door for `{}`, generated by rust-anything: Rust owns the entry point, the original answers what is not ported yet",
+        "Front door for `{}`, generated by python-anything: Rust owns the entry point, the original answers what is not ported yet",
         config.name
     ));
     let files: Vec<(&str, String)> = vec![
@@ -1135,8 +1135,8 @@ fn library_front_door(
     ensure!(
         !state.api.is_empty(),
         "read {} as a library and found no exported function or class. \
-         For a CLI, first run `rust-anything app record {repo} -- <command>`. \
-         For a server, first run `rust-anything app record {repo} --http -- <command>`; add \
+         For a CLI, first run `python-anything app record {repo} -- <command>`. \
+         For a server, first run `python-anything app record {repo} --http -- <command>`; add \
          `--inputs <requests.jsonl>` before `--` for requests its docs do not show. \
          For a library, check that this folder is its root.",
         repo.display(),
@@ -1173,7 +1173,7 @@ fn check_unit_gate(crate_dir: &Path, crate_name: &str, skip_gate: bool) -> Resul
             .map(|c| c.name.to_string())
             .collect();
         bail!(
-            "{crate_name} does not pass gate ({}): run `rust-anything gate {}` and fix it before wiring",
+            "{crate_name} does not pass gate ({}): run `python-anything gate {}` and fix it before wiring",
             failed.join(", "),
             crate::app::cli_path(crate_dir)
         );
@@ -1384,7 +1384,7 @@ fn wire_unit(opts: &WireOptions) -> Result<WireOutcome> {
             return Err(e).with_context(|| {
                 format!(
                     "reading {}: `wire` keeps the `mod` lines it declares, so nothing was written; \
-                     make it a readable UTF-8 file, then run `rust-anything app wire` again",
+                     make it a readable UTF-8 file, then run `python-anything app wire` again",
                     units_path.display()
                 )
             });
@@ -1574,19 +1574,22 @@ mod tests {
         let err = build_binary(&mut cmd, app_dir).unwrap_err();
         let msg = format!("{err:#}");
         assert!(msg.starts_with("`cargo` not found on PATH"), "{msg}");
-        assert!(msg.contains("rust-anything doctor"), "{msg}");
+        assert!(msg.contains("python-anything doctor"), "{msg}");
         assert!(!msg.contains("os error"), "{msg}");
         let fix = crate::gate::spawn_fix(&err).unwrap();
         assert!(
-            fix.contains("`cargo`") && fix.contains("rust-anything doctor"),
+            fix.contains("`cargo`") && fix.contains("python-anything doctor"),
             "{fix}"
         );
     }
 
     #[test]
     fn the_kill_switch_is_the_crate_name_upper_cased_with_underscores() {
-        assert_eq!(kill_switch("dedupe-rs"), "RUST_ANYTHING_UNIT_DEDUPE");
-        assert_eq!(kill_switch("fast-slug-rs"), "RUST_ANYTHING_UNIT_FAST_SLUG");
+        assert_eq!(kill_switch("dedupe-rs"), "PYTHON_ANYTHING_UNIT_DEDUPE");
+        assert_eq!(
+            kill_switch("fast-slug-rs"),
+            "PYTHON_ANYTHING_UNIT_FAST_SLUG"
+        );
     }
 
     #[test]
@@ -1596,12 +1599,12 @@ mod tests {
         let r = app::cli_path(repo);
         assert_eq!(
             wire_hint(repo, AppKind::Library, None),
-            format!("rust-anything app wire {r} <unit crate>")
+            format!("python-anything app wire {r} <unit crate>")
         );
         assert_eq!(
             wire_hint(repo, AppKind::Http, None),
             format!(
-                "rust-anything app wire {r} <unit> --route {}",
+                "python-anything app wire {r} <unit> --route {}",
                 app::cli_arg("GET /path/{param}")
             )
         );
@@ -1609,13 +1612,13 @@ mod tests {
         assert_eq!(
             wire_hint(repo, AppKind::Cli, Some("my cli")),
             format!(
-                "rust-anything app wire {r} <unit> --command {}",
+                "python-anything app wire {r} <unit> --command {}",
                 app::cli_path("my cli")
             )
         );
         assert_eq!(
             wire_hint(repo, AppKind::Cli, None),
-            format!("rust-anything app wire {r} <unit> --command <name>")
+            format!("python-anything app wire {r} <unit> --command <name>")
         );
     }
 
@@ -1683,7 +1686,7 @@ mod tests {
 
     #[test]
     fn a_unit_with_a_python_module_is_linked_without_it() {
-        let dir = std::env::temp_dir().join(format!("rust-anything-dep-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("python-anything-dep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let dep = |cargo: &str| {
@@ -2004,7 +2007,7 @@ mod tests {
             path: "../wordcount-rs".into(),
             commands: vec!["words".into()],
             routes: Vec::new(),
-            switch: "RUST_ANYTHING_UNIT_WORDCOUNT".into(),
+            switch: "PYTHON_ANYTHING_UNIT_WORDCOUNT".into(),
             unit: None,
             shadow: None,
             kept: Vec::new(),
@@ -2030,7 +2033,7 @@ mod tests {
         let err = wire_one(&repo, "hello-rs", "chat").unwrap_err();
         let msg = format!("{err:#}");
         assert!(msg.contains("mod.rs"), "{msg}");
-        assert!(msg.contains("rust-anything app wire"), "{msg}");
+        assert!(msg.contains("python-anything app wire"), "{msg}");
         assert_eq!(std::fs::read(&mod_rs).unwrap(), handwritten, "{msg}");
         // Refused before writing anything: the unit never reached the front door's state.
         assert!(State::load(&repo).unwrap().units.is_empty());

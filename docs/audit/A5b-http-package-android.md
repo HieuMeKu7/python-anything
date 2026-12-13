@@ -3,7 +3,7 @@
 ## Scope and coverage ledger
 
 All files below were read in full with the Read tool (no skimming by grep). Experiments were run
-only with a copy of the existing debug binary (`target/debug/rust-anything`) and scratch crates in
+only with a copy of the existing debug binary (`target/debug/python-anything`) and scratch crates in
 the auditor's scratch dir; nothing in the repo was built or modified except this report.
 
 | File | Lines | Read |
@@ -64,21 +64,21 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   original is one plain JS file), a binary that fails to load, was omitted (`--omit=optional`),
   is the wrong libc, or whose platform package is missing gives the original JS with no message.
 - Failing scenario: `npm install` the main tarball only (or delete `node_modules/<name>-<key>`),
-  then `rust-anything diff <crate> --module node_modules/<name>/index.cjs`. Every recorded case is
+  then `python-anything diff <crate> --module node_modules/<name>/index.cjs`. Every recorded case is
   answered by the original, so the result is `N/N cases match`. `tests/package.rs` does exactly this
   at lines 210-221: after removing the platform package it asserts `load().binding == false` and
   then `replay(...)` still asserts `passed == total`. The docs table "Where it was checked"
   (2000/2000, 2000/2000, 1144/1144) was produced by this route; those runs are only evidence for
   Rust if the binary really loaded, which the tool never asserts.
-- Evidence: `if (binding && process.env.RUST_ANYTHING_MODE !== 'old') { ... } else {
+- Evidence: `if (binding && process.env.PYTHON_ANYTHING_MODE !== 'old') { ... } else {
   module.exports = require("<fallback>") }`; `check_module` only checks `manifest.language == Ts`.
 - Fix / verification improvement: (1) make `index.cjs` export a non-enumerable marker
-  (`Symbol.for('rust-anything.backend') = 'rust' | 'original'`) and have `diff --module` refuse
+  (`Symbol.for('python-anything.backend') = 'rust' | 'original'`) and have `diff --module` refuse
   (or print `Backend: original (0 cases exercised Rust)` and exit non-zero) when the loaded module
-  reports `original`; (2) honour `RUST_ANYTHING_MODE=new` in the generated loader by throwing the
+  reports `original`; (2) honour `PYTHON_ANYTHING_MODE=new` in the generated loader by throwing the
   collected `errors` instead of falling back (the `enable` block already does this), and have the
   documented replay command set it; (3) print one stderr line on fallback when
-  `RUST_ANYTHING_DEBUG`/`NODE_DEBUG` is set. Mechanical self-test: package, delete the platform
+  `PYTHON_ANYTHING_DEBUG`/`NODE_DEBUG` is set. Mechanical self-test: package, delete the platform
   package, run `diff --module` and assert FAILURE.
 
 ### A5b-02 [H1][H2][H6] [HIGH] [CONFIRMED] `package` verifies nothing; stub crates package with exit 0; generated CI never runs a case
@@ -92,8 +92,8 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   function called); wheels "Import check" = `import <module>`; the CLI workflow has no check at all
   (build, copy, `npm pack`). Cross-compiled targets (`darwin-x64`, `linux-aarch64` wheels) have
   `check: false` and are never loaded.
-- Failing scenario (run): `rust-anything bridge . src/shout.ts --out port --kind napi` then
-  `rust-anything package port` -> exit 0, writes `package/` with `package.json` ("Rust port of
+- Failing scenario (run): `python-anything bridge . src/shout.ts --out port --kind napi` then
+  `python-anything package port` -> exit 0, writes `package/` with `package.json` ("Rust port of
   `src/shout.ts`", version taken from the original's `package.json`), the five platform packages and
   the workflow; `port/src/port.rs` still has 2 `unimplemented!`. A fresh agent can publish this.
   Even a crate that passes `diff` is packaged without anything tying the shipped artifact to that
@@ -119,7 +119,7 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   the last release build leaves no note, and the stale binary is copied. Even when it fires it is
   only a line in `notes`, exit code 0. Debug and release also differ in overflow checks.
 - Failing scenario: wire a unit, `cargo build --release`, fix a mismatch in `rust/api-rs/src/port.rs`,
-  re-run `app replay --build target/debug/...` (green), `rust-anything package rust/app`: no warning,
+  re-run `app replay --build target/debug/...` (green), `python-anything package rust/app`: no warning,
   the shipped binary has the old port. Other platforms are built later in CI and never executed
   (the docs admit the generated workflows "have not been run on GitHub yet").
 - Fix / verification improvement: `package` should itself run `app replay --build <the exact file it
@@ -221,7 +221,7 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   while `package.json`/README say "byte-identical to prettier" and "the exact version the port was
   recorded against".
 - Fix / verification improvement: write the original's version (and `package.json` hash of the entry
-  package) into `rust-anything.json` at `app record`; `package` errors on mismatch unless
+  package) into `python-anything.json` at `app record`; `package` errors on mismatch unless
   `--allow-version-change`; soften the generated description to what is measured ("replayed N of M
   recorded runs byte for byte") and generate that number only from a stamped replay.
 
@@ -240,20 +240,20 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   library (`usize` is 32-bit there) may be real port divergences.
 - Fix / verification improvement: label the row "Not verified: 279/291 by hand, 12 unexplained";
   give the device `diff` its own guarded test that asserts `failed == 0` for the fixture, and make a
-  guarded test that fails (instead of skipping) when `RUST_ANYTHING_REQUIRE_DEVICE=1`.
+  guarded test that fails (instead of skipping) when `PYTHON_ANYTHING_REQUIRE_DEVICE=1`.
 
 ### A5b-10 [H6] [MEDIUM] [CONFIRMED] CLI launcher and postinstall fall back / fail silently
 
 - Where: `src/package/cli.rs:439-470` (launcher), `:541-573` (postinstall), `:472-539` (`native.cjs`).
 - What happens: with no platform binary (`--omit=optional`, musl, unsupported arch,
-  `RUST_ANYTHING_MODE=old` inherited from the environment) the launcher runs the original with no
+  `PYTHON_ANYTHING_MODE=old` inherited from the environment) the launcher runs the original with no
   output and the original's exit code. The postinstall wraps everything in `try {} catch {}` and
   returns early on many conditions without a message. A user or CI that asks "is the Rust binary in
   use?" cannot find out except by `file bin/<cmd>`. README and docs do describe the fallback, so this
   is documented behaviour, but it makes any "install and compare outputs" check unable to tell the
   two apart (the repo's own `ports-npm.yml` does `test "$(file ...)" = ELF`, a good workaround that
   generated workflows do not have).
-- Fix / verification improvement: `<cmd> --rust-anything-which` (or env `RUST_ANYTHING_VERBOSE=1`)
+- Fix / verification improvement: `<cmd> --python-anything-which` (or env `PYTHON_ANYTHING_VERBOSE=1`)
   printing the backend; generated workflow asserts it; make postinstall log one line when it
   declines to swap.
 
@@ -322,7 +322,7 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
   `tests/native.rs` (`common::have("node")`, `common::python()`), `tests/package.rs` (node, npm,
   host key), `tests/android_device.rs`: each `return`s on a missing runtime, so a CI image without
   the tool is green. STATUS.md says which are skipped in CI, but there is no "ran N of M" gate.
-- Fix: a `RUST_ANYTHING_REQUIRE_RUNTIMES=node,python3,go,...` env that turns each skip into a failure,
+- Fix: a `PYTHON_ANYTHING_REQUIRE_RUNTIMES=node,python3,go,...` env that turns each skip into a failure,
   set in CI for the jobs that install those runtimes.
 
 ## Verification improvements for this area (ranked)
@@ -339,7 +339,7 @@ timings) are hand measurements on macOS arm64 and could not be re-run here; I di
 6. Real charset decoding and a fuller canonical form for mail (A5b-07).
 7. Re-label the Android rows and add a guarded device `diff` test that asserts `failed == 0`
    (A5b-09); install ABIs atomically (A5b-11).
-8. `RUST_ANYTHING_REQUIRE_RUNTIMES` gate for skipped tests (A5b-15).
+8. `PYTHON_ANYTHING_REQUIRE_RUNTIMES` gate for skipped tests (A5b-15).
 
 ## Things checked and found sound (so nobody re-checks them)
 

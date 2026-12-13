@@ -5,7 +5,7 @@ description: Як писати port.rs, єдиний файл, який пише
 
 # Портування
 
-Порт у `src/port.rs` пишете ви або ваш агент. Усе інше в крейті генерується. Після зміни сигнатури в `port.rs` запустіть `rust-anything refresh <crate>`.
+Порт у `src/port.rs` пишете ви або ваш агент. Усе інше в крейті генерується. Після зміни сигнатури в `port.rs` запустіть `python-anything refresh <crate>`.
 
 ## Правила, що заощаджують раунд diff
 
@@ -28,11 +28,11 @@ description: Як писати port.rs, єдиний файл, який пише
 [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo):
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: готовий, wasm-bindgen (core працює в браузерах)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: готовий, wasm-bindgen (core працює в браузерах)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # напишіть src/port.rs
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Перший порт, що індексував за Rust `char`, пройшов прості тести, але провалив `diff`:
@@ -46,7 +46,7 @@ rust-anything gate demo/fuzzy-rs
 `demo/*/src/port.rs` використовує згенеровані хелпери `utf16` і проходить 2000/2000 випадків і gate,
 як napi-rs (`demo/fuzzy-napi`) і як wasm-bindgen (`demo/fuzzy-rs`).
 
-План, який rust-anything пише для всього x18n: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+План, який python-anything пише для всього x18n: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 ## Яким великим він має бути?
 
 `gate` порівнює кількість рядків порту з оригіналом і падає, якщо порт більший ніж у 3x (плюс 50 рядків на імпорти та сигнатури). Перевищення зазвичай означає, що вручну написано те, що вже робить крейт, або випадки обробляються по одному. `analyze` перелічує крейти, які варто використати.

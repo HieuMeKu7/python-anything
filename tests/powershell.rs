@@ -6,9 +6,9 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind, Manifest};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
-use rust_anything::walk::Canonical;
+use python_anything::bridge::{self, Kind, Manifest};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::walk::Canonical;
 
 const SIGNATURES: [&str; 6] = [
     "pub fn convert_to_slug(text: String, separator: String, max_length: i64) -> Result<String, String>",
@@ -199,7 +199,8 @@ fn pwsh(script: &str) -> String {
 
 #[test]
 fn a_module_is_bridged_with_its_parameter_blocks() {
-    let dir = std::env::temp_dir().join(format!("rust-anything-ps bridge-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-ps bridge-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let batch = bridge::bridge(&options(
         &fixture(),
@@ -211,7 +212,7 @@ fn a_module_is_bridged_with_its_parameter_blocks() {
     assert!(batch.contains("not available for PowerShell"), "{batch}");
     let outcome = bridge::bridge(&options(&fixture(), &dir, Vec::new())).unwrap();
     assert_eq!(outcome.kind, Kind::Ffi);
-    let before = std::fs::read_to_string(dir.join("rust-anything.json")).unwrap();
+    let before = std::fs::read_to_string(dir.join("python-anything.json")).unwrap();
     let refresh_batch = bridge::add_batches(&dir, &["Measure-Mean:Values".into()])
         .unwrap_err()
         .to_string();
@@ -220,7 +221,7 @@ fn a_module_is_bridged_with_its_parameter_blocks() {
         "`--batch` is not available for PowerShell units yet"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join("rust-anything.json")).unwrap(),
+        std::fs::read_to_string(dir.join("python-anything.json")).unwrap(),
         before
     );
     let manifest = Manifest::load(&dir).unwrap();
@@ -250,12 +251,12 @@ fn a_module_is_bridged_with_its_parameter_blocks() {
         "{wrapper}"
     );
     assert!(!wrapper.contains("function Get-Lines"), "{wrapper}");
-    let refused = rust_anything::shadow::shadow(&dir, None)
+    let refused = python_anything::shadow::shadow(&dir, None)
         .unwrap_err()
         .to_string();
     let command = format!(
-        "`rust-anything enable {}`",
-        rust_anything::app::cli_path(dir.canonical().unwrap())
+        "`python-anything enable {}`",
+        python_anything::app::cli_path(dir.canonical().unwrap())
     );
     assert!(refused.contains(&command), "{refused}");
     let _ = std::fs::remove_dir_all(&dir);
@@ -275,7 +276,7 @@ fn a_module_records_diffs_gates_and_switches_on() {
     ) {
         return;
     }
-    let base = std::env::temp_dir().join(format!("rust-anything-ps-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("python-anything-ps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let app = base.join("app");
     std::fs::create_dir_all(&app).unwrap();
@@ -360,21 +361,21 @@ fn a_module_records_diffs_gates_and_switches_on() {
     );
     std::fs::write(dir.join("src/port.rs"), &port).unwrap();
 
-    let gate = rust_anything::gate::gate(&dir, &[]).unwrap();
+    let gate = python_anything::gate::gate(&dir, &[]).unwrap();
     assert!(gate.passed, "{:?}", gate.checks);
 
     let check = format!(
         "Import-Module '{}' -Force -DisableNameChecking; \
-         [string]((Get-Command ConvertTo-Slug).Definition -match 'RustAnythingCodec'); \
+         [string]((Get-Command ConvertTo-Slug).Definition -match 'PythonAnythingCodec'); \
          ConvertTo-Slug -Text 'Hello World' -MaxLength 8; \
          (Get-Initials -Names 'ann', 'bob' -Upper) -join ','",
         app.join("TextTools.psm1").display()
     );
-    let switched = rust_anything::enable::enable(&dir).unwrap();
+    let switched = python_anything::enable::enable(&dir).unwrap();
     assert_eq!(switched.functions.len(), 6, "{switched:?}");
     let enabled = std::fs::read_to_string(app.join("TextTools.psm1")).unwrap();
     let block = enabled
-        .find(">>> rust-anything: texttools-rs is on")
+        .find(">>> python-anything: texttools-rs is on")
         .unwrap();
     assert!(
         block > enabled.find("function Invoke-Twice").unwrap()
@@ -384,7 +385,7 @@ fn a_module_records_diffs_gates_and_switches_on() {
     assert_eq!(pwsh(&check), "True\nhello-wo\nA,B\n");
     let original_run = Command::new("pwsh")
         .args(["-NoProfile", "-NonInteractive", "-Command", &check])
-        .env("RUST_ANYTHING_UNIT_TEXTTOOLS", "original")
+        .env("PYTHON_ANYTHING_UNIT_TEXTTOOLS", "original")
         .output()
         .unwrap();
     assert_eq!(
@@ -412,7 +413,7 @@ fn a_module_records_diffs_gates_and_switches_on() {
         cases,
         "an enabled unit records the original, not the (broken) port"
     );
-    rust_anything::enable::disable(&dir).unwrap();
+    python_anything::enable::disable(&dir).unwrap();
     assert_eq!(
         std::fs::read_to_string(app.join("TextTools.psm1")).unwrap(),
         original
@@ -438,8 +439,10 @@ fn a_call_the_recording_did_not_load_fails_it_and_a_thrown_one_records() {
     ) {
         return;
     }
-    let base =
-        std::env::temp_dir().join(format!("rust-anything-ps-unloaded-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!(
+        "python-anything-ps-unloaded-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&base);
     let app = base.join("app");
     std::fs::create_dir_all(&app).unwrap();

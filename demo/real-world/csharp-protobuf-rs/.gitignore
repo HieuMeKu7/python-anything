@@ -1,5 +1,5 @@
 target/
-.rust-anything/
+.python-anything/
 ruby/*.so
 ruby/*.bundle
 cs/*.so

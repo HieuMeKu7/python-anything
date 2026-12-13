@@ -21,7 +21,7 @@ invalid), and errors carry the JS constructor name and V8's message.
 | `date` | `MakeDay`, `MakeTime`, `MakeDate`, `TimeClip`, `new Date(y, m, d, h, mi, s, ms)` (years 0 to 99 mean 1900 to 1999), the getters, `setFullYear`, `setHours`, `toISOString`, and the parts of an `en-US` `Intl.DateTimeFormat` | `MS_PER_DAY`, `make_day`, `make_time`, `make_date`, `time_clip`, `from_number`, `new_local`, `local`, `utc`, `Fields`, `set_full_year`, `set_hours`, `to_iso_string`, `from_iso_string`, `en_us_parts`; each local-time function also takes a zone (`new_local_in`, `local_in`, `set_full_year_in`, `set_hours_in`, `en_us_parts_in`, `to_local`, `from_local`) |
 | `tz` | the local time zone as V8 sees it through ICU: `TZ`, then `/etc/localtime`, then the C library, with ICU 78.3's zone data (tz 2026e); offsets of an instant and of a local time (a gap reads with the offset before it, a repeated hour gives the earlier instant) | `Zone` (`utc`, `named`, `offset`, `offset_from_local`), `current` (found again when `TZ` changes, as Node does on `process.env.TZ = ...`), `at_load` |
 | `error` | JS error kinds and the text the bindings rethrow (`TypeError: message`) | `Kind`, `JsError` (`new`, `type_error`, `range`, `syntax`), `JsResult` |
-| `json` | the `src/js.rs` that `rust-anything bridge` writes, unchanged (a test in the rust-anything crate keeps the two the same): the JSON markers of the bindings, `Array.prototype.sort`, `Math.round`, shortest number printing | `from_json`, `from_plain_json`, `to_json`, `to_plain_json`, `undefined`, `is_undefined`, `utf16_string`, `string_units`, `number`, `as_number`, `sort`, `number_to_string`, `math_round` |
+| `json` | the `src/js.rs` that `python-anything bridge` writes, unchanged (a test in the python-anything crate keeps the two the same): the JSON markers of the bindings, `Array.prototype.sort`, `Math.round`, shortest number printing | `from_json`, `from_plain_json`, `to_json`, `to_plain_json`, `undefined`, `is_undefined`, `utf16_string`, `string_units`, `number`, `as_number`, `sort`, `number_to_string`, `math_round` |
 
 Known differences from V8 are written at the top of each module: the regex engine's (no `u` and
 `v` flags, three V8 13.6 bugs with `(?i:...)` it does not copy, where its backtracking stack runs out)
@@ -71,7 +71,7 @@ fails on any difference: the regex engine on `oracle/gen.js`'s `fixed` cases (1,
 feature) and 1,500 each of `random`, `dense` and `str`, 100 `classes`; and through
 `oracle/semantics.js` about 9,000 string, number, `sort` and `Math.round` cases and 2,000 `Date`
 cases in each of 7 zones. It needs Node 24 and skips with a note without it, unless
-`RUST_ANYTHING_REQUIRE` names `node` (CI's `js-compat` job does). `JS_COMPAT_NODE` names another
+`PYTHON_ANYTHING_REQUIRE` names `node` (CI's `js-compat` job does). `JS_COMPAT_NODE` names another
 `node`.
 
 The full runs are longer and are not in CI:

@@ -20,9 +20,9 @@ Read in full (every line, in chunks):
 Also read for context: `docs/how-it-works.md`, `DECISIONS.md` (Known limits, M8), `docs/pitfalls.md`, parts of
 `src/harness_c.rs` (param kinds, 440-543). Not read: `bridge.rs`, `codegen_*`, `harness_*` beyond what is cited.
 
-Experiments: I copied `target/debug/rust-anything` (v5.0.2; it may not be exactly HEAD) to my scratch dir and ran
+Experiments: I copied `target/debug/python-anything` (v5.0.2; it may not be exactly HEAD) to my scratch dir and ran
 `analyze`, `analyze --whole-app`, `bridge` and `record` on tiny repos under
-`/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A6a/` (py, py2..py7, go, go2,
+`/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A6a/` (py, py2..py7, go, go2,
 c, java, java2, java3). I never ran cargo, so no port was built or diffed. Where I say "a no-op port would pass", this is
 inferred from the recorded `cases.jsonl` (every case has `"ok": null`), not from a built port.
 
@@ -245,7 +245,7 @@ Findings by severity: CRITICAL 1, HIGH 3, MEDIUM 6, LOW 4 (plus 2 WEAK).
 
 ### A6a-15 [H6] [WEAK] Tests in this area return early when the toolchain is missing
 - `tests/go_*.rs`, `java_*.rs`, `c_*.rs` all `return` when `go`/`java`/`cc` is absent and so report "ok". STATUS "Tested"
-  rows for Go/Java/C therefore hold only for machines where the tool exists. Suggest `RUST_ANYTHING_REQUIRE_TOOLS=1`
+  rows for Go/Java/C therefore hold only for machines where the tool exists. Suggest `PYTHON_ANYTHING_REQUIRE_TOOLS=1`
   in CI to turn the skip into a failure.
 
 ### A6a-16 [H3] [WEAK] Python mutable default shared state is described as `[]`

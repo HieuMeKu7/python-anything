@@ -5,7 +5,7 @@
 //! for its arguments. A listed case that fails is a known failure, not a failure. A listed case
 //! that no longer fails fails the gate until its line is deleted, so the list only ever shrinks
 //! by hand and progress is never silently lost. Each gate also appends its counts to
-//! `.rust-anything/progress.jsonl`, which `gate --history` prints.
+//! `.python-anything/progress.jsonl`, which `gate --history` prints.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,15 +17,15 @@ use serde_json::Value;
 use crate::harness::{DiffOptions, DiffOutcome};
 
 pub const FILE: &str = "known-failures.txt";
-pub const HISTORY: &str = ".rust-anything/progress.jsonl";
+pub const HISTORY: &str = ".python-anything/progress.jsonl";
 /// Runs `progress.jsonl` keeps: older ones are dropped.
 pub const HISTORY_RUNS: usize = 100;
 
 const HEADER: &str = "\
 # Cases the port does not match yet, one `<function> <case>` per line; the case is the hash
-# `rust-anything diff --redact` prints for its arguments. `diff` and `gate` count a listed case
+# `python-anything diff --redact` prints for its arguments. `diff` and `gate` count a listed case
 # that fails as a known failure. A listed case that passes fails the gate until its line is
-# deleted (`rust-anything diff --prune-known-failures` deletes every such line).
+# deleted (`python-anything diff --prune-known-failures` deletes every such line).
 ";
 
 /// One line of `known-failures.txt`.
@@ -510,7 +510,7 @@ pub fn history_text(h: &History) -> String {
     use std::fmt::Write as _;
     if h.runs.is_empty() {
         return format!(
-            "no gate runs in {} yet: each `rust-anything gate` adds one\n",
+            "no gate runs in {} yet: each `python-anything gate` adds one\n",
             h.file
         );
     }
@@ -804,7 +804,7 @@ mod tests {
     #[test]
     fn history_text_shows_the_trend() {
         let h = History {
-            schema: "rust-anything/gate-history@1".into(),
+            schema: "python-anything/gate-history@1".into(),
             file: HISTORY.into(),
             runs: vec![run(2, "0123456789"), run(7, "abcdef0123")],
         };

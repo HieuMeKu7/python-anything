@@ -6,8 +6,8 @@ description: "Port பண்ணினதுக்கு அப்புறம்
 # Float tolerance
 
 ```sh
-rust-anything record <crate> --float-tolerance 1e-9
-rust-anything app record . --float-tolerance 1e-9 -- python3 cli.py
+python-anything record <crate> --float-tolerance 1e-9
+python-anything app record . --float-tolerance 1e-9 -- python3 cli.py
 ```
 
 Numeric code (physics, statistics, graphics) port பண்ணினதுக்கு அப்புறம் அரிதா தான் bit-identical floats கொடுக்கும்: operation order, fused multiply-add மற்றும் math library ஆகியவை compilers-க்கு இடையே வேறுபடும். அதை நீங்க ஏத்துக்கும்போது, `--float-tolerance` மற்றும் உங்க number கூட record பண்ணுங்க. அப்போ floats பெரிய மதிப்போட அந்தப் பங்குக்குள்ள (1-க்குக் கீழே absolute) match ஆகும், மேலும் `diff` மற்றும் `gate` அதைப் பயன்படுத்தும். `0` அதை நீக்கிடும்.

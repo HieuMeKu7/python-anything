@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use rust_anything::obligations::{self, Completeness, Family, Ledger, surface::Surface};
+use python_anything::obligations::{self, Completeness, Family, Ledger, surface::Surface};
 
 /// A throwaway repository that holds `files`, removed at the end of the test.
 struct Repo(PathBuf);
@@ -11,7 +11,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-core-packages-{}-{tag}",
+            "python-anything-core-packages-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -63,14 +63,14 @@ fn unknown(ledger: &Ledger, family: Family) -> Vec<(&str, &str)> {
     ledger
         .unresolved
         .iter()
-        .filter(|u| u.family == family && u.reason.contains("is not one rust-anything knows"))
+        .filter(|u| u.family == family && u.reason.contains("is not one python-anything knows"))
         .map(|u| (u.site.as_str(), u.reason.as_str()))
         .collect()
 }
 
 fn reason(package: &str) -> String {
     format!(
-        "package {package} is not one rust-anything knows: it may declare commands, flags or \
+        "package {package} is not one python-anything knows: it may declare commands, flags or \
          routes, or read the environment"
     )
 }
@@ -274,7 +274,7 @@ mod symlinks {
     /// A file outside the repository that reads an environment variable.
     fn outside(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-core-packages-outside-{}-{tag}",
+            "python-anything-core-packages-outside-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

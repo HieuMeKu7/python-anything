@@ -1,6 +1,6 @@
 //! One cargo target folder for every port and bridge, so dependencies compile once.
 //!
-//! The folder is `CARGO_TARGET_DIR` when set, else `rust-anything/target` in the user's cache
+//! The folder is `CARGO_TARGET_DIR` when set, else `python-anything/target` in the user's cache
 //! folder. Cargo files a crate's build under its package name and its library under the library
 //! name alone, so two crates with one of those names would overwrite each other's artifact there.
 //! Each name therefore belongs to one crate folder (`owners.json`, written under a file lock);
@@ -23,7 +23,7 @@ pub fn shared_dir() -> PathBuf {
         let dir = PathBuf::from(dir);
         return std::path::absolute(&dir).unwrap_or(dir);
     }
-    user_cache().join("rust-anything").join("target")
+    user_cache().join("python-anything").join("target")
 }
 
 pub(crate) fn user_cache() -> PathBuf {
@@ -317,7 +317,7 @@ pub(crate) fn clean_in(
     // The one state the text explains in words: `CARGO_TARGET_DIR` names the folder and `--force`
     // was not passed, so the run leaves it alone and asks for `--force`. Said here too, or a
     // caller reading `removed: false` cannot tell it from `--dry-run`.
-    let next = (exists && from_env && !force).then(|| "rust-anything clean --force".to_string());
+    let next = (exists && from_env && !force).then(|| "python-anything clean --force".to_string());
     if removed {
         let lock = lock(&dir)?;
         for entry in std::fs::read_dir(&dir)? {
@@ -386,8 +386,10 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-cache-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-cache-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.canonicalize().unwrap()

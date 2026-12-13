@@ -26,7 +26,7 @@ for (const name of names) {
   if (errors.length || !Number.isInteger(count) || count < 1) {
     throw new Error(`${name}.html did not load: ${errors.join('; ') || 'no frameCount'}`)
   }
-  const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'rust-anything-gif-'))
+  const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'python-anything-gif-'))
   const out = path.join(root, 'docs', 'assets', name + '.gif')
   try {
     const target = page.locator('body > *:first-child')

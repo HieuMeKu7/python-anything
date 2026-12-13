@@ -8,10 +8,10 @@ description: "app front-door original-க்கு முன்னாடி ஒ�
 முதல்ல entry point-ஐ Rust-க்கு நகர்த்துங்க, அப்புறம் ஒரு நேரத்துல ஒரு unit-ன்னு commands-ஐ அதுகிட்ட கொடுங்க:
 
 ```sh
-rust-anything app front-door .                            # rust/app: ஒவ்வொரு command-உம் original-ஐ run பண்ணும்
-rust-anything app wire . textkit --command upper          # textkit-rs gate pass ஆனதுக்கு அப்புறம்
+python-anything app front-door .                            # rust/app: ஒவ்வொரு command-உம் original-ஐ run பண்ணும்
+python-anything app wire . textkit --command upper          # textkit-rs gate pass ஆனதுக்கு அப்புறம்
 # rust/app/src/units/textkit.rs-ல glue எழுதுங்க, அப்புறம்:
-rust-anything app wire . textkit                          # மறுபடியும் 100%, குறைஞ்ச fallback rate
+python-anything app wire . textkit                          # மறுபடியும் 100%, குறைஞ்ச fallback rate
 ```
 
 ## Front door
@@ -27,7 +27,7 @@ rust-anything app wire . textkit                          # மறுபடி�
 3. நீங்களோ உங்க agent-ஓ fill பண்றதுக்காக `src/units/<unit>.rs`-ஐ ஒரு தடவை எழுதும்: arguments-ஐ parse பண்ணுங்க, `<crate>::port` call பண்ணுங்க, original print பண்றதை print பண்ணுங்க;
 4. commands-ஐ அதுக்கு route பண்ணி, அப்புறம் build பண்ணி replay பண்ணும்.
 
-Glue எழுதினதுக்கு அப்புறம் மறுபடியும் run பண்ணுங்க: 100% passed மற்றும் குறைஞ்ச fallback rate. Lift வரைக்கும் wire பண்ண ஒரு unit-ஐத் திருப்பி original-க்கு அனுப்ப `RUST_ANYTHING_UNIT_<NAME>=original` use பண்ணலாம்.
+Glue எழுதினதுக்கு அப்புறம் மறுபடியும் run பண்ணுங்க: 100% passed மற்றும் குறைஞ்ச fallback rate. Lift வரைக்கும் wire பண்ண ஒரு unit-ஐத் திருப்பி original-க்கு அனுப்ப `PYTHON_ANYTHING_UNIT_<NAME>=original` use பண்ணலாம்.
 
 Command பெயர் எதுவும் இல்லாத argv-க்கு (arguments இல்லாதது, தெரியாத commands, usage errors) app-ஓட சொந்த பெயரையே ஒரு command-ஆ wire பண்ணுங்க (`--command mytool`).
 

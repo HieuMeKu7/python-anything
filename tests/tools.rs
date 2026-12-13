@@ -116,7 +116,7 @@ fn every_tool_parameter_has_a_cli_option_and_back() {
             .collect();
         for missing in mcp.difference(&cli) {
             problems.push(format!(
-                "{name}: `{missing}` has no CLI option in `rust-anything {}`",
+                "{name}: `{missing}` has no CLI option in `python-anything {}`",
                 sub.join(" ")
             ));
         }
@@ -139,7 +139,7 @@ fn doc(tools: &[Value]) -> String {
         let name = tool["name"].as_str().unwrap_or_default();
         let title = tool["title"].as_str().unwrap_or(name);
         out.push_str(&format!(
-            "\n## {title}\n\nTool `{name}` · CLI `rust-anything {}`\n\n{}\n",
+            "\n## {title}\n\nTool `{name}` · CLI `python-anything {}`\n\n{}\n",
             subcommand(name).join(" "),
             tool["description"].as_str().unwrap_or_default()
         ));
@@ -284,7 +284,7 @@ fn no_tool_description_has_a_broken_sentence() {
     assert!(broken.is_empty(), "`;,` in:\n{}", broken.join("\n"));
 }
 
-/// The description has to name the switch each shadow really reads: `RUST_ANYTHING_MODE` is not
+/// The description has to name the switch each shadow really reads: `PYTHON_ANYTHING_MODE` is not
 /// what Java and Kotlin read, and a C shadow has none (#1465).
 #[test]
 fn the_shadow_tool_names_the_switch_each_language_reads() {
@@ -294,8 +294,8 @@ fn the_shadow_tool_names_the_switch_each_language_reads() {
         .expect("a shadow tool");
     let description = shadow["description"].as_str().expect("a description");
     for named in [
-        "TS, Python, Go and Ruby read RUST_ANYTHING_MODE=old|shadow|new",
-        "Java and Kotlin read the JVM property -Drust-anything.mode=old|shadow|new",
+        "TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new",
+        "Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new",
         "a C shadow has no switch and always returns the original's result",
         "in every shadow but C",
     ] {
@@ -358,7 +358,7 @@ fn bridge_as_json_scope_agrees_in_help_and_for_a_c_source_file() {
     assert!(description.starts_with("TS/JS units:"), "{description}");
 
     let dir = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-bridge-as-json-c-{}",
+        "python-anything-bridge-as-json-c-{}",
         std::process::id()
     )));
     std::fs::write(

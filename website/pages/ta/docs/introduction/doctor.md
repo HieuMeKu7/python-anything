@@ -1,13 +1,13 @@
 ---
 title: "Doctor"
-description: "rust-anything doctor மொழி runtimes, agent setup மற்றும் MCP server-ஐ check பண்ணி, ஒவ்வொரு பிரச்சனையையும் சரிபண்ணும் command-ஐக் காட்டும்."
+description: "python-anything doctor மொழி runtimes, agent setup மற்றும் MCP server-ஐ check பண்ணி, ஒவ்வொரு பிரச்சனையையும் சரிபண்ணும் command-ஐக் காட்டும்."
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` மொழி runtimes, agent setup மற்றும் MCP server-ஐ check பண்ணி, ஒவ்வொரு பிரச்சனையையும் சரிபண்ணும் command-ஐ print பண்ணும். தேவையான ஏதாவது ஒண்ணு இல்லன்னா exit code 1 கூட வெளியேறும்.

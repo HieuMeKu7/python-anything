@@ -7,12 +7,12 @@ mod common;
 use std::path::Path;
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness;
+use python_anything::bridge::{self, Kind};
+use python_anything::harness;
 
 fn project(name: &str, files: &[(&str, &str)]) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-messages-{name}-{}",
+        "python-anything-messages-{name}-{}",
         std::process::id()
     )));
     for (path, text) in files {
@@ -107,7 +107,7 @@ fn wrong_then_right(dir: &Path, inputs: &Path, wrong: (&str, &str), right: &str)
     let saved = std::fs::read_to_string(dir.join(bridge::MANIFEST)).unwrap();
     assert!(saved.contains("\"messages\": true"), "{saved}");
     let recorded_from =
-        std::fs::read_to_string(dir.join(rust_anything::recording::RECORDED_FROM)).unwrap();
+        std::fs::read_to_string(dir.join(python_anything::recording::RECORDED_FROM)).unwrap();
     assert!(
         recorded_from.contains("\"messages\": true"),
         "{recorded_from}"
@@ -332,14 +332,14 @@ fn cases(dir: &Path, error_type: &str) -> std::path::PathBuf {
     path
 }
 
-/// Runs `cmd` without and with `RUST_ANYTHING_MESSAGES=1` and returns `(passed, failed)` of each.
+/// Runs `cmd` without and with `PYTHON_ANYTHING_MESSAGES=1` and returns `(passed, failed)` of each.
 fn both_ways(mut cmd: impl FnMut() -> Command, out: &Path) -> ((u64, u64), (u64, u64)) {
     let mut run = |messages: bool| {
         let mut c = cmd();
         if messages {
-            c.env("RUST_ANYTHING_MESSAGES", "1");
+            c.env("PYTHON_ANYTHING_MESSAGES", "1");
         } else {
-            c.env_remove("RUST_ANYTHING_MESSAGES");
+            c.env_remove("PYTHON_ANYTHING_MESSAGES");
         }
         let output = c.output().unwrap();
         assert!(
@@ -377,7 +377,7 @@ fn the_ruby_driver_compares_messages_when_asked() {
         || {
             let mut c = Command::new("ruby");
             c.arg("-e")
-                .arg(rust_anything::codegen_ruby::driver())
+                .arg(python_anything::codegen_ruby::driver())
                 .arg("diff")
                 .arg(dir.join("targets.json"))
                 .arg(&cases)
@@ -404,7 +404,11 @@ fn the_php_driver_compares_messages_when_asked() {
         )],
     );
     let cases = cases(&dir, "InvalidArgumentException");
-    std::fs::write(dir.join("driver.php"), rust_anything::codegen_php::driver()).unwrap();
+    std::fs::write(
+        dir.join("driver.php"),
+        python_anything::codegen_php::driver(),
+    )
+    .unwrap();
     std::fs::write(dir.join("targets.json"), r#"{"check": "check"}"#).unwrap();
     let out = dir.join("diff.json");
     let counts = both_ways(
@@ -446,7 +450,7 @@ fn the_powershell_driver_compares_messages_when_asked() {
     .unwrap();
     std::fs::write(
         dir.join("driver.ps1"),
-        rust_anything::codegen_powershell::driver(),
+        python_anything::codegen_powershell::driver(),
     )
     .unwrap();
     std::fs::write(
@@ -482,12 +486,12 @@ fn the_java_driver_compares_messages_when_asked() {
         "java",
         &[
             (
-                "RustAnythingDriver.java",
-                rust_anything::codegen_java::DRIVER_JAVA,
+                "PythonAnythingDriver.java",
+                python_anything::codegen_java::DRIVER_JAVA,
             ),
             (
-                "RustAnythingJson.java",
-                rust_anything::codegen_java::JSON_JAVA,
+                "PythonAnythingJson.java",
+                python_anything::codegen_java::JSON_JAVA,
             ),
             (
                 "Thrower.java",
@@ -502,8 +506,8 @@ fn the_java_driver_compares_messages_when_asked() {
         .args([
             "-d",
             ".",
-            "RustAnythingDriver.java",
-            "RustAnythingJson.java",
+            "PythonAnythingDriver.java",
+            "PythonAnythingJson.java",
             "Thrower.java",
         ])
         .output()
@@ -521,7 +525,7 @@ fn the_java_driver_compares_messages_when_asked() {
         c.args([
             "-cp",
             ".",
-            "rustanything.RustAnythingDriver",
+            "pythonanything.PythonAnythingDriver",
             "diff",
             "targets.json",
             "cases.jsonl",
@@ -538,7 +542,7 @@ fn the_java_driver_compares_messages_when_asked() {
         (report.passed, report.failed)
     };
     assert_eq!(run(None), (2, 0));
-    assert_eq!(run(Some("-Drust-anything.messages=true")), (1, 1));
+    assert_eq!(run(Some("-Dpython-anything.messages=true")), (1, 1));
 }
 
 #[test]
@@ -563,7 +567,7 @@ fn the_csharp_driver_compares_messages_when_asked() {
         .to_string();
     std::fs::write(
         dir.join("Driver.cs"),
-        rust_anything::codegen_csharp::driver(),
+        python_anything::codegen_csharp::driver(),
     )
     .unwrap();
     std::fs::write(

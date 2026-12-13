@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::obligations::standing::standing;
-use rust_anything::obligations::{self, Completeness, Family, Ledger};
+use python_anything::obligations::standing::standing;
+use python_anything::obligations::{self, Completeness, Family, Ledger};
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 const SCRIPT: &str = "\
 #!/usr/bin/env python3
@@ -36,7 +36,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, source: Option<&str>) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-obligations-source-{}-{tag}",
+            "python-anything-obligations-source-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -101,7 +101,7 @@ fn state(ledger: &Ledger, family: Family) -> Completeness {
 fn an_ignored_extensionless_entry_is_read_as_the_python_cli_it_is() {
     let repo = Repo::new("entry", Some(ENTRY));
     let ledger = repo.ledger();
-    assert_eq!(ledger.language, rust_anything::lang::Lang::Python);
+    assert_eq!(ledger.language, python_anything::lang::Lang::Python);
     assert_eq!(ledger.shape, "cli");
     assert_eq!(ids(&ledger, Family::Env), ["env:SRC_DEBUG"]);
     assert_eq!(
@@ -187,7 +187,7 @@ fn the_check_and_lift_read_the_same_language_as_the_ledger() {
     let repo = Repo::new("standing", Some(ENTRY));
     assert_eq!(
         standing(repo.path()).unwrap().language,
-        rust_anything::lang::Lang::Python
+        python_anything::lang::Lang::Python
     );
 }
 
@@ -208,9 +208,9 @@ fn check_with_lang_points_to_the_file_lift_reads() {
         "{stderr}"
     );
 
-    let shown = rust_anything::app::cli_path(path);
+    let shown = python_anything::app::cli_path(path);
     assert!(
-        stderr.contains(&format!("`rust-anything obligations {shown} --check`")),
+        stderr.contains(&format!("`python-anything obligations {shown} --check`")),
         "{stderr}"
     );
 

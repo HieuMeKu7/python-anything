@@ -20,7 +20,7 @@
 //! `app::reads_line_wildcards` answers the first two cases, and the `...` word is defined next to
 //! the comparator (`app::has_line_wildcard`): here they are only called.
 //!
-//! A CLI case that `app record` wrote (an entry in `rust-anything.cases.json`) reads its
+//! A CLI case that `app record` wrote (an entry in `python-anything.cases.json`) reads its
 //! wildcards only in the fields the recording made wild (`wild`): elsewhere a `...` line is text
 //! the original printed, compared as written, and it does not block. A case with no entry
 //! (written by hand, or from an older recording) reads them everywhere. `app::wild_in` answers
@@ -85,7 +85,7 @@ impl Found {
 /// only removes files from the examination.
 struct Rules {
     norm: Option<app::Normalizers>,
-    /// What `app record` kept of each CLI case (`rust-anything.cases.json`): the fields where
+    /// What `app record` kept of each CLI case (`python-anything.cases.json`): the fields where
     /// `replay` reads its wildcards. A case with no entry reads them everywhere.
     recorded: BTreeMap<String, app::CaseEntry>,
 }
@@ -217,7 +217,7 @@ fn scan_http(root: &Path, rules: &Rules, name: &str, found: &mut Vec<Found>) {
     }
 }
 
-/// The entries of `rust-anything.cases.json`, read under the repository's file guard and with
+/// The entries of `python-anything.cases.json`, read under the repository's file guard and with
 /// `replay`'s reader (`CaseMeta::parse`). A file that is missing, refused or unreadable gives no
 /// entry: every case then reads its wildcards everywhere, which removes nothing from the
 /// examination (and `replay` stops by itself on a file it cannot read).
@@ -337,7 +337,7 @@ mod tests {
 
     fn scratch(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-wildcard-{}-{tag}",
+            "python-anything-wildcard-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -419,7 +419,7 @@ mod tests {
         }
         let nested = app::file_field(&["sub", "b.txt"].iter().collect::<PathBuf>());
         let meta = serde_json::json!({
-            "schema": "rust-anything-cases/1",
+            "schema": "python-anything-cases/1",
             "cases": {"rec": {"digest": "0", "wild": ["stderr", nested]}},
         });
         let meta_file = format!("rust/app-cases/{}", app::META_FILE);
@@ -458,7 +458,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn entries_behind_a_link_that_leaves_the_repository_exempt_nothing() {
-        // `rust-anything.cases.json` linked outside the repository is not opened: its entries
+        // `python-anything.cases.json` linked outside the repository is not opened: its entries
         // remove no field from the examination.
         let root = scratch("recorded-link");
         let outside = scratch("recorded-link-outside");
@@ -509,8 +509,8 @@ mod tests {
         let root = scratch("exempt");
         write(
             &root,
-            "rust/app-cases/rust-anything.json",
-            r#"{"schema":"rust-anything/app@1","name":"app","run":["app"],"unordered":{"u":["stdout","file o.txt"]},"float_files":{"f.bin":"f64le"}}"#,
+            "rust/app-cases/python-anything.json",
+            r#"{"schema":"python-anything/app@1","name":"app","run":["app"],"unordered":{"u":["stdout","file o.txt"]},"float_files":{"f.bin":"f64le"}}"#,
         );
         write(
             &root,

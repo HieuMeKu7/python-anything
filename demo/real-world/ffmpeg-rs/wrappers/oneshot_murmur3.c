@@ -1,5 +1,5 @@
 /* One-shot entry point over libavutil's MurmurHash3 context API: seeded init, update in
- * `chunk`-byte pieces (one piece when `chunk` <= 0), final. Part of rust-anything's ffmpeg case
+ * `chunk`-byte pieces (one piece when `chunk` <= 0), final. Part of python-anything's ffmpeg case
  * study; LGPL-2.1-or-later like the libavutil code it calls (see ../LICENSE). */
 #include <stdint.h>
 #include <stddef.h>

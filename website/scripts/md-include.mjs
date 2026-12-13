@@ -142,10 +142,10 @@ function readCliHelp() {
 export function renderCliHelp() {
   const { version, commands } = readCliHelp()
   const parts = [
-    `Generated from \`rust-anything --help\` and each subcommand's \`--help\` (rust-anything ${version}).`,
+    `Generated from \`python-anything --help\` and each subcommand's \`--help\` (python-anything ${version}).`,
   ]
   for (const { command, help } of commands) {
-    const title = command ? `rust-anything ${command}` : 'rust-anything'
+    const title = command ? `python-anything ${command}` : 'python-anything'
     parts.push(`## \`${title}\``, '```text\n' + help.trimEnd() + '\n```')
   }
   return parts.join('\n\n')
@@ -216,7 +216,7 @@ export function localizeDocs(markdown, locale) {
 
 export function mdIncludePlugin() {
   return {
-    name: 'rust-anything-md-include',
+    name: 'python-anything-md-include',
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('.md')) return

@@ -18,11 +18,11 @@ description: "C# preview-ல இருக்கு. analyze .csproj projects-ஐ
 ஒரு unit-ஐ bridge பண்ணுங்க, அல்லது build பண்ணப்பட்ட ஒரு முழு app-ஐ record பண்ணுங்க:
 
 ```sh
-rust-anything bridge . <unit>
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything bridge . <unit>
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 C# units P/Invoke வழியா bridge ஆகும் (`records` மற்றும் POCOs, defaults, nullable, lists, dictionaries மற்றும் nested `+` exception types உட்பட). வரம்புகள்: `shadow` மற்றும் `--batch` C#-க்குக் கிடைக்காது, மேலும் generic, `ref`/`out`/`in`, `params`, overloaded மற்றும் `async` methods C#-லயே இருக்கும்.

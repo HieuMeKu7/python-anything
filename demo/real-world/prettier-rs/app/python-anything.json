@@ -1,0 +1,16 @@
+{
+  "schema": "python-anything/front-door@1",
+  "name": "prettier",
+  "commands": [],
+  "units": [
+    {
+      "name": "js-format",
+      "crate": "js-format-rs",
+      "path": "../js-format-rs",
+      "commands": [
+        "prettier"
+      ],
+      "switch": "PYTHON_ANYTHING_UNIT_JS_FORMAT"
+    }
+  ]
+}

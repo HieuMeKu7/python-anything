@@ -1,5 +1,5 @@
 name: Bug report
-description: Something rust-anything did wrong, or a port it got wrong
+description: Something python-anything did wrong, or a port it got wrong
 labels: [bug]
 body:
   - type: markdown
@@ -34,8 +34,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: rust-anything version
-      description: Output of `rust-anything --version`.
+      label: python-anything version
+      description: Output of `python-anything --version`.
     validations:
       required: true
   - type: dropdown
@@ -58,7 +58,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Output of `rust-anything doctor` (1.6+), or your OS, Node/Python/etc. versions. Check it for paths or names you'd rather not share.
+      description: Output of `python-anything doctor` (1.6+), or your OS, Node/Python/etc. versions. Check it for paths or names you'd rather not share.
       render: text
       placeholder: macOS 26 arm64, Node 22
     validations:

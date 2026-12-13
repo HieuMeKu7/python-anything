@@ -17,8 +17,8 @@
     "closeMenu": "मेन्यू बंद करें",
     "menu": "मेन्यू",
     "language": "भाषा",
-    "home": "Rust Anything मुखपृष्ठ",
-    "github": "GitHub पर Rust Anything",
+    "home": "Python Anything मुखपृष्ठ",
+    "github": "GitHub पर Python Anything",
     "onThisPage": "इस पन्ने पर",
     "editPage": "GitHub पर इस पन्ने को संपादित करें",
     "previous": "पिछला",
@@ -55,7 +55,7 @@
       "project": "प्रोजेक्ट"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything क्या है",
+      "/docs/introduction/what-is-python-anything": "python-anything क्या है",
       "/docs/introduction/quick-start": "त्वरित शुरुआत",
       "/docs/introduction/install": "इंस्टॉल",
       "/docs/introduction/agents": "एजेंट सेट करें",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "अपना ऐप Rust में दोबारा लिखें।",
     "title2": "साबित करें कि वह वैसे ही चलता है।",
-    "sub": "Rust Anything रिकॉर्ड करता है कि आपका कोड क्या करता है, फिर हर रिकॉर्ड किए गए मामले को Rust पोर्ट पर दोबारा चलाता है। Rust आपका एजेंट लिखता है। जब तक आउटपुट मेल न खाएँ, कुछ भी शिप नहीं होता।",
+    "sub": "Python Anything रिकॉर्ड करता है कि आपका कोड क्या करता है, फिर हर रिकॉर्ड किए गए मामले को Rust पोर्ट पर दोबारा चलाता है। Rust आपका एजेंट लिखता है। जब तक आउटपुट मेल न खाएँ, कुछ भी शिप नहीं होता।",
     "cta": "त्वरित शुरुआत पढ़ें",
     "source": "GitHub पर सोर्स",
     "sourceLanguage": "सोर्स भाषा",
@@ -139,10 +139,10 @@
     "installTitle": "इंस्टॉल",
     "installDesc": "CLI इंस्टॉल करें, फिर MCP सर्वर और वर्कफ़्लो स्किल को Claude Code, Codex, Cursor, Gemini CLI और OpenCode में दर्ज करें।",
     "installNote": "macOS, Linux और Windows के पहले से बने बाइनरी हर [GitHub रिलीज़]({releases}) के साथ मिलते हैं।",
-    "agentPrompt": "Rust Anything इंस्टॉल करो: `cargo install rust-anything` चलाओ, फिर `rust-anything setup`।",
+    "agentPrompt": "Python Anything इंस्टॉल करो: `cargo install python-anything` चलाओ, फिर `python-anything setup`।",
     "agentRestart": "बताओ कि मुझे तुम्हें कब रीस्टार्ट करना है।",
     "loopTitle": "एक पोर्ट कैसे बनता है",
-    "loopDesc": "मूल कोड ही प्रामाणिक रहता है। Rust Anything कोड का अनुवाद नहीं करता: यह वह देता है जो एजेंट अंदाज़े से नहीं जान सकता, और एक gate जो बताता है कि पोर्ट कब पूरा हुआ।",
+    "loopDesc": "मूल कोड ही प्रामाणिक रहता है। Python Anything कोड का अनुवाद नहीं करता: यह वह देता है जो एजेंट अंदाज़े से नहीं जान सकता, और एक gate जो बताता है कि पोर्ट कब पूरा हुआ।",
     "steps": [
       {
         "title": "रिकॉर्ड",
@@ -271,7 +271,7 @@
       "java": "JNI और बाइनरी वायर। JDK फ़साड: 4,492/4,492"
     },
     "sponsorsTitle": "प्रायोजक",
-    "sponsorsDesc": "Rust Anything मुफ़्त और ओपन सोर्स है। अगर यह आपके काम में मदद करता है, तो कृपया स्पॉन्सर करने पर विचार करें। आपका सहयोग विकास को चालू रखता है।",
+    "sponsorsDesc": "Python Anything मुफ़्त और ओपन सोर्स है। अगर यह आपके काम में मदद करता है, तो कृपया स्पॉन्सर करने पर विचार करें। आपका सहयोग विकास को चालू रखता है।",
     "companySponsor": "कंपनी प्रायोजक",
     "partner": "साझेदार",
     "domainSponsor": "डोमेन प्रायोजक",

@@ -6,8 +6,8 @@ description: "ஒரு unit-க்கு Rust crate-ஐயும், bindings �
 # Bridge
 
 ```sh
-rust-anything bridge <repo> <unit-id>          # <repo>/rust/<name>-ல crate; ஏற்கனவே இருந்தா overwrite பண்ணாது
-rust-anything refresh <crate>                  # port.rs-ல ஒரு signature மாத்துன பிறகு
+python-anything bridge <repo> <unit-id>          # <repo>/rust/<name>-ல crate; ஏற்கனவே இருந்தா overwrite பண்ணாது
+python-anything refresh <crate>                  # port.rs-ல ஒரு signature மாத்துன பிறகு
 ```
 
 `bridge` bindings (`lib.rs`, கூடவே source language load பண்ற wrapper) மற்றும் port பண்ண வேண்டிய stubs (`port.rs`) கொண்ட ஒரு crate-ஐ உருவாக்கும். நீங்க `src/port.rs`-ல மட்டும் தான் port எழுதுவீங்க; `src/lib.rs`-உம் wrappers-உம் generate ஆகுறவை, மேலும் `refresh` `port.rs`-ல உள்ள signatures-ல இருந்து அவற்றைத் திரும்ப generate பண்ணி, புது batch classes எதுவும் இருந்தா சேர்க்கும். அது `port.rs`-ஐத் தொடவே தொடாது.

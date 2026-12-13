@@ -15,7 +15,7 @@ use crate::bridge::Manifest;
 use crate::harness::{self, BenchRow};
 use crate::walk::Canonical;
 
-pub const SCHEMA: &str = "rust-anything/report@1";
+pub const SCHEMA: &str = "python-anything/report@1";
 
 #[derive(Debug, Serialize)]
 pub struct Card {
@@ -477,9 +477,9 @@ pub fn markdown(card: &Card) -> String {
     }
     let _ = writeln!(
         out,
-        "Measured with `rust-anything report` on {}: `diff` replays every recorded case, `bench` \
-         times them on both sides as callers call them. Reproduce: `rust-anything diff` and \
-         `rust-anything bench` in the crate folder.",
+        "Measured with `python-anything report` on {}: `diff` replays every recorded case, `bench` \
+         times them on both sides as callers call them. Reproduce: `python-anything diff` and \
+         `python-anything bench` in the crate folder.",
         card.machine
     );
     out
@@ -564,7 +564,7 @@ pub fn svg(card: &Card) -> String {
 <rect width="{W}" height="{H}" fill="#ffffff"/>
 <g font-family="{font}">
 <svg x="64" y="52" width="60" height="60" viewBox="0 0 200 200">{crab}</svg>
-<text x="140" y="94" font-size="34" font-weight="700" fill="#1a1a1a">rust-anything</text>
+<text x="140" y="94" font-size="34" font-weight="700" fill="#1a1a1a">python-anything</text>
 <text x="380" y="94" font-size="{title_size}" font-weight="700" fill="#1a1a1a">{name}, ported to <tspan fill="#e8561a">Rust</tspan></text>
 <text x="64" y="140" font-size="18" fill="#666666">{unit} ({lang}) · {functions}</text>
 <rect x="64" y="172" width="520" height="230" rx="20" fill="#ffffff" stroke="#e5e5e5" stroke-width="3"/>
@@ -730,7 +730,7 @@ mod tests {
         assert_eq!(switch_state(true, || Ok(true)).unwrap(), Some(true));
         assert_eq!(switch_state(true, || Ok(false)).unwrap(), Some(false));
         // A failed read must not become `None`, which the card words as "not switched by enable".
-        let err = switch_state(true, || anyhow::bail!("rust-anything.json changed")).unwrap_err();
+        let err = switch_state(true, || anyhow::bail!("python-anything.json changed")).unwrap_err();
         assert!(
             format!("{err:#}").contains("reading whether the unit is switched on"),
             "{err:#}"

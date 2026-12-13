@@ -1,4 +1,4 @@
-//! `rust-anything selftest` plants wrong ports and tampers with the recording; every planted bug
+//! `python-anything selftest` plants wrong ports and tampers with the recording; every planted bug
 //! must be refused by the check meant to refuse it. This test is the specification of what is
 //! caught and what is a documented gap: when a gap closes (or a catch is lost) it fails and says
 //! which row changed. It builds real ports, so it needs cargo and, per language, node or python.
@@ -72,7 +72,7 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
         .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&out.stderr)));
     assert!(out.status.success(), "{report:#}");
     assert_eq!(report["passed"], true);
-    assert_eq!(report["schema"], "rust-anything/selftest@1");
+    assert_eq!(report["schema"], "python-anything/selftest@1");
 
     for language in &langs {
         let rows: Vec<&str> = report["rows"]
@@ -220,14 +220,14 @@ fn a_missing_toolchain_is_a_visible_line() {
 }
 
 #[test]
-fn python_is_the_one_rust_anything_python_names() {
+fn python_is_the_one_python_anything_python_names() {
     let missing = std::env::temp_dir().join(format!(
         "ra-selftest-no-python-{}/python3",
         std::process::id()
     ));
     let out = common::cli()
         .args(["selftest", "--lang", "python"])
-        .env("RUST_ANYTHING_PYTHON", &missing)
+        .env("PYTHON_ANYTHING_PYTHON", &missing)
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));

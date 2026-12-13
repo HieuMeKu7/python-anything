@@ -5,8 +5,8 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::bridge::{self, Kind, Manifest};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::bridge::{self, Kind, Manifest};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
 
 const SIGNATURES: [&str; 5] = [
     "pub fn add_counts(a: i64, b: i64) -> Result<i64, String>",
@@ -122,8 +122,10 @@ fn port(dir: &Path, text: &str) {
 
 #[test]
 fn a_target_is_bridged_with_its_labels_and_throws() {
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-swift-bridge-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-swift-bridge-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let batch = bridge::bridge(&options(&fixture(), &dir, vec!["average:values".into()]))
         .unwrap_err()
@@ -132,7 +134,7 @@ fn a_target_is_bridged_with_its_labels_and_throws() {
     let outcome = bridge::bridge(&options(&fixture(), &dir, Vec::new())).unwrap();
     assert_eq!(outcome.kind, Kind::Ffi);
     let manifest = Manifest::load(&dir).unwrap();
-    assert_eq!(manifest.language, rust_anything::lang::Lang::Swift);
+    assert_eq!(manifest.language, python_anything::lang::Lang::Swift);
     let kept: Vec<(&str, &str)> = manifest
         .js_only
         .iter()
@@ -157,7 +159,7 @@ fn a_target_is_bridged_with_its_labels_and_throws() {
         dir.join("swift/TextkitRsNative/module.modulemap").is_file(),
         "the wrapper's C module"
     );
-    let refused = rust_anything::shadow::shadow(&dir, None)
+    let refused = python_anything::shadow::shadow(&dir, None)
         .unwrap_err()
         .to_string();
     assert!(refused.contains("no shadow module for Swift"), "{refused}");
@@ -169,10 +171,10 @@ fn a_target_records_diffs_and_gates() {
     if !common::have("swiftc") {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("rust-anything-swift-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-swift-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let repo_copy =
-        std::env::temp_dir().join(format!("rust-anything-swift-repo-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-swift-repo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo_copy);
     std::fs::create_dir_all(repo_copy.join("Sources/TextKit")).unwrap();
     std::fs::copy(
@@ -243,7 +245,7 @@ fn a_target_records_diffs_and_gates() {
     assert_eq!(outcome.total, recorded.cases);
     assert_eq!(outcome.passed, outcome.total, "{:?}", outcome.mismatches);
 
-    let gate = rust_anything::gate::gate(&dir, &[]).unwrap();
+    let gate = python_anything::gate::gate(&dir, &[]).unwrap();
     assert!(gate.passed, "{:?}", gate.checks);
     // `gate` appends to `<repo>/rust/audit.jsonl`. The bridge above works on a copy, so the committed
     // fixture must still have no output folder of its own (issue #1059: a run used to add a tracked file
@@ -290,7 +292,7 @@ fn an_array_of_optionals_records_its_left_out_items_as_nil() {
         return;
     }
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-swift-opts-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-swift-opts-{}", std::process::id())),
     );
     std::fs::create_dir_all(root.join("Sources/Opts")).unwrap();
     std::fs::write(
@@ -346,8 +348,10 @@ fn inputs_out_of_a_small_integer_range_are_inapplicable_not_dropped() {
     if !common::have("swiftc") {
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-swift-uint8-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-swift-uint8-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("Sources/Levels")).unwrap();
     std::fs::write(
@@ -399,7 +403,7 @@ fn unsigned_parameters_record_and_diff_above_i64_max() {
         return;
     }
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-swift-mix-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-swift-mix-{}", std::process::id())),
     );
     std::fs::create_dir_all(root.join("Sources/Mix")).unwrap();
     std::fs::write(
@@ -474,8 +478,10 @@ fn a_swift_crate_is_benched_with_a_row_per_function() {
     if !common::have("swiftc") {
         return;
     }
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-swift-bench-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-swift-bench-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     // Bridging reads the fixture; only `gate` writes into it, and this test does not gate.
     bridge::bridge(&options(&fixture(), &dir, Vec::new())).unwrap();
@@ -493,7 +499,7 @@ fn a_swift_crate_is_benched_with_a_row_per_function() {
     .unwrap();
     harness::build(&dir).unwrap();
     let manifest = Manifest::load(&dir).unwrap();
-    let rows = rust_anything::harness_swift::bench(&dir, &manifest, 20).unwrap();
+    let rows = python_anything::harness_swift::bench(&dir, &manifest, 20).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!rows.is_empty(), "a row per function");
     for row in &rows {

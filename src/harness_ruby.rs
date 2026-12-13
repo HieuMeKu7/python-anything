@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
     let _scratch = crate::harness::scratch_cwd(cmd)?;
@@ -91,7 +91,7 @@ fn driver_command(
     }
     if rust {
         cmd.env(
-            "RUST_ANYTHING_WRAPPER",
+            "PYTHON_ANYTHING_WRAPPER",
             crate_dir.join(wrapper_path(m)).canonical()?,
         );
     }
@@ -152,7 +152,7 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -166,7 +166,7 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -215,7 +215,7 @@ pub fn built_file(crate_dir: &Path, m: &Manifest) -> Option<PathBuf> {
 fn need_built(crate_dir: &Path, m: &Manifest) -> Result<()> {
     if built_file(crate_dir, m).is_none() {
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             crate_dir.join("ruby").display(),
             crate::app::cli_path(crate_dir)
         );
@@ -311,7 +311,7 @@ fn old_ruby_message(banner: Option<&str>, ruby_var: bool) -> Option<String> {
         ""
     };
     Some(format!(
-        "{banner}: rust-anything needs Ruby {}.{}+{system}{fix}{ruby_var}",
+        "{banner}: python-anything needs Ruby {}.{}+{system}{fix}{ruby_var}",
         min.0, min.1
     ))
 }
@@ -366,7 +366,7 @@ mod tests {
         let explained = old_ruby_note(failed(), Some(banner), false).to_string();
         assert!(explained.starts_with("cargo build failed"), "{explained}");
         assert!(
-            explained.contains(&format!("\n\n{banner}: rust-anything needs Ruby 3.0+")),
+            explained.contains(&format!("\n\n{banner}: python-anything needs Ruby 3.0+")),
             "{explained}"
         );
         let fix = crate::doctor::install_command("ruby").unwrap();
@@ -378,7 +378,7 @@ mod tests {
         let banner = "ruby 2.6.10p210 (2022-04-12 revision 67958) [universal.arm64e-darwin26]";
         let err = check_ruby_banner(Some(banner)).unwrap_err().to_string();
         assert!(
-            err.starts_with(&format!("{banner}: rust-anything needs Ruby 3.0+")),
+            err.starts_with(&format!("{banner}: python-anything needs Ruby 3.0+")),
             "{err}"
         );
         let fix = crate::doctor::install_command("ruby").unwrap();
@@ -437,7 +437,7 @@ mod tests {
         )
         .unwrap();
         let expected = format!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             root.join("ruby").display(),
             crate::app::cli_path(&root)
         );

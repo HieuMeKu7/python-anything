@@ -5,7 +5,7 @@ description: "என் code-ஐ தானா மாற்றி எழுது
 
 # FAQ
 
-rust-anything பத்தி மக்கள் கேட்குற கேள்விகள். [README](/)-க்குத் திரும்பிப் போங்க.
+python-anything பத்தி மக்கள் கேட்குற கேள்விகள். [README](/)-க்குத் திரும்பிப் போங்க.
 
 ## FAQ
 
@@ -30,7 +30,7 @@ Message-ஐத் தாண்டிப் பெயர்களும் மு
 
 **என் app-ஓட API மாறுமா?** இல்ல. Callers அதே functions-ஐத் தான் import பண்ணும் (இல்லன்னா நீங்க நம்பிக்கை வளர்க்கிற வரை ரெண்டையும் run பண்ணி original-ஓட result-ஐத் தர்ற shadow module-ஐ).
 
-**Rust எப்பவுமே வேகமா இருக்குமா?** இல்ல, rust-anything அதை வெளிப்படையா சொல்லும். ஒரு item-க்கு ஒரு தடவை call செய்யப்படுற சின்ன function Rust-ல அடிக்கடி மெதுவா இருக்கும், ஏன்னா ஒவ்வொரு call-உம் ஒரு bridge-ஐத் தாண்டிப் போகணும்; V8, JVM மற்றும் Go அந்த மாதிரி functions-ஐ nanoseconds-ல run பண்ணும். `profile` அதைச் சுத்தி இருக்குற loop-ஐக் கண்டுபிடிக்கும், `--batch` முழு loop-ஐயும் நகர்த்தும், நீங்க ship பண்றதுக்கு முன்னாடி `bench` ஒரு தீர்ப்பு தரும். ஏற்கனவே numba, Cython அல்லது JAX-ஆல compile ஆன code-உம் machine code-ஆகத் தான் run ஆகுது: அதை port பண்றதால பெரிய speed கிடைக்காதுங்கிறதால `profile`-உம் `analyze`-உம் அதைக் குறிச்சுக் காட்டும்.
+**Rust எப்பவுமே வேகமா இருக்குமா?** இல்ல, python-anything அதை வெளிப்படையா சொல்லும். ஒரு item-க்கு ஒரு தடவை call செய்யப்படுற சின்ன function Rust-ல அடிக்கடி மெதுவா இருக்கும், ஏன்னா ஒவ்வொரு call-உம் ஒரு bridge-ஐத் தாண்டிப் போகணும்; V8, JVM மற்றும் Go அந்த மாதிரி functions-ஐ nanoseconds-ல run பண்ணும். `profile` அதைச் சுத்தி இருக்குற loop-ஐக் கண்டுபிடிக்கும், `--batch` முழு loop-ஐயும் நகர்த்தும், நீங்க ship பண்றதுக்கு முன்னாடி `bench` ஒரு தீர்ப்பு தரும். ஏற்கனவே numba, Cython அல்லது JAX-ஆல compile ஆன code-உம் machine code-ஆகத் தான் run ஆகுது: அதை port பண்றதால பெரிய speed கிடைக்காதுங்கிறதால `profile`-உம் `analyze`-உம் அதைக் குறிச்சுக் காட்டும்.
 
 **என் எல்லா tools-க்கும் இதை காட்டி எல்லாத்தையும் Rust-ல பெற முடியுமா?** ஒரே step-ல முடியாது. `go` நீங்க run பண்ற command-ல நேரம் எடுக்குற அந்த ஒரு function-ஐ நகர்த்திட்டு அங்கேயே நின்னுரும்; அடுத்ததுக்கு மறுபடியும் run பண்ணுங்க. ஒரு முழு app front door பின்னாடி பகுதி பகுதியா நகரும் ([முழு app-ஐயும் port பண்ணுங்க](/docs/whole-apps/overview)), ஒவ்வொரு பகுதியும் on ஆகுறதுக்கு முன்னாடி recordings கூட check செய்யப்படும். Recording-ஆல check பண்ண முடியாத எதுவுமே மாற்றி எழுதப்படாது.
 
@@ -51,9 +51,9 @@ Shell scripts (bash) support செய்யப்படுற மொழி இ�
 
 **பகுதி பகுதியா port பண்றது பழைய app-ஓட design-லயே Rust-ஐக் கட்டிப் போடாதா?** ரெண்டும் பக்கத்துல பக்கத்துல ஓடுற வரை மட்டும்தான். Recordings app-ஓட விளிம்புகள்ல இருக்குற behavior-ஐத் தான் check பண்ணும் (ஒரு CLI-ஓட output, ஒரு server-ஓட responses, ஒரு module-ஓட exported functions), அதன் உள் அமைப்பை இல்ல. Units இன்னும் bridge தாண்டுற வரை பழைய structure-ஐப் பிரதிபலிங்க; `app lift` original மீதான சார்பை நீக்கினதும், Rust-ஐச் சுதந்திரமா மறுசீரமைப்பு பண்ணுங்க, `app replay` அப்பவும் behavior-ஐ நிரூபிக்கும். எதுவும் original-ஐத் திருப்பி call பண்ணாது: front door அதை ஒரு தனி process-ஆ run பண்ணும் (இல்ல HTTP-ஐ அதுக்கு forward பண்ணும்), bridge ஆன units original-ஆல call செய்யப்படும், ஒருபோதும் எதிர் திசையில இல்ல, மேலும் callbacks source மொழியிலேயே இருக்கும்.
 
-**என் code என் machine-ஐ விட்டு வெளியே போகுமா?** இல்ல: rust-anything local-ஆ run ஆகுது, உங்க code எதையும் எங்கயும் அனுப்பாது. Cargo வழக்கம்போல crates download பண்ணும், உங்க agent-ஓட model provider அதுக்கு உங்க agent அனுப்புறதை அதோட சொந்த policy கீழ பார்க்கும்.
+**என் code என் machine-ஐ விட்டு வெளியே போகுமா?** இல்ல: python-anything local-ஆ run ஆகுது, உங்க code எதையும் எங்கயும் அனுப்பாது. Cargo வழக்கம்போல crates download பண்ணும், உங்க agent-ஓட model provider அதுக்கு உங்க agent அனுப்புறதை அதோட சொந்த policy கீழ பார்க்கும்.
 
-**என்னென்ன install ஆகி இருக்கணும்?** Rust, கூடவே நீங்க port பண்ற மொழியோட runtime, மற்றும் சில மொழிகளுக்கு மட்டும் தேவைப்படுற சில extras — ஒவ்வொண்ணையும் install பண்ற command-ஓட `rust-anything doctor` அவற்றைப் பட்டியலிடும்:
+**என்னென்ன install ஆகி இருக்கணும்?** Rust, கூடவே நீங்க port பண்ற மொழியோட runtime, மற்றும் சில மொழிகளுக்கு மட்டும் தேவைப்படுற சில extras — ஒவ்வொண்ணையும் install பண்ற command-ஓட `python-anything doctor` அவற்றைப் பட்டியலிடும்:
 
 | பகுதி | எதுக்குத் தேவை |
 | --- | --- |
@@ -66,16 +66,16 @@ Shell scripts (bash) support செய்யப்படுற மொழி இ�
 | .NET SDK (`dotnet`) | C# units (record, diff மற்றும் generate ஆன `cs/` wrapper), மற்றும் C# whole-app path |
 | PowerShell 7.4+ (`pwsh`) | PowerShell units (record, diff மற்றும் generate ஆன `pwsh` driver) |
 
-ஒரு optional runtime இல்லன்னா அதன் tests fail ஆகுறதுக்குப் பதிலா skip ஆகும்; `RUST_ANYTHING_REQUIRE` அவற்றை fail பண்ண வைக்கும். [Install](/docs/introduction/install) பாருங்க.
+ஒரு optional runtime இல்லன்னா அதன் tests fail ஆகுறதுக்குப் பதிலா skip ஆகும்; `PYTHON_ANYTHING_REQUIRE` அவற்றை fail பண்ண வைக்கும். [Install](/docs/introduction/install) பாருங்க.
 
 **ஒரு command ரொம்ப நேரம் ஓடினதால நிறுத்தப்பட்டுச்சு. அது எந்த limit?** ரெண்டு environment variables வினாடிகள்ல limits-ஐ set பண்ணும் (பூஜ்ஜியத்துக்கு மேல ஒரு எண்; வேற எதுவும் புறக்கணிக்கப்பட்டு default பொருந்தும்):
 
-- `RUST_ANYTHING_COMMAND_TIMEOUT` உங்களுக்காக rust-anything run பண்ற ஒவ்வொரு command-ஐயும் கட்டுப்படுத்தும்: உங்க test runner, உங்க build மற்றும் சின்ன helper commands. Defaults tests மற்றும் builds-க்கு 30 நிமிஷங்களும், சின்ன commands-க்கு 60 வினாடிகளும். ஒரு command limit-ஐத் தாண்டினா அது நிறுத்தப்பட்டு error இந்த variable-ஐக் குறிப்பிடும். Watch mode-ல இருக்குற ஒரு test runner ஒருபோதும் முடியாது, அதனால limit-ஐ உயர்த்துறதுக்குப் பதிலா ஒரு தடவை run பண்ணுங்க (உதாரணமா `vitest run`).
-- `RUST_ANYTHING_CASE_TIMEOUT` original run ஆகும்போது record ஆன ஒரு case-ஐக் கட்டுப்படுத்தும், default 10 வினாடிகள். Original-ஐ எப்பவுமே loop ஆகவோ allocate பண்ணவோ வைக்குற ஒரு input நிறுத்தப்பட்டு recording-ல இருந்து வெளியே வைக்கப்படும், மத்தவை தொடரும்; output அது வெளியே விட்ட inputs-ஐப் பட்டியலிடும்.
+- `PYTHON_ANYTHING_COMMAND_TIMEOUT` உங்களுக்காக python-anything run பண்ற ஒவ்வொரு command-ஐயும் கட்டுப்படுத்தும்: உங்க test runner, உங்க build மற்றும் சின்ன helper commands. Defaults tests மற்றும் builds-க்கு 30 நிமிஷங்களும், சின்ன commands-க்கு 60 வினாடிகளும். ஒரு command limit-ஐத் தாண்டினா அது நிறுத்தப்பட்டு error இந்த variable-ஐக் குறிப்பிடும். Watch mode-ல இருக்குற ஒரு test runner ஒருபோதும் முடியாது, அதனால limit-ஐ உயர்த்துறதுக்குப் பதிலா ஒரு தடவை run பண்ணுங்க (உதாரணமா `vitest run`).
+- `PYTHON_ANYTHING_CASE_TIMEOUT` original run ஆகும்போது record ஆன ஒரு case-ஐக் கட்டுப்படுத்தும், default 10 வினாடிகள். Original-ஐ எப்பவுமே loop ஆகவோ allocate பண்ணவோ வைக்குற ஒரு input நிறுத்தப்பட்டு recording-ல இருந்து வெளியே வைக்கப்படும், மத்தவை தொடரும்; output அது வெளியே விட்ட inputs-ஐப் பட்டியலிடும்.
 
 ```sh
-RUST_ANYTHING_COMMAND_TIMEOUT=3600 rust-anything gate        # allow a slow test suite an hour
-RUST_ANYTHING_CASE_TIMEOUT=60 rust-anything record           # allow slower cases 60 s each
+PYTHON_ANYTHING_COMMAND_TIMEOUT=3600 python-anything gate        # allow a slow test suite an hour
+PYTHON_ANYTHING_CASE_TIMEOUT=60 python-anything record           # allow slower cases 60 s each
 ```
 
 **ஏதோ உடைஞ்சு போச்சு.** Command, அதன் output மற்றும் உங்க platform-ஓட ஒரு issue திறங்க.

@@ -12,14 +12,14 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::app::{self, RecordOptions};
-use rust_anything::front_door::{self, FrontDoorOptions};
-use rust_anything::lift::{self, LiftOptions};
-use rust_anything::obligations::evidence::{BINDINGS_FILE, Evidence, Link, evidence};
-use rust_anything::obligations::standing::{
+use python_anything::app::{self, RecordOptions};
+use python_anything::front_door::{self, FrontDoorOptions};
+use python_anything::lift::{self, LiftOptions};
+use python_anything::obligations::evidence::{BINDINGS_FILE, Evidence, Link, evidence};
+use python_anything::obligations::standing::{
     ADR_FILE, DECISIONS_FILE, Standing, attest, lift_blockers, standing, waive,
 };
-use rust_anything::obligations::{self, Family};
+use python_anything::obligations::{self, Family};
 use serde_json::{Value, json};
 
 /// What changes from one original to the other.
@@ -73,7 +73,7 @@ fn copy_dir(from: &Path, to: &Path) {
 /// A folder of its own, outside the working repository: its name is only used by this test.
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-undocumented-{}-{tag}",
+        "python-anything-undocumented-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -183,7 +183,7 @@ fn settle_all_but(repo: &Path, keep: &str) {
 
 /// An MCP tool call as the server makes it: the result of `tools/call`.
 fn mcp(tool: &str, arguments: Value) -> Value {
-    rust_anything::mcp::handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+    python_anything::mcp::handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": { "name": tool, "arguments": arguments } }))
     .unwrap()["result"]
         .clone()
@@ -280,7 +280,7 @@ fn the_real_lift_and_app_lift_refuse_for_it_by_its_exact_id() {
             .find(|b| b.contains(id))
             .unwrap_or_else(|| panic!("{id}: {:#?}", refused.blockers));
         assert!(
-            line.contains(&format!("`rust-anything obligations {shown} --check`")),
+            line.contains(&format!("`python-anything obligations {shown} --check`")),
             "{line}"
         );
 
@@ -293,7 +293,7 @@ fn the_real_lift_and_app_lift_refuse_for_it_by_its_exact_id() {
         assert_eq!(s["retryable"], false, "{id}");
         assert_eq!(
             s["next"],
-            format!("rust-anything obligations {shown} --check"),
+            format!("python-anything obligations {shown} --check"),
             "{id}"
         );
         assert!(s["message"].as_str().unwrap().contains(id), "{id}: {s}");

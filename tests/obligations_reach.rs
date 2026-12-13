@@ -5,15 +5,17 @@
 
 use std::path::PathBuf;
 
-use rust_anything::obligations::{self, Completeness, Family, Ledger};
+use python_anything::obligations::{self, Completeness, Family, Ledger};
 
 /// A throwaway repository holding `files`, removed when the test ends.
 struct Repo(PathBuf);
 
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-reach-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-reach-{}-{tag}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         for (path, text) in files {
             let full = dir.join(path);

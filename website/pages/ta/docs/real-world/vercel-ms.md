@@ -7,7 +7,7 @@ description: "vercel/ms முழுசா end-to-end port பண்ணப்ப
 
 [vercel/ms](https://github.com/vercel/ms) (5.5k stars, commit `4ff48ce`) `"2 days"`-ஐ milliseconds-ஆவும்
 திரும்பப் பழையபடியும் மாத்துது; பெரும்பாலான Node projects ஏதோ ஒரு dependency வழியா இதை உள்ள கொண்டுவருது.
-rust-anything 1.5.1 வெச்சு end-to-end port பண்ணப்பட்டது; crate
+python-anything 1.5.1 வெச்சு end-to-end port பண்ணப்பட்டது; crate
 [`demo/real-world/vercel-ms-rs`](https://github.com/erkamyaman/rust-anything/tree/main/demo/real-world/vercel-ms-rs)-ல இருக்கு.
 
 | Step | Result |

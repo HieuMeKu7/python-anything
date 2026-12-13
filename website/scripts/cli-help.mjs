@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { REPO_ROOT, WEBSITE_ROOT } from './md-include.mjs'
 
 function findBinary() {
-  const exe = process.platform === 'win32' ? 'rust-anything.exe' : 'rust-anything'
+  const exe = process.platform === 'win32' ? 'python-anything.exe' : 'python-anything'
   const candidates = [
     process.argv[2],
-    process.env.RUST_ANYTHING_BIN,
+    process.env.PYTHON_ANYTHING_BIN,
     join(REPO_ROOT, 'target', 'release', exe),
     join(REPO_ROOT, 'target', 'debug', exe),
   ].filter(Boolean)
-  return candidates.find((c) => existsSync(c)) ?? 'rust-anything'
+  return candidates.find((c) => existsSync(c)) ?? 'python-anything'
 }
 
 function run(bin, args) {
@@ -29,7 +29,7 @@ function subcommands(help) {
 }
 
 const bin = findBinary()
-const version = run(bin, ['--version']).trim().replace(/^rust-anything\s+/, '')
+const version = run(bin, ['--version']).trim().replace(/^python-anything\s+/, '')
 const commands = []
 function walk(path) {
   const help = run(bin, [...path, '--help'])

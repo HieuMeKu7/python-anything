@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 /// Compact JSON bytes an answer may take before its summary is delivered instead.
 pub const DEFAULT_BUDGET_BYTES: usize = 32_768;
 /// Sets the budget for the MCP server and the CLI: a whole number of bytes, `0` for none.
-pub const BUDGET_ENV: &str = "RUST_ANYTHING_RESULT_BUDGET_BYTES";
+pub const BUDGET_ENV: &str = "PYTHON_ANYTHING_RESULT_BUDGET_BYTES";
 /// The estimate behind token figures: dense JSON measured about 2.9 bytes per token.
 const BYTES_PER_TOKEN: usize = 3;
 /// Kept results unused for this long are removed.
@@ -116,7 +116,7 @@ fn view_schema(tool: &str, complete: &Value) -> Option<String> {
     }
     let schema = complete["schema"]
         .as_str()
-        .unwrap_or("rust-anything/result@1");
+        .unwrap_or("python-anything/result@1");
     Some(match schema.split_once('@') {
         Some((name, version)) => format!("{name}-summary@{version}"),
         None => format!("{schema}-summary"),
@@ -215,9 +215,9 @@ fn delivery_facts(
             facts["retained"] = json!(kept.path);
             facts["next"] = json!({ "tool": "result", "arguments": arguments });
             facts["cli"] = json!(if first.is_empty() {
-                format!("rust-anything result {}", kept.id)
+                format!("python-anything result {}", kept.id)
             } else {
-                format!("rust-anything result {} --pointer {first}", kept.id)
+                format!("python-anything result {} --pointer {first}", kept.id)
             });
             facts["note"] = json!(format!(
                 "This is the summary: {why}. Every list above holds its first items, each with \
@@ -405,11 +405,11 @@ pub struct Retained {
     pub path: PathBuf,
 }
 
-/// Where complete results are kept: `rust-anything/results` in the user cache, a folder only the
+/// Where complete results are kept: `python-anything/results` in the user cache, a folder only the
 /// user can read.
 pub fn results_dir() -> Result<PathBuf> {
     let dir = crate::cache::user_cache()
-        .join("rust-anything")
+        .join("python-anything")
         .join("results");
     private_dir(&dir)?;
     Ok(dir)
@@ -852,7 +852,7 @@ mod tests {
                                  "site": "src/cli.ts:4", "unit": null, "detail": null }),
         );
         json!({
-            "schema": "rust-anything/obligations@1",
+            "schema": "python-anything/obligations@1",
             "language": "ts",
             "shape": "cli",
             "families": [{ "family": "export", "count": n }, { "family": "flag", "count": 2 }],
@@ -915,7 +915,7 @@ mod tests {
         );
         let text = serde_json::to_string(&got).unwrap();
         assert!(text.len() <= 8_192, "{} bytes", text.len());
-        assert_eq!(got["schema"], "rust-anything/obligations-summary@1");
+        assert_eq!(got["schema"], "python-anything/obligations-summary@1");
         let delivery = &got["delivery"];
         assert_eq!(delivery["complete"], false);
         assert_eq!(
@@ -968,7 +968,7 @@ mod tests {
             &budget(DEFAULT_BUDGET_BYTES),
             || Ok(dir.clone()),
         );
-        assert_eq!(summary["schema"], "rust-anything/obligations-summary@1");
+        assert_eq!(summary["schema"], "python-anything/obligations-summary@1");
         assert!(
             summary["delivery"]["note"]
                 .as_str()
@@ -1024,12 +1024,17 @@ mod tests {
                     "notes": ["why it is what it is"] })
         };
         let complete = json!({
-            "schema": "rust-anything/analyze@1", "language": "ts", "summary": { "units": 3 },
+            "schema": "python-anything/analyze@1", "language": "ts", "summary": { "units": 3 },
             "packages": [{ "name": "p", "units": ["low", "high", "start"] }],
             "units": [unit("low", 1, "ready"), unit("high", 90, "ready"), unit("start", 5, "blocked")],
             "start_here": ["start"], "dependencies": [],
         });
-        let (view, _) = summary("analyze", &complete, "rust-anything/analyze-summary@1", 50);
+        let (view, _) = summary(
+            "analyze",
+            &complete,
+            "python-anything/analyze-summary@1",
+            50,
+        );
         let ids: Vec<&str> = view["units"]
             .as_array()
             .unwrap()

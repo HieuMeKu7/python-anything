@@ -88,11 +88,11 @@ impl Reservoir {
     }
 }
 pub const TEST_INPUTS: &str = "test-inputs.jsonl";
-pub const MAX_BYTES_ENV: &str = "RUST_ANYTHING_CAPTURE_MAX_BYTES";
+pub const MAX_BYTES_ENV: &str = "PYTHON_ANYTHING_CAPTURE_MAX_BYTES";
 const DEFAULT_MAX_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_SEEN_PER_FN: usize = 100_000;
 const MAX_SEEN_BYTES: usize = 64 * 1024 * 1024;
-const BACKUP: &str = ".rust-anything-backup";
+const BACKUP: &str = ".python-anything-backup";
 /// Why `record --sandbox` refuses `--from-tests`, naming the two as the caller spells them:
 /// `--sandbox` and `--from-tests` on the command line, `sandbox` and `test_command` for the MCP tool.
 pub fn not_sandboxed(sandbox: &str, from_tests: &str) -> String {
@@ -263,7 +263,7 @@ fn capture_with_max_bytes(
     cmd.args(args)
         .current_dir(&m.root)
         .stdout(std::io::stderr())
-        .env("RUST_ANYTHING_CAPTURE", &raw)
+        .env("PYTHON_ANYTHING_CAPTURE", &raw)
         .env(MAX_BYTES_ENV, max_bytes.to_string())
         .env("CI", "1");
     let mut skipped = Vec::new();
@@ -296,7 +296,10 @@ fn capture_with_max_bytes(
                 ),
             )?;
             cmd.env("PYTHONPATH", path)
-                .env("RUST_ANYTHING_CAPTURE_FUNCS", serde_json::to_string(&want)?)
+                .env(
+                    "PYTHON_ANYTHING_CAPTURE_FUNCS",
+                    serde_json::to_string(&want)?,
+                )
                 .env("PYTHONDONTWRITEBYTECODE", "1");
             crate::process::status(&mut cmd, crate::process::TESTS)
         }
@@ -340,9 +343,10 @@ fn capture_with_max_bytes(
                 Ok(rest) if !rest.trim().is_empty() => format!("-r{RUBY_HOOK} {rest}"),
                 _ => format!("-r{RUBY_HOOK}"),
             };
-            cmd.env("RUBYLIB", lib)
-                .env("RUBYOPT", opt)
-                .env("RUST_ANYTHING_CAPTURE_FUNCS", serde_json::to_string(&want)?);
+            cmd.env("RUBYLIB", lib).env("RUBYOPT", opt).env(
+                "PYTHON_ANYTHING_CAPTURE_FUNCS",
+                serde_json::to_string(&want)?,
+            );
             crate::process::status(&mut cmd, crate::process::TESTS)
         }
         other => bail!(
@@ -509,7 +513,7 @@ fn lock_source(file: &Path) -> Result<std::fs::File> {
     let file = file.canonicalize().unwrap_or(file);
     let hash = Sha256::digest(file.as_os_str().as_encoded_bytes());
     let hex: String = hash.iter().take(16).map(|b| format!("{b:02x}")).collect();
-    let path = std::env::temp_dir().join(format!("rust-anything-from-tests-{hex}.lock"));
+    let path = std::env::temp_dir().join(format!("python-anything-from-tests-{hex}.lock"));
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -634,22 +638,23 @@ fn instrument_js(m: &Manifest, skipped: &mut Vec<String>) -> Result<Restore> {
 }
 
 /// The first and the last line of the capture block.
-const CAPTURE_HEAD: &str = "// rust-anything record --from-tests: removed when the tests finish.\n";
+const CAPTURE_HEAD: &str =
+    "// python-anything record --from-tests: removed when the tests finish.\n";
 const CAPTURE_TAIL: &str = "/* c8 ignore stop */\n";
 
-const JS_CAPTURE: &str = r#"// rust-anything record --from-tests: removed when the tests finish.
+const JS_CAPTURE: &str = r#"// python-anything record --from-tests: removed when the tests finish.
 /* c8 ignore start */
 /* istanbul ignore next */
 {
   const __raFs = globalThis.process?.getBuiltinModule?.('node:fs')
-  const __raOut = globalThis.process?.env?.RUST_ANYTHING_CAPTURE
+  const __raOut = globalThis.process?.env?.PYTHON_ANYTHING_CAPTURE
   const __raMaxSeen = __MAX_SEEN__
   const __raMaxSeenBytes = __MAX_SEEN_BYTES__
   const __raState = (() => {
-    const key = globalThis.Symbol.for('rust-anything.capture')
+    const key = globalThis.Symbol.for('python-anything.capture')
     const cur = globalThis[key]
     if (cur && cur.out === __raOut) return cur
-    const rawCap = globalThis.Number(globalThis.process?.env?.RUST_ANYTHING_CAPTURE_MAX_BYTES)
+    const rawCap = globalThis.Number(globalThis.process?.env?.PYTHON_ANYTHING_CAPTURE_MAX_BYTES)
     const cap = globalThis.Number.isFinite(rawCap) && rawCap > 0 ? rawCap : __DEFAULT_CAP__
     const next = { out: __raOut, fd: null, cap, capped: false, seen: new globalThis.Map(), seenBytes: 0 }
     if (globalThis.process?.once) {
@@ -807,7 +812,7 @@ fn js_names() -> regex::Regex {
 }
 
 /// The name of the Ruby capture hook, loaded with `RUBYOPT=-r<name>` from a folder on `RUBYLIB`.
-const RUBY_HOOK: &str = "rust_anything_capture";
+const RUBY_HOOK: &str = "python_anything_capture";
 
 fn ruby_hook() -> String {
     RUBY_HOOK_RB
@@ -817,18 +822,18 @@ fn ruby_hook() -> String {
         .replace("__DEFAULT_CAP__", &DEFAULT_MAX_BYTES.to_string())
 }
 
-const RUBY_HOOK_RB: &str = r##"# rust-anything record --from-tests: records the calls the tests make to the unit's functions.
+const RUBY_HOOK_RB: &str = r##"# python-anything record --from-tests: records the calls the tests make to the unit's functions.
 require "json"
 __CODEC__
-module RustAnythingCapture
-  OUT = ENV["RUST_ANYTHING_CAPTURE"]
-  WANT = JSON.parse(ENV["RUST_ANYTHING_CAPTURE_FUNCS"] || "{}")
+module PythonAnythingCapture
+  OUT = ENV["PYTHON_ANYTHING_CAPTURE"]
+  WANT = JSON.parse(ENV["PYTHON_ANYTHING_CAPTURE_FUNCS"] || "{}")
   TARGETS = WANT["targets"] || {}
   UNIT = (WANT["files"] || []).to_h { |f| [f, true] }
   NAMES = TARGETS.values.flat_map(&:keys).to_h { |n| [n.to_sym, true] }
   MAX_SEEN = __MAX_SEEN__
   MAX_SEEN_BYTES = __MAX_SEEN_BYTES__
-  CAP = (Integer(ENV["RUST_ANYTHING_CAPTURE_MAX_BYTES"] || "", exception: false) || 0).then { |c| c.positive? ? c : __DEFAULT_CAP__ }
+  CAP = (Integer(ENV["PYTHON_ANYTHING_CAPTURE_MAX_BYTES"] || "", exception: false) || 0).then { |c| c.positive? ? c : __DEFAULT_CAP__ }
   SELF = File.realpath(__FILE__)
   LOCK = Mutex.new
   @seen = Hash.new { |h, k| h[k] = {} }
@@ -886,8 +891,8 @@ module RustAnythingCapture
     return if @capped || OUT.nil?
     return unless args.all? { |a| data?(a) } && kwargs.values.all? { |v| data?(v) }
 
-    call = { "fn" => name, "args" => RustAnythingCodec.enc(args) }
-    call["kwargs"] = kwargs.to_h { |k, v| [k.to_s, RustAnythingCodec.enc(v)] } unless kwargs.empty?
+    call = { "fn" => name, "args" => PythonAnythingCodec.enc(args) }
+    call["kwargs"] = kwargs.to_h { |k, v| [k.to_s, PythonAnythingCodec.enc(v)] } unless kwargs.empty?
     key = JSON.generate(call)
     LOCK.synchronize do
       seen = @seen[name]
@@ -945,7 +950,7 @@ module RustAnythingCapture
 
   TRACE = TracePoint.new(:call) do |tp|
     next unless NAMES[tp.method_id]
-    next if Thread.current[:rust_anything_capturing]
+    next if Thread.current[:python_anything_capturing]
 
     recv = tp.self
     next unless recv.is_a?(Module)
@@ -953,12 +958,12 @@ module RustAnythingCapture
     name = TARGETS.dig(recv.name.to_s, tp.method_id.to_s)
     next unless name
 
-    Thread.current[:rust_anything_capturing] = true
+    Thread.current[:python_anything_capturing] = true
     begin
       found = arguments(tp)
       record(name, *found) if found
     ensure
-      Thread.current[:rust_anything_capturing] = false
+      Thread.current[:python_anything_capturing] = false
     end
   end
   TRACE.enable if OUT && !TARGETS.empty?
@@ -983,7 +988,7 @@ fn python_hook() -> String {
     format!("{PY_HOOK_HEAD}\n{enc}\n{tail}")
 }
 
-const PY_HOOK_HEAD: &str = r#"# rust-anything record --from-tests: wraps the unit's functions when their module loads.
+const PY_HOOK_HEAD: &str = r#"# python-anything record --from-tests: wraps the unit's functions when their module loads.
 import atexit
 import functools
 import importlib.abc
@@ -999,12 +1004,12 @@ BIG = 2 ** 53
 "#;
 
 const PY_HOOK_TAIL: &str = r#"
-_OUT = os.environ.get("RUST_ANYTHING_CAPTURE")
-_WANT = json.loads(os.environ.get("RUST_ANYTHING_CAPTURE_FUNCS") or "{}")
+_OUT = os.environ.get("PYTHON_ANYTHING_CAPTURE")
+_WANT = json.loads(os.environ.get("PYTHON_ANYTHING_CAPTURE_FUNCS") or "{}")
 _MAX_SEEN = __MAX_SEEN__
 _MAX_SEEN_BYTES = __MAX_SEEN_BYTES__
 try:
-    _CAP = int(os.environ.get("RUST_ANYTHING_CAPTURE_MAX_BYTES") or __DEFAULT_CAP__)
+    _CAP = int(os.environ.get("PYTHON_ANYTHING_CAPTURE_MAX_BYTES") or __DEFAULT_CAP__)
     if _CAP <= 0:
         _CAP = __DEFAULT_CAP__
 except ValueError:
@@ -1170,7 +1175,7 @@ mod tests {
 
     fn unit(name: &str, source: &str) -> (PathBuf, Manifest) {
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-{name}-{}",
+            "python-anything-from-tests-{name}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -1501,7 +1506,7 @@ mod tests {
             return;
         };
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-py-from-{}",
+            "python-anything-from-tests-py-from-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -1580,7 +1585,7 @@ mod tests {
     #[test]
     fn own_inputs_keep_their_file_and_line() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-own-{}",
+            "python-anything-from-tests-own-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1618,7 +1623,7 @@ mod tests {
             return;
         };
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-py-dedup-{}",
+            "python-anything-from-tests-py-dedup-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -1682,7 +1687,7 @@ mod tests {
             return;
         };
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-py-dicts-{}",
+            "python-anything-from-tests-py-dicts-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -1753,7 +1758,7 @@ echo({'$set': {'b': 2}})
             return;
         };
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-from-tests-py-fork-{}",
+            "python-anything-from-tests-py-fork-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -1850,7 +1855,7 @@ echo({'$set': {'b': 2}})
 
         if let Some(py) = find_python() {
             let root = std::env::temp_dir().join(format!(
-                "rust-anything-from-tests-py-cap-{}",
+                "python-anything-from-tests-py-cap-{}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&root);

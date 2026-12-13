@@ -275,7 +275,7 @@ mod files {
 
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-journal-unit-{}-{tag}",
+            "python-anything-journal-unit-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

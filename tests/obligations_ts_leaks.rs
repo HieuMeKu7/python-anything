@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rust_anything::obligations::{self, Completeness, Family, Ledger};
+use python_anything::obligations::{self, Completeness, Family, Ledger};
 
 /// A throwaway repository containing `files`, removed at the end of the test.
 struct Repo(PathBuf);
@@ -12,7 +12,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-ts-leaks-{}-{tag}",
+            "python-anything-ts-leaks-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -266,7 +266,7 @@ fn a_client_from_another_package_is_never_a_route() {
     assert!(
         reasons
             .iter()
-            .any(|r| r.starts_with("package memjs is not one rust-anything knows")),
+            .any(|r| r.starts_with("package memjs is not one python-anything knows")),
         "{reasons:#?}"
     );
     assert!(completeness(&ledger, Family::Route).is_open());

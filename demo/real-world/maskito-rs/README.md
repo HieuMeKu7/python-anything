@@ -1,7 +1,7 @@
 # maskito-rs
 
 [Maskito](https://github.com/taiga-family/maskito) (Apache-2.0, `@maskito/core` and `@maskito/kit`
-at commit `5bb93e4`) ported to Rust with rust-anything, bridged with napi-rs. The case study is in
+at commit `5bb93e4`) ported to Rust with python-anything, bridged with napi-rs. The case study is in
 [`docs/real-world.md`](../../../docs/real-world.md#maskito).
 
 Maskito formats what people type into text fields: numbers with separators, dates, times, date
@@ -16,7 +16,7 @@ ports that file and everything it reaches in `projects/core` and `projects/kit`.
 | `src/port.rs`, `src/port/` | the port: `maskitoTransform`, the date, date range, date-time, number, time and pattern masks with their pre- and postprocessors, and the parse and stringify helpers |
 | `src/port/jsre/` | a JS regular expression engine written for this port (Maskito builds regexes from user params, so the port needs V8's semantics, not Rust's); vendored as a module because `gate` refuses path dependencies |
 | `src/port/tz.rs`, `src/port/tzdata.rs` | the local time zone as V8 sees it through ICU: ICU's way of finding the host's zone, the parts of its `OlsonTimeZone` and `SimpleTimeZone` that V8 calls, and ICU 78.3's zone data (tz 2026e), written by `scripts/tzdata.py` |
-| `src/lib.rs`, `src/js.rs`, `src/wire.rs`, `index.cjs` | the bindings `rust-anything bridge` generated, with the `TransformBatch` class (`--batch transform:value`) |
+| `src/lib.rs`, `src/js.rs`, `src/wire.rs`, `index.cjs` | the bindings `python-anything bridge` generated, with the `TransformBatch` class (`--batch transform:value`) |
 | `adapter/maskito.ts` | the unit that was bridged, recorded and ported; copied to `projects/rust-adapter/src/` of the checkout |
 | `adapter/curated-inputs.mjs` | prints the `--inputs` lines: the masks Maskito's documentation shows, with the values people type into them and every caret and selection a field can have |
 | `cases.jsonl.gz`, `recorded-from.json` | the 16,256 recorded cases and what they were recorded from |
@@ -29,16 +29,16 @@ ports that file and everything it reaches in `projects/core` and `projects/kit`.
 
 ## Rerun
 
-Needs Node 24.16 or later on PATH (Maskito's `engines`; its `npm ci` refuses older ones), rust-anything
+Needs Node 24.16 or later on PATH (Maskito's `engines`; its `npm ci` refuses older ones), python-anything
 and a Rust toolchain.
 
 ```sh
 scripts/prepare.sh /tmp/maskito          # clone at 5bb93e4, npm ci, adapter, bundle, this crate
 cd /tmp/maskito
 export TZ=UTC                            # the zone the cases were recorded in
-rust-anything build rust/maskito-rs
-rust-anything diff rust/maskito-rs
-rust-anything gate rust/maskito-rs
+python-anything build rust/maskito-rs
+python-anything diff rust/maskito-rs
+python-anything gate rust/maskito-rs
 node rust/maskito-rs/bench/bench.mjs .
 ```
 
@@ -46,7 +46,7 @@ To record again, from the same folder (about 5 seconds; `record` reads Maskito's
 through the tsconfig `paths` of the checkout):
 
 ```sh
-rust-anything record rust/maskito-rs --messages --inputs rust/maskito-rs/curated-inputs.jsonl
+python-anything record rust/maskito-rs --messages --inputs rust/maskito-rs/curated-inputs.jsonl
 ```
 
 The fingerprint in `recorded-from.json` covers the adapter and the 175 files of `projects/core`
@@ -69,8 +69,8 @@ inputs at each of its changes of offset since 1900 (in a copy of the checkout: `
 export TZ=America/Sao_Paulo
 node rust/maskito-rs/scripts/zone-edges.mjs > edges.jsonl
 cat rust/maskito-rs/curated-inputs.jsonl edges.jsonl > inputs.jsonl
-rust-anything record rust/maskito-rs --messages --inputs inputs.jsonl
-rust-anything diff rust/maskito-rs
+python-anything record rust/maskito-rs --messages --inputs inputs.jsonl
+python-anything diff rust/maskito-rs
 node rust/maskito-rs/scripts/zone-switch.mjs .
 ```
 
@@ -127,12 +127,12 @@ starts, at instants and at local times, where both paths give the same offset in
   (0.52x and 0.53x; building the mask from its spec is most of a call, and a batch builds it once)
   and `parseDate` (0.74x and 0.72x), and on its recorded cases `parseDateTime` too. A `Date`
   crosses the bridge as its time value; following the time zone adds 0.09 to 0.38 µs to a call
-  that makes or reads a date. `rust-anything bench` advises switching on the seven functions that
+  that makes or reads a date. `python-anything bench` advises switching on the seven functions that
   are at least 1.1x faster in both of its runs.
 - **One such module per process.** The crate's `Cargo.toml` was generated before `bridge` asked for
   mimalloc's `local_dynamic_tls` feature, so a second module built the same way (another build of
   the port) does not load into the same Node process on glibc 2.39 ("cannot allocate memory in
-  static TLS block"). `rust-anything refresh` adds the feature, and mimalloc v2 for Apple targets,
+  static TLS block"). `python-anything refresh` adds the feature, and mimalloc v2 for Apple targets,
   where v3 puts every copy's thread heap in the same two slots. Built with the feature, the port
   loaded next to another module in either order, and took 0.99x to 1.16x the time (1.045x at the
   median) on the batch and single-call rows, both builds timed in one process. The numbers above

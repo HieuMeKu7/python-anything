@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="The Rust Anything crab">
+    <img src="assets/logo.png" width="140" height="140" alt="The Python Anything crab">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -38,10 +38,10 @@ Viết lại ứng dụng bằng Rust, và chứng minh nó vẫn hoạt động
 ## Nhà tài trợ
 
 <p align="center">Sản xuất tại Türkiye 🇹🇷 bởi <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything miễn phí và mã nguồn mở. Nếu nó giúp ích cho công việc của bạn, tài trợ sẽ giúp dự án tiếp tục.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything miễn phí và mã nguồn mở. Nếu nó giúp ích cho công việc của bạn, tài trợ sẽ giúp dự án tiếp tục.</p>
 
-<p align="center"><sub><b>Rust Anything không có coin hay token nào.</b> Bất kỳ ai chào mời hoặc bán thứ đó đều không liên quan đến dự án này, nên đừng tin bất cứ thứ gì mờ ám dùng tên này.</sub></p>
+<p align="center"><sub><b>Python Anything không có coin hay token nào.</b> Bất kỳ ai chào mời hoặc bán thứ đó đều không liên quan đến dự án này, nên đừng tin bất cứ thứ gì mờ ám dùng tên này.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -93,24 +93,24 @@ Rust Anything miễn phí và mã nguồn mở. Nếu nó giúp ích cho công v
 Dán đoạn này vào agent lập trình của bạn:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 Hoặc tự cài đặt:
 
 ```sh
-cargo install rust-anything   # hoặc: npm install -g rust-anything
-rust-anything setup           # thêm nó vào Claude Code, Codex, Cursor, Gemini CLI và OpenCode
-rust-anything doctor          # kiểm tra các runtime mà bản gốc cần, kèm cách sửa cho từng cái
+cargo install python-anything   # hoặc: npm install -g python-anything
+python-anything setup           # thêm nó vào Claude Code, Codex, Cursor, Gemini CLI và OpenCode
+python-anything doctor          # kiểm tra các runtime mà bản gốc cần, kèm cách sửa cho từng cái
 ```
 
 Hoặc dùng trình quản lý gói (tệp `.deb` có trong mỗi [bản phát hành](https://github.com/erkamyaman/rust-anything/releases/latest); xem thêm ở [cài đặt](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -126,15 +126,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/vi-dark.svg">
-    <img src="assets/how-it-works/vi-light.svg" width="880" alt="analyze lên kế hoạch port gì; rust-anything go tạo cầu nối, ghi lại, để agent của bạn port và chạy gate, lặp lại đến khi mọi case đã ghi đều khớp; sau đó enable chuyển các lời gọi sang Rust">
+    <img src="assets/how-it-works/vi-light.svg" width="880" alt="analyze lên kế hoạch port gì; python-anything go tạo cầu nối, ghi lại, để agent của bạn port và chạy gate, lặp lại đến khi mọi case đã ghi đều khớp; sau đó enable chuyển các lời gọi sang Rust">
   </picture>
 </p>
 
 **Thế nào là xong.** Hành vi, không phải test của bạn. `record` chạy bản gốc trên các input được sinh ra và được cung cấp, rồi lưu lại những gì mỗi lời gọi trả về, ném ra và in ra. Một bản port xong khi `gate` qua: mọi case đã ghi đều khớp (kể cả kiểu lỗi), và fmt, clippy, `cargo test`, kiểm tra `unsafe`, kiểm tra stub và kiểm tra câu trả lời đã ghi bị dán vào bản port đều qua. Mặc định, thông báo lỗi bị bỏ qua. `record --messages` so sánh chúng trong mọi lần `diff` và `gate` sau đó. Go và Swift so sánh thông báo dù có hay không có `--messages`, trừ các trap của Swift. Test của chính bạn cũng được chạy.
 
-**Không phải là chứng minh.** Rust Anything kiểm tra rằng port khớp với chương trình gốc trên các trường hợp nó đã chạy. [Anneal](https://github.com/google/anneal) chứng minh mã Rust theo một đặc tả, ví dụ mã `unsafe` không có hành vi không xác định. Một port giữ lại `unsafe` có thể có cả hai: khi Anneal được cài, `gate` chạy nó và in ra một dòng `anneal`.
+**Không phải là chứng minh.** Python Anything kiểm tra rằng port khớp với chương trình gốc trên các trường hợp nó đã chạy. [Anneal](https://github.com/google/anneal) chứng minh mã Rust theo một đặc tả, ví dụ mã `unsafe` không có hành vi không xác định. Một port giữ lại `unsafe` có thể có cả hai: khi Anneal được cài, `gate` chạy nó và in ra một dòng `anneal`.
 
-**Chọn trình thông dịch Python.** Đặt `RUST_ANYTHING_PYTHON` thành tệp thực thi Python trong môi trường ảo của bạn. Việc ghi, so sánh, `gate`, build và bật cho Python dùng trình thông dịch đó. `doctor` hiển thị tệp thực thi đã chọn. Với `record --from-tests`, lệnh kiểm thử bạn truyền sau `--` vẫn chạy như đã cho.
+**Chọn trình thông dịch Python.** Đặt `PYTHON_ANYTHING_PYTHON` thành tệp thực thi Python trong môi trường ảo của bạn. Việc ghi, so sánh, `gate`, build và bật cho Python dùng trình thông dịch đó. `doctor` hiển thị tệp thực thi đã chọn. Với `record --from-tests`, lệnh kiểm thử bạn truyền sau `--` vẫn chạy như đã cho.
 
 **Test của bạn trở thành case.** `record --from-tests -- npx jest` (hoặc `pytest`) chạy bộ test của chính bản gốc và ghi lại mọi lời gọi mà nó thực hiện tới unit. `--pin-clock` cố định đồng hồ và số ngẫu nhiên ở cả hai phía, nên code phụ thuộc vào ngày tháng cũng có thể khớp.
 
@@ -149,19 +149,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **Tác dụng phụ cũng được tính.** Một bản port quên gửi webhook hoặc email phải thất bại. `app record --effects http,smtp` (hoặc `--effect-env WEBHOOK_URL=http-url`) trỏ ứng dụng tới các bản thay thế cục bộ ghi lại mọi lời gọi và thư gửi đi, và `--db-dump "sqlite3 app.db .dump"` ghi lại cơ sở dữ liệu sau mỗi request; replay kiểm tra rằng bản port làm điều tương tự.
 
-**`app lift` chờ điều gì.** `rust-anything obligations <repo>` liệt kê những gì bản gốc cung cấp (export, lệnh, flag, route, biến môi trường, những chỗ nó cố ý thất bại), và `--evidence` liên kết từng mục với các case đã ghi chạy qua mục đó. `obligations --check` cho biết điều gì vẫn đang chặn `app lift`: một mục không case nào chạy qua, một nhóm chưa ai xác nhận, một file kỳ vọng có dòng `...`, một fallback mà front door đã đi qua nhưng không case nào giải thích. Chỉ export là liệt kê được đầy đủ; phần còn lại là những gì các bộ phát hiện nhận ra, và một người xác nhận nó (`obligations attest`) hoặc miễn một mục kèm lý do (`obligations waive`); mỗi quyết định ghi ra một ADR. Server MCP cung cấp `obligations`, `obligations_check` và `obligations_fallbacks`; hai cái đầu chỉ đọc, cái thứ ba chỉ ghi khi được đưa `write` hoặc `inputs`, và không cái nào miễn, xác nhận hay gắn một case với một nghĩa vụ: việc quyết định là của bạn. Một bản port làm bằng bản phát hành trước sẽ dừng ở lần `app lift` kế tiếp cho đến khi `obligations <repo> --check` không liệt kê gì nữa.
+**`app lift` chờ điều gì.** `python-anything obligations <repo>` liệt kê những gì bản gốc cung cấp (export, lệnh, flag, route, biến môi trường, những chỗ nó cố ý thất bại), và `--evidence` liên kết từng mục với các case đã ghi chạy qua mục đó. `obligations --check` cho biết điều gì vẫn đang chặn `app lift`: một mục không case nào chạy qua, một nhóm chưa ai xác nhận, một file kỳ vọng có dòng `...`, một fallback mà front door đã đi qua nhưng không case nào giải thích. Chỉ export là liệt kê được đầy đủ; phần còn lại là những gì các bộ phát hiện nhận ra, và một người xác nhận nó (`obligations attest`) hoặc miễn một mục kèm lý do (`obligations waive`); mỗi quyết định ghi ra một ADR. Server MCP cung cấp `obligations`, `obligations_check` và `obligations_fallbacks`; hai cái đầu chỉ đọc, cái thứ ba chỉ ghi khi được đưa `write` hoặc `inputs`, và không cái nào miễn, xác nhận hay gắn một case với một nghĩa vụ: việc quyết định là của bạn. Một bản port làm bằng bản phát hành trước sẽ dừng ở lần `app lift` kế tiếp cho đến khi `obligations <repo> --check` không liệt kê gì nữa.
 
 **Bản gốc vẫn tiếp tục thay đổi?** `app drift` chạy lại bản gốc so với bản ghi của nó và liệt kê những gì giờ trả lời khác đi, và [GitHub Action](install.md#in-ci) chạy `gate` ở mỗi lần push.
 
-**Bạn là người quyết định.** Khi bạn sửa hành vi của bản port, `rules --add "<rule>"` giữ lại điều đó, và mọi prompt sau này cho agent đều kèm theo nó. Mọi thứ rust-anything ghi ra đều nằm trong `<repo>/rust/`.
+**Bạn là người quyết định.** Khi bạn sửa hành vi của bản port, `rules --add "<rule>"` giữ lại điều đó, và mọi prompt sau này cho agent đều kèm theo nó. Mọi thứ python-anything ghi ra đều nằm trong `<repo>/rust/`.
 
 **Báo cáo hay chuyển đổi, bạn chọn.** `analyze` và `profile` chỉ báo cáo: một kế hoạch xếp hạng những gì nên port, và phần nào nóng dưới tải thực. Đây là các lệnh thường, nên báo cáo không tốn token nào. `go` chuyển đổi một unit: tạo cầu nối cho hàm nóng nhất, ghi lại nó, giao bản port cho agent của bạn, rồi build, diff và chạy `gate`, và chỉ bật nó lên khi mọi thứ khớp. `go` cần `profile`, nên nó chạy cho TS/JS, Python, Go, Ruby và Java; với TS/JS và Python nó bật unit ngay tại chỗ (`disable` tắt nó đi), còn với các ngôn ngữ khác nó dừng sau `gate` và `bench`. Các unit PowerShell đi qua `bridge`, `record`, `diff`, `gate` và `enable` bằng tay: `profile` không chạy PowerShell.
 
 **Một lần chạy mất bao lâu.** Một lần chạy `go` port một unit, với tối đa `--rounds` lượt agent (mặc định 3): một lượt cho bản port, rồi một lượt cho mỗi diff hoặc gate thất bại. Cả ứng dụng là một lần chạy cho mỗi unit, nên bạn có thể dừng sau bất kỳ lần nào.
 
-**Model rẻ cho kế hoạch, model mạnh cho bản port.** Kế hoạch không cần model. Cho bản port, truyền bất kỳ lệnh agent nào: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**Model rẻ cho kế hoạch, model mạnh cho bản port.** Kế hoạch không cần model. Cho bản port, truyền bất kỳ lệnh agent nào: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Agent.** `rust-anything setup` thêm nó vào Claude Code, Codex, Cursor, Gemini CLI và OpenCode. Bất kỳ client MCP nào khác cũng có thể chạy `rust-anything mcp`, và skill cũng có thể cài riêng bằng `npx skills add erkamyaman/rust-anything` (xem [cài đặt](install.md)).
+**Agent.** `python-anything setup` thêm nó vào Claude Code, Codex, Cursor, Gemini CLI và OpenCode. Bất kỳ client MCP nào khác cũng có thể chạy `python-anything mcp`, và skill cũng có thể cài riêng bằng `npx skills add erkamyaman/rust-anything` (xem [cài đặt](install.md)).
 
 ## Shopify đã làm thế nào
 
@@ -172,7 +172,7 @@ Shopify viết lại Storefront Renderer từ Ruby sang Rust trong khoảng 90 n
 - dùng một nửa CPU và một nửa thời gian phản hồi trung vị so với Ruby, thời gian phản hồi trung vị của server giảm 48%;
 - khoảng 350 tỷ request trong năm ngày Black Friday và Cyber Monday, không có một incident nào.
 
-Shopify không dùng Rust Anything. Đây là cùng một cách làm, được đóng gói cho app của bạn: các case đã ghi chính là spec, `diff`, `gate` và `app replay` đánh giá mọi thay đổi ngay trên máy, `fuzz --keep`, `shadow` và `app shadow --keep` tìm ra các case chưa ai viết, còn front door chuyển từng unit một, kèm kill switch. Bài viết của họ dạy gì, và lệnh nào làm phần nào: [hướng dẫn porting](porting-guide.md) và [rollout](rollout.md).
+Shopify không dùng Python Anything. Đây là cùng một cách làm, được đóng gói cho app của bạn: các case đã ghi chính là spec, `diff`, `gate` và `app replay` đánh giá mọi thay đổi ngay trên máy, `fuzz --keep`, `shadow` và `app shadow --keep` tìm ra các case chưa ai viết, còn front door chuyển từng unit một, kèm kill switch. Bài viết của họ dạy gì, và lệnh nào làm phần nào: [hướng dẫn porting](porting-guide.md) và [rollout](rollout.md).
 
 ## Ngôn ngữ
 
@@ -196,27 +196,27 @@ Shopify không dùng Rust Anything. Đây là cùng một cách làm, được �
 
 | Lệnh | Chức năng |
 | --- | --- |
-| `rust-anything go -- <workload>` | Profile, tạo cầu nối cho hàm nóng nhất, ghi lại nó, giao bản port cho agent của bạn, chạy gate, bật nó lên |
-| `rust-anything analyze <repo>` | Kế hoạch chuyển đổi được xếp hạng: unit, mức sẵn sàng, rủi ro, phụ thuộc |
-| `rust-anything profile <repo> -- <workload>` | Phần nào nóng dưới tải thực, và nên port hoặc gộp gì |
-| `rust-anything bridge <repo> <unit>` | Crate Rust có binding cho một unit, stub trong `src/port.rs` |
-| `rust-anything record <crate>` | Ghi lại những gì bản gốc trả về, ném ra và in ra (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Mọi trạng thái mà một class đạt tới, mỗi trạng thái bằng chuỗi lời gọi ngắn nhất (`--dot` vẽ đồ thị) |
-| `rust-anything diff <crate>` | Chạy lại mọi case đã ghi với module Rust |
-| `rust-anything bench <crate>` | Đo thời gian bản gốc và Rust trên các case đã ghi, tính cả cầu nối |
-| `rust-anything fuzz <crate>` | Input mới qua cả hai phía: những gì bản ghi chưa bao quát |
-| `rust-anything gate <crate>` | Định nghĩa của xong |
-| `rust-anything selftest` | Đặt các bản port sai vào một thư mục tạm và kiểm tra rằng `diff` và `gate` từ chối từng bản |
-| `rust-anything enable` / `disable <crate>` | Chuyển bên gọi sang Rust, hoặc chuyển lại |
-| `rust-anything report <crate>` | `REPORT.md` và một thẻ cho pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port cả một CLI hoặc server |
-| `rust-anything obligations <repo>` | Những gì bản gốc cung cấp, và với `--check` thì điều gì vẫn đang chặn `app lift` |
-| `rust-anything result <id>` | Đọc một phần của kết quả quá lớn để trả nguyên vẹn (`--detail summary` hoặc `auto` giữ lại), theo JSON pointer, `--match` và từng trang |
-| `rust-anything rules <repo> --add "<rule>"` | Hành vi bạn đã sửa, được giữ trong mọi bản port sau này |
-| `rust-anything map <repo>` | Mọi unit, crate của nó, các case và diff gần nhất |
-| `rust-anything cases <crate>` | Theo từng hàm: số case, tỉ lệ ném lỗi, các lỗi thường gặp nhất; `--stats` thêm kiểu giá trị theo từng đối số và kết quả; `--minimize` liệt kê các case không thêm gì mới |
-| `rust-anything log <repo>` | Mọi lần bật hoặc tắt, mọi kết quả wire, lift và gate, từ `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Cài đặt cho agent, kiểm tra runtime, server MCP |
+| `python-anything go -- <workload>` | Profile, tạo cầu nối cho hàm nóng nhất, ghi lại nó, giao bản port cho agent của bạn, chạy gate, bật nó lên |
+| `python-anything analyze <repo>` | Kế hoạch chuyển đổi được xếp hạng: unit, mức sẵn sàng, rủi ro, phụ thuộc |
+| `python-anything profile <repo> -- <workload>` | Phần nào nóng dưới tải thực, và nên port hoặc gộp gì |
+| `python-anything bridge <repo> <unit>` | Crate Rust có binding cho một unit, stub trong `src/port.rs` |
+| `python-anything record <crate>` | Ghi lại những gì bản gốc trả về, ném ra và in ra (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Mọi trạng thái mà một class đạt tới, mỗi trạng thái bằng chuỗi lời gọi ngắn nhất (`--dot` vẽ đồ thị) |
+| `python-anything diff <crate>` | Chạy lại mọi case đã ghi với module Rust |
+| `python-anything bench <crate>` | Đo thời gian bản gốc và Rust trên các case đã ghi, tính cả cầu nối |
+| `python-anything fuzz <crate>` | Input mới qua cả hai phía: những gì bản ghi chưa bao quát |
+| `python-anything gate <crate>` | Định nghĩa của xong |
+| `python-anything selftest` | Đặt các bản port sai vào một thư mục tạm và kiểm tra rằng `diff` và `gate` từ chối từng bản |
+| `python-anything enable` / `disable <crate>` | Chuyển bên gọi sang Rust, hoặc chuyển lại |
+| `python-anything report <crate>` | `REPORT.md` và một thẻ cho pull request |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port cả một CLI hoặc server |
+| `python-anything obligations <repo>` | Những gì bản gốc cung cấp, và với `--check` thì điều gì vẫn đang chặn `app lift` |
+| `python-anything result <id>` | Đọc một phần của kết quả quá lớn để trả nguyên vẹn (`--detail summary` hoặc `auto` giữ lại), theo JSON pointer, `--match` và từng trang |
+| `python-anything rules <repo> --add "<rule>"` | Hành vi bạn đã sửa, được giữ trong mọi bản port sau này |
+| `python-anything map <repo>` | Mọi unit, crate của nó, các case và diff gần nhất |
+| `python-anything cases <crate>` | Theo từng hàm: số case, tỉ lệ ném lỗi, các lỗi thường gặp nhất; `--stats` thêm kiểu giá trị theo từng đối số và kết quả; `--minimize` liệt kê các case không thêm gì mới |
+| `python-anything log <repo>` | Mọi lần bật hoặc tắt, mọi kết quả wire, lift và gate, từ `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | Cài đặt cho agent, kiểm tra runtime, server MCP |
 
 ## Giấy phép
 

@@ -18,7 +18,7 @@
 //! # Checked against Node
 //!
 //! The paths in this section and the next are those of
-//! `demo/real-world/maskito-rs-regex-oracle` in the rust-anything
+//! `demo/real-world/maskito-rs-regex-oracle` in the python-anything
 //! repository, a crate whose library is this file, and its commands run
 //! there. `oracle/` holds a differential test against Node 24.22.3 (V8 13.6): case
 //! generators (`gen.js`: random patterns biased to tricky syntax, mostly

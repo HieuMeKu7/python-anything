@@ -6,7 +6,7 @@ description: Uçtan uca port edilmiş vercel/ms. Kaydedilen her vakada doğru, �
 # vercel/ms
 
 [vercel/ms](https://github.com/vercel/ms) (5.5k yıldız, commit `4ff48ce`) `"2 days"`'i milisaniyeye
-ve geri çevirir; çoğu Node projesi onu bir bağımlılık üzerinden çeker. rust-anything 1.5.1 ile uçtan uca
+ve geri çevirir; çoğu Node projesi onu bir bağımlılık üzerinden çeker. python-anything 1.5.1 ile uçtan uca
 port edildi; crate
 [`demo/real-world/vercel-ms-rs`](https://github.com/erkamyaman/rust-anything/tree/main/demo/real-world/vercel-ms-rs) içindedir.
 

@@ -6,9 +6,9 @@ description: record runs the original on generated edge cases, semantic traps, i
 # Record
 
 ```sh
-rust-anything record <crate>
-rust-anything record <crate> --from-tests -- npx jest      # or: -- pytest, -- bundle exec rspec
-rust-anything record <crate> --inputs extra.jsonl
+python-anything record <crate>
+python-anything record <crate> --from-tests -- npx jest      # or: -- pytest, -- bundle exec rspec
+python-anything record <crate> --inputs extra.jsonl
 ```
 
 `record` runs the original functions and saves what each one returns or throws in `cases.jsonl`, next to the crate: the behavior the port must match. A mismatch later is a behavior difference: fix the port, never the recording.
@@ -36,8 +36,8 @@ A class (TS/JS or Python) is a state machine: what `get` answers depends on the 
 - Every `fuzz` round and `gate`'s held-out check explore each class again with argument values drawn from their seed, and run what the recording does not hold through the original and the port, so a state only other values reach is checked too.
 
 ```sh
-rust-anything explore <crate>                    # list each state by its shortest call sequence, with its fields
-rust-anything explore <crate> --dot states.dot   # the state graph for Graphviz
+python-anything explore <crate>                    # list each state by its shortest call sequence, with its fields
+python-anything explore <crate> --dot states.dot   # the state graph for Graphviz
 ```
 
 `record` prints a line per class (`Lru: 37 states, 370 transitions, reached by up to 2 calls; 1143 scenarios take every transition and check the state each one reaches`), and `gate` and the `report` card repeat it. `explore.json` in the crate chooses the constructor and call arguments, fields to leave out of a state, and bounds per class:
@@ -58,7 +58,7 @@ JSON cannot express `undefined`, NaN, Infinity, -0 or lone surrogates. Structure
 | `{"$num": "NaN"}` | a number JSON cannot hold (`NaN`, `Infinity`, `-0`) |
 | `{"$utf16": [...]}` | a string given as UTF-16 code units, for lone surrogates |
 
-`rust-anything cases <crate>` summarizes a recording without scripting over `cases.jsonl`: per function or class, the cases, the share that threw and the errors thrown most, with a warning for a function that throws on more than a third of at least 5 cases. `--stats` adds the kinds of value each argument took (string, integer, float, boolean, null, array and its item kinds, object, or a marker such as `$utf16`, `$bigint`, `$date`), the kinds of result, the error classes and where markers appear. `--json` prints the same as JSON, with the raw counts (`cases`, `threw`) and no share: divide `threw` by `cases`. Each function also counts its cases by source (`from: generated 120, tests 34`, `sources` in JSON).
+`python-anything cases <crate>` summarizes a recording without scripting over `cases.jsonl`: per function or class, the cases, the share that threw and the errors thrown most, with a warning for a function that throws on more than a third of at least 5 cases. `--stats` adds the kinds of value each argument took (string, integer, float, boolean, null, array and its item kinds, object, or a marker such as `$utf16`, `$bigint`, `$date`), the kinds of result, the error classes and where markers appear. `--json` prints the same as JSON, with the raw counts (`cases`, `threw`) and no share: divide `threw` by `cases`. Each function also counts its cases by source (`from: generated 120, tests 34`, `sources` in JSON).
 
 `cases --minimize` lists the cases that add nothing new: exact duplicates of another line, and generated cases whose argument shapes (sign, size, text kind, list order, object keys) and outcome another case already has. Cases from tests, inputs files, fuzz finds and journals stay, and so does any case `known-diffs.jsonl` names. Any recorded case whose exact identity is listed in `known-failures.txt` is also retained even when it has the same shape and outcome as another case, while true duplicate lines can still be reduced to one matching identity. The preview leaves the recording unchanged. `cases --minimize --write` drops the reported cases and updates `recorded-from.json`, so `diff` and `gate` still trust the recording. If the original keeps state between calls, record again instead.
 
@@ -85,7 +85,7 @@ For code where floats rarely match bit for bit, record with `--float-tolerance`.
 A recorded error is matched on its class: a port that throws the same class with other text passes. Where the message is part of the contract (callers show it or test it), record with `--messages`:
 
 ```sh
-rust-anything record <crate> --messages
+python-anything record <crate> --messages
 ```
 
 It is saved with the crate, and `diff` and `gate` then compare the message too: the text after `TypeName: ` in the port's `Err("TypeName: message")`, which is the message the caller sees. `--no-messages` goes back to the class alone. Without the flag, a recording that holds errors makes `diff` and `gate` say `error messages not compared: N recorded errors checked by class only`. Go, C and Swift compare an error's text always.

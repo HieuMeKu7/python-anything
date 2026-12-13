@@ -228,12 +228,15 @@ pub fn port_py(m: &Manifest) -> String {
          Never edit `bridge/worker.py`, `index.cjs` or `_pyjs/`.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
          from typing import Any\n\nfrom . import _pyjs as pyjs\n\n__all__ = [{all}]\n",
         unit = m.unit,
-        all = m
-            .exports
-            .iter()
-            .map(|f| format!("\"{}\"", py_name(&f.name)))
-            .collect::<Vec<_>>()
-            .join(", ")
+        all = {
+            let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+            names.sort_by_key(|n| isort_key(n));
+            names
+                .iter()
+                .map(|n| format!("\"{n}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
     );
     // Silences "unused import" for ports that never name these.
     out.push_str("_ = (Any, pyjs)\n");
@@ -312,8 +315,8 @@ fn tests_py(m: &Manifest) -> String {
 fn readme(m: &Manifest) -> String {
     format!(
         "# {name}\n\nPython port of `{unit}`, checked against the original by recording it and \
-         diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `rust-anything record .` once, then `rust-anything \
-         build .` and `rust-anything diff .` after each change.\n\n`index.cjs` keeps the original \
+         diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `python-anything record .` once, then `python-anything \
+         build .` and `python-anything diff .` after each change.\n\n`index.cjs` keeps the original \
          API in JS and runs the port in a Python worker (`bridge/worker.py`). Both are generated: \
          `refresh` rewrites them.\n",
         name = m.crate_name,
@@ -336,7 +339,7 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
         ("tests/test_port.py".into(), tests_py(m)),
         (
             ".gitignore".into(),
-            "__pycache__/\n.rust-anything/\n.venv/\n".into(),
+            "__pycache__/\n.python-anything/\n.venv/\n".into(),
         ),
         ("README.md".into(), readme(m)),
         (
@@ -347,17 +350,32 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
 }
 
 fn init_py(m: &Manifest) -> String {
-    let names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    let mut names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    names.sort_by_key(|n| isort_key(n));
+    let mut all = names.clone();
+    all.push("port".into());
+    all.sort_by_key(|n| isort_key(n));
     format!(
-        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [\"port\", {}]\n",
+        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [{}]\n",
         m.unit,
         names.join(", "),
-        names
-            .iter()
+        all.iter()
             .map(|n| format!("\"{n}\""))
             .collect::<Vec<_>>()
             .join(", ")
     )
+}
+
+/// The order ruff's isort and `__all__` sorting want: CONSTANTS, then Classes, then the rest.
+fn isort_key(name: &str) -> (u8, String) {
+    let group = if name.len() > 1 && name.chars().all(|c| !c.is_lowercase()) {
+        0
+    } else if name.starts_with(char::is_uppercase) {
+        1
+    } else {
+        2
+    };
+    (group, name.to_lowercase())
 }
 
 /// The files that `refresh` regenerates (never the port or the tests).
@@ -395,7 +413,7 @@ pub fn bridge(
     }
     let pkg = package(manifest);
     let mut notes = vec![format!(
-        "Port each function in {pkg}/port.py, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+        "Port each function in {pkg}/port.py, then: python-anything record {0} && python-anything build {0} && python-anything diff {0}",
         crate::app::cli_path(dir)
     )];
     for j in kept {
@@ -469,7 +487,7 @@ pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
     ] {
         if !dir.join(&path).exists() {
             bail!(
-                "{} has no {path} (run `rust-anything refresh {}` to regenerate it)",
+                "{} has no {path} (run `python-anything refresh {}` to regenerate it)",
                 dir.display(),
                 crate::app::cli_path(dir)
             );

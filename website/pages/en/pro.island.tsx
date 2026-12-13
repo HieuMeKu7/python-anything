@@ -22,7 +22,7 @@ export default function Pro() {
         <main id="main-content" className="mx-auto max-w-6xl outline-none" tabIndex={-1}>
           <div className="grid items-center gap-9 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
             <div>
-              <p className="font-mono text-sm font-medium text-rust">Rust Anything Pro</p>
+              <p className="font-mono text-sm font-medium text-rust">Python Anything Pro</p>
               <h1 className="mt-4 max-w-xl font-display text-4xl leading-[1.07] font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem]">
                 Find a Rust crate. See what changes.
               </h1>
@@ -80,7 +80,7 @@ export default function Pro() {
                   Questions about Pro?
                 </h2>
                 <p className="mt-3">
-                  Rust Anything is built by{' '}
+                  Python Anything is built by{' '}
                   <a className={link} href="/about">
                     Erkam Yaman
                   </a>

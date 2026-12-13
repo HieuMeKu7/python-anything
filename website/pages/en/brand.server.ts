@@ -6,7 +6,7 @@ export const head = defineHead(() => ({
     {
       name: 'description',
       content:
-        'The Rust Anything brand: crab logo files, wordmark, colors, type, voice and image rules, with tokens.json and a Markdown copy for agents.',
+        'The Python Anything brand: crab logo files, wordmark, colors, type, voice and image rules, with tokens.json and a Markdown copy for agents.',
     },
   ],
 }))

@@ -1,6 +1,6 @@
 ---
 title: 安裝
-description: 從 crates.io、npm 或 release 執行檔安裝 rust-anything，以及每種語言需要的執行環境。
+description: 從 crates.io、npm 或 release 執行檔安裝 python-anything，以及每種語言需要的執行環境。
 ---
 
 # 安裝
@@ -10,13 +10,13 @@ description: 從 crates.io、npm 或 release 執行檔安裝 rust-anything，以
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS、Linux 與 Windows 的預先建置執行檔附在每個 [GitHub release](
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## 從原始碼安裝
@@ -46,7 +46,7 @@ cargo install --path .
 原生 Windows CI 使用 `x86_64-pc-windows-msvc` Rust 目標。請安裝穩定版 MSVC
 工具鏈，以及含有 **Desktop development with C++** 工作負載的 Visual Studio Build Tools；
 C 橋接與原生 Rust 擴充需要其中的 C 編譯器與連結器。請安裝你要遷移的來源語言的執行環境。
-Python 可能以 `python3` 或 `python` 提供；rust-anything 兩者都能偵測。CI 並未測試 GNU Windows 目標。
+Python 可能以 `python3` 或 `python` 提供；python-anything 兩者都能偵測。CI 並未測試 GNU Windows 目標。
 
 請在 Developer PowerShell 提示字元中執行原生橋接整合測試套件：
 
@@ -63,11 +63,11 @@ cargo test --locked --test native -- --nocapture
 PowerShell 中執行，並確認 `where.exe link` 能找到 MSVC 連結器。測試會使用暫存資料夾，
 包括含有空格與 Unicode 字元的路徑，並在成功執行後移除產生的檔案。
 
-對於 AI 代理，`rust-anything setup` 會註冊所有東西（見快速開始）。若要改為手動將 MCP 伺服器加入
+對於 AI 代理，`python-anything setup` 會註冊所有東西（見快速開始）。若要改為手動將 MCP 伺服器加入
 單一專案（`.mcp.json`）：
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 每個工具、它的參數以及它可能動到的內容：[docs/tools.md](/docs/reference/mcp-tools)。伺服器也
@@ -75,12 +75,12 @@ PowerShell 中執行，並確認 `where.exe link` 能找到 MSVC 連結器。測
 ## 更新或移除
 
 ```sh
-cargo install rust-anything                                    # 更新（Cargo）
-npm install -g rust-anything@latest                            # 更新（npm）
-rust-anything setup                                            # 重新整理 AI 代理設定
-rust-anything setup --remove && cargo uninstall rust-anything  # 移除（Cargo）
-rust-anything setup --remove && npm uninstall -g rust-anything # 移除（npm）
+cargo install python-anything                                    # 更新（Cargo）
+npm install -g python-anything@latest                            # 更新（npm）
+python-anything setup                                            # 重新整理 AI 代理設定
+python-anything setup --remove && cargo uninstall python-anything  # 移除（Cargo）
+python-anything setup --remove && npm uninstall -g python-anything # 移除（npm）
 ```
 
-`setup --remove` 只會移除 rust-anything 的項目；它儲存的副本
-（`<file>.rust-anything.bak`）會保留，直到你自行刪除。
+`setup --remove` 只會移除 python-anything 的項目；它儲存的副本
+（`<file>.python-anything.bak`）會保留，直到你自行刪除。

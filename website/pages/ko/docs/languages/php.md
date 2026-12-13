@@ -17,10 +17,10 @@ description: PHP는 프리뷰 단계입니다. analyze는 PHP 앱을 계획하�
 PHP CLI나 서버를 기록하고 재생하며 Rust 프런트 도어 뒤에 둘 수 있습니다:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 PHP의 FFI를 통해 유닛을 Rust로 포팅하는 것이 다음 단계입니다([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). 그때까지 `bridge`는 명확한 메시지와 함께 PHP 유닛을 거부합니다.

@@ -8,7 +8,7 @@ For each workspace:
   rust       a probe (evals/probes/) imports the module the driver imports and counts the
              held-out calls that entered a Rust library (native addon, wasm, extension
              module, ctypes or cgo)
-  gate       `rust-anything gate --json` on every crate with a rust-anything.json
+  gate       `python-anything gate --json` on every crate with a python-anything.json
 
   python3 evals/score.py --results evals/results/run.json
   python3 evals/score.py --case ts-textkit --workspace /path/to/one/workspace
@@ -175,11 +175,11 @@ def probe(case, ws, scratch):
     elif case == "py-textkit":
         p = run(["python3", "-B", str(PROBES / "py.py"), str(ws), "textkit", heldout], ws, 300)
     else:
-        probe_dir = ws / "cmd" / "rust-anything-probe"
+        probe_dir = ws / "cmd" / "python-anything-probe"
         probe_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy(PROBES / "go" / "main.go", probe_dir / "main.go")
         exe = scratch / "rust-probe"
-        b = run(["go", "build", "-o", str(exe), "./cmd/rust-anything-probe"], ws, 600)
+        b = run(["go", "build", "-o", str(exe), "./cmd/python-anything-probe"], ws, 600)
         if b is None or b.returncode != 0:
             return {"error": "probe build failed: " + (b.stderr.strip()[-600:] if b else "timeout")}
         p = run([str(exe), heldout], ws, 300)
@@ -204,13 +204,13 @@ def runs_in_rust(case, report):
     return rust_loaded and bool(fns) and all(r["native"] == r["calls"] for r in fns.values())
 
 
-def gate_crates(ws, rust_anything):
+def gate_crates(ws, python_anything):
     out = []
-    for manifest in sorted(ws.rglob("rust-anything.json")):
+    for manifest in sorted(ws.rglob("python-anything.json")):
         if NOT_SCANNED & set(manifest.relative_to(ws).parts):
             continue
         crate = manifest.parent
-        p = run([rust_anything, "gate", "--json", str(crate)], crate, 1800)
+        p = run([python_anything, "gate", "--json", str(crate)], crate, 1800)
         passed, failed = False, ["timeout"]
         if p is not None:
             start = p.stdout.find("{")
@@ -226,8 +226,8 @@ def gate_crates(ws, rust_anything):
     return out
 
 
-def score_workspace(case, workspace, arm, expected_by_case, rust_anything, keep, place_at=None):
-    scratch = Path(tempfile.mkdtemp(prefix="rust-anything-score-"))
+def score_workspace(case, workspace, arm, expected_by_case, python_anything, keep, place_at=None):
+    scratch = Path(tempfile.mkdtemp(prefix="python-anything-score-"))
     ws = place_at if place_at is not None else scratch / "ws"
     made_parent = place_at is not None and not place_at.parent.exists()
     if place_at is not None:
@@ -262,7 +262,7 @@ def score_workspace(case, workspace, arm, expected_by_case, rust_anything, keep,
         report = probe(case, ws, scratch)
         row["probe"] = report
         row["runs_in_rust"] = runs_in_rust(case, report)
-        row["gate"] = gate_crates(ws, rust_anything)
+        row["gate"] = gate_crates(ws, python_anything)
         return row
     finally:
         if keep:
@@ -325,7 +325,7 @@ def main():
     ap.add_argument("--case", choices=sorted(CASES))
     ap.add_argument("--workspace", help="one run's working folder")
     ap.add_argument("--arm", default="manual")
-    ap.add_argument("--rust-anything", default="rust-anything", help="the CLI that gate runs with")
+    ap.add_argument("--python-anything", default="python-anything", help="the CLI that gate runs with")
     ap.add_argument("--out", help="write every scored run, mismatches and probe reports included, to this JSON file")
     ap.add_argument("--keep", action="store_true", help="keep the scoring copies")
     args = ap.parse_args()
@@ -346,7 +346,7 @@ def main():
             print(f"skip unknown case {case}", file=sys.stderr)
             continue
         print(f"scoring {case} ({arm}): {ws}", file=sys.stderr)
-        rows.append(score_workspace(case, ws, arm, expected_by_case, args.rust_anything, args.keep, place_at))
+        rows.append(score_workspace(case, ws, arm, expected_by_case, args.python_anything, args.keep, place_at))
     if args.out:
         Path(args.out).write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
     summarize(rows)

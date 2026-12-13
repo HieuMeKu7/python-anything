@@ -17,10 +17,10 @@ description: PHP はプレビュー版です。analyze は PHP アプリを計�
 PHP の CLI やサーバーは記録・リプレイして Rust のフロントドアの背後に置けます:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 PHP の FFI を通じてユニットを Rust に移植するのが次のステップです（[issue #2](https://github.com/erkamyaman/rust-anything/issues/2)）。それまでは、`bridge` は明確なメッセージとともに PHP のユニットを拒否します。

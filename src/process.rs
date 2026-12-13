@@ -31,9 +31,9 @@ impl Output {
     }
 }
 
-/// `RUST_ANYTHING_COMMAND_TIMEOUT` seconds when set, else `default`.
+/// `PYTHON_ANYTHING_COMMAND_TIMEOUT` seconds when set, else `default`.
 pub fn limit(default: Duration) -> Duration {
-    std::env::var("RUST_ANYTHING_COMMAND_TIMEOUT")
+    std::env::var("PYTHON_ANYTHING_COMMAND_TIMEOUT")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
         .and_then(seconds)
@@ -51,7 +51,7 @@ pub fn seconds(v: f64) -> Option<Duration> {
 
 /// The limit in a message that names it: `1800` for half an hour, `1.5` for 1.5s, `0.3` for
 /// 300ms. `as_secs` alone names a limit the variable does not accept (`0` for 0.3s, which
-/// `RUST_ANYTHING_COMMAND_TIMEOUT` ignores) or one it was not (`1` for 1.5s).
+/// `PYTHON_ANYTHING_COMMAND_TIMEOUT` ignores) or one it was not (`1` for 1.5s).
 pub(crate) fn seconds_text(limit: Duration) -> String {
     let (secs, nanos) = (limit.as_secs(), limit.subsec_nanos());
     if nanos == 0 {
@@ -127,7 +127,7 @@ pub(crate) fn output_watched(
             kill(&mut child);
             settle(&[&out, &err]);
             bail!(
-                "`{}` was still running after {}s and was stopped (set RUST_ANYTHING_COMMAND_TIMEOUT to allow longer)",
+                "`{}` was still running after {}s and was stopped (set PYTHON_ANYTHING_COMMAND_TIMEOUT to allow longer)",
                 shown(cmd),
                 seconds_text(overall)
             );
@@ -356,10 +356,10 @@ pub(crate) fn spawn_error(cmd: &Command, what: &str, err: std::io::Error) -> any
             } else {
                 match crate::doctor::missing_command(&program) {
                     Some(install) if install.contains('\n') => format!(
-                        "`{program}` not found on PATH; run `rust-anything doctor` or install it:\n{install}"
+                        "`{program}` not found on PATH; run `python-anything doctor` or install it:\n{install}"
                     ),
                     Some(install) => format!(
-                        "`{program}` not found on PATH; install it with `{install}`, or run `rust-anything doctor`"
+                        "`{program}` not found on PATH; install it with `{install}`, or run `python-anything doctor`"
                     ),
                     None => {
                         format!("check the workload command (`{program}` not found on PATH)")
@@ -515,7 +515,7 @@ fn wait(child: &mut Child, cmd: &Command, limit: Duration) -> Result<ExitStatus>
         if start.elapsed() > limit {
             kill(child);
             bail!(
-                "`{}` was still running after {}s and was stopped (set RUST_ANYTHING_COMMAND_TIMEOUT to allow longer; a test runner in watch mode never ends, so run it once, e.g. `vitest run`)",
+                "`{}` was still running after {}s and was stopped (set PYTHON_ANYTHING_COMMAND_TIMEOUT to allow longer; a test runner in watch mode never ends, so run it once, e.g. `vitest run`)",
                 shown(cmd),
                 seconds_text(limit)
             );
@@ -572,7 +572,7 @@ pub struct Sandbox<'a> {
     pub scratch: &'a Path,
     /// More folders it may write to (the recording's work folder).
     pub writable: &'a [&'a Path],
-    /// Keep loopback open: a server rust-anything sends requests to, or local effect sinks.
+    /// Keep loopback open: a server python-anything sends requests to, or local effect sinks.
     pub loopback: bool,
 }
 
@@ -583,18 +583,18 @@ pub(crate) const SANDBOX_INSTALL: &str = if cfg!(target_os = "macos") {
     "sudo apt install bubblewrap  (or `sudo dnf install bubblewrap`, `sudo pacman -S bubblewrap`)"
 };
 
-/// `RUST_ANYTHING_SANDBOX_CPU` seconds of CPU time per process, 600 by default.
+/// `PYTHON_ANYTHING_SANDBOX_CPU` seconds of CPU time per process, 600 by default.
 fn sandbox_cpu() -> u64 {
-    std::env::var("RUST_ANYTHING_SANDBOX_CPU")
+    std::env::var("PYTHON_ANYTHING_SANDBOX_CPU")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .filter(|&v| v > 0)
         .unwrap_or(600)
 }
 
-/// `RUST_ANYTHING_SANDBOX_MEMORY_MB` of data memory per process, 4096 by default (Linux).
+/// `PYTHON_ANYTHING_SANDBOX_MEMORY_MB` of data memory per process, 4096 by default (Linux).
 fn sandbox_memory_mb() -> u64 {
-    std::env::var("RUST_ANYTHING_SANDBOX_MEMORY_MB")
+    std::env::var("PYTHON_ANYTHING_SANDBOX_MEMORY_MB")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .filter(|&v| v > 0)
@@ -618,7 +618,7 @@ pub(crate) fn sandbox_tool() -> Result<PathBuf> {
     find_program(&Command::new("bwrap")).with_context(|| {
         format!(
             "`--sandbox` needs bubblewrap (`bwrap`), which is not on PATH; install it with \
-             `{SANDBOX_INSTALL}`, or run `rust-anything doctor`"
+             `{SANDBOX_INSTALL}`, or run `python-anything doctor`"
         )
     })
 }
@@ -634,7 +634,7 @@ impl Sandbox<'_> {
         if self.loopback && cfg!(target_os = "linux") {
             bail!(
                 "`--sandbox` gives the original a network of its own on Linux (bubblewrap's \
-                 --unshare-net), so no loopback is shared with rust-anything: it cannot reach a \
+                 --unshare-net), so no loopback is shared with python-anything: it cannot reach a \
                  server's port (`--http`) or let the original reach local effect sinks \
                  (`--effects`). Record those without `--sandbox`; on macOS loopback stays open"
             );
@@ -1254,7 +1254,7 @@ mod tests {
 
     #[test]
     fn a_program_doctor_does_not_check_points_to_the_workload_command() {
-        let program = "rust-anything-nonexistent-program-498";
+        let program = "python-anything-nonexistent-program-498";
         let err = output(&mut Command::new(program), Duration::from_secs(5))
             .err()
             .expect("nonexistent program must fail");
@@ -1296,7 +1296,7 @@ mod tests {
         let install = crate::doctor::missing_command("cargo").unwrap();
         assert!(msg.contains("`cargo` not found on PATH"), "{msg}");
         assert!(msg.contains(&install), "{msg}");
-        assert!(msg.contains("rust-anything doctor"), "{msg}");
+        assert!(msg.contains("python-anything doctor"), "{msg}");
     }
 
     #[test]
@@ -1388,7 +1388,7 @@ mod tests {
     fn missing_cwd_or_other_spawn_errors_keep_running_context() {
         let mut bad_cwd = Command::new("cargo");
         bad_cwd.env_remove("PATH");
-        bad_cwd.current_dir(std::env::temp_dir().join("rust-anything-no-such-dir-498"));
+        bad_cwd.current_dir(std::env::temp_dir().join("python-anything-no-such-dir-498"));
         let err = spawn_error(
             &bad_cwd,
             "cargo build",

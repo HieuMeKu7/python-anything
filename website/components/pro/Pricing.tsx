@@ -89,7 +89,7 @@ export default function Pricing() {
               </p>
             </div>
             <p className="mb-4 hidden border-s-2 border-rust ps-3 group-has-[#yearly:checked]:block">
-              Polar opens on monthly. Select <strong>Rust Anything Pro (yearly)</strong> and confirm ${PRO.yearly} per
+              Polar opens on monthly. Select <strong>Python Anything Pro (yearly)</strong> and confirm ${PRO.yearly} per
               year before paying.
             </p>
             <a

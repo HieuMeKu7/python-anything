@@ -11,13 +11,13 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use rust_anything::obligations::standing::{
+use python_anything::obligations::standing::{
     ADR_FILE, FALLBACKS_FILE, FALLBACKS_SCHEMA, FallbacksOptions, FallbacksReport, lift_blockers,
     run_fallbacks, standing, standing_text, waive,
 };
 use serde_json::{Value, json};
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -40,7 +40,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-fallbacks-it-{}-{tag}",
+        "python-anything-fallbacks-it-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -64,7 +64,7 @@ fn repo(name: &str, kind: &str, tag: &str) -> PathBuf {
     copy_dir(&fixture(&format!("obligations-{name}")), &root);
     put(
         &root,
-        "rust/app/rust-anything.json",
+        "rust/app/python-anything.json",
         &format!("{{\"schema\":\"t\",\"name\":\"t\",\"commands\":[],\"kind\":\"{kind}\"}}"),
     );
     root
@@ -205,7 +205,7 @@ fn err(r: anyhow::Result<FallbacksReport>) -> String {
     format!("{:#}", r.expect_err("the command should have refused"))
 }
 
-fn ids(items: &[rust_anything::obligations::standing::FallbackItem]) -> Vec<String> {
+fn ids(items: &[python_anything::obligations::standing::FallbackItem]) -> Vec<String> {
     items.iter().map(|i| i.id.clone()).collect()
 }
 
@@ -320,14 +320,14 @@ fn a_line_of_the_other_kind_and_a_library_are_refused() {
     copy_dir(&fixture("obligations-ts-cli"), &none);
     let j = journal(&none, "j.jsonl", &[cli_line(&["a"], 0, None)]);
     let message = err(fallbacks(&none, &[j], false, None));
-    let real = rust_anything::walk::Canonical::canonical(none.as_path()).unwrap();
-    let repo = rust_anything::app::cli_path(&real);
+    let real = python_anything::walk::Canonical::canonical(none.as_path()).unwrap();
+    let repo = python_anything::app::cli_path(&real);
     assert!(
-        message.contains(&format!("rust-anything app front-door {repo}")),
+        message.contains(&format!("python-anything app front-door {repo}")),
         "{message}"
     );
     assert!(
-        message.contains(&rust_anything::app::cli_path(real.join("rust/app"))),
+        message.contains(&python_anything::app::cli_path(real.join("rust/app"))),
         "{message}"
     );
 }
@@ -629,11 +629,11 @@ fn the_text_report_says_to_review_the_stored_file_before_committing() {
     let root = cli_repo("text");
     let j = journal(&root, "j.jsonl", &[cli_line(&["nope"], 0, None)]);
     let r = fallbacks(&root, std::slice::from_ref(&j), false, None).unwrap();
-    let text = rust_anything::obligations::standing::fallbacks_text(&r);
+    let text = python_anything::obligations::standing::fallbacks_text(&r);
     assert!(text.contains("outside the registry: 1"), "{text}");
     assert!(text.contains("--write"), "{text}");
     let r = fallbacks(&root, &[j], true, None).unwrap();
-    let text = rust_anything::obligations::standing::fallbacks_text(&r);
+    let text = python_anything::obligations::standing::fallbacks_text(&r);
     assert!(text.contains("review them before committing"), "{text}");
     assert!(text.contains(FALLBACKS_FILE), "{text}");
 }
@@ -662,8 +662,8 @@ fn write_refuses_a_stored_file_that_is_a_link_going_outside_the_repository() {
     let real = scratch("link-dir-real");
     std::fs::create_dir_all(real.join("app")).unwrap();
     std::fs::copy(
-        root.join("rust/app/rust-anything.json"),
-        real.join("app/rust-anything.json"),
+        root.join("rust/app/python-anything.json"),
+        real.join("app/python-anything.json"),
     )
     .unwrap();
     std::fs::remove_dir_all(root.join("rust")).unwrap();
@@ -747,7 +747,7 @@ fn inputs_are_the_lines_app_record_reads_and_a_stdin_is_listed_to_be_added_by_ha
     );
     // What `app record` does not read is not there: the line refused by the original.
     assert!(!text.contains("refused"), "{text}");
-    let message = rust_anything::obligations::standing::fallbacks_text(&r);
+    let message = python_anything::obligations::standing::fallbacks_text(&r);
     assert!(message.contains("app record --inputs"), "{message}");
     assert!(
         message.contains("add its stdin (12 bytes) by hand"),
@@ -823,9 +823,9 @@ fn a_stored_entry_blocks_standing_and_is_the_fourth_line_of_lift() {
         lines[0].contains("1 fallback the front door handed back to the original")
             && lines[0].contains(&id)
             && lines[0].contains(
-                "rust-anything obligations fallbacks <journal> --repo my-repo --inputs <file>"
+                "python-anything obligations fallbacks <journal> --repo my-repo --inputs <file>"
             )
-            && lines[0].contains("rust-anything obligations waive <id>")
+            && lines[0].contains("python-anything obligations waive <id>")
             && lines[0].contains("--check"),
         "{}",
         lines[0]
@@ -853,7 +853,7 @@ fn a_stored_entry_blocks_standing_and_is_the_fourth_line_of_lift() {
     );
 }
 
-fn ids_of(s: &rust_anything::obligations::standing::Standing) -> Vec<String> {
+fn ids_of(s: &python_anything::obligations::standing::Standing) -> Vec<String> {
     ids(&s.blocking.fallbacks)
 }
 
@@ -1261,7 +1261,10 @@ fn full_journal(root: &Path, line: &str) -> PathBuf {
 }
 
 /// The entry of kind `kind` among those that block, for this repository.
-fn blocking_of(root: &Path, kind: &str) -> Vec<rust_anything::obligations::standing::FallbackItem> {
+fn blocking_of(
+    root: &Path,
+    kind: &str,
+) -> Vec<python_anything::obligations::standing::FallbackItem> {
     standing(root)
         .unwrap()
         .blocking
@@ -1506,7 +1509,7 @@ fn with_nothing_to_write_no_file_is_created_and_the_report_does_not_name_one() {
     let i = r.inputs.clone().expect("inputs report");
     assert_eq!(i.written, 0);
     assert!(!inputs.exists(), "no file");
-    let text = rust_anything::obligations::standing::fallbacks_text(&r);
+    let text = python_anything::obligations::standing::fallbacks_text(&r);
     assert!(text.contains("no file was created"), "{text}");
     assert!(!text.contains("inputs.jsonl"), "{text}");
     let json = serde_json::to_value(&r).unwrap();
@@ -1872,7 +1875,7 @@ fn a_skipped_or_truncated_line_without_its_digest_is_a_fault_in_a_journal_and_in
 
 /// A tool call as the server makes it: the result of `tools/call`.
 fn tool(arguments: Value) -> Value {
-    rust_anything::mcp::handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+    python_anything::mcp::handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": { "name": "obligations_fallbacks", "arguments": arguments } }))
     .unwrap()["result"]
         .clone()

@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Install rust-anything from crates.io, npm, Homebrew, Scoop, a .deb, Nix or a release binary, and the runtimes each language needs.
+description: Install python-anything from crates.io, npm, Homebrew, Scoop, a .deb, Nix or a release binary, and the runtimes each language needs.
 ---
 
 # Install
@@ -10,13 +10,13 @@ description: Install rust-anything from crates.io, npm, Homebrew, Scoop, a .deb,
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ Prebuilt binaries for macOS, Linux and Windows are attached to each [GitHub rele
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Package managers

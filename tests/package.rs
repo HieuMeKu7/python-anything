@@ -6,13 +6,13 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
-use rust_anything::package::{self, Options, STAMP};
+use python_anything::bridge::{self, Kind};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::package::{self, Options, STAMP};
 
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-package-{name}-{}",
+        "python-anything-package-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -223,7 +223,7 @@ fn napi_package_installs_from_tarballs_and_falls_back_to_the_original() {
     assert_eq!(native, "true");
     let (passed, total) = replay(&dir, &installed.join("index.cjs"));
     assert_eq!(passed, total);
-    let backend = "require('shout-rs'); process.stdout.write(String(require.cache[require.resolve('shout-rs')].rustAnythingBackend))";
+    let backend = "require('shout-rs'); process.stdout.write(String(require.cache[require.resolve('shout-rs')].pythonAnythingBackend))";
     assert_eq!(run(&app, "node", &["-e", backend]), "rust");
 
     std::fs::remove_dir_all(app.join(format!("node_modules/shout-rs-{host}"))).unwrap();
@@ -254,7 +254,7 @@ fn napi_package_installs_from_tarballs_and_falls_back_to_the_original() {
     assert_eq!(run(&app, "node", &["-e", backend]), "original");
     let strict = Command::new("node")
         .args(["-e", backend])
-        .env("RUST_ANYTHING_MODE", "new")
+        .env("PYTHON_ANYTHING_MODE", "new")
         .current_dir(&app)
         .output()
         .unwrap();
@@ -265,7 +265,7 @@ fn napi_package_installs_from_tarballs_and_falls_back_to_the_original() {
         String::from_utf8_lossy(&strict.stderr)
     );
     let preload = root.join("mode-new.cjs");
-    std::fs::write(&preload, "process.env.RUST_ANYTHING_MODE = 'new'\n").unwrap();
+    std::fs::write(&preload, "process.env.PYTHON_ANYTHING_MODE = 'new'\n").unwrap();
     let node_args = vec!["-r".to_string(), preload.to_string_lossy().into_owned()];
     let through_fallback = harness::diff(&DiffOptions {
         crate_dir: &dir,
@@ -429,7 +429,7 @@ fn python_package_is_a_maturin_project_named_like_the_original() {
     .unwrap();
     let install = format!(
         "pip install {} builds",
-        rust_anything::app::cli_path(&out_dir)
+        python_anything::app::cli_path(&out_dir)
     );
     assert!(outcome.notes.iter().any(|note| note.starts_with(&install)));
     assert_eq!(outcome.module.as_deref(), Some("shout.words"));
@@ -495,7 +495,7 @@ fn wasm_package_needs_a_build() {
     pretend_ported(&dir);
     let err = package::package(&options(&dir)).unwrap_err();
     assert!(
-        format!("{err:#}").contains("rust-anything build"),
+        format!("{err:#}").contains("python-anything build"),
         "{err:#}"
     );
     std::fs::remove_dir_all(root).unwrap();
@@ -515,8 +515,8 @@ fn cli_package_runs_the_front_door_and_falls_back_to_the_pinned_original() {
         "cli",
         &[
             (
-                "rust/app/rust-anything.json",
-                r#"{"schema":"rust-anything/front-door@1","name":"tool","commands":[],"units":[]}"#,
+                "rust/app/python-anything.json",
+                r#"{"schema":"python-anything/front-door@1","name":"tool","commands":[],"units":[]}"#,
             ),
             (
                 "rust/app/Cargo.toml",
@@ -537,7 +537,7 @@ fn cli_package_runs_the_front_door_and_falls_back_to_the_pinned_original() {
             ),
             (
                 "rust/app/target/release/tool",
-                "#!/bin/sh\necho \"rust $* base=$RUST_ANYTHING_ORIGINAL_BASE\"\n",
+                "#!/bin/sh\necho \"rust $* base=$PYTHON_ANYTHING_ORIGINAL_BASE\"\n",
             ),
         ],
     );
@@ -574,7 +574,7 @@ fn cli_package_runs_the_front_door_and_falls_back_to_the_pinned_original() {
     );
     let old = Command::new("node")
         .args([launcher, "a"])
-        .env("RUST_ANYTHING_MODE", "old")
+        .env("PYTHON_ANYTHING_MODE", "old")
         .output()
         .unwrap();
     assert_eq!(String::from_utf8_lossy(&old.stdout).trim(), "original a");
@@ -605,8 +605,8 @@ fn cli_with_unit(tag: &str) -> PathBuf {
         tag,
         &[
             (
-                "rust/app/rust-anything.json",
-                r#"{"schema":"rust-anything/front-door@1","name":"tool","commands":[],"units":[{"name":"u","crate":"u-rs","path":"../u-rs","commands":[],"switch":"RUST_ANYTHING_UNIT_U"}]}"#,
+                "rust/app/python-anything.json",
+                r#"{"schema":"python-anything/front-door@1","name":"tool","commands":[],"units":[{"name":"u","crate":"u-rs","path":"../u-rs","commands":[],"switch":"PYTHON_ANYTHING_UNIT_U"}]}"#,
             ),
             (
                 "rust/app/Cargo.toml",
@@ -701,8 +701,8 @@ fn cli_package_refuses_an_original_that_is_not_the_recorded_one() {
     );
     std::fs::create_dir_all(root.join("rust/app-cases")).unwrap();
     std::fs::write(
-        root.join("rust/app-cases/rust-anything.cases.json"),
-        r#"{"schema":"rust-anything-cases/1","original":{"package":"tool@1.2.2"},"cases":{}}"#,
+        root.join("rust/app-cases/python-anything.cases.json"),
+        r#"{"schema":"python-anything-cases/1","original":{"package":"tool@1.2.2"},"cases":{}}"#,
     )
     .unwrap();
     let err = package::package(&Options {
@@ -731,7 +731,7 @@ fn cli_package_replays_the_binary_it_ships() {
         &binary,
         std::time::SystemTime::now() + std::time::Duration::from_secs(3600),
     );
-    rust_anything::app::record(&rust_anything::app::RecordOptions {
+    python_anything::app::record(&python_anything::app::RecordOptions {
         repo: &root,
         run: &["sh".to_string(), "-c".to_string(), "echo hi".to_string()],
         inputs: None,

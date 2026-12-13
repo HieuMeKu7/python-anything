@@ -1,6 +1,6 @@
 ---
 title: Урнаштыру
-description: rust-anything'ны crates.io, npm яки релиз бинар файлыннан урнаштыру, һәм һәр телгә кирәкле runtime'лар.
+description: python-anything'ны crates.io, npm яки релиз бинар файлыннан урнаштыру, һәм һәр телгә кирәкле runtime'лар.
 ---
 
 # Урнаштыру
@@ -10,13 +10,13 @@ description: rust-anything'ны crates.io, npm яки релиз бинар фа
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS, Linux һәм Windows өчен әзер бинар файллар һәр [
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Чыганак коддан
@@ -47,7 +47,7 @@ Windows'тагы туган CI `x86_64-pc-windows-msvc` Rust target'ын кул�
 toolchain'ын һәм **Desktop development with C++** workload'лы Visual Studio Build Tools урнаштырыгыз;
 C компиляторы һәм linker C bridge'лары һәм туган Rust киңәйтмәләре өчен кирәк. Сез күчерә торган чыганак тел
 өчен runtime урнаштырыгыз. Python `python3` яки `python` исеме белән булырга мөмкин;
-rust-anything икесен дә таба. GNU Windows target'ы CI'да тикшерелми.
+python-anything икесен дә таба. GNU Windows target'ы CI'да тикшерелми.
 
 Туган bridge интеграция тестларын Developer PowerShell'дан җибәрегез:
 
@@ -65,11 +65,11 @@ Cargo, актив Rust стандарт китапханәсе һәм MSVC linke
 PowerShell'дан җибәрегез һәм `where.exe link` MSVC linker'ны табуын тикшерегез. Тестлар вакытлыча папкалар куллана,
 шул исәптән бушлыклы һәм Unicode символлы юлны, һәм уңышлы җибәрүдән соң ясалган артефактларны бетерә.
 
-Агентлар өчен `rust-anything setup` барысын да теркәп куя (Тиз башлау битен карагыз). MCP серверны
+Агентлар өчен `python-anything setup` барысын да теркәп куя (Тиз башлау битен карагыз). MCP серверны
 бер проектка кулдан өстәргә теләсәгез (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Һәр корал, аның параметрлары һәм ул нәрсәгә кагыла ала: [docs/tools.md](/docs/reference/mcp-tools). Сервер шулай ук
@@ -77,12 +77,12 @@ skill нигезендә төзелгән ике prompt тәкъдим итә: `
 ## Яңарту яки бетерү
 
 ```sh
-cargo install rust-anything                                    # яңарту (Cargo)
-npm install -g rust-anything@latest                            # яңарту (npm)
-rust-anything setup                                            # агент көйләнмәләрен яңарту
-rust-anything setup --remove && cargo uninstall rust-anything  # бетерү (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # бетерү (npm)
+cargo install python-anything                                    # яңарту (Cargo)
+npm install -g python-anything@latest                            # яңарту (npm)
+python-anything setup                                            # агент көйләнмәләрен яңарту
+python-anything setup --remove && cargo uninstall python-anything  # бетерү (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # бетерү (npm)
 ```
 
-`setup --remove` rust-anything язмаларын гына алып ташлый; ул саклаган күчермәләр
-(`<file>.rust-anything.bak`) сез аларны бетергәнче кала.
+`setup --remove` python-anything язмаларын гына алып ташлый; ул саклаган күчермәләр
+(`<file>.python-anything.bak`) сез аларны бетергәнче кала.

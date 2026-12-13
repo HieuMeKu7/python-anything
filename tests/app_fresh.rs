@@ -8,9 +8,9 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::app::{self, RecordOptions, ReplayOptions};
+use python_anything::app::{self, RecordOptions, ReplayOptions};
 #[cfg(unix)]
-use rust_anything::front_door::{self, FrontDoorOptions};
+use python_anything::front_door::{self, FrontDoorOptions};
 
 const TOOL: &str = r#"#!/bin/sh
 cat config.txt || exit 3
@@ -23,7 +23,7 @@ fn repo() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-app-fresh-{}-{n}",
+        "python-anything-app-fresh-{}-{n}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -101,7 +101,7 @@ fn cli_cases_start_from_the_fresh_snapshot() {
     );
     assert!(!dir.join("build.out/config.txt").exists());
     assert_eq!(read("build.removed"), "stale/old.txt\n");
-    let config = read("rust-anything.json");
+    let config = read("python-anything.json");
     assert!(config.contains("\"fixtures/project/\""), "{config}");
     assert!(!config.contains("\"http\""), "{config}");
 
@@ -216,7 +216,7 @@ fn a_publish_that_fails_after_the_case_files_leaves_the_previous_recording_intac
     let repo = repo();
     record(&repo);
     let dir = app::cases_dir(&repo);
-    let config = dir.join("rust-anything.json");
+    let config = dir.join("python-anything.json");
     let mut readonly = std::fs::metadata(&config).unwrap().permissions();
     readonly.set_readonly(true);
     std::fs::set_permissions(&config, readonly).unwrap();
@@ -244,7 +244,10 @@ fn a_publish_that_fails_after_the_case_files_leaves_the_previous_recording_intac
         "{before:?}"
     );
     assert_eq!(before, after, "the failed record changed the recording");
-    assert!(format!("{err:#}").contains("rust-anything.json"), "{err:#}");
+    assert!(
+        format!("{err:#}").contains("python-anything.json"),
+        "{err:#}"
+    );
     assert!(!staged, "the failed record left its staged copy behind");
     assert_eq!((good.passed, good.total), (2, 2), "{good:?}");
 }
@@ -257,7 +260,7 @@ fn a_failed_metadata_write_keeps_the_previous_snapshot_alone() {
     record(&repo);
     let dir = app::cases_dir(&repo);
     std::fs::write(repo.join("fixtures/project/config.txt"), "name = second\n").unwrap();
-    let meta = dir.join("rust-anything.cases.json");
+    let meta = dir.join("python-anything.cases.json");
     std::fs::remove_file(&meta).unwrap();
     std::fs::create_dir_all(&meta).unwrap();
     let err = record_again(&repo, "tool.sh");
@@ -270,7 +273,7 @@ fn a_failed_metadata_write_keeps_the_previous_snapshot_alone() {
         .collect();
     let _ = std::fs::remove_dir_all(&repo);
     assert!(
-        format!("{err:#}").contains("rust-anything.cases.json"),
+        format!("{err:#}").contains("python-anything.cases.json"),
         "{err:#}"
     );
     assert_eq!(
@@ -376,7 +379,7 @@ fn concurrent_fresh_records_of_one_repo_succeed_and_leave_no_pending_folder() {
         return;
     }
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-app-fresh-concurrent-{}",
+        "python-anything-app-fresh-concurrent-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -431,9 +434,13 @@ fn concurrent_fresh_records_of_one_repo_succeed_and_leave_no_pending_folder() {
     // including bytes which need not be UTF-8, and recognize an existing CRLF rule.
     let partial = b"/cache-\xff\r\n/.gitignore\r\n/app-rec";
     std::fs::write(&ignore, partial).unwrap();
-    std::fs::write(lock_dir.join(".gitignore.rust-anything.321.0.tmp"), partial).unwrap();
     std::fs::write(
-        lock_dir.join(".gitignore.rust-anything.user.notes.tmp"),
+        lock_dir.join(".gitignore.python-anything.321.0.tmp"),
+        partial,
+    )
+    .unwrap();
+    std::fs::write(
+        lock_dir.join(".gitignore.python-anything.user.notes.tmp"),
         "user notes",
     )
     .unwrap();
@@ -459,7 +466,7 @@ fn concurrent_fresh_records_of_one_repo_succeed_and_leave_no_pending_folder() {
         std::fs::read(&ignore).unwrap(),
         [
             partial.as_slice(),
-            b"\n/app-record.lock\n/.gitignore.rust-anything.[0-9]*.[0-9]*.tmp\n"
+            b"\n/app-record.lock\n/.gitignore.python-anything.[0-9]*.[0-9]*.tmp\n"
         ]
         .concat()
     );
@@ -490,7 +497,7 @@ fn concurrent_fresh_records_of_one_repo_succeed_and_leave_no_pending_folder() {
             visible
                 .lines()
                 .filter(|p| !p.starts_with("rust/app-cases/"))
-                .eq(["rust/.app-record/.gitignore.rust-anything.user.notes.tmp"]),
+                .eq(["rust/.app-record/.gitignore.python-anything.user.notes.tmp"]),
             "{visible}"
         );
     }

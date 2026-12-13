@@ -10,11 +10,11 @@ son port dans `PORT` ou dans `{port}` au sein de la commande (`--port` pour un s
 port) :
 
 ```sh
-rust-anything app record . --http -- node server.js
-rust-anything app replay .
-rust-anything app front-door .                                    # axum : chaque route passe par le proxy
-rust-anything app wire . api --route 'GET /users/{id}' --route '*'
-rust-anything app lift .
+python-anything app record . --http -- node server.js
+python-anything app replay .
+python-anything app front-door .                                    # axum : chaque route passe par le proxy
+python-anything app wire . api --route 'GET /users/{id}' --route '*'
+python-anything app lift .
 ```
 
 - Les requêtes viennent des lignes `curl` de la documentation de l'application (`curl -X POST -d ... http://localhost:8080/x`),

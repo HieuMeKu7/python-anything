@@ -17,10 +17,10 @@ description: PHP est en préversion. analyze planifie une application PHP, et un
 Une CLI ou un serveur PHP peut être enregistré, rejoué et placé derrière une porte d'entrée Rust :
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Porter ses unités en Rust via le FFI de PHP est la prochaine étape ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). D'ici là, `bridge` refuse les unités PHP avec un message clair.

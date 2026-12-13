@@ -1,18 +1,18 @@
 //! `known-failures.txt`: a port under way passes `gate` on the cases it lists as failing, a listed
 //! case that starts passing fails the gate until its line goes, and every gate adds its counts to
-//! `.rust-anything/progress.jsonl`. Builds a real napi port (`node` and cargo).
+//! `.python-anything/progress.jsonl`. Builds a real napi port (`node` and cargo).
 
 mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::gate::{GateOptions, GateOutcome};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
-use rust_anything::known_failures::{self, Update};
+use python_anything::bridge::{self, Kind};
+use python_anything::gate::{GateOptions, GateOutcome};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::known_failures::{self, Update};
 
 fn bridged(name: &str, source: &str, port: &str) -> (PathBuf, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("src")).unwrap();
     std::fs::write(
@@ -41,7 +41,7 @@ fn bridged(name: &str, source: &str, port: &str) -> (PathBuf, PathBuf) {
     (repo, dir)
 }
 
-fn check<'a>(g: &'a GateOutcome, name: &str) -> Option<&'a rust_anything::gate::Check> {
+fn check<'a>(g: &'a GateOutcome, name: &str) -> Option<&'a python_anything::gate::Check> {
     g.checks.iter().find(|c| c.name == name)
 }
 
@@ -153,7 +153,7 @@ fn known_failures_let_a_port_pass_on_what_is_done_and_ratchet_when_it_improves()
     .unwrap();
     harness::build(&dir).unwrap();
     let gate = |held_out_cases: usize, accept_known_failures: Option<usize>| {
-        rust_anything::gate::gate_with(
+        python_anything::gate::gate_with(
             &dir,
             &[],
             &GateOptions {
@@ -195,7 +195,7 @@ fn known_failures_let_a_port_pass_on_what_is_done_and_ratchet_when_it_improves()
 
     // A fresh clone passes only after the exact number of entries is accepted.
     let g = gate(5, Some(p.listed));
-    assert!(g.passed, "{}", rust_anything::gate::text(&g));
+    assert!(g.passed, "{}", python_anything::gate::text(&g));
     let held_out = check(&g, "held-out").unwrap();
     assert!(held_out.detail.starts_with("skipped: "), "{held_out:?}");
     assert!(check(&g, "known failures").unwrap().passed);
@@ -204,7 +204,7 @@ fn known_failures_let_a_port_pass_on_what_is_done_and_ratchet_when_it_improves()
         (p.passing + p.known_failing + p.failing, p.failing),
         (p.total, 0)
     );
-    let text = rust_anything::gate::text(&g);
+    let text = python_anything::gate::text(&g);
     assert!(
         text.contains("known failures in known-failures.txt"),
         "{text}"
@@ -232,7 +232,7 @@ fn known_failures_let_a_port_pass_on_what_is_done_and_ratchet_when_it_improves()
     assert_eq!((p.listed, p.known_failing), (0, 0));
     assert!(known_failures::read(&dir).unwrap().is_empty());
     let g = gate(0, None);
-    assert!(g.passed, "{}", rust_anything::gate::text(&g));
+    assert!(g.passed, "{}", python_anything::gate::text(&g));
     assert!(check(&g, "known failures").is_none());
 
     // Each gate added its counts to the history.
@@ -419,7 +419,7 @@ fn redaction_hides_fixed_case_arguments_and_keeps_known_failure_marks() {
     assert!(!text.contains("private-failing-case"), "{text}");
     assert!(text.contains("(known failure) echo (case "), "{text}");
 
-    let response = rust_anything::mcp::handle(&json!({
+    let response = python_anything::mcp::handle(&json!({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": { "name": "diff", "arguments": { "crate": dir, "redact": true } }
     }))

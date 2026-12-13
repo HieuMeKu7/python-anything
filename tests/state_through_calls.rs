@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use rust_anything::lang::{Lang, OVERLOADED};
-use rust_anything::{analyze, bridge};
+use python_anything::lang::{Lang, OVERLOADED};
+use python_anything::{analyze, bridge};
 
 const CONFIG: &str = r#"package mini;
 
@@ -33,7 +33,7 @@ public final class Query {
 
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-state-through-calls-{name}-{}",
+        "python-anything-state-through-calls-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -295,7 +295,7 @@ public final class Query {
     let state = unit
         .risks
         .iter()
-        .find(|r| r.risk == rust_anything::risks::Risk::AppState)
+        .find(|r| r.risk == python_anything::risks::Risk::AppState)
         .expect("the plan lists app state");
     assert_eq!(state.count, 2, "{:?}", unit.risks);
 }
@@ -639,7 +639,8 @@ fn a_kotlin_object_member_in_another_file_is_matched_by_its_declaring_object() {
             ("query/Query.kt", KOTLIN_QUERY),
         ],
     );
-    let (functions, _) = rust_anything::lang::exports(Lang::Kotlin, "query/Query.kt", KOTLIN_QUERY);
+    let (functions, _) =
+        python_anything::lang::exports(Lang::Kotlin, "query/Query.kt", KOTLIN_QUERY);
     let outside = bridge::outside_state_calls(Lang::Kotlin, &root, &mut None, &functions);
     let _ = std::fs::remove_dir_all(&root);
     let states: Vec<String> = functions

@@ -20,8 +20,8 @@ if (cargoVersion !== version) {
 const platforms = ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']
 
 fs.rmSync(outDir, { recursive: true, force: true })
-const mainDir = path.join(outDir, 'rust-anything')
-fs.cpSync(path.join(root, 'npm/rust-anything'), mainDir, { recursive: true })
+const mainDir = path.join(outDir, 'python-anything')
+fs.cpSync(path.join(root, 'npm/python-anything'), mainDir, { recursive: true })
 const main = JSON.parse(fs.readFileSync(path.join(mainDir, 'package.json'), 'utf8'))
 main.version = version
 main.optionalDependencies = {}
@@ -29,13 +29,13 @@ main.optionalDependencies = {}
 const dirs = []
 for (const key of platforms) {
   const [os, cpu] = key.split('-')
-  const exe = os === 'win32' ? 'rust-anything.exe' : 'rust-anything'
+  const exe = os === 'win32' ? 'python-anything.exe' : 'python-anything'
   const from = path.join(binDir, `npm-${key}`, exe)
   if (!fs.existsSync(from)) {
     console.error(`missing binary for ${key}: ${from}`)
     process.exit(1)
   }
-  const name = `rust-anything-${key}`
+  const name = `python-anything-${key}`
   const dir = path.join(outDir, name)
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(from, path.join(dir, exe))
@@ -44,7 +44,7 @@ for (const key of platforms) {
   const pkg = {
     name,
     version,
-    description: `The ${key} binary of rust-anything. Install rust-anything instead: it picks this package for you.`,
+    description: `The ${key} binary of python-anything. Install python-anything instead: it picks this package for you.`,
     license: main.license,
     repository: main.repository,
     homepage: main.homepage,
@@ -57,8 +57,8 @@ for (const key of platforms) {
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   fs.writeFileSync(
     path.join(dir, 'README.md'),
-    `# ${name}\n\nThe ${key} binary of [rust-anything](https://github.com/erkamyaman/rust-anything). ` +
-      'Install `rust-anything` instead; npm installs the package for your platform.\n',
+    `# ${name}\n\nThe ${key} binary of [python-anything](https://github.com/erkamyaman/rust-anything). ` +
+      'Install `python-anything` instead; npm installs the package for your platform.\n',
   )
   main.optionalDependencies[name] = version
   dirs.push(dir)

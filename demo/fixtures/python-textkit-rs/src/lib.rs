@@ -1,5 +1,5 @@
-//! Python bindings for `src/textkit/`: generated from the signatures in `port.rs` by rust-anything.
-//! Regenerate with `rust-anything refresh` after changing them.
+//! Python bindings for `src/textkit/`: generated from the signatures in `port.rs` by python-anything.
+//! Regenerate with `python-anything refresh` after changing them.
 
 use pyo3::prelude::*;
 

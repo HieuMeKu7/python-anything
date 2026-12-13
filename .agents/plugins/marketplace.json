@@ -1,8 +1,8 @@
 {
-  "name": "rust-anything",
+  "name": "python-anything",
   "plugins": [
     {
-      "name": "rust-anything",
+      "name": "python-anything",
       "source": {
         "source": "local",
         "path": "./plugin"

@@ -17,7 +17,7 @@ use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 use crate::ts::discover::FileKind;
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 /// The `error_type` of a case that stopped the program.
 pub const TRAP: &str = "trap";
@@ -318,7 +318,7 @@ fn swift_wrapper(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
     let path = crate_dir.join(&rel);
     if !path.exists() {
         bail!(
-            "the Swift wrapper {rel} is missing (run `rust-anything refresh {}`)",
+            "the Swift wrapper {rel} is missing (run `python-anything refresh {}`)",
             crate::app::cli_path(crate_dir)
         );
     }
@@ -438,7 +438,7 @@ fn run_cases(exe: &Path, cases: &[Value], what: &str, sandbox: Option<&Path>) ->
         let mut cmd = Command::new(exe);
         cmd.arg(&inputs)
             .arg(&part)
-            .env("RUST_ANYTHING_PROGRESS", &progress)
+            .env("PYTHON_ANYTHING_PROGRESS", &progress)
             .env("SWIFT_DETERMINISTIC_HASHING", "1");
         let scratch = crate::harness::scratch_cwd(&mut cmd)?;
         if let Some(read_only) = sandbox {
@@ -725,13 +725,13 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !path.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
     if built_file(crate_dir, m).is_none() {
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             swift_dir(crate_dir).display(),
             crate::app::cli_path(crate_dir)
         );
@@ -799,7 +799,7 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
     let path = crate_dir.join(CASES);
     if !path.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }

@@ -18,7 +18,7 @@
     {
       packages = forAllSystems (pkgs: {
         default = pkgs.rustPlatform.buildRustPackage {
-          pname = "rust-anything";
+          pname = "python-anything";
           inherit (cargoToml.package) version;
           src = pkgs.lib.fileset.toSource {
             root = ./.;
@@ -37,7 +37,7 @@
               mit
               asl20
             ];
-            mainProgram = "rust-anything";
+            mainProgram = "python-anything";
           };
         };
       });
@@ -46,7 +46,7 @@
         default = {
           type = "app";
           program = pkgs.lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-          meta.description = "Run rust-anything";
+          meta.description = "Run python-anything";
         };
       });
 

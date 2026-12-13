@@ -16,10 +16,10 @@ export default function ProSetup() {
       <div className="px-5 pt-12 pb-20 sm:px-8 sm:pt-16">
         <main id="main-content" className="mx-auto max-w-3xl outline-none" tabIndex={-1}>
           <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-            Set up Rust Anything Pro
+            Set up Python Anything Pro
           </h1>
           <p className="mt-4 text-muted">
-            Connect your agent to the hosted MCP server. Your license key authenticates requests to Rust Anything Pro.
+            Connect your agent to the hosted MCP server. Your license key authenticates requests to Python Anything Pro.
           </p>
 
           <div className="mt-10">

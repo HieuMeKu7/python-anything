@@ -1,8 +1,8 @@
-//! `setup`: register rust-anything with the coding agents on this machine, in one command.
+//! `setup`: register python-anything with the coding agents on this machine, in one command.
 //!
-//! For each agent it finds (or is told about), it adds the MCP server (`rust-anything mcp`) to
+//! For each agent it finds (or is told about), it adds the MCP server (`python-anything mcp`) to
 //! the agent's own configuration and, where the agent reads skills, installs the workflow skill.
-//! Existing settings are kept: only the `rust-anything` entries are added or replaced, and a file
+//! Existing settings are kept: only the `python-anything` entries are added or replaced, and a file
 //! that does not parse is left alone with an error. `--remove` takes the entries out again.
 
 use std::ffi::OsStr;
@@ -13,63 +13,63 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 /// The server and skill name in every agent.
-pub const NAME: &str = "rust-anything";
+pub const NAME: &str = "python-anything";
 
-/// The workflow skill, as shipped in `skills/rust-anything/SKILL.md`.
-pub const SKILL: &str = include_str!("../skills/rust-anything/SKILL.md");
+/// The workflow skill, as shipped in `skills/python-anything/SKILL.md`.
+pub const SKILL: &str = include_str!("../skills/python-anything/SKILL.md");
 pub(crate) const SKILL_FILES: &[(&str, &str)] = &[
     ("SKILL.md", SKILL),
     (
         "whole-app.md",
-        include_str!("../skills/rust-anything/whole-app.md"),
+        include_str!("../skills/python-anything/whole-app.md"),
     ),
     (
         "new-app.md",
-        include_str!("../skills/rust-anything/new-app.md"),
+        include_str!("../skills/python-anything/new-app.md"),
     ),
     (
         "languages/typescript.md",
-        include_str!("../skills/rust-anything/languages/typescript.md"),
+        include_str!("../skills/python-anything/languages/typescript.md"),
     ),
     (
         "languages/python.md",
-        include_str!("../skills/rust-anything/languages/python.md"),
+        include_str!("../skills/python-anything/languages/python.md"),
     ),
     (
         "languages/go.md",
-        include_str!("../skills/rust-anything/languages/go.md"),
+        include_str!("../skills/python-anything/languages/go.md"),
     ),
     (
         "languages/ruby.md",
-        include_str!("../skills/rust-anything/languages/ruby.md"),
+        include_str!("../skills/python-anything/languages/ruby.md"),
     ),
     (
         "languages/java.md",
-        include_str!("../skills/rust-anything/languages/java.md"),
+        include_str!("../skills/python-anything/languages/java.md"),
     ),
     (
         "languages/kotlin.md",
-        include_str!("../skills/rust-anything/languages/kotlin.md"),
+        include_str!("../skills/python-anything/languages/kotlin.md"),
     ),
     (
         "languages/c.md",
-        include_str!("../skills/rust-anything/languages/c.md"),
+        include_str!("../skills/python-anything/languages/c.md"),
     ),
     (
         "languages/php.md",
-        include_str!("../skills/rust-anything/languages/php.md"),
+        include_str!("../skills/python-anything/languages/php.md"),
     ),
     (
         "languages/csharp.md",
-        include_str!("../skills/rust-anything/languages/csharp.md"),
+        include_str!("../skills/python-anything/languages/csharp.md"),
     ),
     (
         "languages/powershell.md",
-        include_str!("../skills/rust-anything/languages/powershell.md"),
+        include_str!("../skills/python-anything/languages/powershell.md"),
     ),
     (
         "languages/swift.md",
-        include_str!("../skills/rust-anything/languages/swift.md"),
+        include_str!("../skills/python-anything/languages/swift.md"),
     ),
 ];
 
@@ -170,7 +170,7 @@ pub struct Options<'a> {
     pub command: PathBuf,
     pub remove: bool,
     pub dry_run: bool,
-    /// Save `<file>.rust-anything.bak` before changing an existing file.
+    /// Save `<file>.python-anything.bak` before changing an existing file.
     pub backup: bool,
 }
 
@@ -239,9 +239,9 @@ pub fn launcher(exe: &Path) -> Launcher {
     }
 }
 
-/// The command `setup` writes for the MCP server: the `rust-anything` on `PATH` when it runs this
+/// The command `setup` writes for the MCP server: the `python-anything` on `PATH` when it runs this
 /// same executable (a Homebrew, Scoop or npm link, which an upgrade keeps), else `exe` resolved.
-/// The resolved path of a versioned install (`Cellar/rust-anything/5.3.2/bin`) breaks at the
+/// The resolved path of a versioned install (`Cellar/python-anything/5.3.2/bin`) breaks at the
 /// next upgrade. An npx run keeps its cache path, which [`launcher`] turns into an `npx` command.
 pub fn command_path(exe: &Path) -> PathBuf {
     command_path_in(exe, std::env::var_os("PATH").as_deref())
@@ -260,7 +260,7 @@ fn command_path_in(exe: &Path, paths: Option<&OsStr>) -> PathBuf {
 }
 
 /// Whether the program at `command` runs the executable `exe` (resolved): the same file through
-/// links, npm's `rust-anything.js` launcher for a binary installed from npm, or a Scoop shim whose
+/// links, npm's `python-anything.js` launcher for a binary installed from npm, or a Scoop shim whose
 /// `.shim` file names it.
 pub(crate) fn runs_this(command: &Path, exe: &Path) -> bool {
     use crate::walk::Canonical as _;
@@ -270,7 +270,7 @@ pub(crate) fn runs_this(command: &Path, exe: &Path) -> bool {
     if target == exe {
         return true;
     }
-    let npm_launcher = target.file_name() == Some(OsStr::new("rust-anything.js"))
+    let npm_launcher = target.file_name() == Some(OsStr::new("python-anything.js"))
         && exe.components().any(|c| c.as_os_str() == "node_modules");
     let scoop_shim = std::fs::read_to_string(command.with_extension("shim"))
         .ok()
@@ -351,14 +351,14 @@ pub fn setup(opts: &Options) -> Result<Report> {
     })
 }
 
-/// Copies an existing settings file to `<file>.rust-anything.bak` before it is changed. A copy
+/// Copies an existing settings file to `<file>.python-anything.bak` before it is changed. A copy
 /// already there is the file as it was before the first change, and is kept.
 fn backup(path: &Path) -> Result<Option<PathBuf>> {
     if !path.is_file() {
         return Ok(None);
     }
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".rust-anything.bak");
+    name.push(".python-anything.bak");
     let copy = path.with_file_name(name);
     if !copy.exists() {
         std::fs::copy(path, &copy).with_context(|| format!("backing up {}", path.display()))?;
@@ -387,7 +387,7 @@ pub(crate) fn replace_bytes(path: &Path, text: &[u8]) -> Result<()> {
     }
     let seq = NEXT_TMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
-    tmp_name.push(format!(".rust-anything.{}.{seq}.tmp", std::process::id()));
+    tmp_name.push(format!(".python-anything.{}.{seq}.tmp", std::process::id()));
     let tmp = path.with_file_name(tmp_name);
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create_new(true);
@@ -591,7 +591,7 @@ fn opencode_servers<'a>(
     Ok(mcp)
 }
 
-/// `mcp.servers.rust-anything` in OpenCode's `opencode.json`: a local server whose `command`
+/// `mcp.servers.python-anything` in OpenCode's `opencode.json`: a local server whose `command`
 /// is the whole argv, so the executable and `mcp` go in one array.
 fn opencode_server(agent: Agent, path: &Path, run: &Launcher, opts: &Options) -> Result<Change> {
     let (mut doc, commented) = read_settings(path)?;
@@ -665,7 +665,7 @@ fn opencode_server(agent: Agent, path: &Path, run: &Launcher, opts: &Options) ->
     })
 }
 
-/// `[mcp_servers.rust-anything]` in Codex's `config.toml`, keeping the rest of the file as is.
+/// `[mcp_servers.python-anything]` in Codex's `config.toml`, keeping the rest of the file as is.
 fn codex_server(agent: Agent, path: &Path, run: &Launcher, opts: &Options) -> Result<Change> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -712,7 +712,7 @@ fn codex_server(agent: Agent, path: &Path, run: &Launcher, opts: &Options) -> Re
         "unchanged"
     } else {
         let had = servers.contains_key(NAME);
-        // An entry written inline (`rust-anything = { ... }`) keeps its other keys too.
+        // An entry written inline (`python-anything = { ... }`) keeps its other keys too.
         let mut entry = match servers.get(NAME) {
             Some(toml_edit::Item::Table(t)) => t.clone(),
             Some(toml_edit::Item::Value(toml_edit::Value::InlineTable(t))) => {
@@ -816,11 +816,14 @@ pub fn text(r: &Report) -> String {
     let already = !r.remove && !done.is_empty() && done.iter().all(|c| c.action == "unchanged");
     let not_setup = r.remove && !done.is_empty() && done.iter().all(|c| c.action == "absent");
     let header = if already {
-        format!("rust-anything is already set up for {}\n", names.join(", "))
+        format!(
+            "python-anything is already set up for {}\n",
+            names.join(", ")
+        )
     } else if not_setup {
-        format!("rust-anything is not set up for {}\n", names.join(", "))
+        format!("python-anything is not set up for {}\n", names.join(", "))
     } else {
-        format!("{verb} rust-anything {prep} {}\n", names.join(", "))
+        format!("{verb} python-anything {prep} {}\n", names.join(", "))
     };
     if !names.is_empty() {
         out.push_str(&header);
@@ -870,7 +873,7 @@ pub fn text(r: &Report) -> String {
         let mut agents: Vec<&str> = r.failed.iter().map(|f| f.agent.name()).collect();
         agents.dedup();
         out.push_str(&format!(
-            "{}{verb} rust-anything {prep} {}:\n",
+            "{}{verb} python-anything {prep} {}:\n",
             if names.is_empty() { "" } else { "\n" },
             agents.join(", ")
         ));
@@ -891,7 +894,7 @@ pub fn text(r: &Report) -> String {
     {
         out.push_str(&format!(
             "\nThe agents run `{} {}`. Restart them, then ask, for example:\n  \
-             \"Profile this repo's slowest workflow with rust-anything and move the hot loop to Rust.\"\n",
+             \"Profile this repo's slowest workflow with python-anything and move the hot loop to Rust.\"\n",
             r.command.display(),
             r.args.join(" ")
         ));
@@ -906,9 +909,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_command_is_the_link_on_path_not_the_versioned_install() {
-        let dir = std::env::temp_dir().join(format!("rust-anything-cellar-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-cellar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let versioned = dir.join("Cellar/rust-anything/5.3.2/bin");
+        let versioned = dir.join("Cellar/python-anything/5.3.2/bin");
         let bin = dir.join("bin");
         let other = dir.join("other");
         for d in [&versioned, &bin, &other] {
@@ -927,7 +931,7 @@ mod tests {
             command_path_in(&bin.join(NAME), Some(&path)),
             bin.join(NAME)
         );
-        // Another rust-anything first on PATH is not this one: the resolved path is kept.
+        // Another python-anything first on PATH is not this one: the resolved path is kept.
         let path = std::env::join_paths([&other, &bin]).unwrap();
         assert_eq!(command_path_in(&exe, Some(&path)), real);
         assert_eq!(command_path_in(&exe, None), real);
@@ -949,7 +953,7 @@ mod tests {
                 }
             }
         }
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/rust-anything");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/python-anything");
         let mut files = Vec::new();
         walk(&root, &root, &mut files);
         let installed: Vec<&str> = SKILL_FILES.iter().map(|(name, _)| *name).collect();
@@ -962,8 +966,10 @@ mod tests {
     }
 
     fn temp_home(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-setup-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-setup-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -973,7 +979,7 @@ mod tests {
         Options {
             home,
             agents,
-            command: PathBuf::from("/opt/bin/rust-anything"),
+            command: PathBuf::from("/opt/bin/python-anything"),
             remove: false,
             dry_run: false,
             backup: true,
@@ -1011,7 +1017,7 @@ mod tests {
         std::fs::create_dir_all(cursor.parent().unwrap()).unwrap();
         let pristine = r#"{"mcpServers":{"other":{"command":"x"}}}"#;
         std::fs::write(&cursor, pristine).unwrap();
-        let copy = home.join(".cursor/mcp.json.rust-anything.bak");
+        let copy = home.join(".cursor/mcp.json.python-anything.bak");
 
         let mut options = opts(&home, vec![Agent::Cursor]);
         setup(&options).unwrap();
@@ -1029,7 +1035,7 @@ mod tests {
         let cursor = home.join(".cursor/mcp.json");
         std::fs::create_dir_all(cursor.parent().unwrap()).unwrap();
         std::fs::write(&cursor, r#"{"mcpServers":{"other":{"command":"x"}}}"#).unwrap();
-        let copy = home.join(".cursor/mcp.json.rust-anything.bak");
+        let copy = home.join(".cursor/mcp.json.python-anything.bak");
 
         let mut options = opts(&home, vec![Agent::Cursor]);
         options.backup = false;
@@ -1040,7 +1046,7 @@ mod tests {
         assert!(
             std::fs::read_to_string(&cursor)
                 .unwrap()
-                .contains("rust-anything")
+                .contains("python-anything")
         );
 
         options.remove = true;
@@ -1079,7 +1085,7 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(home.join(".claude.json")).unwrap())
                 .unwrap();
         assert_eq!(
-            claude["mcpServers"]["rust-anything"]["args"],
+            claude["mcpServers"]["python-anything"]["args"],
             json!(["mcp"])
         );
         assert_eq!(claude["mcpServers"]["other"]["command"], "x");
@@ -1098,21 +1104,26 @@ mod tests {
         assert_eq!(keys, ["zeta", "mcpServers", "alpha"], "key order kept");
         let codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
         assert!(codex.starts_with("model = \"o4\""), "{codex}");
-        assert!(codex.contains("[mcp_servers.rust-anything]\ncommand = \"/opt/bin/rust-anything\"\nargs = [\"mcp\"]"), "{codex}");
+        assert!(codex.contains("[mcp_servers.python-anything]\ncommand = \"/opt/bin/python-anything\"\nargs = [\"mcp\"]"), "{codex}");
         assert!(codex.contains("[mcp_servers.other]"));
         assert_eq!(
-            std::fs::read_to_string(home.join(".claude/skills/rust-anything/SKILL.md")).unwrap(),
+            std::fs::read_to_string(home.join(".claude/skills/python-anything/SKILL.md")).unwrap(),
             SKILL
         );
         assert!(
-            home.join(".codex/skills/rust-anything/whole-app.md")
+            home.join(".codex/skills/python-anything/whole-app.md")
                 .exists()
         );
-        assert!(home.join(".codex/skills/rust-anything/new-app.md").exists());
+        assert!(
+            home.join(".codex/skills/python-anything/new-app.md")
+                .exists()
+        );
         for lang in ["typescript", "python", "powershell"] {
             assert!(
-                home.join(format!(".claude/skills/rust-anything/languages/{lang}.md"))
-                    .exists(),
+                home.join(format!(
+                    ".claude/skills/python-anything/languages/{lang}.md"
+                ))
+                .exists(),
                 "{lang}.md missing"
             );
         }
@@ -1120,15 +1131,15 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(home.join(".cursor/mcp.json")).unwrap())
                 .unwrap();
         assert_eq!(
-            cursor["mcpServers"]["rust-anything"]["command"],
-            "/opt/bin/rust-anything"
+            cursor["mcpServers"]["python-anything"]["command"],
+            "/opt/bin/python-anything"
         );
         assert_eq!(
-            std::fs::read_to_string(home.join(".cursor/skills/rust-anything/SKILL.md")).unwrap(),
+            std::fs::read_to_string(home.join(".cursor/skills/python-anything/SKILL.md")).unwrap(),
             SKILL
         );
         assert!(
-            home.join(".cursor/skills/rust-anything/whole-app.md")
+            home.join(".cursor/skills/python-anything/whole-app.md")
                 .exists()
         );
         assert!(home.join(".gemini/settings.json").exists());
@@ -1143,7 +1154,7 @@ mod tests {
 
         // A moved binary updates the entries.
         let mut moved = opts(&home, vec![Agent::Codex]);
-        moved.command = PathBuf::from("/usr/local/bin/rust-anything");
+        moved.command = PathBuf::from("/usr/local/bin/python-anything");
         let r = setup(&moved).unwrap();
         assert_eq!(r.changes[0].action, "updated");
 
@@ -1154,13 +1165,13 @@ mod tests {
         let claude: Value =
             serde_json::from_str(&std::fs::read_to_string(home.join(".claude.json")).unwrap())
                 .unwrap();
-        assert!(claude["mcpServers"].get("rust-anything").is_none());
+        assert!(claude["mcpServers"].get("python-anything").is_none());
         assert_eq!(claude["mcpServers"]["other"]["command"], "x");
-        assert!(!home.join(".claude/skills/rust-anything").exists());
-        assert!(!home.join(".cursor/skills/rust-anything").exists());
+        assert!(!home.join(".claude/skills/python-anything").exists());
+        assert!(!home.join(".cursor/skills/python-anything").exists());
         let codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
         assert!(
-            !codex.contains("rust-anything") && codex.contains("[mcp_servers.other]"),
+            !codex.contains("python-anything") && codex.contains("[mcp_servers.other]"),
             "{codex}"
         );
         std::fs::remove_dir_all(&home).unwrap();
@@ -1184,7 +1195,7 @@ mod tests {
             report.changes
         );
         assert!(
-            text(&report).starts_with("rust-anything is not set up for Cursor\n"),
+            text(&report).starts_with("python-anything is not set up for Cursor\n"),
             "{}",
             text(&report)
         );
@@ -1199,8 +1210,8 @@ mod tests {
         let codex = home.join(".codex/config.toml");
         std::fs::create_dir_all(cursor.parent().unwrap()).unwrap();
         std::fs::create_dir_all(codex.parent().unwrap()).unwrap();
-        std::fs::write(&cursor, r#"{"mcpServers":{"rust-anything":{"command":"old","args":["mcp"],"env":{"MODE":"custom"}}}}"#).unwrap();
-        std::fs::write(&codex, "[mcp_servers.rust-anything]\ncommand = \"old\"\nargs = [\"mcp\"]\ntool_timeout_sec = 120\n").unwrap();
+        std::fs::write(&cursor, r#"{"mcpServers":{"python-anything":{"command":"old","args":["mcp"],"env":{"MODE":"custom"}}}}"#).unwrap();
+        std::fs::write(&codex, "[mcp_servers.python-anything]\ncommand = \"old\"\nargs = [\"mcp\"]\ntool_timeout_sec = 120\n").unwrap();
 
         let options = opts(&home, vec![Agent::Cursor, Agent::Codex]);
         setup(&options).unwrap();
@@ -1213,7 +1224,7 @@ mod tests {
         assert_eq!(cursor["mcpServers"][NAME]["env"]["MODE"], "custom");
         assert_eq!(
             cursor["mcpServers"][NAME]["command"],
-            "/opt/bin/rust-anything"
+            "/opt/bin/python-anything"
         );
         assert_eq!(
             codex["mcp_servers"][NAME]["tool_timeout_sec"].as_integer(),
@@ -1229,7 +1240,7 @@ mod tests {
         std::fs::create_dir_all(codex.parent().unwrap()).unwrap();
         std::fs::write(
             &codex,
-            "[mcp_servers]\nrust-anything = { command = \"old\", args = [\"mcp\"], env = { MODE = \"custom\" } }\n",
+            "[mcp_servers]\npython-anything = { command = \"old\", args = [\"mcp\"], env = { MODE = \"custom\" } }\n",
         )
         .unwrap();
 
@@ -1244,7 +1255,7 @@ mod tests {
         );
         assert_eq!(
             doc["mcp_servers"][NAME]["command"].as_str(),
-            Some("/opt/bin/rust-anything")
+            Some("/opt/bin/python-anything")
         );
         assert!(again.changes.iter().all(|c| c.action == "unchanged"));
     }
@@ -1266,14 +1277,14 @@ mod tests {
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
         let entry = &doc["mcp"]["servers"][NAME];
         assert_eq!(entry["type"], "local");
-        assert_eq!(entry["command"], json!(["/opt/bin/rust-anything", "mcp"]));
+        assert_eq!(entry["command"], json!(["/opt/bin/python-anything", "mcp"]));
         assert!(entry.get("disabled").is_none(), "{entry}");
         assert_eq!(doc["mcp"]["servers"]["other"]["command"], json!(["x"]));
         assert_eq!(doc["model"], "a/b");
         let keys: Vec<&String> = doc.as_object().unwrap().keys().collect();
         assert_eq!(keys, ["$schema", "mcp", "model"], "key order kept");
         assert_eq!(
-            std::fs::read_to_string(home.join(".config/opencode/skills/rust-anything/SKILL.md"))
+            std::fs::read_to_string(home.join(".config/opencode/skills/python-anything/SKILL.md"))
                 .unwrap(),
             SKILL
         );
@@ -1297,7 +1308,7 @@ mod tests {
         assert!(doc["mcp"]["servers"][NAME].get("disabled").is_none());
 
         // A moved binary updates the entry.
-        options.command = PathBuf::from("/usr/local/bin/rust-anything");
+        options.command = PathBuf::from("/usr/local/bin/python-anything");
         let r = setup(&options).unwrap();
         assert_eq!(r.changes[0].action, "updated");
 
@@ -1307,7 +1318,11 @@ mod tests {
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
         assert!(doc["mcp"]["servers"].get(NAME).is_none());
         assert_eq!(doc["mcp"]["servers"]["other"]["command"], json!(["x"]));
-        assert!(!home.join(".config/opencode/skills/rust-anything").exists());
+        assert!(
+            !home
+                .join(".config/opencode/skills/python-anything")
+                .exists()
+        );
 
         // A file that lists servers in `mcp` by name (the older shape) keeps that shape.
         let flat = temp_home("opencode-flat");
@@ -1315,14 +1330,14 @@ mod tests {
         std::fs::create_dir_all(flat_config.parent().unwrap()).unwrap();
         std::fs::write(
             &flat_config,
-            r#"{"mcp":{"other":{"type":"local","command":["x"]},"rust-anything":{"type":"local","command":["/old/rust-anything","mcp"],"enabled":true}}}"#,
+            r#"{"mcp":{"other":{"type":"local","command":["x"]},"python-anything":{"type":"local","command":["/old/python-anything","mcp"],"enabled":true}}}"#,
         )
         .unwrap();
         setup(&opts(&flat, vec![Agent::OpenCode])).unwrap();
         let doc: Value =
             serde_json::from_str(&std::fs::read_to_string(&flat_config).unwrap()).unwrap();
         let entry = &doc["mcp"][NAME];
-        assert_eq!(entry["command"], json!(["/opt/bin/rust-anything", "mcp"]));
+        assert_eq!(entry["command"], json!(["/opt/bin/python-anything", "mcp"]));
         assert!(entry.get("enabled").is_none(), "{entry}");
         assert!(entry.get("disabled").is_none(), "{entry}");
         assert!(
@@ -1379,8 +1394,8 @@ mod tests {
                 && failure
                     .error
                     .contains("Add this to its `mcpServers` object")
-                && failure.error.contains("\"rust-anything\": {")
-                && failure.error.contains("\"/opt/bin/rust-anything\""),
+                && failure.error.contains("\"python-anything\": {")
+                && failure.error.contains("\"/opt/bin/python-anything\""),
             "{}",
             failure.error
         );
@@ -1391,23 +1406,23 @@ mod tests {
         assert_eq!(doc["theme"], "x");
         assert_eq!(
             doc["mcp"]["servers"][NAME]["command"],
-            json!(["/opt/bin/rust-anything", "mcp"])
+            json!(["/opt/bin/python-anything", "mcp"])
         );
         assert!(home.join(".cursor/mcp.json").is_file());
         let printed = text(&r);
         assert!(
-            printed.starts_with("Set up rust-anything for OpenCode, Cursor\n"),
+            printed.starts_with("Set up python-anything for OpenCode, Cursor\n"),
             "{printed}"
         );
         assert!(
-            printed.contains("Could not set up rust-anything for Gemini CLI:\n"),
+            printed.contains("Could not set up python-anything for Gemini CLI:\n"),
             "{printed}"
         );
 
         // An entry already in a commented file needs no write, so nothing fails.
         std::fs::write(
             &gemini,
-            "{\n  // mine\n  \"mcpServers\": {\"rust-anything\": {\"command\": \"/opt/bin/rust-anything\", \"args\": [\"mcp\"]}}\n}\n",
+            "{\n  // mine\n  \"mcpServers\": {\"python-anything\": {\"command\": \"/opt/bin/python-anything\", \"args\": [\"mcp\"]}}\n}\n",
         )
         .unwrap();
         let r = setup(&opts(&home, vec![Agent::Gemini])).unwrap();
@@ -1427,16 +1442,16 @@ mod tests {
         assert_eq!(only_codex.failed.len(), 1, "{:?}", only_codex.failed);
         assert!(
             codex_home
-                .join(".codex/skills/rust-anything/SKILL.md")
+                .join(".codex/skills/python-anything/SKILL.md")
                 .is_file(),
             "the independent skill file is still installed"
         );
         let printed = text(&only_codex);
-        assert!(!printed.contains("Set up rust-anything for"), "{printed}");
+        assert!(!printed.contains("Set up python-anything for"), "{printed}");
         assert!(!printed.contains("Codex added"), "{printed}");
         assert!(!printed.contains("Restart them"), "{printed}");
         assert!(
-            printed.contains("Could not set up rust-anything for Codex:"),
+            printed.contains("Could not set up python-anything for Codex:"),
             "{printed}"
         );
 
@@ -1444,13 +1459,13 @@ mod tests {
         assert_eq!(mixed.failed.len(), 1, "{:?}", mixed.failed);
         let printed = text(&mixed);
         assert!(
-            printed.starts_with("Set up rust-anything for Cursor\n"),
+            printed.starts_with("Set up python-anything for Cursor\n"),
             "{printed}"
         );
         let successful_section = printed.split("Could not set up").next().unwrap();
         assert!(!successful_section.contains("Codex"), "{printed}");
         assert!(
-            printed.contains("Could not set up rust-anything for Codex:"),
+            printed.contains("Could not set up python-anything for Codex:"),
             "{printed}"
         );
         assert!(printed.contains("Restart them"), "{printed}");
@@ -1474,7 +1489,7 @@ mod tests {
         let link = std::fs::symlink_metadata(home.join(".claude.json")).unwrap();
         assert!(link.file_type().is_symlink(), "the link is kept");
         let text = std::fs::read_to_string(&real).unwrap();
-        assert!(text.contains("rust-anything"), "{text}");
+        assert!(text.contains("python-anything"), "{text}");
         let mode = std::fs::metadata(&real).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600, "permissions kept");
         std::fs::remove_dir_all(&home).unwrap();
@@ -1518,7 +1533,7 @@ mod tests {
     #[test]
     fn a_windows_suffixed_file_on_path_is_not_the_command() {
         let dir = temp_home("path-lookup");
-        let command = format!("rust-anything-probe-{}", std::process::id());
+        let command = format!("python-anything-probe-{}", std::process::id());
         std::fs::write(dir.join(format!("{command}.exe")), b"x").unwrap();
         let paths = dir.clone().into_os_string();
 
@@ -1547,7 +1562,7 @@ mod tests {
     fn a_copy_run_by_npx_is_set_up_to_start_through_npx() {
         let package = format!("{NAME}@{}", env!("CARGO_PKG_VERSION"));
         let cached = PathBuf::from(
-            "/home/u/.npm/_npx/0a1b2c/node_modules/rust-anything/binaries/linux-x64/rust-anything",
+            "/home/u/.npm/_npx/0a1b2c/node_modules/python-anything/binaries/linux-x64/python-anything",
         );
         assert_eq!(
             launcher(&cached),
@@ -1557,9 +1572,9 @@ mod tests {
             }
         );
         assert_eq!(
-            launcher(Path::new("/opt/bin/rust-anything")),
+            launcher(Path::new("/opt/bin/python-anything")),
             Launcher {
-                command: "/opt/bin/rust-anything".into(),
+                command: "/opt/bin/python-anything".into(),
                 args: vec!["mcp".into()],
             }
         );
@@ -1609,7 +1624,7 @@ mod tests {
     #[test]
     fn a_setup_that_changed_nothing_says_so_and_does_not_ask_for_a_restart() {
         let report = |actions: &[&'static str], remove: bool, dry_run: bool| Report {
-            command: PathBuf::from("/opt/bin/rust-anything"),
+            command: PathBuf::from("/opt/bin/python-anything"),
             args: vec!["mcp".into()],
             agents: vec![Agent::Cursor],
             changes: actions
@@ -1628,7 +1643,7 @@ mod tests {
         // A second run: every file already says what it should.
         let again = text(&report(&["unchanged", "unchanged"], false, false));
         assert!(
-            again.starts_with("rust-anything is already set up for Cursor\n"),
+            again.starts_with("python-anything is already set up for Cursor\n"),
             "{again}"
         );
         assert!(!again.contains("Restart them"), "{again}");
@@ -1636,7 +1651,7 @@ mod tests {
         for actions in [&["added"][..], &["updated"], &["unchanged", "added"]] {
             let first = text(&report(actions, false, false));
             assert!(
-                first.starts_with("Set up rust-anything for Cursor\n"),
+                first.starts_with("Set up python-anything for Cursor\n"),
                 "{first}"
             );
             assert!(first.contains("Restart them"), "{first}");
@@ -1645,21 +1660,21 @@ mod tests {
         assert!(!text(&report(&["added"], false, true)).contains("Restart them"));
         let removal = text(&report(&["removed"], true, false));
         assert!(
-            removal.starts_with("Removed rust-anything from Cursor\n"),
+            removal.starts_with("Removed python-anything from Cursor\n"),
             "{removal}"
         );
         assert!(!removal.contains("Restart them"), "{removal}");
         for dry_run in [false, true] {
             let absent = text(&report(&["absent", "absent"], true, dry_run));
             assert!(
-                absent.starts_with("rust-anything is not set up for Cursor\n"),
+                absent.starts_with("python-anything is not set up for Cursor\n"),
                 "{absent}"
             );
             assert!(!absent.contains("Restart them"), "{absent}");
         }
         let partial = text(&report(&["absent", "removed"], true, false));
         assert!(
-            partial.starts_with("Removed rust-anything from Cursor\n"),
+            partial.starts_with("Removed python-anything from Cursor\n"),
             "{partial}"
         );
     }
@@ -1667,7 +1682,7 @@ mod tests {
     #[test]
     fn removal_reports_say_removed_and_line_up() {
         let report = |remove: bool, dry_run: bool| Report {
-            command: PathBuf::from("/opt/bin/rust-anything"),
+            command: PathBuf::from("/opt/bin/python-anything"),
             args: vec!["mcp".into()],
             agents: vec![Agent::Claude, Agent::Cursor],
             changes: vec![
@@ -1675,7 +1690,7 @@ mod tests {
                     agent: Agent::Claude,
                     file: PathBuf::from("claude.json"),
                     action: "removed",
-                    backup: Some(PathBuf::from("claude.json.rust-anything.bak")),
+                    backup: Some(PathBuf::from("claude.json.python-anything.bak")),
                 },
                 Change {
                     agent: Agent::Cursor,
@@ -1690,25 +1705,25 @@ mod tests {
         };
         assert!(
             text(&report(true, false))
-                .starts_with("Removed rust-anything from Claude Code, Cursor\n"),
+                .starts_with("Removed python-anything from Claude Code, Cursor\n"),
             "{}",
             text(&report(true, false))
         );
         assert!(
             text(&report(true, true))
-                .starts_with("Would remove rust-anything from Claude Code, Cursor\n"),
+                .starts_with("Would remove python-anything from Claude Code, Cursor\n"),
             "{}",
             text(&report(true, true))
         );
         assert!(
             text(&report(false, false))
-                .starts_with("Set up rust-anything for Claude Code, Cursor\n"),
+                .starts_with("Set up python-anything for Claude Code, Cursor\n"),
             "{}",
             text(&report(false, false))
         );
         assert!(
             text(&report(false, true))
-                .starts_with("Would set up rust-anything for Claude Code, Cursor\n"),
+                .starts_with("Would set up python-anything for Claude Code, Cursor\n"),
             "{}",
             text(&report(false, true))
         );
@@ -1719,7 +1734,11 @@ mod tests {
         let rows: Vec<&str> = printed.lines().skip(1).collect();
         assert_eq!(rows.len(), 3, "{printed}");
         assert_eq!(&rows[0][24..], "claude.json", "{printed}");
-        assert_eq!(&rows[1][24..], "claude.json.rust-anything.bak", "{printed}");
+        assert_eq!(
+            &rows[1][24..],
+            "claude.json.python-anything.bak",
+            "{printed}"
+        );
         assert_eq!(&rows[2][24..], "mcp.json", "{printed}");
 
         // A dry run writes nothing, so its rows say what would happen, and the
@@ -1731,14 +1750,18 @@ mod tests {
             rows[0], "  Claude Code would remove claude.json",
             "{printed}"
         );
-        assert_eq!(&rows[1][27..], "claude.json.rust-anything.bak", "{printed}");
+        assert_eq!(
+            &rows[1][27..],
+            "claude.json.python-anything.bak",
+            "{printed}"
+        );
         assert_eq!(rows[2], "  Cursor      would remove mcp.json", "{printed}");
     }
 
     #[test]
     fn dry_run_setup_reports_say_would_add_and_line_up() {
         let report = Report {
-            command: PathBuf::from("/opt/bin/rust-anything"),
+            command: PathBuf::from("/opt/bin/python-anything"),
             args: vec!["mcp".into()],
             agents: vec![Agent::Claude, Agent::Codex, Agent::Cursor],
             changes: vec![
@@ -1752,7 +1775,7 @@ mod tests {
                     agent: Agent::Codex,
                     file: PathBuf::from("config.toml"),
                     action: "updated",
-                    backup: Some(PathBuf::from("config.toml.rust-anything.bak")),
+                    backup: Some(PathBuf::from("config.toml.python-anything.bak")),
                 },
                 Change {
                     agent: Agent::Cursor,
@@ -1772,7 +1795,7 @@ mod tests {
             [
                 "  Claude Code would add    claude.json",
                 "  Codex       would update config.toml",
-                "              backup       config.toml.rust-anything.bak",
+                "              backup       config.toml.python-anything.bak",
                 "  Cursor      unchanged    mcp.json",
             ],
             "{printed}"

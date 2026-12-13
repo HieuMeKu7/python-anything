@@ -1,10 +1,10 @@
 //! What the CLI last found for a crate, kept where any tool can read it.
 //!
-//! `gate`, `diff` and `report` each save their last result under `<crate>/.rust-anything/`
+//! `gate`, `diff` and `report` each save their last result under `<crate>/.python-anything/`
 //! (`last-gate.json`, `last-diff.json`) or next to the card (`report.json`), stamped with the
 //! time and the port version they ran on. The port version is a hash of what decides the port's
 //! behavior: `src/`, `Cargo.toml`, `cases.jsonl`, `known-diffs.jsonl`, `known-failures.txt` and
-//! `rust-anything.json`. A saved result whose `port` differs from [`port_version`] now was made
+//! `python-anything.json`. A saved result whose `port` differs from [`port_version`] now was made
 //! on another version of the port.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
-/// The version of the JSON each command prints, `rust-anything/<command>@1` as `report` already
+/// The version of the JSON each command prints, `python-anything/<command>@1` as `report` already
 /// says. It goes up only when a field is removed or changes meaning; new fields keep it.
 pub fn schema(command: &str) -> String {
     match command {
@@ -23,7 +23,7 @@ pub fn schema(command: &str) -> String {
         "evidence" => crate::obligations::evidence::EVIDENCE_SCHEMA,
         "standing" => crate::obligations::standing::STANDING_SCHEMA,
         "fallbacks" => crate::obligations::standing::FALLBACKS_SCHEMA,
-        _ => return format!("rust-anything/{command}@1"),
+        _ => return format!("python-anything/{command}@1"),
     }
     .to_string()
 }
@@ -51,8 +51,8 @@ pub const SCHEMAS: [&str; 19] = [
     "minimize",
 ];
 
-pub const LAST_GATE: &str = ".rust-anything/last-gate.json";
-pub const LAST_DIFF: &str = ".rust-anything/last-diff.json";
+pub const LAST_GATE: &str = ".python-anything/last-gate.json";
+pub const LAST_DIFF: &str = ".python-anything/last-diff.json";
 
 const INPUTS: [&str; 5] = [
     "Cargo.toml",
@@ -240,7 +240,7 @@ mod tests {
         std::fs::write(c.join("cases.jsonl"), "{\"fn\":\"f\"}\n").unwrap();
         let first = port_version(c);
         assert_eq!(first.len(), 16);
-        std::fs::create_dir_all(c.join(".rust-anything")).unwrap();
+        std::fs::create_dir_all(c.join(".python-anything")).unwrap();
         std::fs::write(c.join(LAST_GATE), "{}").unwrap();
         std::fs::create_dir_all(c.join("target")).unwrap();
         assert_eq!(
@@ -337,7 +337,7 @@ mod tests {
     #[cfg(unix)]
     fn gate_record() -> serde_json::Value {
         serde_json::json!({
-            "schema": "rust-anything/gate@1",
+            "schema": "python-anything/gate@1",
             "at": "2026-12-06T00:00:00Z",
             "port": "0123456789abcdef",
             "passed": false,

@@ -1936,7 +1936,7 @@ fn protect_non_type_identifiers(
             || is_generic_use
         {
             let placeholder = loop {
-                let candidate = format!("__rust_anything_csharp_protected_{next_placeholder}__");
+                let candidate = format!("__python_anything_csharp_protected_{next_placeholder}__");
                 next_placeholder += 1;
                 if !t.contains(&candidate)
                     && !aliases
@@ -2313,12 +2313,12 @@ mod tests {
             },
             super::super::TypeAlias {
                 name: "Value".into(),
-                target: "__rust_anything_csharp_protected_0__".into(),
+                target: "__python_anything_csharp_protected_0__".into(),
                 generic: false,
             },
         ];
         let (_, replacements) = protect_non_type_identifiers("(int Label, Value)", &aliases);
-        assert_eq!(replacements[0].0, "__rust_anything_csharp_protected_1__");
+        assert_eq!(replacements[0].0, "__python_anything_csharp_protected_1__");
     }
 
     #[test]
@@ -3500,7 +3500,7 @@ mod tests {
     #[test]
     fn classifies_test_sources_in_a_root_project_without_test_suffixes() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-csharp-test-root-{}",
+            "python-anything-csharp-test-root-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(dir.join("src")).unwrap();

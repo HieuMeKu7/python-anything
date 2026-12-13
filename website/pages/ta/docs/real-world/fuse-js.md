@@ -6,7 +6,7 @@ description: "Rust-ல Fuse.js string-list search. 3,414/3,414 record ஆன cas
 # Fuse.js
 
 [Fuse.js](https://github.com/krisk/Fuse) (20k stars, வாரத்துக்கு சுமார் 20 million npm downloads,
-commit `edf2fb6`) எண்ணற்ற search boxes பின்னாடி இருக்கிற fuzzy-search library. rust-anything 1.6 (unreleased)
+commit `edf2fb6`) எண்ணற்ற search boxes பின்னாடி இருக்கிற fuzzy-search library. python-anything 1.6 (unreleased)
 வெச்சு port பண்ணப்பட்டது; crate [`demo/real-world/fuse-rs`](https://github.com/erkamyaman/rust-anything/tree/main/demo/real-world/fuse-rs)-ல இருக்கு.
 
 `analyze` `src/`-ஓட எல்லா folder-ஐயும் ஒரே import cycle-ல போட்டுச்சு, அதனால Fuse-ஐ file பை file-ஆ port பண்ண முடியாது.

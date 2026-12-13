@@ -6,7 +6,7 @@ description: bench chronomètre les cas enregistrés sur l'original et sur le Ru
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` chronomètre les cas enregistrés sur l'original et sur le module Rust compilé, bridge compris, et renvoie les lignes de mesure et un verdict avec un conseil : livrer, garder les fonctions les plus lentes dans le langage source, ou porter une unité plus grande. Un gain inférieur à 1 signifie que le portage est plus lent tel que ses appelants l'appellent. `--min-ms` fixe le temps de mesure minimal par fonction et par côté (200 par défaut).

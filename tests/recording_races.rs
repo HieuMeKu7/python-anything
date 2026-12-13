@@ -8,17 +8,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use rust_anything::bridge::Manifest;
-use rust_anything::fuzz::RecordingLock;
-use rust_anything::harness::{self, RecordOptions};
-use rust_anything::recording;
+use python_anything::bridge::Manifest;
+use python_anything::fuzz::RecordingLock;
+use python_anything::harness::{self, RecordOptions};
+use python_anything::recording;
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 /// A Python unit `calc.py` with `source`, bridged into `<root>/port`.
 fn bridged(name: &str, source: &str) -> (PathBuf, PathBuf) {
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-race-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-race-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -217,7 +219,7 @@ fn a_failed_record_puts_its_settings_back() {
         return;
     }
     let (root, crate_dir) = bridged("settings", TWICE);
-    let manifest = std::fs::read(crate_dir.join(rust_anything::bridge::MANIFEST)).unwrap();
+    let manifest = std::fs::read(crate_dir.join(python_anything::bridge::MANIFEST)).unwrap();
     let out = Command::new(CLI)
         .arg("record")
         .arg(&crate_dir)
@@ -225,9 +227,9 @@ fn a_failed_record_puts_its_settings_back() {
         .arg(root.join("no-such-inputs.jsonl"))
         .output()
         .unwrap();
-    let after = std::fs::read(crate_dir.join(rust_anything::bridge::MANIFEST)).unwrap();
-    let pinned = crate_dir.join(rust_anything::pin::FILE).exists();
-    let helper = crate_dir.join(rust_anything::pin::HELPER).exists();
+    let after = std::fs::read(crate_dir.join(python_anything::bridge::MANIFEST)).unwrap();
+    let pinned = crate_dir.join(python_anything::pin::FILE).exists();
+    let helper = crate_dir.join(python_anything::pin::HELPER).exists();
     std::fs::remove_dir_all(&root).unwrap();
     assert!(!out.status.success(), "{out:?}");
     assert_eq!(
@@ -244,7 +246,7 @@ fn record_waits_for_the_recording_before_it_changes_the_settings() {
         return;
     }
     let (root, crate_dir) = bridged("settings-lock", TWICE);
-    let path = crate_dir.join(rust_anything::bridge::MANIFEST);
+    let path = crate_dir.join(python_anything::bridge::MANIFEST);
     let manifest = std::fs::read_to_string(&path).unwrap();
     let held = RecordingLock::take(&crate_dir).unwrap();
     let mut record = Command::new(CLI)

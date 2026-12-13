@@ -8,11 +8,11 @@ description: "அதே commands தான் HTTP servers-ஐயும் ந�
 அதே commands தான் HTTP servers-ஐயும் நிரூபிக்கும். `--http` அந்த command ஒரு server-ஐ start பண்ணுதுன்னு சொல்லும்; இது அதோட port-ஐ `PORT` இல்ல command-ல இருக்கிற `{port}`-ல இருந்து எடுக்கும் (எப்பவும் ஒரே port-ல listen பண்ற ஒண்ணுக்கு `--port`):
 
 ```sh
-rust-anything app record . --http -- node server.js
-rust-anything app replay .
-rust-anything app front-door .                                    # axum: எல்லா route-உம் proxy ஆகும்
-rust-anything app wire . api --route 'GET /users/{id}' --route '*'
-rust-anything app lift .
+python-anything app record . --http -- node server.js
+python-anything app replay .
+python-anything app front-door .                                    # axum: எல்லா route-உம் proxy ஆகும்
+python-anything app wire . api --route 'GET /users/{id}' --route '*'
+python-anything app lift .
 ```
 
 - Requests app-ஓட docs-ல இருக்கிற `curl` வரிகள் (`curl -X POST -d ... http://localhost:8080/x`,
@@ -49,8 +49,8 @@ byte-க்கு-byte அப்படியே திருப்பி அன�
 (status, ஒரு recording விட்டுடுற per-response headers தவிர மத்த headers, body) save பண்ண normalizers கூட ஒப்பிடும்:
 
 ```sh
-rust-anything app shadow . --build rust/app/target/release/app --listen 8080
-rust-anything app shadow . --build ./server-rs --upstream 127.0.0.1:3000 --keep
+python-anything app shadow . --build rust/app/target/release/app --listen 8080
+python-anything app shadow . --build ./server-rs --upstream 127.0.0.1:3000 --keep
 ```
 
 - Clients-க்கு எப்பவுமே original-ஓட பதில் தான் கிடைக்கும்; requests ஒரு நேரத்துல ஒண்ணு தான் handle ஆகுறதால, build கூட நடக்குற பரிமாற்றமும் ஒப்பீடும் முடியுற வரைக்கும் அடுத்த request காத்திருக்கும்.

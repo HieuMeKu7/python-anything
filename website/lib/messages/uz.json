@@ -17,8 +17,8 @@
     "closeMenu": "Menyuni yopish",
     "menu": "Menyu",
     "language": "Til",
-    "home": "Rust Anything bosh sahifasi",
-    "github": "GitHub'dagi Rust Anything",
+    "home": "Python Anything bosh sahifasi",
+    "github": "GitHub'dagi Python Anything",
     "onThisPage": "Bu sahifada",
     "editPage": "Bu sahifani GitHub'da tahrirlash",
     "previous": "Oldingi",
@@ -55,7 +55,7 @@
       "project": "Loyiha"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything nima",
+      "/docs/introduction/what-is-python-anything": "python-anything nima",
       "/docs/introduction/quick-start": "Tezkor boshlash",
       "/docs/introduction/install": "O'rnatish",
       "/docs/introduction/agents": "Agentingizni sozlash",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Ilovangizni Rust'da qayta yozing.",
     "title2": "U xuddi shunday ishlashini isbotlang.",
-    "sub": "Rust Anything kodingiz nima qilishini yozib oladi, so'ng har bir yozib olingan holatni Rust portiga qarshi qayta ijro etadi. Rust kodini agentingiz yozadi. Natijalar mos kelmaguncha hech narsa chiqarilmaydi.",
+    "sub": "Python Anything kodingiz nima qilishini yozib oladi, so'ng har bir yozib olingan holatni Rust portiga qarshi qayta ijro etadi. Rust kodini agentingiz yozadi. Natijalar mos kelmaguncha hech narsa chiqarilmaydi.",
     "cta": "Tezkor boshlashni o'qing",
     "source": "GitHub'dagi manba kodi",
     "sourceLanguage": "Manba tili",
@@ -139,10 +139,10 @@
     "installTitle": "O'rnatish",
     "installDesc": "CLI'ni o'rnating, so'ng MCP serverni va workflow skill'ini Claude Code, Codex, Cursor, Gemini CLI va OpenCode'da ro'yxatdan o'tkazing.",
     "installNote": "macOS, Linux va Windows uchun tayyor binary fayllar har bir [GitHub release]({releases}) sahifasida.",
-    "agentPrompt": "Rust Anything'ni o'rnat: `cargo install rust-anything`, so'ng `rust-anything setup` ni ishga tushir.",
+    "agentPrompt": "Python Anything'ni o'rnat: `cargo install python-anything`, so'ng `python-anything setup` ni ishga tushir.",
     "agentRestart": "Seni qachon qayta ishga tushirishim kerakligini ayt.",
     "loopTitle": "Port qanday bajariladi",
-    "loopDesc": "Asl nusxa haqiqat manbai bo'lib qoladi. Rust Anything kodni tarjima qilmaydi: u agent taxmin qila olmaydigan narsalarni va port qachon tayyor ekanini aytadigan gate'ni beradi.",
+    "loopDesc": "Asl nusxa haqiqat manbai bo'lib qoladi. Python Anything kodni tarjima qilmaydi: u agent taxmin qila olmaydigan narsalarni va port qachon tayyor ekanini aytadigan gate'ni beradi.",
     "steps": [
       {
         "title": "Yozib olish",
@@ -271,7 +271,7 @@
       "java": "JNI va binary wire. JDK fasadi: 4,492/4,492"
     },
     "sponsorsTitle": "Homiylar",
-    "sponsorsDesc": "Rust Anything bepul va ochiq manbali. Agar u ishingizga yordam bersa, iltimos, unga homiylik qilishni o'ylab ko'ring. Qo'llab-quvvatlashingiz ishlab chiqishni davom ettirishga yordam beradi.",
+    "sponsorsDesc": "Python Anything bepul va ochiq manbali. Agar u ishingizga yordam bersa, iltimos, unga homiylik qilishni o'ylab ko'ring. Qo'llab-quvvatlashingiz ishlab chiqishni davom ettirishga yordam beradi.",
     "companySponsor": "Kompaniya homiysi",
     "partner": "Hamkor",
     "domainSponsor": "Domen homiysi",

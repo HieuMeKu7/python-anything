@@ -1,6 +1,6 @@
 mod common;
 
-use rust_anything::{bridge, harness};
+use python_anything::{bridge, harness};
 
 #[test]
 fn a_ruby_port_returns_u64_above_i64_max_as_an_integer() {
@@ -8,7 +8,7 @@ fn a_ruby_port_returns_u64_above_i64_max_as_an_integer() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-ruby-unsigned-{}",
+        "python-anything-ruby-unsigned-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -29,7 +29,7 @@ fn a_ruby_port_returns_u64_above_i64_max_as_an_integer() {
         name: None,
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Ruby),
+        lang: Some(python_anything::lang::Lang::Ruby),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),

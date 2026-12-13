@@ -6,7 +6,7 @@ description: Uma migração chamada uma vez por item perde para um JIT. Os lotes
 # Lotes e caminhos críticos
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # ou: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # ou: python-anything refresh <crate> --batch fn:param
 ```
 
 O `--batch` gera uma classe que recebe os valores de `param` uma vez e os mantém no Rust: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Por consulta, `run(<other args>)` devolve todos os resultados como um único array, e `rank(<other args>, min)` devolve os índices dos itens, os melhores primeiro. Corre em todos os núcleos, e os erros são os do original. Todas as linguagens exceto C têm lotes.
@@ -16,9 +16,9 @@ mover o ciclo: o `profile` encontra-o, e o `--batch` gera uma classe que recebe 
 e executa a função sobre todos eles em cada chamada, em todos os núcleos, com resultados em typed arrays.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: um quarto da execução, chamada por chave por `matched`: processe-a em lote
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

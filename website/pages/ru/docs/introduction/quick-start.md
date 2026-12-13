@@ -1,6 +1,6 @@
 ---
 title: Быстрый старт
-description: Установите rust-anything, зарегистрируйте его в своём агенте разработки и пройдите цикл на первом модуле.
+description: Установите python-anything, зарегистрируйте его в своём агенте разработки и пройдите цикл на первом модуле.
 ---
 
 # Быстрый старт
@@ -10,7 +10,7 @@ description: Установите rust-anything, зарегистрируйте 
 Вставьте это в Claude Code, Codex, Cursor или Gemini CLI:
 
 ```text
-Install rust-anything: run `cargo install rust-anything`, then `rust-anything setup`.
+Install python-anything: run `cargo install python-anything`, then `python-anything setup`.
 Tell me when to restart you.
 ```
 
@@ -19,13 +19,13 @@ Tell me when to restart you.
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything   # из crates.io
-rust-anything setup           # регистрирует его в Claude Code, Codex, Cursor и Gemini CLI
+cargo install python-anything   # из crates.io
+python-anything setup           # регистрирует его в Claude Code, Codex, Cursor и Gemini CLI
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -35,9 +35,9 @@ rust-anything setup
 
 ## Попросите агента
 
-- *«Перепиши этот CLI на Rust с помощью rust-anything от начала до конца и докажи, что он ведёт себя так же.»*
-- *«Этот поиск ощущается медленным. Профилируй его через rust-anything и перенеси горячий цикл в Rust.»*
-- *«Спланируй миграцию `src/parser/` на Rust с rust-anything; портируй первый модуль и докажи, что он работает.»*
+- *«Перепиши этот CLI на Rust с помощью python-anything от начала до конца и докажи, что он ведёт себя так же.»*
+- *«Этот поиск ощущается медленным. Профилируй его через python-anything и перенеси горячий цикл в Rust.»*
+- *«Спланируй миграцию `src/parser/` на Rust с python-anything; портируй первый модуль и докажи, что он работает.»*
 - *«Сравни производительность Rust-порта в `rust/text-rs` с оригиналом и скажи, стоит ли его выкатывать.»*
 
 ## Или выполните шаги сами
@@ -45,17 +45,17 @@ rust-anything setup
 Шаги на `fuzzyScore` из x18n: `profile` находит горячий цикл, `bridge --batch` генерирует крейт, `gate` проходит, а бенчмарк сравнивает результат с TypeScript.
 
 ```sh
-rust-anything profile . -- node bench.mjs              # что тормозит и кто это вызывает
-rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
+python-anything profile . -- node bench.mjs              # что тормозит и кто это вызывает
+python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
 # напишите src/port.rs (или поручите агенту), затем:
-rust-anything record rust/fuzzy-rs && rust-anything build rust/fuzzy-rs
-rust-anything diff rust/fuzzy-rs                       # каждый записанный кейс должен совпасть
-rust-anything bench rust/fuzzy-rs                      # стало быстрее? вердикт покажет
-rust-anything gate rust/fuzzy-rs                       # готово, когда эта проверка пройдена
+python-anything record rust/fuzzy-rs && python-anything build rust/fuzzy-rs
+python-anything diff rust/fuzzy-rs                       # каждый записанный кейс должен совпасть
+python-anything bench rust/fuzzy-rs                      # стало быстрее? вердикт покажет
+python-anything gate rust/fuzzy-rs                       # готово, когда эта проверка пройдена
 ```
 
 Каждый шаг объясняется в разделе [Цикл работы](/docs/concepts/the-loop).
 
 ::: tip Если чего-то не хватает
-Если шаг падает из-за того, что среда выполнения, настройка агента или MCP-сервер отсутствуют или устарели, запустите [`rust-anything doctor`](/docs/introduction/doctor).
+Если шаг падает из-за того, что среда выполнения, настройка агента или MCP-сервер отсутствуют или устарели, запустите [`python-anything doctor`](/docs/introduction/doctor).
 :::

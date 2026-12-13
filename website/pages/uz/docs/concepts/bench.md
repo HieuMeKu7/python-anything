@@ -6,7 +6,7 @@ description: bench yozib olingan holatlarni asl nusxada va Rust'da, ko'prik bila
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` yozib olingan holatlarni asl nusxada va build qilingan Rust modulida, ko'prik bilan birga, vaqt bo'yicha o'lchaydi hamda qatorlar va maslahatli hukmni qaytaradi: chiqarish, sekinroq funksiyalarni manba tilida qoldirish yoki kattaroq birlikni port qilish. 1 dan kichik tezlanish port chaqiruvchilari chaqirgandek sekinroq ekanini anglatadi. `--min-ms` har bir funksiya va tomon uchun minimal o'lchanadigan vaqtni belgilaydi (standart 200).

@@ -34,7 +34,7 @@ use entry::writer::MAX_FILE;
 /// Where `--write` stores the entries outside the registry, from the repository root.
 pub const STORED_FILE: &str = "rust/obligations-fallbacks.jsonl";
 /// Version of the report format.
-pub const FALLBACKS_SCHEMA: &str = "rust-anything/fallbacks@1";
+pub const FALLBACKS_SCHEMA: &str = "python-anything/fallbacks@1";
 /// A journal bigger than this is not read: the front door never writes that much.
 const MAX_JOURNAL: u64 = 16 * 1024 * 1024;
 /// Number of items shown per group in the text; the JSON lists them all.
@@ -143,7 +143,7 @@ pub(super) fn app_kind(root: &Path) -> Result<AppKind> {
         Opened::Absent => {
             let dir = crate::app::cli_path(root.join(APP_DIR));
             let repo = crate::app::cli_path(root);
-            bail!("no front door in {dir}: run `rust-anything app front-door {repo}` first")
+            bail!("no front door in {dir}: run `python-anything app front-door {repo}` first")
         }
         Opened::Refused(why) => bail!("{rel} is not opened: {why}"),
         Opened::Text(text) => serde_json::from_str::<State>(&text)
@@ -609,7 +609,7 @@ fn render(out: &mut String, r: &Report) -> std::fmt::Result {
         match &i.path {
             Some(path) if i.written > 0 => writeln!(
                 out,
-                "\nWrote {} line(s) to {path}: record them with `rust-anything app record --inputs {path}`.",
+                "\nWrote {} line(s) to {path}: record them with `python-anything app record --inputs {path}`.",
                 i.written
             )?,
             _ => writeln!(out, "\nNo inputs to write: no file was created.")?,
@@ -717,7 +717,7 @@ mod tests {
 
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-fallbacks-unit-{}-{tag}",
+            "python-anything-fallbacks-unit-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

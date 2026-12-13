@@ -4,25 +4,25 @@ The TypeScript function `hasAt` checks whether a string contains `@` anywhere.
 A Rust port that checks only the first character will compile. One input will
 show exactly where it goes wrong.
 
-Use a new directory and a POSIX shell. You need the [Rust Anything CLI](../install.md),
+Use a new directory and a POSIX shell. You need the [Python Anything CLI](../install.md),
 Node.js 22.6 or newer, and Rust with Cargo, rustfmt and Clippy. You can run the
 whole example without a coding agent.
 
 ## Record the original
 
 ```sh
-mkdir rust-anything-example
-cd rust-anything-example
+mkdir python-anything-example
+cd python-anything-example
 cat > check.ts <<'TS'
 export function hasAt(text: string): boolean {
   return text.includes('@')
 }
 TS
 
-rust-anything analyze .
-rust-anything bridge . check.ts --kind napi
+python-anything analyze .
+python-anything bridge . check.ts --kind napi
 printf '%s\n' '{"fn":"hasAt","args":["a@b"]}' '{"fn":"hasAt","args":["plain"]}' > inputs.jsonl
-rust-anything record rust/check-rs --count 0 --inputs inputs.jsonl
+python-anything record rust/check-rs --count 0 --inputs inputs.jsonl
 ```
 
 `bridge` creates a Rust crate and the bindings Node needs to call it.
@@ -44,8 +44,8 @@ pub fn has_at(text: String) -> Result<bool, String> {
     Ok(text.starts_with('@'))
 }
 RS
-rust-anything build rust/check-rs
-rust-anything diff rust/check-rs
+python-anything build rust/check-rs
+python-anything diff rust/check-rs
 ```
 
 `diff` exits with code 1. These lines identify the input, the two results and
@@ -72,9 +72,9 @@ pub fn has_at(text: String) -> Result<bool, String> {
     Ok(text.contains('@'))
 }
 RS
-rust-anything build rust/check-rs
-rust-anything diff rust/check-rs
-rust-anything gate rust/check-rs
+python-anything build rust/check-rs
+python-anything diff rust/check-rs
+python-anything gate rust/check-rs
 ```
 
 Here are the relevant lines from a passing run, with the random seed omitted.

@@ -1,4 +1,4 @@
-// Prints `rust-anything record --inputs` lines (JSONL) for the adapter: the masks Maskito's
+// Prints `python-anything record --inputs` lines (JSONL) for the adapter: the masks Maskito's
 // documentation shows, with the values a person types into them and the carets and selections a
 // text field has. The generated cases of `record` cover odd params; these cover ordinary use.
 //

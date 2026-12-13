@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
     let _scratch = crate::harness::scratch_cwd(cmd)?;
@@ -51,14 +51,14 @@ fn java_files(dir: &Path) -> Vec<PathBuf> {
 /// Compiles the driver with the original sources (`rust: false`) or the wrapper classes.
 fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
     let work = crate_dir.canonical()?.join(WORK_DIR);
-    let support = work.join("java-support/rust-anything");
+    let support = work.join("java-support/python-anything");
     std::fs::create_dir_all(&support)?;
     std::fs::write(
-        support.join("RustAnythingJson.java"),
+        support.join("PythonAnythingJson.java"),
         crate::codegen_java::JSON_JAVA,
     )?;
     std::fs::write(
-        support.join("RustAnythingDriver.java"),
+        support.join("PythonAnythingDriver.java"),
         crate::codegen_java::DRIVER_JAVA,
     )?;
     let classes = work.join(if rust { "java-rust" } else { "java-original" });
@@ -71,7 +71,7 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
         sources.extend(
             java_files(&crate_dir.join("java"))
                 .into_iter()
-                .filter(|p| !p.ends_with("rustanything/RustAnythingJson.java")),
+                .filter(|p| !p.ends_with("pythonanything/PythonAnythingJson.java")),
         );
     } else {
         // The whole source tree: the unit's classes may use others from the same module.
@@ -202,22 +202,22 @@ fn driver_command(
     let mut cmd = Command::new("java");
     cmd.arg("-Dfile.encoding=UTF-8");
     if m.messages {
-        cmd.arg("-Drust-anything.messages=true");
+        cmd.arg("-Dpython-anything.messages=true");
     }
     if m.ignore_key_order {
-        cmd.arg("-Drust-anything.keyorder=sort");
+        cmd.arg("-Dpython-anything.keyorder=sort");
     }
     if rust {
         let lib = crate::harness_c::built_library(crate_dir, m)?;
         cmd.arg(format!(
-            "-Drust-anything.lib.{}={}",
+            "-Dpython-anything.lib.{}={}",
             m.lib_name(),
             lib.canonical()?.display()
         ));
     }
     cmd.arg("-cp")
         .arg(&classpath)
-        .arg("rustanything.RustAnythingDriver")
+        .arg("pythonanything.PythonAnythingDriver")
         .arg(mode)
         .arg(&targets)
         .arg(cases)
@@ -258,7 +258,7 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -272,7 +272,7 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -315,7 +315,7 @@ mod tests {
             return;
         }
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-javac-argfile-{}",
+            "python-anything-javac-argfile-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);

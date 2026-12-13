@@ -32,7 +32,7 @@ function loadIndex(locale: string) {
         return [
           {
             href: '/pro',
-            title: 'Rust Anything Pro',
+            title: 'Python Anything Pro',
             description: 'Pricing, plans and billing',
             headings: [],
             body: 'pricing cost billing teams',
@@ -242,7 +242,7 @@ export default function SearchDialog({
       {state === 'error' ? (
         <p role="alert" className="p-4 text-sm">
           {ui.searchError}{' '}
-          <a className="underline" href={withLocale('/docs/introduction/what-is-rust-anything', locale)}>
+          <a className="underline" href={withLocale('/docs/introduction/what-is-python-anything', locale)}>
             {ui.docs}
           </a>
         </p>

@@ -2,8 +2,8 @@ mod common;
 
 use std::path::Path;
 
-use rust_anything::analyze::{Bridge, Report, Status, UnitReport, analyze};
-use rust_anything::risks::Risk;
+use python_anything::analyze::{Bridge, Report, Status, UnitReport, analyze};
+use python_anything::risks::Risk;
 
 fn mini() -> Report {
     analyze(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini")).unwrap()
@@ -19,9 +19,9 @@ fn unit<'r>(report: &'r Report, id: &str) -> &'r UnitReport {
 
 #[test]
 fn detects_manifestless_typescript_modules_and_defaults_to_typescript_when_empty() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-detect-modules-{}",
+        "python-anything-detect-modules-{}",
         std::process::id()
     ));
     std::fs::create_dir_all(&root).unwrap();
@@ -296,8 +296,10 @@ fn picks_status_and_bridge() {
 
 #[test]
 fn python_packages_match_dependencies_by_normalized_name() {
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-python-names-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-python-names-{}",
+        std::process::id()
+    ));
     let package = |dir: &str, toml: &str| {
         std::fs::create_dir_all(root.join(dir).join(dir)).unwrap();
         std::fs::write(root.join(dir).join("pyproject.toml"), toml).unwrap();
@@ -332,7 +334,7 @@ fn python_packages_match_dependencies_by_normalized_name() {
 
 #[test]
 fn numpy_array_parameters_are_flagged() {
-    let root = std::env::temp_dir().join(format!("rust-anything-ndarray-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-ndarray-{}", std::process::id()));
     std::fs::create_dir_all(root.join("arrkit")).unwrap();
     std::fs::write(
         root.join("pyproject.toml"),
@@ -352,7 +354,8 @@ fn numpy_array_parameters_are_flagged() {
 
 #[test]
 fn a_c_unit_depends_on_what_its_own_header_includes() {
-    let root = std::env::temp_dir().join(format!("rust-anything-c-header-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-c-header-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     for (name, text) in [
@@ -363,7 +366,8 @@ fn a_c_unit_depends_on_what_its_own_header_includes() {
     ] {
         std::fs::write(root.join(name), text).unwrap();
     }
-    let report = rust_anything::analyze::analyze_lang(&root, rust_anything::lang::Lang::C).unwrap();
+    let report =
+        python_anything::analyze::analyze_lang(&root, python_anything::lang::Lang::C).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
     let a = unit(&report, "src/a.c");
     assert_eq!(a.internal_deps, ["src/b.c"], "{:?}", a.internal_deps);
@@ -372,8 +376,8 @@ fn a_c_unit_depends_on_what_its_own_header_includes() {
 
 #[test]
 fn a_language_the_folder_lacks_is_an_error_not_an_empty_plan() {
-    use rust_anything::analyze::analyze_lang;
-    use rust_anything::lang::Lang;
+    use python_anything::analyze::analyze_lang;
+    use python_anything::lang::Lang;
     let mini = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
     let err = analyze_lang(&mini, Lang::Python).unwrap_err().to_string();
     assert!(err.contains("no Python source files"), "{err}");
@@ -441,7 +445,7 @@ fn a_language_the_folder_lacks_is_an_error_not_an_empty_plan() {
 
 #[test]
 fn analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let empty = std::env::temp_dir().join(format!("ra-analyze-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&empty);
     std::fs::create_dir_all(&empty).unwrap();
@@ -449,7 +453,7 @@ fn analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package() {
     assert_eq!(Lang::detect_optional(&empty), None);
     assert_eq!(Lang::detect(&empty), Lang::Ts);
 
-    let report = rust_anything::analyze::analyze(&empty).unwrap();
+    let report = python_anything::analyze::analyze(&empty).unwrap();
     assert_eq!(report.summary.source_files, 0);
     assert_eq!(report.units.len(), 0);
     assert!(
@@ -461,7 +465,7 @@ fn analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package() {
         report.warnings
     );
 
-    let md = rust_anything::report::markdown(&report, "empty");
+    let md = python_anything::report::markdown(&report, "empty");
     assert!(md.starts_with("# Rust migration plan: empty\n"), "{md}");
     assert!(!md.contains("# Rust migration plan: empty ("), "{md}");
     assert!(
@@ -478,17 +482,17 @@ fn analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package() {
 #[test]
 fn json_output_is_versioned() {
     let json = serde_json::to_value(mini()).unwrap();
-    assert_eq!(json["schema"], "rust-anything/analyze@1");
+    assert_eq!(json["schema"], "python-anything/analyze@1");
     assert_eq!(json["units"][0]["status"], "ready");
     assert_eq!(json["units"][0]["bridge"], "napi-rs");
 }
 
-fn whole(dir: &str) -> rust_anything::whole_app::WholeApp {
+fn whole(dir: &str) -> python_anything::whole_app::WholeApp {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(dir);
     let report = analyze(&root).unwrap();
-    rust_anything::whole_app::whole_app(&root, &report)
+    python_anything::whole_app::whole_app(&root, &report)
 }
 
 #[test]
@@ -542,7 +546,7 @@ fn whole_app_finds_the_shape_and_entry_points_in_every_language() {
 fn php_units_resolve_psr4_imports_and_map_composer_packages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/php");
     let report = analyze(&root).unwrap();
-    assert_eq!(report.language, rust_anything::lang::Lang::Php);
+    assert_eq!(report.language, python_anything::lang::Lang::Php);
     let slug = report
         .units
         .iter()
@@ -555,7 +559,7 @@ fn php_units_resolve_psr4_imports_and_map_composer_packages() {
         .find(|u| u.files.iter().any(|f| f.ends_with("Ascii.php")))
         .unwrap();
     assert!(slug.wave > ascii.wave, "Slug imports Ascii: {slug:?}");
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     let carbon = w
         .dependencies
         .iter()
@@ -596,7 +600,7 @@ fn whole_app_lists_declared_dependencies_keeps_and_decisions() {
 
 #[test]
 fn whole_app_ports_units_that_import_each_other_as_one_piece() {
-    let root = std::env::temp_dir().join(format!("rust-anything-tangled-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-tangled-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("package.json"), r#"{"name":"tangled"}"#).unwrap();
@@ -616,7 +620,7 @@ fn whole_app_ports_units_that_import_each_other_as_one_piece() {
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     let tangled: Vec<&Vec<String>> = w
         .pieces
         .iter()
@@ -801,7 +805,7 @@ fn electron_apps_get_a_main_process_decision() {
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     let shell = app
         .decisions
@@ -840,7 +844,7 @@ fn php_app(name: &str, framework: &str) -> std::path::PathBuf {
 fn laravel_apps_are_planned_toward_laravel_rust() {
     let root = php_app("laravel", "laravel/framework");
     let report = analyze(&root).unwrap();
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     let services = report
         .units
@@ -884,7 +888,7 @@ fn laravel_apps_are_planned_toward_laravel_rust() {
 fn other_php_frameworks_get_no_laravel_rust_decision() {
     let root = php_app("slim", "slim/slim");
     let report = analyze(&root).unwrap();
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     assert!(
         app.decisions.iter().all(|d| d.topic != "framework"),
@@ -897,7 +901,7 @@ fn other_php_frameworks_get_no_laravel_rust_decision() {
 fn csharp_units_resolve_namespaces_and_map_nuget_packages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/csharp");
     let report = analyze(&root).unwrap();
-    assert_eq!(report.language, rust_anything::lang::Lang::Csharp);
+    assert_eq!(report.language, python_anything::lang::Lang::Csharp);
     assert_eq!(report.summary.test_files, 1);
     let text = unit(&report, "src/Text/");
     let util = unit(&report, "src/Util/");
@@ -912,7 +916,7 @@ fn csharp_units_resolve_namespaces_and_map_nuget_packages() {
         .find(|d| d.name == "Newtonsoft.Json")
         .unwrap();
     assert_eq!(json.crates, Some("serde_json"));
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     assert!(
         app.dependencies.iter().all(|d| d.name != "xunit"),
         "test packages are not runtime dependencies: {:?}",
@@ -922,7 +926,7 @@ fn csharp_units_resolve_namespaces_and_map_nuget_packages() {
 
 #[test]
 fn kotlin_units_export_jvm_statics_and_map_gradle_packages() {
-    use rust_anything::lang::{Lang, exports};
+    use python_anything::lang::{Lang, exports};
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kotlin");
     let report = analyze(&root).unwrap();
     assert_eq!(report.language, Lang::Kotlin);
@@ -936,11 +940,11 @@ fn kotlin_units_export_jvm_statics_and_map_gradle_packages() {
     );
     let by_name = |name: &str| fns.iter().find(|f| f.name == name).unwrap();
     assert_eq!(
-        rust_anything::lang::kotlin::receiver(by_name("slugify")).0,
+        python_anything::lang::kotlin::receiver(by_name("slugify")).0,
         "com.example.text.StringsKt"
     );
     assert_eq!(
-        rust_anything::lang::kotlin::receiver(by_name("gcd")).0,
+        python_anything::lang::kotlin::receiver(by_name("gcd")).0,
         "com.example.text.Nums"
     );
     assert!(
@@ -950,7 +954,7 @@ fn kotlin_units_export_jvm_statics_and_map_gradle_packages() {
     );
     assert_eq!(by_name("words").returns, "string[]");
 
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     let gson = w
         .dependencies
         .iter()
@@ -969,9 +973,9 @@ fn kotlin_units_export_jvm_statics_and_map_gradle_packages() {
 
 #[test]
 fn a_comment_inside_a_require_block_is_not_a_module() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/go-reqs");
-    let declared = rust_anything::whole_app::declared(&root, Lang::Go);
+    let declared = python_anything::whole_app::declared(&root, Lang::Go);
     for name in [
         "github.com/spf13/cobra",
         "github.com/google/uuid",
@@ -989,9 +993,9 @@ fn a_comment_inside_a_require_block_is_not_a_module() {
 
 #[test]
 fn a_gem_group_ends_at_its_own_end() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ruby-gems");
-    let declared = rust_anything::whole_app::declared(&root, Lang::Ruby);
+    let declared = python_anything::whole_app::declared(&root, Lang::Ruby);
     assert!(
         declared.contains("rack"),
         "a Gemfile gem is a runtime dependency: {declared:?}"
@@ -1008,9 +1012,9 @@ fn a_gem_group_ends_at_its_own_end() {
 
 #[test]
 fn a_commented_out_maven_dependency_is_not_declared() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/java-pom");
-    let declared = rust_anything::whole_app::declared(&root, Lang::Java);
+    let declared = python_anything::whole_app::declared(&root, Lang::Java);
     assert!(
         declared.contains("com.google.guava:guava"),
         "a live dependency is declared: {declared:?}"
@@ -1029,14 +1033,14 @@ fn a_commented_out_maven_dependency_is_not_declared() {
 
 #[test]
 fn a_commented_out_test_package_does_not_hide_a_csharp_project() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/csharp-comments");
     let text = std::fs::read_to_string(root.join("App.csproj")).unwrap();
     assert!(
-        !rust_anything::lang::csharp::is_test_project(&text),
+        !python_anything::lang::csharp::is_test_project(&text),
         "a project whose test package is commented out is not a test project"
     );
-    let declared = rust_anything::whole_app::declared(&root, Lang::Csharp);
+    let declared = python_anything::whole_app::declared(&root, Lang::Csharp);
     for name in ["Newtonsoft.Json", "Serilog"] {
         assert!(declared.contains(name), "{name}: {declared:?}");
     }
@@ -1048,9 +1052,9 @@ fn a_commented_out_test_package_does_not_hide_a_csharp_project() {
 
 #[test]
 fn a_requirements_file_names_packages_not_urls() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/python-reqs");
-    let declared = rust_anything::whole_app::declared(&root, Lang::Python);
+    let declared = python_anything::whole_app::declared(&root, Lang::Python);
     for name in ["requests", "flask", "myapp", "six"] {
         assert!(declared.contains(name), "{name}: {declared:?}");
     }
@@ -1064,9 +1068,9 @@ fn a_requirements_file_names_packages_not_urls() {
 
 #[test]
 fn a_requirements_include_is_followed_once() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/python-includes");
-    let declared = rust_anything::whole_app::declared(&root, Lang::Python);
+    let declared = python_anything::whole_app::declared(&root, Lang::Python);
     for name in ["flask", "six", "pytest", "ruff"] {
         assert!(declared.contains(name), "{name}: {declared:?}");
     }
@@ -1074,7 +1078,7 @@ fn a_requirements_include_is_followed_once() {
 
 #[test]
 fn a_java_import_names_the_library_the_table_knows() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/java-guava");
     let report = analyze(&root).unwrap();
     assert_eq!(report.language, Lang::Java);
@@ -1097,7 +1101,7 @@ fn a_java_import_names_the_library_the_table_knows() {
 
 #[test]
 fn a_function_import_does_not_name_a_composer_package() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/php-namespace");
     let report = analyze(&root).unwrap();
     assert_eq!(report.language, Lang::Php);
@@ -1146,7 +1150,7 @@ fn scratch(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
 
 #[test]
 fn the_plugin_and_whole_app_read_a_manifest_the_same_way() {
-    use rust_anything::lang::{Lang, discover};
+    use python_anything::lang::{Lang, discover};
     let fixture = |dir: &str| {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
@@ -1158,7 +1162,7 @@ fn the_plugin_and_whole_app_read_a_manifest_the_same_way() {
     assert_eq!(gemfile.deps, ["rack"]);
     assert_eq!(gemfile.dev_deps, ["rspec", "byebug", "debug"]);
     let declared: Vec<String> =
-        rust_anything::whole_app::declared(&fixture("ruby-gems"), Lang::Ruby)
+        python_anything::whole_app::declared(&fixture("ruby-gems"), Lang::Ruby)
             .into_iter()
             .collect();
     assert_eq!(declared, gemfile.deps);
@@ -1196,7 +1200,7 @@ fn a_python_library_imported_as_yaml_and_declared_as_pyyaml_is_one_dependency() 
         ],
     );
     let report = analyze(&root).unwrap();
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     let yaml: Vec<_> = w
         .dependencies
@@ -1241,7 +1245,7 @@ fn python_scripts_importing_modules_from_their_own_folders_have_no_dependencies(
         ],
     );
     let report = analyze(&root).unwrap();
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     assert!(
         w.dependencies.is_empty(),
@@ -1270,7 +1274,7 @@ fn a_kotlin_import_and_its_gradle_coordinates_are_one_dependency() {
         ],
     );
     let report = analyze(&root).unwrap();
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     let room: Vec<_> = w
         .dependencies
@@ -1288,8 +1292,8 @@ fn a_kotlin_import_and_its_gradle_coordinates_are_one_dependency() {
     let json = serde_json::to_value(room[0]).unwrap();
     assert_eq!(json["name"], "androidx.room:room-runtime");
     assert_eq!(json["names"][0], "androidx.room");
-    let plan = rust_anything::report::markdown(
-        &rust_anything::analyze::Report {
+    let plan = python_anything::report::markdown(
+        &python_anything::analyze::Report {
             whole_app: Some(w),
             ..report
         },
@@ -1326,12 +1330,12 @@ fn a_unit_importing_another_workspace_package_is_not_a_leaf() {
 #[test]
 fn map_names_a_path_that_does_not_exist() {
     let out = common::cli()
-        .args(["map", "/no/such/rust-anything-path"])
+        .args(["map", "/no/such/python-anything-path"])
         .output()
         .unwrap();
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("/no/such/rust-anything-path"), "{err}");
+    assert!(err.contains("/no/such/python-anything-path"), "{err}");
 }
 
 #[test]
@@ -1435,7 +1439,7 @@ fn a_unit_kept_for_the_clock_says_so_instead_of_js_shaped() {
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    let text = rust_anything::report::markdown(&report, "t");
+    let text = python_anything::report::markdown(&report, "t");
     std::fs::remove_dir_all(&root).unwrap();
     let u = &report.units[0];
     assert_eq!(u.status, Status::Caution, "{u:?}");
@@ -1488,7 +1492,7 @@ fn a_unit_kept_for_its_shape_is_not_told_to_pass_what_it_reads() {
 #[test]
 fn powershell_modules_get_their_bridge_notes_and_import_order() {
     let root =
-        std::env::temp_dir().join(format!("rust-anything-ps-analyze-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-ps-analyze-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("Private")).unwrap();
     std::fs::create_dir_all(root.join("tests")).unwrap();
@@ -1513,7 +1517,7 @@ fn powershell_modules_get_their_bridge_notes_and_import_order() {
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    assert_eq!(report.language, rust_anything::lang::Lang::Powershell);
+    assert_eq!(report.language, python_anything::lang::Lang::Powershell);
     assert_eq!(report.summary.test_files, 1);
     let unit = |file: &str| -> &UnitReport {
         report
@@ -1540,7 +1544,7 @@ fn powershell_modules_get_their_bridge_notes_and_import_order() {
             .any(|r| r.risk == Risk::PipelineOutput),
         "implicit output"
     );
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     let names: Vec<&str> = w.dependencies.iter().map(|d| d.name.as_str()).collect();
     assert!(names.contains(&"Pester"), "{names:?}");
     let _ = std::fs::remove_dir_all(&root);
@@ -1548,8 +1552,8 @@ fn powershell_modules_get_their_bridge_notes_and_import_order() {
 
 #[test]
 fn analyze_refuses_a_folder_that_does_not_exist_in_every_language() {
-    use rust_anything::lang::Lang;
-    let missing = Path::new("/no/such/rust-anything-analyze-folder");
+    use python_anything::lang::Lang;
+    let missing = Path::new("/no/such/python-anything-analyze-folder");
     for lang in [
         Lang::Ts,
         Lang::Python,
@@ -1562,7 +1566,7 @@ fn analyze_refuses_a_folder_that_does_not_exist_in_every_language() {
         Lang::Csharp,
         Lang::Swift,
     ] {
-        let err = rust_anything::analyze::analyze_lang(missing, lang)
+        let err = python_anything::analyze::analyze_lang(missing, lang)
             .expect_err("a missing folder is not an empty project");
         assert_eq!(
             err.to_string(),
@@ -1574,7 +1578,7 @@ fn analyze_refuses_a_folder_that_does_not_exist_in_every_language() {
 
 #[test]
 fn analyze_cli_names_a_missing_folder_once_and_fails() {
-    let path = "/no/such/rust-anything-analyze-folder";
+    let path = "/no/such/python-anything-analyze-folder";
     for args in [
         vec!["analyze", "--lang", "python", path],
         vec!["analyze", path],
@@ -1595,7 +1599,7 @@ fn analyze_reports_an_unreadable_parent_instead_of_a_missing_folder() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o000)).unwrap();
     let probe = std::fs::metadata(&root);
-    let result = rust_anything::analyze::analyze_lang(&root, rust_anything::lang::Lang::Python);
+    let result = python_anything::analyze::analyze_lang(&root, python_anything::lang::Lang::Python);
     std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).unwrap();
     let _ = std::fs::remove_dir_all(&parent);
     if probe.is_ok() {
@@ -1613,7 +1617,7 @@ fn analyze_reports_an_unreadable_parent_instead_of_a_missing_folder() {
 fn swift_packages_are_detected_with_their_targets_risks_and_packages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/swift-package");
     let report = analyze(&root).unwrap();
-    assert_eq!(report.language, rust_anything::lang::Lang::Swift);
+    assert_eq!(report.language, python_anything::lang::Lang::Swift);
     assert_eq!(report.summary.test_files, 1);
     let text = report
         .units
@@ -1630,11 +1634,11 @@ fn swift_packages_are_detected_with_their_targets_risks_and_packages() {
     ] {
         assert!(risks.contains(&risk), "{risk:?} in {risks:?}");
     }
-    let w = rust_anything::whole_app::whole_app(&root, &report);
+    let w = python_anything::whole_app::whole_app(&root, &report);
     let names: Vec<&str> = w.dependencies.iter().map(|d| d.name.as_str()).collect();
     assert!(names.contains(&"swift-algorithms"), "{names:?}");
     assert_eq!(
-        rust_anything::lang::swift::lookup("swift-algorithms").map(|m| m.crates),
+        python_anything::lang::swift::lookup("swift-algorithms").map(|m| m.crates),
         Some("itertools")
     );
 }
@@ -1662,7 +1666,7 @@ fn the_plan_of_a_ruby_gem_with_dynamic_regex_and_eval_does_not_talk_about_javasc
         .collect();
     assert!(risks.contains(&Risk::DynamicRegex), "{risks:?}");
     assert!(risks.contains(&Risk::DynamicCode), "{risks:?}");
-    let plan = rust_anything::report::markdown(&report, "plan");
+    let plan = python_anything::report::markdown(&report, "plan");
     assert!(plan.contains("Regexes built at runtime"), "{plan}");
     for js in ["JS", "new Function"] {
         assert!(!plan.contains(js), "`{js}` in a Ruby plan:\n{plan}");
@@ -1693,7 +1697,7 @@ fn a_ruby_unit_is_bridged_with_magnus_and_json_keeps_its_old_value() {
         .unwrap_or_else(|| panic!("{:?}", report.units));
     assert_eq!(ruby.bridge, Bridge::Magnus);
     assert_eq!(Bridge::Magnus.label(), "magnus");
-    let plan = rust_anything::report::markdown(&report, "plan");
+    let plan = python_anything::report::markdown(&report, "plan");
     assert!(plan.contains("| magnus |"), "{plan}");
     assert!(!plan.contains("Fiddle"), "{plan}");
     // `--json` readers keyed on the old value keep working.
@@ -1730,7 +1734,7 @@ fn unused_dev_tools_in_requirements_ask_no_decision() {
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     std::fs::remove_dir_all(&root).unwrap();
     for tool in ["wheel", "pytest", "pytest-cov", "hypothesis", "setuptools"] {
         assert_eq!(
@@ -1764,14 +1768,14 @@ fn the_port_folder_is_not_part_of_the_original() {
         "def double(x):\n    return x * 2\n",
     )
     .unwrap();
-    std::fs::write(root.join("rust/app-cases/rust-anything.json"), "{}\n").unwrap();
+    std::fs::write(root.join("rust/app-cases/python-anything.json"), "{}\n").unwrap();
     std::fs::write(
         root.join("rust/tools/compare.py"),
         "import pkg_rs\n\n\nif __name__ == '__main__':\n    print(pkg_rs.double(2))\n",
     )
     .unwrap();
     let report = analyze(&root).unwrap();
-    let app = rust_anything::whole_app::whole_app(&root, &report);
+    let app = python_anything::whole_app::whole_app(&root, &report);
     let units: Vec<&str> = report.units.iter().map(|u| u.id.as_str()).collect();
     assert_eq!(units, ["pkg/"], "{units:?}");
     assert!(
@@ -1786,8 +1790,8 @@ fn the_port_folder_is_not_part_of_the_original() {
         "{:?}",
         app.dependencies
     );
-    // A project's own `rust/` folder, without rust-anything's state in it, is still read.
-    std::fs::remove_file(root.join("rust/app-cases/rust-anything.json")).unwrap();
+    // A project's own `rust/` folder, without python-anything's state in it, is still read.
+    std::fs::remove_file(root.join("rust/app-cases/python-anything.json")).unwrap();
     let report = analyze(&root).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
     assert!(
@@ -1799,8 +1803,8 @@ fn the_port_folder_is_not_part_of_the_original() {
 
 #[test]
 fn the_mixed_folder_warning_counts_only_files_that_languages_discovery_finds() {
-    use rust_anything::analyze::analyze_lang;
-    use rust_anything::lang::Lang;
+    use python_anything::analyze::analyze_lang;
+    use python_anything::lang::Lang;
     let package = ("package.json", r#"{"name":"x"}"#);
     let go = "package main\n\nfunc main() {}\n";
     let csharp = "namespace App { public static class A { public static int F() => 1; } }\n";
@@ -1909,7 +1913,7 @@ fn ignored_source_counts_only_files_that_languages_discovery_finds() {
     );
 
     // A folder the language's own discovery skips holds no ignored source, nor do dependencies,
-    // build output and what rust-anything writes.
+    // build output and what python-anything writes.
     for (name, files) in [
         (
             "ignored-venv",
@@ -1963,7 +1967,7 @@ fn ignored_source_counts_only_files_that_languages_discovery_finds() {
             "ignored-port",
             &[
                 ("README.md", "# docs\n"),
-                ("rust/app-cases/rust-anything.json", "{}"),
+                ("rust/app-cases/python-anything.json", "{}"),
                 ("rust/app-cases/c1/files/input.py", py),
             ][..],
         ),
@@ -2046,7 +2050,7 @@ fn ignored_source_counts_only_files_that_languages_discovery_finds() {
             ("tool.py", py),
         ],
     );
-    let refused = rust_anything::analyze::analyze_lang(&mixed, rust_anything::lang::Lang::Go)
+    let refused = python_anything::analyze::analyze_lang(&mixed, python_anything::lang::Lang::Go)
         .err()
         .map(|e| format!("{e:#}"));
     std::fs::remove_dir_all(&mixed).unwrap();
@@ -2073,7 +2077,7 @@ fn ignored_source_counts_only_files_that_languages_discovery_finds() {
 #[test]
 fn a_whole_app_with_nothing_in_it_says_so_in_one_sentence() {
     let run = |dir: &str| {
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_rust-anything"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_python-anything"))
             .args(["analyze", "--whole-app"])
             .arg(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -2094,7 +2098,7 @@ fn a_whole_app_with_nothing_in_it_says_so_in_one_sentence() {
     // "Pieces" heading with nothing under it and a decision with no entry point in it.
     let empty = run("python-reqs");
     assert!(
-        empty.contains(rust_anything::whole_app::NOTHING_TO_PORT),
+        empty.contains(python_anything::whole_app::NOTHING_TO_PORT),
         "{empty}"
     );
     assert!(!empty.contains("### Pieces, in port order"), "{empty}");
@@ -2102,7 +2106,7 @@ fn a_whole_app_with_nothing_in_it_says_so_in_one_sentence() {
 
     // A package is a library's entry point, so an app any code was read from keeps the plan.
     let filled = run("python");
-    assert!(!filled.contains(rust_anything::whole_app::NOTHING_TO_PORT));
+    assert!(!filled.contains(python_anything::whole_app::NOTHING_TO_PORT));
     assert!(filled.contains("### Pieces, in port order"), "{filled}");
     assert!(
         filled.contains("| Entry point | Kind | Found from |"),
@@ -2174,8 +2178,8 @@ const MONOREPO: &[(&str, &str)] = &[
     ),
 ];
 
-fn scoped(root: &Path, scope: rust_anything::analyze::Scope) -> anyhow::Result<Report> {
-    rust_anything::analyze::analyze_scoped(root, None, &scope)
+fn scoped(root: &Path, scope: python_anything::analyze::Scope) -> anyhow::Result<Report> {
+    python_anything::analyze::analyze_scoped(root, None, &scope)
 }
 
 fn ids(report: &Report) -> Vec<&str> {
@@ -2184,7 +2188,7 @@ fn ids(report: &Report) -> Vec<&str> {
 
 #[test]
 fn the_plan_covers_the_published_code_and_says_what_it_left_out() {
-    use rust_anything::analyze::{Reason, Scope};
+    use python_anything::analyze::{Reason, Scope};
     let root = std::env::temp_dir().join(format!("ra-scope-{}", std::process::id()));
     write_tree(&root, MONOREPO);
     let published = scoped(&root, Scope::default()).unwrap();
@@ -2265,12 +2269,12 @@ fn the_plan_covers_the_published_code_and_says_what_it_left_out() {
 
 #[test]
 fn the_public_api_is_found_through_reexports_and_ranks_its_units_first() {
-    use rust_anything::analyze::Scope;
+    use python_anything::analyze::Scope;
     let root = std::env::temp_dir().join(format!("ra-seam-{}", std::process::id()));
     write_tree(&root, MONOREPO);
     let report = scoped(&root, Scope::default()).unwrap();
-    let plan = rust_anything::report::markdown(&report, "mono");
-    let outcome = rust_anything::bridge::bridge(&rust_anything::bridge::Options {
+    let plan = python_anything::report::markdown(&report, "mono");
+    let outcome = python_anything::bridge::bridge(&python_anything::bridge::Options {
         root: &root,
         unit: "packages/lib/src/text/",
         kind: None,
@@ -2321,7 +2325,7 @@ fn the_public_api_is_found_through_reexports_and_ranks_its_units_first() {
 
 #[test]
 fn the_plan_says_why_each_pick_was_chosen_and_what_it_could_not_decide() {
-    use rust_anything::analyze::Scope;
+    use python_anything::analyze::Scope;
     let root = std::env::temp_dir().join(format!("ra-next-{}", std::process::id()));
     let body = "export function sum(xs: number[]): number {\n  let t = 0\n  for (const x of xs) { t += x }\n  for (const x of xs) { t += x }\n  return t\n}\n".repeat(4)
         .replace("sum(", "s1(")
@@ -2340,7 +2344,7 @@ fn the_plan_says_why_each_pick_was_chosen_and_what_it_could_not_decide() {
     files.push(("src/c/c.ts", odd.as_str()));
     write_tree(&root, &files);
     let report = scoped(&root, Scope::default()).unwrap();
-    let plan = rust_anything::report::markdown(&report, "twins");
+    let plan = python_anything::report::markdown(&report, "twins");
     std::fs::remove_dir_all(&root).unwrap();
 
     let first = report.next.iter().find(|n| n.about == "src/a/").unwrap();
@@ -2377,7 +2381,7 @@ fn the_plan_says_why_each_pick_was_chosen_and_what_it_could_not_decide() {
 
 #[test]
 fn analyze_gives_byte_identical_output_whatever_order_the_files_were_written_in() {
-    use rust_anything::analyze::Scope;
+    use python_anything::analyze::Scope;
     let base = std::env::temp_dir().join(format!("ra-determinism-{}", std::process::id()));
     let forward = base.join("forward");
     let backward = base.join("backward");
@@ -2389,9 +2393,9 @@ fn analyze_gives_byte_identical_output_whatever_order_the_files_were_written_in(
         for scope in [Scope::default(), Scope::everything()] {
             let report = scoped(root, scope).unwrap();
             out.push_str(&serde_json::to_string_pretty(&report).unwrap());
-            out.push_str(&rust_anything::report::markdown(&report, "mono"));
+            out.push_str(&python_anything::report::markdown(&report, "mono"));
         }
-        let w = rust_anything::whole_app::whole_app(root, &analyze(root).unwrap());
+        let w = python_anything::whole_app::whole_app(root, &analyze(root).unwrap());
         out.push_str(&serde_json::to_string_pretty(&w).unwrap());
         out.replace(&root.display().to_string(), "<root>")
     };

@@ -1,6 +1,6 @@
 ---
 title: Ýagdaý
-description: rust-anything-de häzir näme işleýär we her bölegiň soňky gezek nähili barlanandygy.
+description: python-anything-de häzir näme işleýär we her bölegiň soňky gezek nähili barlanandygy.
 ---
 
 # Ýagdaý

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::obligations::{
+use python_anything::obligations::{
     self, Completeness, Family, Ledger,
     surface::{Surface, UnresolvedInFile},
 };
@@ -15,7 +15,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-core-closure-{}-{tag}",
+            "python-anything-core-closure-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -387,7 +387,7 @@ fn a_require_of_a_computed_name_is_a_site_even_when_it_is_not_relative() {
         found,
         [
             "an import whose specifier is not a literal: the module it loads is not known",
-            "package plugin is not one rust-anything knows: it may declare commands, flags or routes, or read the environment"
+            "package plugin is not one python-anything knows: it may declare commands, flags or routes, or read the environment"
         ],
         "{:#?}",
         ledger.unresolved

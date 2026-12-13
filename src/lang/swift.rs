@@ -1688,7 +1688,7 @@ func greet(_ name: String, note: String = "hi \(defaultWidth)") -> String { note
     #[test]
     fn discovers_ui_file_and_package_manifest_with_utf8_bom() {
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-swift-bom-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-swift-bom-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Sources")).unwrap();
         std::fs::write(

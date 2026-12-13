@@ -5,11 +5,13 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::app::{self, RecordOptions, ReplayOptions};
+use python_anything::app::{self, RecordOptions, ReplayOptions};
 
 fn repo(tag: &str) -> PathBuf {
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-stale-{tag}-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-stale-{tag}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     repo
@@ -395,8 +397,8 @@ fn lifted_test_path(repo: &Path) -> PathBuf {
     let app = repo.join("rust/app");
     std::fs::create_dir_all(app.join("tests")).unwrap();
     std::fs::write(app.join("Cargo.toml"), "[package]\nname = \"tool-app\"\n").unwrap();
-    std::fs::write(app.join("rust-anything.json"),
-        r#"{"schema":"rust-anything/front-door@1","name":"tool","commands":[],"units":[],"lifted":true,"kind":"cli"}"#).unwrap();
+    std::fs::write(app.join("python-anything.json"),
+        r#"{"schema":"python-anything/front-door@1","name":"tool","commands":[],"units":[],"lifted":true,"kind":"cli"}"#).unwrap();
     app.join("tests/app_cases.rs")
 }
 

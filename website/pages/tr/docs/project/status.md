@@ -1,6 +1,6 @@
 ---
 title: Durum
-description: rust-anything'te bugün neyin çalıştığı ve her parçanın en son nasıl kontrol edildiği.
+description: python-anything'te bugün neyin çalıştığı ve her parçanın en son nasıl kontrol edildiği.
 ---
 
 # Durum

@@ -17,8 +17,8 @@
     "closeMenu": "Fermer le menu",
     "menu": "Menu",
     "language": "Langue",
-    "home": "Accueil de Rust Anything",
-    "github": "Rust Anything sur GitHub",
+    "home": "Accueil de Python Anything",
+    "github": "Python Anything sur GitHub",
     "onThisPage": "Sur cette page",
     "editPage": "Modifier cette page sur GitHub",
     "previous": "Précédent",
@@ -55,7 +55,7 @@
       "project": "Projet"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "Qu'est-ce que rust-anything",
+      "/docs/introduction/what-is-python-anything": "Qu'est-ce que python-anything",
       "/docs/introduction/quick-start": "Démarrage rapide",
       "/docs/introduction/install": "Installation",
       "/docs/introduction/agents": "Configurer votre agent",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Réécrivez votre application en Rust.",
     "title2": "Prouvez qu'elle se comporte pareil.",
-    "sub": "Rust Anything enregistre ce que fait votre code, puis rejoue chaque cas enregistré contre le portage Rust. Votre agent écrit le Rust. Rien n'est livré tant que les sorties ne correspondent pas.",
+    "sub": "Python Anything enregistre ce que fait votre code, puis rejoue chaque cas enregistré contre le portage Rust. Votre agent écrit le Rust. Rien n'est livré tant que les sorties ne correspondent pas.",
     "cta": "Lire le démarrage rapide",
     "source": "Code source sur GitHub",
     "sourceLanguage": "Langage source",
@@ -139,10 +139,10 @@
     "installTitle": "Installation",
     "installDesc": "Installez la CLI, puis enregistrez le serveur MCP et le skill de workflow auprès de Claude Code, Codex, Cursor, Gemini CLI et OpenCode.",
     "installNote": "Des binaires précompilés pour macOS, Linux et Windows sont disponibles dans chaque [release GitHub]({releases}).",
-    "agentPrompt": "Installe Rust Anything : lance `cargo install rust-anything`, puis `rust-anything setup`.",
+    "agentPrompt": "Installe Python Anything : lance `cargo install python-anything`, puis `python-anything setup`.",
     "agentRestart": "Dis-moi quand te redémarrer.",
     "loopTitle": "Comment se fait un portage",
-    "loopDesc": "L'original reste la source de vérité. Rust Anything ne traduit pas le code : il fournit ce qu'un agent ne peut pas deviner, et un gate qui dit quand un portage est terminé.",
+    "loopDesc": "L'original reste la source de vérité. Python Anything ne traduit pas le code : il fournit ce qu'un agent ne peut pas deviner, et un gate qui dit quand un portage est terminé.",
     "steps": [
       {
         "title": "Enregistrer",
@@ -271,7 +271,7 @@
       "java": "JNI et un protocole binaire. Façade JDK : 4,492/4,492"
     },
     "sponsorsTitle": "Sponsors",
-    "sponsorsDesc": "Rust Anything est gratuit et open source. S'il vous aide dans votre travail, pensez à le sponsoriser. Votre soutien fait avancer le développement.",
+    "sponsorsDesc": "Python Anything est gratuit et open source. S'il vous aide dans votre travail, pensez à le sponsoriser. Votre soutien fait avancer le développement.",
     "companySponsor": "Sponsor entreprise",
     "partner": "Partenaire",
     "domainSponsor": "Sponsor du domaine",

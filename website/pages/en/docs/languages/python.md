@@ -10,7 +10,7 @@ description: Port a Python package or module to Rust through PyO3, with typed ex
 | Unit | a package or a module |
 | Bridge | PyO3 (abi3), direct conversion, typed exceptions |
 | Recorded and replayed by | Python, importing the original |
-| Needs | Python 3.9+ |
+| Needs | Python 3.10+ |
 | Status | Verified on `colorsys.py` from CPython 3.13: 2,400/2,400, gate passes |
 
 Types come from type hints. Untyped parameters used as numbers (`r - g`, `max(r, g, b)`, `x < 1`) are inferred as numbers. `record --from-tests -- pytest` records every call the original's own test suite makes (Tested).

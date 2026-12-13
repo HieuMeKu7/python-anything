@@ -1,13 +1,13 @@
 ---
 title: Doctor
-description: rust-anything doctor dil runtime'larını, ajan kurulumunu ve MCP sunucusunu kontrol eder ve her sorunu düzelten komutu gösterir.
+description: python-anything doctor dil runtime'larını, ajan kurulumunu ve MCP sunucusunu kontrol eder ve her sorunu düzelten komutu gösterir.
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` dil runtime'larını, ajan kurulumunu ve MCP sunucusunu kontrol eder ve her sorunu düzelten komutu yazdırır. Gerekli bir şey eksik olduğunda 1 koduyla çıkar.

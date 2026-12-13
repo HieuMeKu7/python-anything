@@ -6,10 +6,10 @@ description: diff replays every recorded case against the Rust. known-diffs.json
 # Diff and known diffs
 
 ```sh
-rust-anything build <crate>
-rust-anything diff <crate>                     # must be N/N
-rust-anything diff <crate> --json
-rust-anything diff <crate> --all               # every mismatch, not only the first 20
+python-anything build <crate>
+python-anything diff <crate>                     # must be N/N
+python-anything diff <crate> --json
+python-anything diff <crate> --all               # every mismatch, not only the first 20
 ```
 
 `diff` replays `cases.jsonl` against the built Rust module, called the way the original's callers call it, and lists the mismatches. A mismatch is a behavior difference: fix the port, never the recording.
@@ -32,8 +32,8 @@ Groups also name the likely cause when the two values show one: float rounding, 
 A port can land a function at a time. List the cases it does not match yet in `<crate>/known-failures.txt`, one `<function> <case>` per line, where the case is the hash `diff --redact` prints:
 
 ```sh
-rust-anything diff <crate> --write-known-failures   # list every case failing now
-rust-anything diff <crate> --prune-known-failures   # delete the lines that pass now
+python-anything diff <crate> --write-known-failures   # list every case failing now
+python-anything diff <crate> --prune-known-failures   # delete the lines that pass now
 ```
 
 A listed case that fails counts as a known failure, not a failure, and `diff` prints `Progress: passing 80, known-failing 15, failing 5 of 100 cases`. A listed case that passes fails `gate` and names the line to delete, so the list only shrinks. See [Gate](/docs/concepts/gate#known-failures-and-progress).

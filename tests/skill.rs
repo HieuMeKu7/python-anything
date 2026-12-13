@@ -7,10 +7,10 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 fn skill_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("skills/rust-anything")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("skills/python-anything")
 }
 
-/// Subcommand names listed under `Commands:` of `rust-anything <args> --help`.
+/// Subcommand names listed under `Commands:` of `python-anything <args> --help`.
 fn subcommands(args: &[&str]) -> BTreeSet<String> {
     let out = common::cli().args(args).arg("--help").output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -29,6 +29,16 @@ fn subcommands(args: &[&str]) -> BTreeSet<String> {
         }
     }
     names
+}
+
+/// A command hidden from `--help` that still runs: python-anything hides the commands its plan
+/// marks LATER (docs/python-anything/PLAN.md) and keeps them working until they are retargeted.
+fn hidden(command: &[&str]) -> bool {
+    common::cli()
+        .args(command)
+        .arg("--help")
+        .output()
+        .is_ok_and(|o| o.status.success())
 }
 
 /// The code in a markdown file: fenced lines whole, and inline backtick spans.
@@ -155,7 +165,7 @@ fn contributing_setup_table_lists_every_language() {
         .take_while(|line| line.starts_with('|'))
         .collect();
     let mut missing = Vec::new();
-    for lang in rust_anything::lang::Lang::ALL {
+    for lang in python_anything::lang::Lang::ALL {
         let prefix = format!("| {} |", lang.name());
         if !rows.iter().any(|row| row.starts_with(&prefix)) {
             missing.push(lang.name());
@@ -179,7 +189,7 @@ fn skill_front_matter_names_the_folder_and_describes_when_to_use_it() {
             .find_map(|l| l.strip_prefix(&format!("{key}: ")))
             .unwrap_or_else(|| panic!("front matter has no `{key}`"))
     };
-    assert_eq!(field("name"), "rust-anything");
+    assert_eq!(field("name"), "python-anything");
     let description = field("description");
     assert!(description.len() <= 1024, "{} chars", description.len());
     assert!(description.contains("Use when"), "{description}");
@@ -206,16 +216,18 @@ fn every_command_the_skill_names_exists() {
         for snippet in code_snippets(&text) {
             let words: Vec<&str> = snippet.split_whitespace().collect();
             for (i, w) in words.iter().enumerate() {
-                let Some(cmd) = word(words.get(i + 1)).filter(|_| *w == "rust-anything") else {
+                let Some(cmd) = word(words.get(i + 1)).filter(|_| *w == "python-anything") else {
                     continue;
                 };
                 let sub = word(words.get(i + 2)).filter(|_| cmd == "app");
                 match sub {
-                    Some(sub) if top.contains(&cmd) && !app.contains(&sub) => {
-                        missing.push(format!("{file}: rust-anything app {sub}"));
+                    Some(sub)
+                        if top.contains(&cmd) && !app.contains(&sub) && !hidden(&["app", &sub]) =>
+                    {
+                        missing.push(format!("{file}: python-anything app {sub}"));
                     }
-                    _ if !top.contains(&cmd) => {
-                        missing.push(format!("{file}: rust-anything {cmd}"));
+                    _ if !top.contains(&cmd) && !hidden(&[&cmd]) => {
+                        missing.push(format!("{file}: python-anything {cmd}"));
                     }
                     _ => {}
                 }
@@ -239,7 +251,7 @@ fn english_website_language_overview_matches_the_status_table() {
         .unwrap();
     let mut gaps = Vec::new();
 
-    for language in rust_anything::lang::Lang::ALL {
+    for language in python_anything::lang::Lang::ALL {
         let name = language.name();
         if !front.contains(name) || !intro.contains(name) {
             gaps.push(format!(
@@ -315,7 +327,7 @@ fn links_between_skill_files_resolve() {
     assert!(broken.is_empty(), "{broken:?}");
 }
 
-/// The names of the tools `rust-anything mcp` lists.
+/// The names of the tools `python-anything mcp` lists.
 fn mcp_tool_names() -> Vec<String> {
     use std::io::Write as _;
     use std::process::Stdio;
@@ -452,13 +464,13 @@ fn the_languages_shadow_refuses_are_named_where_the_docs_tell_you_to_run_it() {
         let crate_dir = dir.join(language);
         std::fs::create_dir_all(&crate_dir).unwrap();
         std::fs::write(
-            crate_dir.join(rust_anything::bridge::MANIFEST),
+            crate_dir.join(python_anything::bridge::MANIFEST),
             format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "a", "language": "{language}", "kind": "ffi", "crate_name": "a-rs", "exports": []}}"#
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "a", "language": "{language}", "kind": "ffi", "crate_name": "a-rs", "exports": []}}"#
             ),
         )
         .unwrap();
-        let err = rust_anything::shadow::shadow(&crate_dir, None)
+        let err = python_anything::shadow::shadow(&crate_dir, None)
             .unwrap_err()
             .to_string();
         assert!(err.contains("no shadow module"), "{name}: {err}");
@@ -480,7 +492,7 @@ fn the_languages_shadow_refuses_are_named_where_the_docs_tell_you_to_run_it() {
 
 #[test]
 fn the_skill_names_every_language_profile_refuses() {
-    use rust_anything::lang::Lang;
+    use python_anything::lang::Lang;
     let dir = std::env::temp_dir().join(format!("ra-profile-refusals-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let skill = std::fs::read_to_string(skill_dir().join("SKILL.md")).unwrap();
@@ -515,7 +527,7 @@ fn the_skill_names_every_language_profile_refuses() {
         Lang::Swift,
     ] {
         // Refused before the workload runs, so `true` is never started.
-        let err = rust_anything::profile::profile(&dir, &["true".into()], Some(lang))
+        let err = python_anything::profile::profile(&dir, &["true".into()], Some(lang))
             .expect_err(&format!("{} should be refused", lang.name()))
             .to_string();
         assert!(
@@ -596,13 +608,13 @@ fn the_docs_name_every_language_bridge_refuses_batches_for() {
         let crate_dir = dir.join(language);
         std::fs::create_dir_all(&crate_dir).unwrap();
         std::fs::write(
-            crate_dir.join(rust_anything::bridge::MANIFEST),
+            crate_dir.join(python_anything::bridge::MANIFEST),
             format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "a", "language": "{language}", "kind": "ffi", "crate_name": "a-rs", "exports": []}}"#
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "a", "language": "{language}", "kind": "ffi", "crate_name": "a-rs", "exports": []}}"#
             ),
         )
         .unwrap();
-        let err = rust_anything::bridge::add_batches(&crate_dir, &["f:a".to_string()])
+        let err = python_anything::bridge::add_batches(&crate_dir, &["f:a".to_string()])
             .map(|_| ())
             .unwrap_err()
             .to_string();
@@ -623,7 +635,7 @@ fn the_docs_name_every_language_bridge_refuses_batches_for() {
 fn the_docs_build_a_python_or_kotlin_batch_without_new() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     for path in [
-        "skills/rust-anything/SKILL.md",
+        "skills/python-anything/SKILL.md",
         "website/pages/en/docs/concepts/batches.md",
     ] {
         let text = std::fs::read_to_string(root.join(path))

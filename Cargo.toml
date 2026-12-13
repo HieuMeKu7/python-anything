@@ -1,5 +1,5 @@
 [package]
-name = "rust-anything"
+name = "python-anything"
 version = "5.3.1"
 edition = "2024"
 description = "Migrate your app to Rust, one piece at a time, checked against the original's recorded behavior at every step. TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift"
@@ -8,23 +8,23 @@ readme = "README.md"
 rust-version = "1.97"
 keywords = ["migration", "rewrite", "ffi", "napi", "pyo3"]
 categories = ["command-line-utilities", "development-tools", "wasm"]
-repository = "https://github.com/erkamyaman/rust-anything"
+repository = "https://github.com/HieuMeKu7/python-anything"
 homepage = "https://rustanything.ai"
-documentation = "https://rustanything.ai/docs/introduction/what-is-rust-anything"
+documentation = "https://github.com/HieuMeKu7/python-anything#readme"
 exclude = ["demo/", "npm/", "docs/*", "!docs/inputs.md", "!docs/STATUS.md", "!docs/types.md", ".github/", "scripts/", "server.json", "tests/fixtures/**/node_modules"]
 
 [package.metadata.deb]
 maintainer = "Erkam Yaman <hello@rustanything.ai>"
-copyright = "Rust Anything contributors"
+copyright = "Python Anything contributors"
 section = "devel"
 priority = "optional"
 depends = "$auto"
 extended-description = "Records what the original app does, then checks each Rust port against that recording. Documentation: https://rustanything.ai"
 assets = [
-    ["target/release/rust-anything", "usr/bin/", "755"],
-    ["README.md", "usr/share/doc/rust-anything/", "644"],
-    ["CHANGELOG.md", "usr/share/doc/rust-anything/", "644"],
-    ["LICENSE-MIT", "usr/share/doc/rust-anything/", "644"],
+    ["target/release/python-anything", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/python-anything/", "644"],
+    ["CHANGELOG.md", "usr/share/doc/python-anything/", "644"],
+    ["LICENSE-MIT", "usr/share/doc/python-anything/", "644"],
 ]
 
 [dependencies]

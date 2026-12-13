@@ -6,7 +6,7 @@ description: gate is the definition of done for a port. Every check it runs, and
 # Gate
 
 ```sh
-rust-anything gate <crate>
+python-anything gate <crate>
 ```
 
 Done means `gate` passes. It checks:
@@ -23,7 +23,7 @@ Done means `gate` passes. It checks:
 - `held-out`: fresh inputs from a new seed, and recorded ones with one change, must match the original (TS/JS napi and Python PyO3 ports; `--held-out-cases 0` turns it off);
 - `literals`: no recorded values hard-coded in the port;
 - `spawns` and `runtime`: the port does not run the original, start another program, or read the recording;
-- `tests`: no tests or assertions removed since the last passing gate. If `.rust-anything/tests.json` is gone although the last gate in that folder passed, `tests baseline` fails; `--accept-missing-baseline "<reason>"` passes it and writes the reason into the verdict and the audit log;
+- `tests`: no tests or assertions removed since the last passing gate. If `.python-anything/tests.json` is gone although the last gate in that folder passed, `tests baseline` fails; `--accept-missing-baseline "<reason>"` passes it and writes the reason into the verdict and the audit log;
 - `known failures`: a case listed in `known-failures.txt` that now passes, or entries added since the last passing gate (until `--accept-known-failures N`). With no tests baseline, as on a fresh clone or in CI, every listed entry counts as new and the check fails closed until explicitly accepted;
 - `budgets`: the performance budgets in `gate-settings.json`, checked against the last `bench` of the same port version;
 - `stdlib copies`: hand-written copies of standard-library routines the original calls, listed as notes, or failing with `"block_stdlib_copies": true` in `gate-settings.json`;
@@ -39,10 +39,10 @@ Review each new or replaced `known-diffs.jsonl` entry. A replacement requires re
 
 ## Known failures and progress
 
-`known-failures.txt` lists the recorded cases the port does not match yet ([Diff](/docs/concepts/diff#known-failures)). A listed case that fails does not fail `behavior`, whose line says how many known failures it set aside. Entries added since the last passing gate fail until accepted with `--accept-known-failures N`. If `.rust-anything/tests.json` is absent, as on a fresh clone or in CI, there is no trusted comparison: every listed entry is treated as new, so the `known failures` check fails and prints the exact acceptance count. Review the list before using that flag; for example, five intentional entries require `--accept-known-failures 5`. A listed case that now passes still fails the check until its line is removed. Every gate prints `progress`, passing, known-failing and failing cases of the total, and appends it with the time and the commit to `.rust-anything/progress.jsonl` (the last 100 runs):
+`known-failures.txt` lists the recorded cases the port does not match yet ([Diff](/docs/concepts/diff#known-failures)). A listed case that fails does not fail `behavior`, whose line says how many known failures it set aside. Entries added since the last passing gate fail until accepted with `--accept-known-failures N`. If `.python-anything/tests.json` is absent, as on a fresh clone or in CI, there is no trusted comparison: every listed entry is treated as new, so the `known failures` check fails and prints the exact acceptance count. Review the list before using that flag; for example, five intentional entries require `--accept-known-failures 5`. A listed case that now passes still fails the check until its line is removed. Every gate prints `progress`, passing, known-failing and failing cases of the total, and appends it with the time and the commit to `.python-anything/progress.jsonl` (the last 100 runs):
 
 ```sh
-rust-anything gate <crate> --history          # the counts of the last runs, without running the gate
+python-anything gate <crate> --history          # the counts of the last runs, without running the gate
 ```
 
 ## Budgets
@@ -53,7 +53,7 @@ rust-anything gate <crate> --history          # the counts of the last runs, wit
 { "budgets": { "slugify": { "max_times_original": 1.5, "max_ms": 0.05 }, "*": { "max_times_original": 2 } } }
 ```
 
-Class budgets use the class name. Gate reports a class budget as untimed if the saved bench has no row for that class. `max_times_original` is the port's time over the original's and `max_ms` the port's time per call in milliseconds, both with the bridge included. `bench` saves its rows in `.rust-anything/last-bench.json`, and `gate` checks the budgets against them when they were timed on the same port version. Gate never runs `bench` itself: without a current run it says the budgets were not checked. A misspelled field or a budget for a function or class the unit does not port fails the check.
+Class budgets use the class name. Gate reports a class budget as untimed if the saved bench has no row for that class. `max_times_original` is the port's time over the original's and `max_ms` the port's time per call in milliseconds, both with the bridge included. `bench` saves its rows in `.python-anything/last-bench.json`, and `gate` checks the budgets against them when they were timed on the same port version. Gate never runs `bench` itself: without a current run it says the budgets were not checked. A misspelled field or a budget for a function or class the unit does not port fails the check.
 
 ## Standard-library copies
 
@@ -66,7 +66,7 @@ Gate checks that a port matches the original program. [Anneal](https://github.co
 When a crate has `unsafe` (with its `// SAFETY:` comments), `cargo anneal` is installed, the machine is x86-64 Linux, and the crate has `anneal/request.json` with its `Spec.lean` and `Proof.lean`, gate runs:
 
 ```sh
-cargo anneal verify --request anneal/request.json --receipt-out .rust-anything/anneal-receipt.json
+cargo anneal verify --request anneal/request.json --receipt-out .python-anything/anneal-receipt.json
 ```
 
 and prints its result on an `anneal` line after `unsafe`:
@@ -82,7 +82,7 @@ The line says `verified`, `not supported for this code` (Anneal refused a constr
 { "anneal": "require" }
 ```
 
-Then anything but `verified` fails `anneal`, and so does a missing Anneal or `anneal/request.json`. `"anneal": "off"` hides the line and the note. Without Anneal, gate adds a note that suggests it. Anneal runs under the same time limit as cargo (`RUST_ANYTHING_COMMAND_TIMEOUT` raises it). `RUST_ANYTHING_ANNEAL` names a program to run in place of `cargo-anneal`, for example a script that runs it in a Linux container from macOS; gate then skips its platform check.
+Then anything but `verified` fails `anneal`, and so does a missing Anneal or `anneal/request.json`. `"anneal": "off"` hides the line and the note. Without Anneal, gate adds a note that suggests it. Anneal runs under the same time limit as cargo (`PYTHON_ANYTHING_COMMAND_TIMEOUT` raises it). `PYTHON_ANYTHING_ANNEAL` names a program to run in place of `cargo-anneal`, for example a script that runs it in a Linux container from macOS; gate then skips its platform check.
 
 Start the proof files with `cargo anneal init --proof-dir anneal` in the crate, and see `cargo anneal skill --example` for a whole `request.json`. The `--manifest-path` form of `cargo anneal verify` refuses a crate with dependencies, a `[profile]` or a `[lints]` table, which bridged crates usually have, so the request names the port's own files.
 

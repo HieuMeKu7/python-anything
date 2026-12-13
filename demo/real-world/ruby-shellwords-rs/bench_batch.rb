@@ -1,5 +1,5 @@
 # `ShellescapeBatch` against Ruby's `Shellwords.shellescape` over 50,000 values of mixed types: same
-# results, and the time. Run after `rust-anything build .`: ruby bench_batch.rb
+# results, and the time. Run after `python-anything build .`: ruby bench_batch.rb
 require "shellwords"
 words = (0...50_000).map { |i| ["plain#{i}", "it's #{i}", "", "a b\nc", "日本#{i}", i, 1.5, nil, :sym][i % 9] }
 want = words.map { |w| Shellwords.shellescape(w) }

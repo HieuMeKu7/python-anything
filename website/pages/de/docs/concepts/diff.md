@@ -6,9 +6,9 @@ description: diff spielt jeden aufgezeichneten Fall gegen das Rust ab. known-dif
 # Diff und bekannte Abweichungen
 
 ```sh
-rust-anything build <crate>
-rust-anything diff <crate>                     # muss N/N sein
-rust-anything diff <crate> --json
+python-anything build <crate>
+python-anything diff <crate>                     # muss N/N sein
+python-anything diff <crate> --json
 ```
 
 `diff` spielt `cases.jsonl` gegen das gebaute Rust-Modul ab, aufgerufen so, wie die Aufrufer des Originals es aufrufen, und listet die Abweichungen. Eine Abweichung ist ein Verhaltensunterschied: Korrigiere die Portierung, nie die Aufzeichnung.

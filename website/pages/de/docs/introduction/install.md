@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Installiere rust-anything über crates.io, npm oder eine Release-Binary, dazu die Runtimes, die jede Sprache braucht.
+description: Installiere python-anything über crates.io, npm oder eine Release-Binary, dazu die Runtimes, die jede Sprache braucht.
 ---
 
 # Installation
@@ -10,13 +10,13 @@ description: Installiere rust-anything über crates.io, npm oder eine Release-Bi
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ Vorkompilierte Binaries für macOS, Linux und Windows hängen an jedem [GitHub-R
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Aus dem Quellcode
@@ -47,7 +47,7 @@ Die native Windows-CI nutzt das Rust-Target `x86_64-pc-windows-msvc`. Installier
 und die Visual Studio Build Tools mit dem Workload **Desktop development with C++**; der
 C-Compiler und der Linker sind für C-Bridges und native Rust-Erweiterungen erforderlich. Installiere die Runtime
 der Quellsprache, die du migrierst. Python kann als `python3` oder als
-`python` vorhanden sein; rust-anything erkennt beides. Das GNU-Target für Windows wird von der CI nicht geprüft.
+`python` vorhanden sein; python-anything erkennt beides. Das GNU-Target für Windows wird von der CI nicht geprüft.
 
 Führe die native Bridge-Integrationssuite in einer Developer-PowerShell aus:
 
@@ -66,11 +66,11 @@ PowerShell und prüfe, dass `where.exe link` den MSVC-Linker findet. Die Tests n
 darunter einen Pfad mit Leerzeichen und Unicode-Zeichen, und entfernen erzeugte Artefakte nach einem
 erfolgreichen Lauf.
 
-Für Agents registriert `rust-anything setup` alles (siehe Schnellstart). So fügst du den MCP-Server stattdessen
+Für Agents registriert `python-anything setup` alles (siehe Schnellstart). So fügst du den MCP-Server stattdessen
 von Hand für ein einzelnes Projekt hinzu (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Jedes Tool, seine Parameter und was es anfassen darf: [docs/tools.md](/docs/reference/mcp-tools). Der Server bietet
@@ -78,12 +78,12 @@ außerdem zwei Prompts an, `port_unit` und `port_whole_app`, die aus dem Skill e
 ## Aktualisieren oder entfernen
 
 ```sh
-cargo install rust-anything                                    # aktualisieren (Cargo)
-npm install -g rust-anything@latest                            # aktualisieren (npm)
-rust-anything setup                                            # Agent-Einstellungen auffrischen
-rust-anything setup --remove && cargo uninstall rust-anything  # entfernen (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # entfernen (npm)
+cargo install python-anything                                    # aktualisieren (Cargo)
+npm install -g python-anything@latest                            # aktualisieren (npm)
+python-anything setup                                            # Agent-Einstellungen auffrischen
+python-anything setup --remove && cargo uninstall python-anything  # entfernen (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # entfernen (npm)
 ```
 
-`setup --remove` entfernt nur die Einträge von rust-anything; die gespeicherten Kopien
-(`<file>.rust-anything.bak`) bleiben, bis du sie löschst.
+`setup --remove` entfernt nur die Einträge von python-anything; die gespeicherten Kopien
+(`<file>.python-anything.bak`) bleiben, bis du sie löschst.

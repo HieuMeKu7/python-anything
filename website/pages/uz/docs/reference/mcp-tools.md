@@ -1,17 +1,17 @@
 ---
 title: MCP vositalari
-description: rust-anything MCP serveri taqdim etadigan har bir vosita, uning parametrlari va u nimalarga tegishi mumkinligi.
+description: python-anything MCP serveri taqdim etadigan har bir vosita, uning parametrlari va u nimalarga tegishi mumkinligi.
 ---
 
 # MCP vositalari
 
-`rust-anything mcp` har bir qadamni stdio orqali MCP vositasi sifatida taqdim etadi. `rust-anything setup` uni agentlaringizda ro'yxatdan o'tkazadi ([Agentingizni sozlash](/docs/introduction/agents)).
+`python-anything mcp` har bir qadamni stdio orqali MCP vositasi sifatida taqdim etadi. `python-anything setup` uni agentlaringizda ro'yxatdan o'tkazadi ([Agentingizni sozlash](/docs/introduction/agents)).
 
 MCP serverining vositalar ro'yxatidan `tests/tools.rs` tomonidan generatsiya qilingan; qo'lda tahrirlamang (`UPDATE_TOOLS_DOC=1 cargo test --test tools` uni qayta yozadi). Har bir vosita xuddi shu parametrlarga ega CLI buyrug'i hamdir.
 
 ## Repozitoriyni tahlil qilish
 
-Vosita `analyze` · CLI `rust-anything analyze`
+Vosita `analyze` · CLI `python-anything analyze`
 
 Map a repository (TypeScript/JavaScript, Python, C, Go, Ruby or Java): units, port order (waves), risks with file:line, bridge per unit, dependency-to-crate fit, and `start_here`: the best first ports.
 
@@ -25,7 +25,7 @@ Faqat o'qiydi.
 
 ## Birlik crate'ini yaratish
 
-Vosita `bridge` · CLI `rust-anything bridge`
+Vosita `bridge` · CLI `python-anything bridge`
 
 Scaffold a Rust crate for one unit: napi-rs or wasm-bindgen bindings in src/lib.rs, stubs to port in src/port.rs, UTF-16 helpers when the unit uses string offsets. Never overwrites an existing folder.
 
@@ -43,18 +43,18 @@ Scaffold a Rust crate for one unit: napi-rs or wasm-bindgen bindings in src/lib.
 
 ## Binding'larni qayta generatsiya qilish
 
-Vosita `refresh` · CLI `rust-anything refresh`
+Vosita `refresh` · CLI `python-anything refresh`
 
 Regenerate a crate's bindings (lib.rs, index.cjs, js.rs) from the signatures in src/port.rs, after changing them, adding any new batch classes. Never touches port.rs.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `batch` | string[] |  | Batch classes to add, `function:param`: the function runs over many `param` values kept in Rust, on all cores, in one call. A `<Function>Index` struct in port.rs replaces the default per-item loop. |
 
 ## Asl nusxa xatti-harakatini yozib olish
 
-Vosita `record` · CLI `rust-anything record`
+Vosita `record` · CLI `python-anything record`
 
 Run the original functions on generated edge-case inputs (non-ASCII, emoji, -0, NaN, ...) plus optional extra inputs, and save the results as cases.jsonl: the behavior the port must match.
 
@@ -62,7 +62,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `count` | integer |  | Generated cases per function (default 200). |
 | `inputs` | string |  | JSONL file of extra cases: {"fn": name, "args": [...]}. |
 | `module` | string |  | JS only: import the original from this JS module instead of the TS source. |
@@ -73,7 +73,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Crate'ni build qilish
 
-Vosita `build` · CLI `rust-anything build`
+Vosita `build` · CLI `python-anything build`
 
 Build the crate: the napi-rs .node, wasm-bindgen output, Python extension or shared library.
 
@@ -81,11 +81,11 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 
 ## Portni yozuv bilan solishtirish
 
-Vosita `diff` · CLI `rust-anything diff`
+Vosita `diff` · CLI `python-anything diff`
 
 Replay cases.jsonl against the built Rust module and list mismatches.
 
@@ -93,7 +93,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `ignore_key_order` | boolean |  |  |
 | `module` | string |  | Test this JS module instead of the crate's `index.cjs`. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
@@ -101,7 +101,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Ish yukini profil qilish
 
-Vosita `profile` · CLI `rust-anything profile`
+Vosita `profile` · CLI `python-anything profile`
 
 Run a real workload (a command: node or python3 script, `go test -bench`, java, ruby) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, and which loops to batch (`bridge` with `batch`). Profile before porting: leaf functions called one at a time are slower in Rust.
 
@@ -115,7 +115,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Portni benchmark qilish
 
-Vosita `bench` · CLI `rust-anything bench`
+Vosita `bench` · CLI `python-anything bench`
 
 Time the recorded cases on the original and on the built Rust module, bridge included; speedup below 1 means the port is slower as its callers call it. Returns the rows and a verdict with advice: ship, keep the slower functions, or port a bigger unit.
 
@@ -123,27 +123,27 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `resolve_from` | string |  |  |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 
 ## Shadow modulini generatsiya qilish
 
-Vosita `shadow` · CLI `rust-anything shadow`
+Vosita `shadow` · CLI `python-anything shadow`
 
-Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches; RUST_ANYTHING_MODE=old|shadow|new switches at runtime.
+Generate a drop-in shadow (a TS or Python module, Go package, Ruby file, Java classes or C file) that runs the original and the Rust port side by side and reports mismatches; PYTHON_ANYTHING_MODE=old|shadow|new switches at runtime.
 
 Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `out` | string |  |  |
 
 ## Tayyorlik ta'rifini tekshirish
 
-Vosita `gate` · CLI `rust-anything gate`
+Vosita `gate` · CLI `python-anything gate`
 
 Definition of done: fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only, no unimplemented functions, build, API present, recorded behavior matches.
 
@@ -151,12 +151,12 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 | Parametr | Tip | Majburiy | Tavsif |
 | --- | --- | --- | --- |
-| `crate` | string | ha | Folder of the generated crate (holds rust-anything.json). |
+| `crate` | string | ha | Folder of the generated crate (holds python-anything.json). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 
 ## Butun ilovani yozib olish
 
-Vosita `app_record` · CLI `rust-anything app record`
+Vosita `app_record` · CLI `python-anything app record`
 
 Record the whole CLI app's behavior: run the original on its own documented examples, an inputs file and semantic traps (non-ASCII and emoji, negative division, overflow, float extremes, map order), twice each. What differs between runs is reported by kind in `noise`: values (now [..] wildcards), order (lines compared in any order) and lines (a ... that matches anything): show every one to the user. Cases are trycmd files in <repo>/rust/app-cases/ (argv, stdin, env, files in; stdout, stderr, exit code, files out).
 
@@ -180,7 +180,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Ilova holatlarini qayta ijro etish
 
-Vosita `app_replay` · CLI `rust-anything app replay`
+Vosita `app_replay` · CLI `python-anything app replay`
 
 Replay <repo>/rust/app-cases/ against a build (the original, the front door, the final Rust binary): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (rust/app-cases/replay-report.md).
 
@@ -196,7 +196,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Rust front door'ini yaratish
 
-Vosita `app_front_door` · CLI `rust-anything app front-door`
+Vosita `app_front_door` · CLI `python-anything app front-door`
 
 Scaffold <repo>/rust/app, the Rust binary that owns the CLI's entry point: a clap parser for the recorded commands and flags, every command running the original with the same argv, stdin and env (each fallback counted). For a server: an axum app that starts the original on a port of its own and proxies every route no unit answers. Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first; never overwrites rust/app.
 
@@ -210,9 +210,9 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Birlikni ilovaga ulash
 
-Vosita `app_wire` · CLI `rust-anything app wire`
+Vosita `app_wire` · CLI `python-anything app wire`
 
-After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (src/units/<unit>.rs, yours to write: parse args, call <crate>::port, print what the original prints), regenerates the routing with a kill switch RUST_ANYTHING_UNIT_<NAME>=original, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.
+After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (src/units/<unit>.rs, yours to write: parse args, call <crate>::port, print what the original prints), regenerates the routing with a kill switch PYTHON_ANYTHING_UNIT_<NAME>=original, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.
 
 Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
@@ -227,7 +227,7 @@ Asl nusxa kodi yoki buyruqlarini ishga tushiradi.
 
 ## Toza Rust ilovasiga lift qilish
 
-Vosita `app_lift` · CLI `rust-anything app lift`
+Vosita `app_lift` · CLI `python-anything app lift`
 
 Make rust/app a pure Rust app. Refuses (and lists every blocker) unless replay passes with fallback rate 0 and every unit passes gate. Then, on a copy first: removes the fallback and kill switches, turns each unit into a plain library (no cdylib, bindings or generated wrappers), adds a trycmd test running rust/app-cases on cargo test, checks fmt/clippy/tests, DECISIONS.md targets and assets, and replays the pure binary. Never touches the original.
 

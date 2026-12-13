@@ -10,8 +10,8 @@ yazılı anlatımları memnuniyetle karşılanır; bir hata düzeltmesi için pu
 
 ## Başlamadan önce
 
-- **Bir hata:** çalıştırdığınız komutu, çıktısını, platformunuzu ve rust-anything sürümünü
-  (`rust-anything --version`) içeren bir [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) açın.
+- **Bir hata:** çalıştırdığınız komutu, çıktısını, platformunuzu ve python-anything sürümünü
+  (`python-anything --version`) içeren bir [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) açın.
   En çok küçük bir yeniden üretim projesi yardımcı olur.
 - **Daha büyük bir değişiklik** (yeni bir dil, yeni bir komut, bir birimin ya da kaydın ne olduğuna dair bir değişiklik):
   siz yazmadan önce biçimi üzerinde anlaşabilmemiz için önce bir issue açın. Geçmiş seçimlerin
@@ -37,15 +37,15 @@ runtime'ı eksik olan parçayı atlar, bu yüzden dokunduğunuz dillerinkini kur
 
 ```sh
 git clone https://github.com/erkamyaman/rust-anything
-cd rust-anything
+cd python-anything
 git config core.hooksPath .githooks
 cargo test
 ```
 
 `cargo run -- doctor`, bu runtime'lardan hangilerine sahip olduğunuzu, sürümlerini ve her birini
 kuran ya da güncelleyen komutu listeler. Eksik bir runtime'ın testlerini atlamak yerine başarısız
-kılmak için (CI bunu yapar) onu `RUST_ANYTHING_REQUIRE` içinde adlandırın, örneğin
-`RUST_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
+kılmak için (CI bunu yapar) onu `PYTHON_ANYTHING_REQUIRE` içinde adlandırın, örneğin
+`PYTHON_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
 
 Hook, commit'lediklerinizde anahtarları, token'ları ve kişisel home klasörü yollarını reddeden
 `scripts/check-secrets.sh`'i çalıştırır. CI bunu her dosyada çalıştırır.
@@ -65,7 +65,7 @@ Hook, commit'lediklerinizde anahtarları, token'ları ve kişisel home klasörü
 - **Fixture'lar**, `tests/fixtures/` altındaki küçük uygulamalardır. CLI ve HTTP fixture'ları her dilde
   aynı komutları ve route'ları uygular (`tcli upper|len|div|words|copy|now`, `/hello`, `/upper`,
   `/div/{a}/{b}`, `/now`), bu yüzden yenisini davranış olarak diğerleriyle aynı tutun.
-- **Üretilen kod** (rust-anything'in yazdığı köprüler, sürücüler ve front door'lar) da
+- **Üretilen kod** (python-anything'in yazdığı köprüler, sürücüler ve front door'lar) da
   `clippy -D warnings`'i geçmelidir, çünkü `gate` bunu kullanıcıların crate'lerinde çalıştırır.
 - **Stil:** çevrenizdeki koda uyun. Yorumları kodun kendi başına söyleyemediği şeyler için saklayın
   ve bir değişikliğin gerekçesini bunun yerine pull request'e yazın.
@@ -138,7 +138,7 @@ küçük düzeltmelere ihtiyacı varsa, bir maintainer yeni bir tur istemek yeri
 
 ## Gerçek bir portu paylaşın
 
-Gerçek projelerin portları, neyin çalışıp neyin bozulduğunun en iyi kanıtıdır. rust-anything'i gerçek
+Gerçek projelerin portları, neyin çalışıp neyin bozulduğunun en iyi kanıtıdır. python-anything'i gerçek
 bir şey üzerinde kullandıysanız, onu [docs/real-world.md](/docs/real-world/overview)'ye ekleyen bir issue
 ya da pull request çok memnuniyetle karşılanır. Projeyi, çalıştırdığınız komutları, vaka sayılarını ve
 sizi şaşırtan her şeyi ekleyin.

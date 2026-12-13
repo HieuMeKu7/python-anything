@@ -6,7 +6,7 @@ use serde_json::Value;
 
 #[test]
 fn doctor_json_lists_every_check_with_a_fix_for_each_problem() {
-    let home = std::env::temp_dir().join(format!("rust-anything-doctor-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("python-anything-doctor-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).unwrap();
     let out = common::cli()
@@ -67,7 +67,8 @@ fn doctor_json_lists_every_check_with_a_fix_for_each_problem() {
 fn doctor_reports_whether_php_has_the_ffi_extension() {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!("rust-anything-doctor-php-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-doctor-php-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     let home = dir.join("home");
@@ -155,7 +156,8 @@ fn doctor_reports_whether_php_has_the_ffi_extension() {
 fn doctor_fails_without_the_linker_cargo_links_with() {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!("rust-anything-doctor-cc-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-doctor-cc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     let home = dir.join("home");
@@ -216,8 +218,8 @@ fn the_faq_covers_swift_in_its_runtime_and_error_tables() {
     // `doctor` checks `swiftc`, so the table of what to install says so.
     assert!(row("| Swift 5.9+").contains("`swiftc`"));
     // The error table's example is what the wrapper really throws.
-    let manifest: rust_anything::bridge::Manifest = serde_json::from_value(serde_json::json!({
-        "schema": rust_anything::bridge::SCHEMA,
+    let manifest: python_anything::bridge::Manifest = serde_json::from_value(serde_json::json!({
+        "schema": python_anything::bridge::SCHEMA,
         "root": ".",
         "unit": "a.swift",
         "language": "swift",
@@ -226,7 +228,7 @@ fn the_faq_covers_swift_in_its_runtime_and_error_tables() {
         "exports": [],
     }))
     .unwrap();
-    let thrown = rust_anything::codegen_swift::error_type(&manifest);
+    let thrown = python_anything::codegen_swift::error_type(&manifest);
     assert_eq!(thrown, "FooRsError");
     let errors = row("| Swift | a name");
     assert!(errors.contains(&format!("`{thrown}`")), "{errors}");
@@ -245,15 +247,17 @@ fn the_faq_covers_swift_in_its_runtime_and_error_tables() {
 /// parser's error instead of calling the entry foreign.
 #[test]
 fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
-    let home =
-        std::env::temp_dir().join(format!("rust-anything-doctor-jsonc-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!(
+        "python-anything-doctor-jsonc-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(home.join(".gemini")).unwrap();
     std::fs::create_dir_all(home.join(".config/opencode")).unwrap();
     std::fs::create_dir_all(home.join(".codex")).unwrap();
     std::fs::write(
         home.join(".gemini/settings.json"),
-        "{\n  // my theme\n  \"theme\": \"Dracula\",\n  \"mcpServers\": {\"rust-anything\": {\"command\": \"/old/rust-anything\", \"args\": [\"mcp\"]}},\n}\n",
+        "{\n  // my theme\n  \"theme\": \"Dracula\",\n  \"mcpServers\": {\"python-anything\": {\"command\": \"/old/python-anything\", \"args\": [\"mcp\"]}},\n}\n",
     )
     .unwrap();
     std::fs::write(home.join(".config/opencode/opencode.json"), "{ \"theme\": ").unwrap();
@@ -283,7 +287,7 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
     assert_eq!(gemini["status"], "outdated", "{gemini}");
     let fix = gemini["fix"].as_str().unwrap();
     assert!(
-        fix.starts_with("add the `rust-anything` entry to ") && fix.contains("by hand"),
+        fix.starts_with("add the `python-anything` entry to ") && fix.contains("by hand"),
         "{gemini}"
     );
     let opencode = row("OpenCode mcp");
@@ -320,7 +324,7 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
 #[test]
 fn agent_settings_with_mcp_servers_not_an_object_are_named() {
     let home = std::env::temp_dir().join(format!(
-        "rust-anything-doctor-mcpservers-{}",
+        "python-anything-doctor-mcpservers-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&home);
@@ -370,7 +374,7 @@ fn agent_settings_with_mcp_servers_not_an_object_are_named() {
         cursor["detail"]
             .as_str()
             .unwrap()
-            .starts_with("no `rust-anything` server in "),
+            .starts_with("no `python-anything` server in "),
         "{cursor}"
     );
     assert!(
@@ -384,7 +388,8 @@ fn agent_settings_with_mcp_servers_not_an_object_are_named() {
 
 #[test]
 fn a_stale_android_ndk_home_error_names_the_variable() {
-    let dir = std::env::temp_dir().join(format!("rust-anything-doctor-ndk-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-doctor-ndk-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let home = dir.join("home");
     let old_ndk = dir.join("old-ndk");

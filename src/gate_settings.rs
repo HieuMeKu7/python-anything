@@ -20,7 +20,7 @@ use crate::state::Stamp;
 
 pub const FILE: &str = "gate-settings.json";
 /// The rows the last `bench` printed, stamped with the port version it timed.
-pub const LAST_BENCH: &str = ".rust-anything/last-bench.json";
+pub const LAST_BENCH: &str = ".python-anything/last-bench.json";
 /// The budget key that covers every function or class without its own budget.
 pub const EVERY: &str = "*";
 
@@ -128,7 +128,7 @@ pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
         return check(
             true,
             format!(
-                "not checked: no bench results yet; `rust-anything bench {bench}` times the port and the next gate checks the budgets"
+                "not checked: no bench results yet; `python-anything bench {bench}` times the port and the next gate checks the budgets"
             ),
             None,
         );
@@ -137,7 +137,7 @@ pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
         return check(
             true,
             format!(
-                "not checked: the last bench ({}) timed another version of the port; run `rust-anything bench {bench}` again",
+                "not checked: the last bench ({}) timed another version of the port; run `python-anything bench {bench}` again",
                 saved.stamp.at
             ),
             None,
@@ -260,8 +260,8 @@ fn evaluate_budgets(
         detail,
         (!passed).then(|| {
             format!(
-                "make those {kind}s faster (`rust-anything profile` shows where the time goes), \
-                 or raise their budgets in {FILE}, then `rust-anything bench {bench}` and gate again"
+                "make those {kind}s faster (`python-anything profile` shows where the time goes), \
+                 or raise their budgets in {FILE}, then `python-anything bench {bench}` and gate again"
             )
         }),
     )
@@ -302,7 +302,7 @@ mod tests {
 
     fn crate_with(name: &str, settings: Option<&str>) -> (std::path::PathBuf, Manifest) {
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-budgets-{name}-{}",
+            "python-anything-budgets-{name}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);

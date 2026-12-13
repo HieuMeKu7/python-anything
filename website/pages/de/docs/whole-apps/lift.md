@@ -8,11 +8,11 @@ description: app lift macht rust/app zu einer reinen Rust-App, sobald das Abspie
 Wenn das Abspielen mit Fallback-Rate 0 besteht und jede Unit gate besteht, mach daraus eine reine Rust-App:
 
 ```sh
-rust-anything app lift .
+python-anything app lift .
 ```
 
 - `app lift` verweigert sich, bis beides gilt, und sagt, was es blockiert: die Fälle, die noch auf den Fallback zurückgreifen, Glue-Code, der noch ein Stub ist, Units, die gate nicht bestehen.
-- Es verweigert sich auch, solange eine Obligation (was das Original anbietet, aus seinem Quelltext gelesen: Exporte, Befehle, Flags, Routen, Umgebungsvariablen, Fehlerpfade) unentschieden ist: Verzichte auf eine, die kein aufgezeichneter Fall ausführt, mit `rust-anything obligations waive <id>... --reason "<why>" --repo <repo>`, und bestätige eine Familie, deren Vollständigkeit das Ledger nicht beweisen kann, mit `rust-anything obligations attest <family>... --reason "<why>" --repo <repo>`; `rust-anything obligations <repo> --check` listet, was übrig ist.
+- Es verweigert sich auch, solange eine Obligation (was das Original anbietet, aus seinem Quelltext gelesen: Exporte, Befehle, Flags, Routen, Umgebungsvariablen, Fehlerpfade) unentschieden ist: Verzichte auf eine, die kein aufgezeichneter Fall ausführt, mit `python-anything obligations waive <id>... --reason "<why>" --repo <repo>`, und bestätige eine Familie, deren Vollständigkeit das Ledger nicht beweisen kann, mit `python-anything obligations attest <family>... --reason "<why>" --repo <repo>`; `python-anything obligations <repo> --check` listet, was übrig ist.
 - Zuerst auf einer Kopie entfernt es den Fallback-Pfad und die Notschalter, macht aus jedem Unit-Crate eine einfache Bibliothek von `rust/app` (kein `cdylib`, keine Bindings oder generierten Wrapper) und fügt `rust/app/tests/app_cases.rs` hinzu, das `rust/app-cases` mit trycmd bei `cargo test` ausführt, sodass die CI nichts außer cargo braucht.
 - Dann arbeitet es die Lift-Checkliste ab: fmt, clippy `-D warnings` und Tests auf jeder Unit und auf `rust/app`, jedes in `rust/DECISIONS.md` genannte Target gebaut oder geprüft, wo es installiert ist, zur Laufzeit gelesene Dateien und nicht eingebettete Asset-Ordner, und das Abspielen auf der reinen Binary. Erst wenn alles besteht, werden die Änderungen zurückgeschrieben. Das Original wird nie angefasst.
 

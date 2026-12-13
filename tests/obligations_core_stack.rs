@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use rust_anything::obligations::{self, Family, Ledger};
+use python_anything::obligations::{self, Family, Ledger};
 
 /// A throwaway repository that holds `files`, removed at the end of the test.
 struct Repo(PathBuf);
@@ -12,7 +12,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-core-stack-{}-{tag}",
+            "python-anything-core-stack-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -38,10 +38,10 @@ impl Drop for Repo {
 const PACKAGE: &str = r#"{"name":"t","version":"1.0.0","main":"src/index.js"}"#;
 const PYPROJECT: &str = "[project]\nname = \"t\"\nversion = \"1.0.0\"\n";
 
-/// Runs `rust-anything obligations --json` on `repo`: a stack overflow would kill the process
+/// Runs `python-anything obligations --json` on `repo`: a stack overflow would kill the process
 /// there, which a library call would not let us observe.
 fn run(repo: &Repo) -> (bool, String, Vec<String>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rust-anything"))
+    let out = Command::new(env!("CARGO_BIN_EXE_python-anything"))
         .args(["obligations", "--json"])
         .arg(&repo.0)
         .output()

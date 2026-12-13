@@ -20,7 +20,7 @@ Batches என்பது `new FnBatch(items)`; முடிஞ்சதும�
 - `Integer.parseInt` `Character.digit` வழியா எந்த Unicode decimal digit-ஐயும் (`١٢`, `２`) ஏத்துக்கும்.
 - `Double.toString` (JDK 19+) shortest decimal-ஐ print பண்ணும், ஆனா எப்பவும் ரெண்டு digits-க்கு குறையாம: `4.9E-324`, அங்க Rust-ஓட shortest form என்பது `5e-324`.
 - `\s` என்பது ASCII-only; Rust-ஓட `split_whitespace` U+00A0-லயும் split பண்ணும்.
-- Floats round trip-ஐ தாக்குப்பிடிக்கணும்: `serde_json`-ஓட default float parser எப்பவும் சரியா round ஆகுறதில்ல, அதனால rust-anything மற்றும் அது generate பண்ற ஒவ்வொரு crate-உம் அதோட `float_roundtrip` feature-ஐ பயன்படுத்துது.
+- Floats round trip-ஐ தாக்குப்பிடிக்கணும்: `serde_json`-ஓட default float parser எப்பவும் சரியா round ஆகுறதில்ல, அதனால python-anything மற்றும் அது generate பண்ற ஒவ்வொரு crate-உம் அதோட `float_roundtrip` feature-ஐ பயன்படுத்துது.
 
 ## வேகம்
 

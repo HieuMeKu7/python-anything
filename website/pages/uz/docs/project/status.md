@@ -1,6 +1,6 @@
 ---
 title: Holat
-description: rust-anything'da bugun nimalar ishlaydi va har bir qism oxirgi marta qanday tekshirilgan.
+description: python-anything'da bugun nimalar ishlaydi va har bir qism oxirgi marta qanday tekshirilgan.
 ---
 
 # Holat

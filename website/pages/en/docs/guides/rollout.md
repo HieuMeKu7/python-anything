@@ -7,7 +7,7 @@ description: "Move traffic from the original to the port with every step undoabl
 
 How to move real traffic from the original to the port so that every step can be undone, and which check stops each way a defect ships. Writing the port is in the [Porting guide](/docs/guides/porting).
 
-Shopify moved its storefront from Ruby to Rust shop by shop, through routing rules on its edge proxy, and every rule could be withdrawn ([90 days to Black Friday](https://shopify.engineering/rust)). The practices below are theirs; the commands are where Rust Anything does the same for your app. Rust Anything does not route production traffic itself: percentage splits and canaries belong to your load balancer or proxy.
+Shopify moved its storefront from Ruby to Rust shop by shop, through routing rules on its edge proxy, and every rule could be withdrawn ([90 days to Black Friday](https://shopify.engineering/rust)). The practices below are theirs; the commands are where Python Anything does the same for your app. Python Anything does not route production traffic itself: percentage splits and canaries belong to your load balancer or proxy.
 
 ## Strangler fig at the router
 

@@ -37,7 +37,7 @@ classpath (`configurations.compileClasspath.asPath`, or `<variant>CompileClasspa
 with Maven, `mvn dependency:build-classpath`. Without it, `javac` or `kotlinc` fails on the missing
 types and the error says to set it.
 
-For Android, `rust-anything build <crate> --profile android` builds the same JNI library with the
+For Android, `python-anything build <crate> --profile android` builds the same JNI library with the
 NDK for `arm64-v8a`, `armeabi-v7a` and `x86_64` (or the `--abi` values you pass) and installs it
 into `<crate>/jniLibs/<abi>/`; `--api` sets the API level (minimum 26, which the generated Java
 runtime needs). It finds the NDK from `ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT` or the SDK, needs the
@@ -45,7 +45,7 @@ Rust targets (`rustup target add aarch64-linux-android armv7-linux-androideabi
 x86_64-linux-android`), links 64-bit libraries with 16 KB page alignment, and checks that every
 JNI entry point is exported. Gradle looks in `src/main/jniLibs` by default, so pass
 `--jni-libs app/src/main/jniLibs` or add `<crate>/jniLibs` to `sourceSets.main.jniLibs.srcDirs`.
-`rust-anything record <crate> --profile android` runs the original Kotlin unit under ART on a
+`python-anything record <crate> --profile android` runs the original Kotlin unit under ART on a
 connected device (adb), dexes the generated driver with `d8` from the SDK's build-tools, and pulls
 the results back as the same `cases.jsonl`; `diff <crate> --profile android` replays them against
 the `.so` built for the device's ABI. Both need `adb`, a device, `kotlinc`, an SDK with build-tools
@@ -95,7 +95,7 @@ and hashtable keys, `$null`, and implicit conversions (`5 / 2` is 2.5, `[int]2.5
 functions with `[string]`, integer, `[double]`, `[bool]`/`[switch]`, array, `[hashtable]` or untyped
 parameters are bridged through P/Invoke from a generated `ps/<crate>.ps1`; filters, `begin`/`process`
 blocks, pipeline input, `[scriptblock]`, `[ref]` and other .NET types stay in PowerShell with the
-reason. Once `diff` passes, `rust-anything enable <crate>` dot-sources the wrapper at the end of the
+reason. Once `diff` passes, `python-anything enable <crate>` dot-sources the wrapper at the end of the
 original file. Each call crosses as JSON encoded by PowerShell code: about 0.1 ms for a few
 scalars on an Apple M4, more for arrays and hashtables, so only functions that do more work than
 that per call get faster (`bench` measures it for yours). Most slow PowerShell in tools is the

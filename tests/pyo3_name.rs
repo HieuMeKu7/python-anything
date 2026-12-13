@@ -10,12 +10,12 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::process;
+use python_anything::bridge::{self, Kind};
+use python_anything::process;
 
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-pyo3-name-{name}-{}",
+        "python-anything-pyo3-name-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -169,7 +169,7 @@ fn front_uses_leaf_as_a_library() {
         String::from_utf8_lossy(&workspace.stderr)
     );
 
-    let package = rust_anything::harness::build(&front).unwrap();
+    let package = python_anything::harness::build(&front).unwrap();
     let import = process::output(
         Command::new(python)
             .args([

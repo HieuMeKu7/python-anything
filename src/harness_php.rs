@@ -11,7 +11,7 @@ use crate::lang::php;
 use crate::ts::discover::FileKind;
 use crate::walk::Canonical;
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
     let _scratch = crate::harness::scratch_cwd(cmd)?;
@@ -86,24 +86,26 @@ fn driver_command(
         "php-classes-original.json"
     });
     std::fs::write(&classmap, serde_json::to_vec(&types)?)?;
-    cmd.env("RUST_ANYTHING_PHP_CLASSMAP", classmap);
+    cmd.env("PYTHON_ANYTHING_PHP_CLASSMAP", classmap);
     let autoload = m.root.join("vendor/autoload.php");
     if autoload.is_file() {
-        cmd.env("RUST_ANYTHING_PHP_AUTOLOAD", autoload);
+        cmd.env("PYTHON_ANYTHING_PHP_AUTOLOAD", autoload);
     } else {
-        cmd.env_remove("RUST_ANYTHING_PHP_AUTOLOAD");
+        cmd.env_remove("PYTHON_ANYTHING_PHP_AUTOLOAD");
     }
     let files = if rust {
         let ported: Vec<_> = m.exports.iter().map(|f| m.root.join(&f.file)).collect();
-        cmd.args(["-d", "ffi.enable=1"])
-            .env("RUST_ANYTHING_PHP_PORTED", serde_json::to_string(&ported)?);
+        cmd.args(["-d", "ffi.enable=1"]).env(
+            "PYTHON_ANYTHING_PHP_PORTED",
+            serde_json::to_string(&ported)?,
+        );
         vec![
             crate_dir
                 .join(crate::codegen_php::wrapper_path(m))
                 .canonical()?,
         ]
     } else {
-        cmd.env_remove("RUST_ANYTHING_PHP_PORTED");
+        cmd.env_remove("PYTHON_ANYTHING_PHP_PORTED");
         let mut files: Vec<_> = originals.iter().map(|file| m.root.join(file)).collect();
         files.sort();
         files.dedup();
@@ -171,7 +173,7 @@ fn need_cases(crate_dir: &Path) -> Result<PathBuf> {
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -202,13 +204,13 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
     if built_file(crate_dir, m).is_none() {
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             crate_dir.join("php").display(),
             crate::app::cli_path(crate_dir)
         );

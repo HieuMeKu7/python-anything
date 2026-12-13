@@ -58,7 +58,7 @@ changing `gate`, and never make it quiet: off (`--held-out-cases 0`), skipped (a
 that `fuzz` has not been run end to end against) and "nothing new to try" are printed as such, and inputs that were
 generated but not one recorded fail. A zero-case diff reads as a pass. The check puts its cases
 into `cases.jsonl` and puts the recording back, so `fuzz` and `held-out` take a per-crate lock
-(`.rust-anything/recording.lock`). `record`, `diff`, `bench`, `gate`, `report`, `enable` and `go`
+(`.python-anything/recording.lock`). `record`, `diff`, `bench`, `gate`, `report`, `enable` and `go`
 take it too, so one of them started while a gate is in its held-out step waits for the recording
 to be put back instead of reading the step's cases. `go` lets go of it while its agent runs, since
 the agent runs `diff` and `gate` itself. The port's run is stopped after twelve case timeouts
@@ -71,7 +71,7 @@ The held-out check draws only calls the signature allows (`conforms` against the
 TypeScript types): the first demo fixture to run it, `demo/fixtures/async-rs`, matched its legacy
 recording only because that recording compares errors loosely, and failed 13 of 216 fresh inputs on
 a non-array for `entries: readonly Entry[]`. A new input source is tried on every demo fixture
-(`rust-anything gate demo/fixtures/*-rs`) before it is pushed.
+(`python-anything gate demo/fixtures/*-rs`) before it is pushed.
 
 **`profile` advised porting a function that was waiting.** A loop of `execSync("sleep 0.2")`
 took 41% of a run and was "port it", and `go` picked it when it was the hottest; the same loop in
@@ -180,8 +180,8 @@ since each loader fails its own way.
 
 **`gate` kept passing after the recording it checks was deleted.** `cases_tampered` read
 `recorded-from.json` and returned nothing when it was missing, so removing the file and then the
-failing cases from `cases.jsonl` passed; the float tolerance in `rust-anything.json` could be
-raised after `record` for the same reason. `rust-anything selftest` found both. A check that reads
+failing cases from `cases.jsonl` passed; the float tolerance in `python-anything.json` could be
+raised after `record` for the same reason. `python-anything selftest` found both. A check that reads
 a file to find tampering must fail when the file is gone, and what it compares against must be
 saved at `record` time, not read from a file the same edit can change.
 
@@ -245,7 +245,7 @@ The generated unit enables its module and global allocator together through the 
 `python-module` feature, so `cargo build --workspace` and `cargo test --workspace` can link
 several units as Rust libraries. A dependency's
 `default-features = false` alone cannot turn the feature off if the unit is also selected as a
-workspace member. Refresh older units to migrate their manifests. `rust-anything build`, `gate`
+workspace member. Refresh older units to migrate their manifests. `python-anything build`, `gate`
 and the packaged maturin project enable the feature for the unit's own extension. For a manual
 extension build select just that unit, e.g. `cargo build -p my-unit --release --features python-module`.
 
@@ -258,7 +258,7 @@ A header folder holding a file named like a C standard header goes on `-iquote`;
 C project's originals compile before reading anything into a failed `record`.
 
 **A relative crate path pointed nowhere.** The compiler and cargo run in a scratch folder, so
-`rust-anything build .` looked for `./Cargo.toml` there. The CLI makes crate paths absolute;
+`python-anything build .` looked for `./Cargo.toml` there. The CLI makes crate paths absolute;
 anything new that passes a path to a child process should take it absolute too.
 
 **A test runner in watch mode never ends.** Run every outside program through `crate::process`,
@@ -275,7 +275,7 @@ check that the `*.out` folders are not empty.
 
 **A front door could not find the original through a symlinked `rust/`.** The generated
 `original.rs` resolved the repository as `CARGO_MANIFEST_DIR/../..`, which is the link target's
-parent. Builds by rust-anything now set `RUST_ANYTHING_REPO`; set it yourself when you build such
+parent. Builds by python-anything now set `PYTHON_ANYTHING_REPO`; set it yourself when you build such
 a front door with `cargo`.
 
 **A server's recording carried state from its previous run.** json-server rewrites its database
@@ -284,7 +284,7 @@ that write files with `--fresh <path>`, and `--pace` when they do work after ans
 
 **Ctrl-C during `fuzz` left the recording holding one round's cases.** `fuzz` writes each round's
 fresh cases over `cases.jsonl` and puts the recording back in a `Drop`, which a SIGINT or SIGTERM
-skips. A copy of the recording and its two lists now sits in `.rust-anything/fuzz-restore/` for the
+skips. A copy of the recording and its two lists now sits in `.python-anything/fuzz-restore/` for the
 run; `recording::verify`, `diff`, `record`, `fuzz` and `held-out` put it back first and say so. A
 new file a round writes goes in `round_files` (and the copy), or an interrupted run leaves it.
 
@@ -310,7 +310,7 @@ keeps stdout with U+FFFD as the JS recorder does (#1906).
 **`diff` waited for ever on a port that looped.** `record` stopped a case past its time limit, but
 `diff` ran the port with none, so a port that looped inside a regex on one of 16,256 cases hung
 with nothing to say which. The Node driver now writes each case it starts to a progress file, and a
-case past `RUST_ANYTHING_CASE_TIMEOUT` stops the run with an error naming it. The other
+case past `PYTHON_ANYTHING_CASE_TIMEOUT` stops the run with an error naming it. The other
 languages' `diff` drivers still have no such watchdog.
 
 **A Java case failed on a JVM warning.** With many JVMs starting at once, one found its
@@ -370,7 +370,7 @@ code from the guard, add the test that hides a three-entry table that way.
 port's own path dependencies, but not theirs, and `literals` and `spawns` read only the crate, so
 a table of recorded results or a `Command::new` in a path dependency passed both. A path
 dependency is part of the port: `path_deps` follows them recursively, and a check that reads the
-port's files reads them through `with_dep_files`. A gated rust-anything crate is still read; its
+port's files reads them through `with_dep_files`. A gated python-anything crate is still read; its
 own gate checked it against another recording, not this one.
 
 **`size` and the fingerprint counted what the import walk found, not what ran.** A walk that missed
@@ -396,8 +396,8 @@ compares the error messages and re-raises the original's exception.
 
 **A new message read as an older kind of failure.** The MCP server sorts failures by their words,
 and `diff`'s watchdog stop says "still running after", so it answered a retryable `timed_out` that
-named `RUST_ANYTHING_COMMAND_TIMEOUT`, while a retry loops on the same case and the limit is
-`RUST_ANYTHING_CASE_TIMEOUT`. A new message that holds another kind's words gets its own kind ahead
+named `PYTHON_ANYTHING_COMMAND_TIMEOUT`, while a retry loops on the same case and the limit is
+`PYTHON_ANYTHING_CASE_TIMEOUT`. A new message that holds another kind's words gets its own kind ahead
 of it in `mcp::FAILURES`, matched on a constant the writer uses (`harness::DIFF_STOPPED`).
 
 **An MCP tool answered "failed verdict" with `isError: false`.** A client that reads the flag saw
@@ -570,7 +570,7 @@ check a small fixture's S-expression before trusting `node-types.json` child lis
 `companion object` live on the enclosing class. Emit prototypes in that Java shape, or the
 generated JNI symbol and the reflection driver look for a class that does not exist.
 
-**The generated Java runtime needs API 26, not API 21.** `RustAnythingError` resolves exception
+**The generated Java runtime needs API 26, not API 21.** `PythonAnythingError` resolves exception
 constructors with plain reflection instead of `MethodHandle.invokeExact` (which Android only
 supports from API 26), but the runtime also uses `java.util.Optional` and `java.util.function`
 (API 24) and `ThreadLocal.withInitial` (API 26). `build --profile android` therefore rejects
@@ -790,7 +790,7 @@ run `cargo test --test tools`, map it in `subcommand` and `cli_only` there, and 
 with `UPDATE_TOOLS_DOC=1`; a tool the CLI cannot do (waive, attest) is not a tool at all.
 
 **A test expected a result the setup could not give.** A unit test of `obligations_fallbacks` called
-it with a valid journal and asserted success, but the tool needs `rust/app/rust-anything.json`
+it with a valid journal and asserted success, but the tool needs `rust/app/python-anything.json`
 (`app front-door` first), and an integration test asserted `status = 2` in a case file that writes
 `status.code = 2`. Read what the real command refuses and writes (run it once, `cat` the case file)
 before writing the assertion, and keep the unit test on what it can reach: the call arrives.
@@ -822,7 +822,7 @@ format the registry reads (`git diff <old base> <new base> -- src/app.rs src/htt
 files that conflicted.
 
 **The wildcard sweep kept the old rule after `replay` narrowed it.** The same rebase made a `...`
-line a wildcard only in the fields a recorded case lists in `rust-anything.cases.json` (`wild`),
+line a wildcard only in the fields a recorded case lists in `python-anything.cases.json` (`wild`),
 and nothing failed: the sweep went on blocking every `...` line, so a program that prints one
 would have needed a waiver for text `replay` compares as written. It erred on the blocking side
 because the sweep called `has_line_wildcard` and `replay` asked a closure of its own. The question
@@ -831,7 +831,7 @@ which both call; when upstream changes what a comparison reads, look for the rea
 the same question beside it.
 
 **The registry looked for the cases where `replay` no longer always reads them.** Upstream added
-`app::cases_dir`, which is `spec/cases` for an app started with `rust-anything new`; the registry
+`app::cases_dir`, which is `spec/cases` for an app started with `python-anything new`; the registry
 kept `rust/app-cases` in a constant and would have answered "no cases" for a repository `replay`
 finds cases in. `Sources::read` now stops with an error for such a repository. A reader that finds
 nothing must be sure it looked where the command it mirrors looks: after a rebase, grep upstream
@@ -884,7 +884,7 @@ command needs between 1.5 and 2 MB of stack, and Windows gives the main thread 1
 its arguments, while the release build and Linux (8 MB) were fine. `main` runs `run` on a thread
 with an 8 MB stack, and the Windows CI job runs a few CLI tests to keep it that way.
 
-**A suggested command broke when pasted.** `bridge` printed `rust-anything record <crate>` with
+**A suggested command broke when pasted.** `bridge` printed `python-anything record <crate>` with
 the crate folder as `display()` shows it, so a folder with a space (`C:\Users\First Last\...`)
 split into two arguments. A path in a command that a message tells the user to run goes through
 `app::cli_path` (POSIX quoting in Unix shells and Git Bash, PowerShell quoting on native
@@ -897,8 +897,8 @@ PowerShell. A path ending in a backtick uses PowerShell's single-quoted form.
 a separate worktree and bring the change over when its files do not overlap.
 
 **Worktrees that shared a target folder ran each other's binaries.** Three worktrees built
-rust-anything into one `CARGO_TARGET_DIR` at once; the same package and version give the same file
-names, so a build in one replaced `debug/rust-anything` and the test binaries while another's
+python-anything into one `CARGO_TARGET_DIR` at once; the same package and version give the same file
+names, so a build in one replaced `debug/python-anything` and the test binaries while another's
 `cargo test` was running them, and a test failed on an assertion its worktree did not contain.
 Run the pass that counts when no other cargo runs, `touch` the sources first, and check afterwards
 that nothing in the target folder is newer than your build.
@@ -940,7 +940,7 @@ front door itself stops it with SIGTERM, keeps SIGKILL for one that does not end
 canonical path (`walk::resolve_root`), and macOS's `/var/folders/...` is a link to
 `/private/var/folders/...`, so a hint built from `std::env::temp_dir()` failed on macOS while Linux
 CI passed (#1826's test before it merged, then `tests/obligations_fallbacks.rs`). Build an expected
-path with `rust_anything::walk::Canonical::canonical`.
+path with `python_anything::walk::Canonical::canonical`.
 
 ## Verdicts that could be weakened
 

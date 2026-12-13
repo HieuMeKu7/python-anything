@@ -17,10 +17,10 @@ description: "C# preview күйінде. analyze .csproj жобаларын оқ
 Құрастырылған қолданбаны жазып алу:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Бірліктерді P/Invoke арқылы порттау келесі кезекте. Оған дейін `bridge` C# бірліктерін түсінікті хабармен қабылдамайды.

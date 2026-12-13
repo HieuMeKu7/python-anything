@@ -17,8 +17,8 @@
     "closeMenu": "Tutup menu",
     "menu": "Menu",
     "language": "Bahasa",
-    "home": "Beranda Rust Anything",
-    "github": "Rust Anything di GitHub",
+    "home": "Beranda Python Anything",
+    "github": "Python Anything di GitHub",
     "onThisPage": "Di halaman ini",
     "editPage": "Edit halaman ini di GitHub",
     "previous": "Sebelumnya",
@@ -55,7 +55,7 @@
       "project": "Proyek"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "Apa itu Rust Anything",
+      "/docs/introduction/what-is-python-anything": "Apa itu Python Anything",
       "/docs/introduction/quick-start": "Mulai cepat",
       "/docs/introduction/install": "Instalasi",
       "/docs/introduction/agents": "Menyiapkan agen",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Tulis ulang aplikasimu dalam Rust.",
     "title2": "Buktikan perilakunya tetap sama.",
-    "sub": "Rust Anything merekam apa yang dilakukan kodemu, lalu memutar ulang setiap kasus rekaman terhadap port Rust. Agenmu yang menulis Rust-nya. Tidak ada yang dirilis sebelum keluarannya cocok.",
+    "sub": "Python Anything merekam apa yang dilakukan kodemu, lalu memutar ulang setiap kasus rekaman terhadap port Rust. Agenmu yang menulis Rust-nya. Tidak ada yang dirilis sebelum keluarannya cocok.",
     "cta": "Baca mulai cepat",
     "source": "Kode sumber di GitHub",
     "sourceLanguage": "Bahasa sumber",
@@ -139,10 +139,10 @@
     "installTitle": "Instal",
     "installDesc": "Instal CLI, lalu daftarkan server MCP dan skill alur kerja ke Claude Code, Codex, Cursor, Gemini CLI, dan OpenCode.",
     "installNote": "Biner siap pakai untuk macOS, Linux, dan Windows tersedia di setiap [rilis GitHub]({releases}).",
-    "agentPrompt": "Instal Rust Anything: jalankan `cargo install rust-anything`, lalu `rust-anything setup`.",
+    "agentPrompt": "Instal Python Anything: jalankan `cargo install python-anything`, lalu `python-anything setup`.",
     "agentRestart": "Beri tahu aku kapan harus memulai ulang kamu.",
     "loopTitle": "Bagaimana sebuah port dibuat",
-    "loopDesc": "Aslinya tetap menjadi sumber kebenaran. Rust Anything tidak menerjemahkan kode: ia menyediakan apa yang tidak bisa ditebak agen, dan gate yang menunjukkan kapan sebuah port selesai.",
+    "loopDesc": "Aslinya tetap menjadi sumber kebenaran. Python Anything tidak menerjemahkan kode: ia menyediakan apa yang tidak bisa ditebak agen, dan gate yang menunjukkan kapan sebuah port selesai.",
     "steps": [
       {
         "title": "Rekam",
@@ -271,7 +271,7 @@
       "java": "JNI dan wire biner. Fasad JDK: 4,492/4,492"
     },
     "sponsorsTitle": "Sponsor",
-    "sponsorsDesc": "Rust Anything gratis dan sumber terbuka. Jika membantu pekerjaanmu, pertimbangkan untuk menjadi sponsor. Dukunganmu menjaga pengembangan tetap berjalan.",
+    "sponsorsDesc": "Python Anything gratis dan sumber terbuka. Jika membantu pekerjaanmu, pertimbangkan untuk menjadi sponsor. Dukunganmu menjaga pengembangan tetap berjalan.",
     "companySponsor": "Sponsor perusahaan",
     "partner": "Mitra",
     "domainSponsor": "Sponsor domain",

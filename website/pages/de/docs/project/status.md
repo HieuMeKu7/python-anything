@@ -1,6 +1,6 @@
 ---
 title: Status
-description: Was in rust-anything heute funktioniert und wie jeder Teil zuletzt geprüft wurde.
+description: Was in python-anything heute funktioniert und wie jeder Teil zuletzt geprüft wurde.
 ---
 
 # Status

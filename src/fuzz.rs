@@ -42,11 +42,11 @@ pub struct FuzzOptions<'a> {
     /// Run the original in the sandbox `record --sandbox` uses, in every round.
     pub sandbox: bool,
     /// A command that prints each round's inputs in the `record --inputs` format, in place of the
-    /// built-in generator. It runs with `RUST_ANYTHING_SEED` (the round's seed) and
-    /// `RUST_ANYTHING_CASES` set.
+    /// built-in generator. It runs with `PYTHON_ANYTHING_SEED` (the round's seed) and
+    /// `PYTHON_ANYTHING_CASES` set.
     pub generator: Option<&'a str>,
     pub explore: crate::explore::Bounds,
-    /// A shadow module's mismatch journal (`RUST_ANYTHING_SHADOW_JOURNAL`): its calls in place of
+    /// A shadow module's mismatch journal (`PYTHON_ANYTHING_SHADOW_JOURNAL`): its calls in place of
     /// generated ones, each run twice through the original, and compared only when both runs agree.
     pub journal: Option<&'a Path>,
 }
@@ -103,7 +103,7 @@ fn is_zero(n: &usize) -> bool {
 
 const SHOWN: usize = 20;
 
-/// The copy of the round's files, under `.rust-anything/`, and the list of which were present.
+/// The copy of the round's files, under `.python-anything/`, and the list of which were present.
 const RESTORE_DIR: &str = "fuzz-restore";
 const RESTORE_LIST: &str = "present.txt";
 
@@ -146,7 +146,7 @@ fn restore_dir(crate_dir: &Path) -> PathBuf {
     crate_dir.join(WORK_DIR).join(RESTORE_DIR)
 }
 
-/// A copy of the files a round writes, kept in `.rust-anything/fuzz-restore/` while `fuzz` and
+/// A copy of the files a round writes, kept in `.python-anything/fuzz-restore/` while `fuzz` and
 /// `held-out` run. `Restore` puts them back when the run returns, but a run that is killed
 /// (SIGINT, SIGTERM, a CI timeout) runs no `Drop`: the copy stays, and the next command that
 /// reads the recording puts it back ([`put_back_locked`]). The list of present files is written
@@ -232,7 +232,7 @@ pub fn recover_interrupted(crate_dir: &Path) -> Result<Option<String>> {
 
 /// Removes the driver's scratch files (the inputs it was given, what it recorded so far, the
 /// diff it wrote) when dropped, also on an error, so inputs the recording does not hold are not
-/// left in `.rust-anything/`. Each run writes them again, and nothing reads them in between.
+/// left in `.python-anything/`. Each run writes them again, and nothing reads them in between.
 pub(crate) struct Leftovers(Vec<PathBuf>);
 
 impl Leftovers {
@@ -534,7 +534,7 @@ fn record_and_diff(
         return Ok((ran, harness::DiffOutcome::default()));
     }
     // A port that loops on an input the recording never had must fail the check, not hang it.
-    // `RUST_ANYTHING_COMMAND_TIMEOUT` replaces the default, as for every outside program.
+    // `PYTHON_ANYTHING_COMMAND_TIMEOUT` replaces the default, as for every outside program.
     let d = diff_recorded(diff_opts, cases.len(), permissions)?;
     Ok((ran, d))
 }
@@ -760,7 +760,7 @@ fn nothing_recorded(crate_dir: &Path, generated: usize, seed: u64) -> anyhow::Er
         "{generated} input{} generated, and none could be recorded ({timed_out} timed out in the \
          original, {dropped} could not be recorded: its result could not be encoded, or it ended \
          the run): nothing was compared, so this is not a pass (seed {seed}, replay with \
-         --held-out-seed {seed}). Raise RUST_ANYTHING_CASE_TIMEOUT (seconds), or check that the \
+         --held-out-seed {seed}). Raise PYTHON_ANYTHING_CASE_TIMEOUT (seconds), or check that the \
          original runs",
         if generated == 1 { " was" } else { "s were" },
     )
@@ -935,7 +935,7 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
         bail!(
             "no fresh cases were compared: {n} generated input{} could not be recorded (the \
              original timed out, its result could not be encoded, or it ended the run). Check \
-             the original on those inputs, raise RUST_ANYTHING_CASE_TIMEOUT, or try another \
+             the original on those inputs, raise PYTHON_ANYTHING_CASE_TIMEOUT, or try another \
              --seed",
             if n == 1 { "" } else { "s" },
         );
@@ -962,8 +962,8 @@ pub(crate) fn from_generator(
     let _leftovers = Leftovers(vec![out_path.clone(), err_path.clone()]);
     let mut cmd = std::process::Command::new(program);
     cmd.args(args)
-        .env("RUST_ANYTHING_SEED", seed.to_string())
-        .env("RUST_ANYTHING_CASES", cases.to_string())
+        .env("PYTHON_ANYTHING_SEED", seed.to_string())
+        .env("PYTHON_ANYTHING_CASES", cases.to_string())
         .stdout(std::fs::File::create(&out_path)?)
         .stderr(std::fs::File::create(&err_path)?);
     let status = crate::process::status(&mut cmd, crate::process::QUICK)
@@ -997,12 +997,12 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     use crate::lang::Lang;
     if matches!(
         (language, kind),
-        (Lang::Ts, Kind::Napi) | (Lang::Python, Kind::Pyo3)
+        (Lang::Ts, Kind::Napi | Kind::PyWorker) | (Lang::Python, Kind::Pyo3)
     ) {
         return None;
     }
     Some(format!(
-        "fuzz is only tested for TypeScript/JavaScript napi and Python PyO3 ports, and this one is \
+        "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -1572,7 +1572,7 @@ fn append_kept(
             .collect();
         bail!(
             "the kept cases held the value of {}, and {} is meant to be committed: nothing was \
-             appended. Run `fuzz` without those variables (`env -u NAME rust-anything fuzz ...`), \
+             appended. Run `fuzz` without those variables (`env -u NAME python-anything fuzz ...`), \
              or change the functions or inputs that return them",
             listed.join("; "),
             CASES,
@@ -1746,7 +1746,7 @@ mod tests {
     #[test]
     fn restore_puts_files_back_or_removes_new_ones() {
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-restore-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-restore-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let kept = dir.join("a");
         let fresh = dir.join("b");
@@ -1764,7 +1764,7 @@ mod tests {
     #[test]
     fn incomplete_restore_list_does_not_change_recording() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-incomplete-restore-{}",
+            "python-anything-incomplete-restore-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1785,7 +1785,7 @@ mod tests {
     #[test]
     fn completed_empty_restore_list_removes_files_created_by_interrupted_round() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-empty-restore-{}",
+            "python-anything-empty-restore-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1802,8 +1802,10 @@ mod tests {
 
     #[test]
     fn append_kept_refuses_secrets_and_leaves_existing_recording_untouched() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-fuzz-secret-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-fuzz-secret-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let recording = dir.join(CASES);
@@ -1854,7 +1856,7 @@ mod tests {
 
     #[test]
     fn two_runs_on_one_crate_do_not_overlap() {
-        let dir = std::env::temp_dir().join(format!("rust-anything-lock-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("python-anything-lock-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(crate::bridge::MANIFEST), "{}").unwrap();
         let first = RecordingLock::take(&dir).unwrap();
@@ -1879,8 +1881,10 @@ mod tests {
 
     #[test]
     fn a_cancelled_call_stops_waiting_for_the_lock_and_puts_nothing_back() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-lock-cancel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-lock-cancel-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(crate::bridge::MANIFEST), "{}").unwrap();
@@ -1914,7 +1918,8 @@ mod tests {
 
     #[test]
     fn a_folder_that_is_no_crate_gets_no_lock_file() {
-        let dir = std::env::temp_dir().join(format!("rust-anything-nolock-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-nolock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let _lock = RecordingLock::take_recovered(&dir).unwrap();
         assert!(!dir.exists(), "taking the lock made the folder");
@@ -1922,7 +1927,8 @@ mod tests {
 
     #[test]
     fn a_thread_that_holds_the_lock_takes_it_again_and_others_still_wait() {
-        let dir = std::env::temp_dir().join(format!("rust-anything-relock-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-relock-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(crate::bridge::MANIFEST), "{}").unwrap();
         let outer = RecordingLock::take(&dir).unwrap();
@@ -2198,11 +2204,14 @@ mod tests {
         use crate::bridge::Kind;
         use crate::lang::Lang;
         assert_eq!(unsupported(Lang::Ts, Kind::Napi), None);
+        assert_eq!(unsupported(Lang::Ts, Kind::PyWorker), None);
         assert_eq!(unsupported(Lang::Python, Kind::Pyo3), None);
         assert!(unsupported(Lang::Ts, Kind::Wasm).is_some());
         let why = unsupported(Lang::Python, Kind::Ffi).unwrap();
         assert!(
-            why.contains("only tested for TypeScript/JavaScript napi and Python PyO3"),
+            why.contains(
+                "only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3"
+            ),
             "{why}"
         );
         assert!(why.contains("Python"), "{why}");

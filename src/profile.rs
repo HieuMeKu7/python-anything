@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::lang::Lang;
 
-pub const SCHEMA: &str = "rust-anything/profile@1";
+pub const SCHEMA: &str = "python-anything/profile@1";
 
 #[derive(Debug, Serialize)]
 pub struct Caller {
@@ -429,7 +429,7 @@ pub fn profile_for(
 ) -> Result<Report> {
     // The command to suggest, with the repository as the person gave it: copied as printed, it
     // runs the same subcommand on the same folder.
-    let rerun = format!("rust-anything {caller} {}", crate::app::cli_path(root));
+    let rerun = format!("python-anything {caller} {}", crate::app::cli_path(root));
     if command.is_empty() {
         bail!("give the workload to run after `--`, e.g. `{rerun} -- node bench.mjs`");
     }
@@ -1852,7 +1852,7 @@ fn java(root: &Path, command: &[String], work: &Path) -> Result<(HashMap<Key, Ac
 const RUBY_TRACER: &str = r#"
 require "json"
 
-module RustAnythingProfile
+module PythonAnythingProfile
   STATS = Hash.new { |h, k| h[k] = { calls: 0, self: 0.0, total: 0.0, callers: Hash.new { |c, ck| c[ck] = [0, 0.0] } } }
   STACK = []
   ACTIVE = Hash.new(0)
@@ -1891,14 +1891,14 @@ module RustAnythingProfile
       { file: file, line: line, name: name, calls: s[:calls], self: s[:self] * 1000, total: s[:total] * 1000,
         callers: s[:callers].map { |(f, l, n), (calls, total)| { file: f, line: l, name: n, calls: calls, total: total * 1000 } } }
     end
-    File.write(ENV.fetch("RUST_ANYTHING_PROFILE_OUT"), JSON.generate(out))
+    File.write(ENV.fetch("PYTHON_ANYTHING_PROFILE_OUT"), JSON.generate(out))
   end
 end
 "#;
 
 /// Ruby: the tracer above, loaded into any Ruby command through `RUBYOPT`.
 fn ruby(root: &Path, command: &[String], work: &Path) -> Result<(HashMap<Key, Acc>, f64)> {
-    let tracer = work.join("rust_anything_profile.rb");
+    let tracer = work.join("python_anything_profile.rb");
     std::fs::write(&tracer, RUBY_TRACER)?;
     let out = work.join("profile.json");
     let mut rubyopt = std::env::var("RUBYOPT").unwrap_or_default();
@@ -1910,7 +1910,7 @@ fn ruby(root: &Path, command: &[String], work: &Path) -> Result<(HashMap<Key, Ac
             .args(&command[1..])
             .current_dir(root)
             .env("RUBYOPT", rubyopt.trim())
-            .env("RUST_ANYTHING_PROFILE_OUT", &out),
+            .env("PYTHON_ANYTHING_PROFILE_OUT", &out),
         crate::process::TESTS,
     )
     .with_context(|| format!("running {}", command[0]))?;
@@ -2190,7 +2190,7 @@ fn report(
             let mut batch_spec = None;
             let port_it = |u: &str| {
                 let bridge = format!(
-                    "rust-anything bridge {} {}",
+                    "python-anything bridge {} {}",
                     crate::app::cli_path(root),
                     crate::app::cli_arg(u)
                 );
@@ -2203,7 +2203,7 @@ fn report(
                     );
                 }
                 format!(
-                    "Hot and exported by `{u}`: port it (`{bridge}`), then check `rust-anything bench {}`.",
+                    "Hot and exported by `{u}`: port it (`{bridge}`), then check `python-anything bench {}`.",
                     crate::app::cli_path(crate::bridge::default_crate_dir(root, u))
                 )
             };
@@ -2240,7 +2240,7 @@ fn report(
                         Some(param) => format!(
                             "Called in a loop by `{}` ({}:{}{calls}): a call per item would cost more than the work. \
                              Batch it, keeping the items in Rust and using all cores: \
-                             `rust-anything bridge {} {} --batch {name}:{param}`, then prepare the items once in a \
+                             `python-anything bridge {} {} --batch {name}:{param}`, then prepare the items once in a \
                              `{}Index` in port.rs.{}",
                             c.name,
                             c.file,
@@ -2263,7 +2263,7 @@ fn report(
                 }
                 (Some((u, true)), Some(_)) => port_it(u),
                 (Some((u, true)), None) => format!("Hot inside `{u}`: port the exported function that calls it, with it."),
-                (Some((u, false)), _) => format!("Hot, but `{u}` must stay in the source language (see `rust-anything analyze`)."),
+                (Some((u, false)), _) => format!("Hot, but `{u}` must stay in the source language (see `python-anything analyze`)."),
                 (None, _) => "Hot, outside the analyzed units.".into(),
             };
             Hot {
@@ -2802,7 +2802,8 @@ mod tests {
 
     #[test]
     fn compiled_code_changes_the_advice() {
-        let root = std::env::temp_dir().join(format!("rust-anything-numba-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("python-anything-numba-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("sim")).unwrap();
         std::fs::write(root.join("pyproject.toml"), "[project]\nname = \"sim\"\n").unwrap();
@@ -2856,7 +2857,7 @@ mod tests {
     #[test]
     fn functions_bridge_keeps_in_js_are_not_offered_for_porting() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-js-only-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-js-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
@@ -2931,7 +2932,7 @@ mod tests {
             )));
             assert!(
                 h.advice
-                    .ends_with(&format!("then check `rust-anything bench {krate}`.")),
+                    .ends_with(&format!("then check `python-anything bench {krate}`.")),
                 "{}",
                 h.advice
             );
@@ -2945,7 +2946,7 @@ mod tests {
     #[test]
     fn a_python_generator_is_not_offered_for_porting() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-py-js-only-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-py-js-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("demo")).unwrap();
         std::fs::write(
@@ -3009,7 +3010,7 @@ mod tests {
     #[test]
     fn a_redefined_python_function_is_judged_by_the_definition_that_ran() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-py-redef-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-py-redef-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("demo")).unwrap();
         std::fs::write(
@@ -3525,7 +3526,7 @@ mod tests {
     #[test]
     fn time_waiting_on_child_processes_is_reported_and_not_offered_for_porting() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-children-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-children-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
@@ -3696,7 +3697,7 @@ mod tests {
             2.0
         );
         let r = report(
-            Path::new("/nonexistent-rust-anything"),
+            Path::new("/nonexistent-python-anything"),
             Lang::Ts,
             &["node".into()],
             functions,
@@ -3785,7 +3786,8 @@ mod tests {
 
     #[test]
     fn go_looks_past_the_rows_the_report_shows() {
-        let root = std::env::temp_dir().join(format!("rust-anything-rows-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("python-anything-rows-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
@@ -3916,7 +3918,7 @@ mod tests {
 
     #[test]
     fn a_script_top_level_is_not_offered_for_porting() {
-        let root = std::env::temp_dir().join(format!("rust-anything-top-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("python-anything-top-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("pyproject.toml"), "[project]\nname = \"lev\"\n").unwrap();
@@ -3980,7 +3982,7 @@ mod tests {
     #[test]
     fn a_top_level_caller_is_not_offered_for_porting() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-top-caller-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-top-caller-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("pyproject.toml"), "[project]\nname = \"lev\"\n").unwrap();
@@ -4031,7 +4033,7 @@ mod tests {
         let lev = r.hot.iter().find(|h| h.name == "lev").expect("lev is hot");
         assert!(!lev.advice.contains("port `<module>`"), "{}", lev.advice);
         assert!(
-            lev.advice.contains("port it (`rust-anything bridge"),
+            lev.advice.contains("port it (`python-anything bridge"),
             "{}",
             lev.advice
         );
@@ -4040,7 +4042,7 @@ mod tests {
     #[test]
     fn a_sleep_is_waiting_and_a_short_run_is_not_advice_to_port() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-sleeps-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-sleeps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("demo")).unwrap();
         std::fs::write(
@@ -4256,7 +4258,8 @@ mod tests {
 
     #[test]
     fn the_site_of_a_functions_child_process() {
-        let root = std::env::temp_dir().join(format!("rust-anything-sites-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("python-anything-sites-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
@@ -4354,7 +4357,7 @@ mod tests {
     #[test]
     fn finds_the_argument_that_varies_per_item() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-profile-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-profile-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
             root.join("search.ts"),
@@ -4461,7 +4464,7 @@ mod tests {
 
     #[test]
     fn repo_pct_is_never_negative_zero() {
-        let root = Path::new("/nonexistent-rust-anything-repo-pct");
+        let root = Path::new("/nonexistent-python-anything-repo-pct");
         let cmd = vec!["node".into(), "-e".into(), "1".into()];
 
         let check_zero = |r: &Report, expected_ms: &str| {

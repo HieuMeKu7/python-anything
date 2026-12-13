@@ -1,5 +1,5 @@
-//! JS bindings for `packages/core/src/plugins.ts`: generated from the signatures in `port.rs` by rust-anything.
-//! Regenerate with `rust-anything refresh` after changing them.
+//! JS bindings for `packages/core/src/plugins.ts`: generated from the signatures in `port.rs` by python-anything.
+//! Regenerate with `python-anything refresh` after changing them.
 
 use wasm_bindgen::prelude::*;
 

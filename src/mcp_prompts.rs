@@ -3,8 +3,8 @@
 
 use serde_json::{Value, json};
 
-const SKILL: &str = include_str!("../skills/rust-anything/SKILL.md");
-const WHOLE_APP: &str = include_str!("../skills/rust-anything/whole-app.md");
+const SKILL: &str = include_str!("../skills/python-anything/SKILL.md");
+const WHOLE_APP: &str = include_str!("../skills/python-anything/whole-app.md");
 const PROMPTS: [&str; 2] = ["port_unit", "port_whole_app"];
 
 /// The `prompts/list` result.
@@ -49,10 +49,10 @@ pub fn get(name: &str, arguments: &Value) -> Result<Value, String> {
         "port_unit" => {
             let target = match arg("unit") {
                 Some(unit) => format!(
-                    "Port the unit `{unit}` of the repository at {path} to Rust with rust-anything."
+                    "Port the unit `{unit}` of the repository at {path} to Rust with python-anything."
                 ),
                 None => format!(
-                    "Port one unit of the repository at {path} to Rust with rust-anything: run \
+                    "Port one unit of the repository at {path} to Rust with python-anything: run \
                      analyze on it first and take the best first port from `start_here`."
                 ),
             };
@@ -72,9 +72,9 @@ pub fn get(name: &str, arguments: &Value) -> Result<Value, String> {
         _ => (
             "Port a whole app to Rust",
             format!(
-                "Rewrite the app at {path} as a pure Rust app with rust-anything, keeping the \
+                "Rewrite the app at {path} as a pure Rust app with python-anything, keeping the \
                  original only as reference. The port is done only when \
-                 `rust-anything obligations {} --check` lists nothing (the obligations_check \
+                 `python-anything obligations {} --check` lists nothing (the obligations_check \
                  tool says the same) and `app lift` has passed: passing every recorded case is \
                  not enough while an obligation has no case. Waiving an obligation, attesting \
                  a family or binding cases to an obligation by hand is the user's decision, \
@@ -153,10 +153,10 @@ mod tests {
                 .unwrap()
                 .to_string()
         };
-        let python = include_str!("../skills/rust-anything/languages/python.md");
+        let python = include_str!("../skills/python-anything/languages/python.md");
         assert!(!text(json!({ "path": dir })).contains(python.trim()));
         assert!(text(json!({ "path": dir, "language": "python" })).contains(python.trim()));
-        let typescript = include_str!("../skills/rust-anything/languages/typescript.md");
+        let typescript = include_str!("../skills/python-anything/languages/typescript.md");
         for name in ["ts", "typescript"] {
             assert!(
                 text(json!({ "path": dir, "language": name })).contains(typescript.trim()),

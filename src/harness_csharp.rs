@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 fn quiet(cmd: &mut Command) -> &mut Command {
     cmd.env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
@@ -102,7 +102,7 @@ fn wrapper(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
     let path = crate_dir.join(&rel);
     if !path.exists() {
         bail!(
-            "the C# wrapper {rel} is missing (run `rust-anything refresh {}`)",
+            "the C# wrapper {rel} is missing (run `python-anything refresh {}`)",
             crate::app::cli_path(crate_dir)
         );
     }
@@ -146,7 +146,7 @@ fn prepare(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Driver> {
         },
     )?;
     Ok(Driver {
-        dll: out.join("RustAnythingDriver.dll"),
+        dll: out.join("PythonAnythingDriver.dll"),
         rust,
     })
 }
@@ -180,7 +180,7 @@ fn driver_command(
     if driver.rust {
         let lib = built_file(crate_dir, m).with_context(|| {
             format!(
-                "no built library in {} (run `rust-anything build {}` first)",
+                "no built library in {} (run `python-anything build {}` first)",
                 crate_dir.join("cs").display(),
                 crate::app::cli_path(crate_dir)
             )
@@ -230,7 +230,7 @@ fn need_cases(crate_dir: &Path) -> Result<PathBuf> {
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -261,13 +261,13 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
     if built_file(crate_dir, m).is_none() {
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             crate_dir.join("cs").display(),
             crate::app::cli_path(crate_dir)
         );

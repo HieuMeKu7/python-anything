@@ -6,7 +6,7 @@ description: Порт, який викликають раз на елемент,
 # Пакети й гарячі шляхи
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # або: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # або: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` генерує клас, що приймає значення `param` один раз і тримає їх у Rust: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). На кожен запит `run(<other args>)` повертає всі результати одним масивом, а `rank(<other args>, min)` повертає індекси елементів, найкращі першими. Він працює на всіх ядрах, а помилки такі самі, як в оригіналу. Пакети отримує кожна мова, крім C.
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # або: rust-anything r
 і на кожен виклик проганяє функцію по всіх них, на всіх ядрах, з результатами у типізованих масивах.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: чверть прогону, викликається для кожного ключа з `matched`: запакетуйте
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

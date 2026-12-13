@@ -17,10 +17,10 @@ description: "C# ist in der Vorschau. analyze liest .csproj-Projekte, und eine C
 Eine gebaute App aufzeichnen:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Das Portieren von Units über P/Invoke folgt als Nächstes. Bis dahin lehnt `bridge` C#-Units mit einer klaren Meldung ab.

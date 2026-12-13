@@ -17,10 +17,10 @@ description: Bridge PHP functions and supported static methods to Rust, or recor
 A PHP CLI or server can be recorded, replayed and put behind a Rust front door:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Top-level functions with scalar, string, list and assoc-array parameters bridge through PHP's FFI.

@@ -1,7 +1,7 @@
 //! Port rules: behavior the port must keep exactly, learned from the user's corrections.
 //!
 //! They live in `<repo>/rust/RULES.md`, one `- rule` bullet each, next to the port's decisions
-//! and map, and every agent prompt rust-anything writes includes them, so a correction made once
+//! and map, and every agent prompt python-anything writes includes them, so a correction made once
 //! reaches every later unit and every agent.
 
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
@@ -15,8 +15,8 @@ use crate::bridge::{MANIFEST, Manifest};
 pub const FILE: &str = "rust/RULES.md";
 
 const HEADER: &str = "# Port rules\n\n\
-Behavior the port must keep exactly, learned from corrections. Every agent prompt rust-anything \
-writes includes these rules. Edit them by hand, or add one with `rust-anything rules --add`.\n\n";
+Behavior the port must keep exactly, learned from corrections. Every agent prompt python-anything \
+writes includes these rules. Edit them by hand, or add one with `python-anything rules --add`.\n\n";
 
 #[derive(Debug, Serialize)]
 pub struct RulesOutcome {
