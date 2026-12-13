@@ -1,0 +1,507 @@
+//! The `py-worker` bridge: a TS/JS unit ported to pure Python.
+//!
+//! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
+//! (`<pkg>/_pyjs/`), the generated worker (`bridge/worker.py`) and `index.cjs`, which keeps the
+//! original's API in JS and sends each call to the worker as one JSON line over a named pipe. The
+//! diff driver loads `index.cjs` as it loads a napi module, so recording, comparing and mismatch
+//! grouping are unchanged.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use anyhow::{Context, Result, bail};
+
+use crate::bridge::{JsOnly, Manifest, Outcome};
+use crate::ts::exports::{ExportedFn, Param};
+
+/// The generated worker; `__PACKAGE__` and `__FUNCTIONS__` are filled in per port.
+const WORKER_PY: &str = include_str!("py_worker/worker.py");
+/// The generated loader; `__CODEC__` and `__FUNCTIONS__` are filled in per port.
+const INDEX_CJS: &str = include_str!("py_worker/index.cjs");
+/// `pyjs`, copied pinned into each port as `<pkg>/_pyjs/`.
+pub const PYJS_INIT: &str = include_str!("../pyjs/pyjs/__init__.py");
+/// The `pyjs` version a port gets, recorded in `<pkg>/_pyjs/VERSION`.
+pub const PYJS_VERSION: &str = "0.1.0";
+
+/// The worker inside a port folder.
+pub const WORKER: &str = "bridge/worker.py";
+
+const KEYWORDS: &[&str] = &[
+    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
+    "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
+    "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
+    "with", "yield", "match", "case", "type",
+];
+
+/// A Python identifier for a JS name: `snake_case`, with `_` after a keyword.
+pub fn py_name(js: &str) -> String {
+    let snake = crate::bridge::snake_case(js);
+    let snake = snake.trim_start_matches("r#").to_string();
+    if KEYWORDS.contains(&snake.as_str()) {
+        format!("{snake}_")
+    } else {
+        snake
+    }
+}
+
+/// The import name of the port's package: `text-py` gives `text_py`.
+pub fn package(m: &Manifest) -> String {
+    m.crate_name.replace('-', "_")
+}
+
+/// The default port name for a unit: `src/text.ts` gives `text-py`.
+pub fn default_name(unit_id: &str) -> String {
+    let base = unit_id
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("unit")
+        .split('.')
+        .next()
+        .unwrap_or("unit");
+    let clean: String = base
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = clean.trim_matches('-');
+    if trimmed.is_empty() {
+        "unit-py".into()
+    } else if trimmed.as_bytes()[0].is_ascii_digit() {
+        format!("unit-{trimmed}-py")
+    } else {
+        format!("{trimmed}-py")
+    }
+}
+
+/// What the worker cannot carry yet, as a reason to refuse the bridge.
+fn unsupported(m: &Manifest) -> Option<String> {
+    if let Some(c) = m.classes.first() {
+        return Some(format!(
+            "class `{}` ({}:{}): the py-worker bridge carries functions only for now",
+            c.name, c.file, c.line
+        ));
+    }
+    for f in &m.exports {
+        let why = if f.is_async {
+            Some("it is async")
+        } else if f.is_generator {
+            Some("it is a generator")
+        } else if !f.mutates.is_empty() {
+            Some("it changes its arguments in place")
+        } else if f.prints {
+            Some("it prints")
+        } else if f.params.iter().any(|p| p.rest) {
+            Some("it takes a rest parameter")
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            return Some(format!(
+                "`{}` ({}:{}): {why}, which the py-worker bridge does not carry yet",
+                f.name, f.file, f.line
+            ));
+        }
+    }
+    None
+}
+
+/// A TS type from the TS-like dialect as a Python type hint.
+pub fn py_type(ts: &str) -> String {
+    let t = ts.trim();
+    if t.is_empty() {
+        return "Any".into();
+    }
+    if let Some(parts) = split_top(t, '|') {
+        let mut hints: Vec<String> = Vec::new();
+        for p in parts {
+            let h = py_type(&p);
+            if !hints.contains(&h) {
+                hints.push(h);
+            }
+        }
+        if hints.iter().any(|h| h == "Any") {
+            return "Any".into();
+        }
+        return hints.join(" | ");
+    }
+    if let Some(inner) = t.strip_suffix("[]") {
+        return format!("list[{}]", py_type(inner));
+    }
+    if let Some(inner) = t
+        .strip_prefix("Array<")
+        .or_else(|| t.strip_prefix("ReadonlyArray<"))
+        .and_then(|r| r.strip_suffix('>'))
+    {
+        return format!("list[{}]", py_type(inner));
+    }
+    if let Some(inner) = t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+        return py_type(inner);
+    }
+    if let Some(inner) = t.strip_prefix("Record<").and_then(|r| r.strip_suffix('>'))
+        && let Some(parts) = split_top(inner, ',')
+        && parts.len() == 2
+    {
+        return format!("dict[str, {}]", py_type(&parts[1]));
+    }
+    if t.starts_with('"') || t.starts_with('\'') {
+        return "str".into();
+    }
+    match t {
+        "string" => "str".into(),
+        "number" | "float" => "float".into(),
+        "int" | "integer" => "int".into(),
+        "boolean" | "bool" => "bool".into(),
+        "true" | "false" => "bool".into(),
+        "null" | "void" => "None".into(),
+        "undefined" => "pyjs.Undefined".into(),
+        _ if t.parse::<f64>().is_ok() => "float".into(),
+        _ if t.starts_with('{') => "dict[str, Any]".into(),
+        _ => "Any".into(),
+    }
+}
+
+/// `s` split at `sep` outside brackets and quotes; `None` when there is no such separator.
+fn split_top(s: &str, sep: char) -> Option<Vec<String>> {
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut parts = Vec::new();
+    let mut cur = String::new();
+    for c in s.chars() {
+        match quote {
+            Some(q) => {
+                if c == q {
+                    quote = None;
+                }
+                cur.push(c);
+                continue;
+            }
+            None if c == '"' || c == '\'' => {
+                quote = Some(c);
+                cur.push(c);
+                continue;
+            }
+            None => {}
+        }
+        match c {
+            '(' | '[' | '{' | '<' => depth += 1,
+            ')' | ']' | '}' | '>' => depth -= 1,
+            _ => {}
+        }
+        if c == sep && depth == 0 {
+            parts.push(std::mem::take(&mut cur).trim().to_string());
+        } else {
+            cur.push(c);
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.push(cur.trim().to_string());
+    parts.retain(|p| !p.is_empty());
+    Some(parts)
+}
+
+fn param_hint(p: &Param) -> String {
+    let hint = py_type(&p.ts_type);
+    if p.optional && hint != "Any" && !hint.contains("pyjs.Undefined") {
+        format!("{hint} | pyjs.Undefined = pyjs.UNDEFINED")
+    } else if p.optional {
+        format!("{hint} = pyjs.UNDEFINED")
+    } else {
+        hint
+    }
+}
+
+/// `<pkg>/port.py`: one typed stub per export, to fill in.
+pub fn port_py(m: &Manifest) -> String {
+    let mut out = format!(
+        "\"\"\"The Python port of `{unit}`.\n\nFill in each function so it does what the original does. \
+         `pyjs` has JS semantics where\nPython differs (string length in UTF-16 units, `undefined`, \
+         JS error classes): raise\n`pyjs.TypeError(...)` where the original throws a `TypeError`.\n\
+         Never edit `bridge/worker.py`, `index.cjs` or `_pyjs/`.\n\"\"\"\n\nfrom __future__ import annotations\n\n\
+         from typing import Any\n\nfrom . import _pyjs as pyjs\n\n__all__ = [{all}]\n",
+        unit = m.unit,
+        all = m
+            .exports
+            .iter()
+            .map(|f| format!("\"{}\"", py_name(&f.name)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    // Silences "unused import" for ports that never name these.
+    out.push_str("_ = (Any, pyjs)\n");
+    for f in &m.exports {
+        out.push_str(&stub(f));
+    }
+    out
+}
+
+fn stub(f: &ExportedFn) -> String {
+    let params: Vec<String> = f
+        .params
+        .iter()
+        .map(|p| format!("{}: {}", py_name(&p.name), param_hint(p)))
+        .collect();
+    let mut out = String::new();
+    let _ = write!(
+        out,
+        "\n\ndef {}({}) -> {}:\n    \"\"\"`{}` in {}:{}.\"\"\"\n    raise NotImplementedError(\"{} is not ported yet\")\n",
+        py_name(&f.name),
+        params.join(", "),
+        py_type(&f.returns),
+        f.name,
+        f.file,
+        f.line,
+        f.name
+    );
+    out
+}
+
+fn functions_json(m: &Manifest) -> String {
+    let map: serde_json::Map<String, serde_json::Value> = m
+        .exports
+        .iter()
+        .map(|f| (f.name.clone(), serde_json::Value::String(py_name(&f.name))))
+        .collect();
+    serde_json::to_string(&map).unwrap_or_else(|_| "{}".into())
+}
+
+/// `bridge/worker.py`, generated from the manifest.
+pub fn worker_py(m: &Manifest) -> String {
+    // A JSON object is a valid Python dict literal for string keys and values.
+    WORKER_PY
+        .replace("__PACKAGE__", &package(m))
+        .replace("__FUNCTIONS__", &functions_json(m))
+}
+
+/// `index.cjs`, generated from the manifest.
+pub fn index_cjs(m: &Manifest) -> String {
+    let names: Vec<&str> = m.exports.iter().map(|f| f.name.as_str()).collect();
+    INDEX_CJS
+        .replace("__CODEC__", crate::codegen::CODEC_CJS)
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::to_string(&names).unwrap_or_else(|_| "[]".into()),
+        )
+}
+
+fn pyproject(m: &Manifest) -> String {
+    format!(
+        "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"Python port of {}\"\nrequires-python = \">=3.10\"\ndependencies = []\n\n\
+         [tool.ruff]\nextend-exclude = [\"{}/_pyjs\", \"bridge\"]\n",
+        m.crate_name,
+        m.unit.replace('"', "'"),
+        package(m)
+    )
+}
+
+fn tests_py(m: &Manifest) -> String {
+    format!(
+        "\"\"\"Your own tests for the port; `pytest` runs them.\"\"\"\n\nimport {pkg}\n\n\ndef test_imports() -> None:\n    assert {pkg}.port is not None\n",
+        pkg = package(m)
+    )
+}
+
+fn readme(m: &Manifest) -> String {
+    format!(
+        "# {name}\n\nPython port of `{unit}`, checked against the original by recording it and \
+         diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `rust-anything record .` once, then `rust-anything \
+         build .` and `rust-anything diff .` after each change.\n\n`index.cjs` keeps the original \
+         API in JS and runs the port in a Python worker (`bridge/worker.py`). Both are generated: \
+         `refresh` rewrites them.\n",
+        name = m.crate_name,
+        unit = m.unit,
+        pkg = package(m)
+    )
+}
+
+/// Every file of a new port, path and text.
+pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> {
+    let pkg = package(m);
+    Ok(vec![
+        (format!("{pkg}/__init__.py"), init_py(m)),
+        (format!("{pkg}/port.py"), port_py(m)),
+        (format!("{pkg}/_pyjs/__init__.py"), PYJS_INIT.to_string()),
+        (format!("{pkg}/_pyjs/VERSION"), format!("{PYJS_VERSION}\n")),
+        (WORKER.into(), worker_py(m)),
+        ("index.cjs".into(), index_cjs(m)),
+        ("pyproject.toml".into(), pyproject(m)),
+        ("tests/test_port.py".into(), tests_py(m)),
+        (
+            ".gitignore".into(),
+            "__pycache__/\n.rust-anything/\n.venv/\n".into(),
+        ),
+        ("README.md".into(), readme(m)),
+        (
+            crate::bridge::MANIFEST.into(),
+            serde_json::to_string_pretty(on_disk)? + "\n",
+        ),
+    ])
+}
+
+fn init_py(m: &Manifest) -> String {
+    let names: Vec<String> = m.exports.iter().map(|f| py_name(&f.name)).collect();
+    format!(
+        "\"\"\"Python port of `{}`.\"\"\"\n\nfrom . import port\nfrom .port import {}\n\n__all__ = [\"port\", {}]\n",
+        m.unit,
+        names.join(", "),
+        names
+            .iter()
+            .map(|n| format!("\"{n}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+/// The files that `refresh` regenerates (never the port or the tests).
+pub fn generated(m: &Manifest) -> Vec<(String, String)> {
+    vec![
+        (WORKER.into(), worker_py(m)),
+        ("index.cjs".into(), index_cjs(m)),
+    ]
+}
+
+/// `bridge --kind py-worker`.
+pub fn bridge(
+    manifest: &Manifest,
+    on_disk: &Manifest,
+    dir: &Path,
+    kept: &[JsOnly],
+) -> Result<Outcome> {
+    if manifest.language != crate::lang::Lang::Ts {
+        bail!(
+            "--kind py-worker is for TS/JS units for now; {} is {}",
+            manifest.unit,
+            manifest.language.name()
+        );
+    }
+    if let Some(why) = unsupported(manifest) {
+        bail!("{why}. Bridge the other exports on their own, or wait for a later milestone.");
+    }
+    for (path, text) in files(manifest, on_disk)? {
+        let target = dir.join(&path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("creating {}", parent.display()))?;
+        }
+        std::fs::write(&target, text).with_context(|| format!("writing {}", target.display()))?;
+    }
+    let pkg = package(manifest);
+    let mut notes = vec![format!(
+        "Port each function in {pkg}/port.py, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+        crate::app::cli_path(dir)
+    )];
+    for j in kept {
+        notes.push(format!(
+            "`{}` stays in {}: {}. The shadow module re-exports the original.",
+            j.name,
+            manifest.language.name(),
+            j.reason
+        ));
+    }
+    Ok(Outcome {
+        crate_dir: dir.to_path_buf(),
+        kind: manifest.kind,
+        language: manifest.language,
+        files: files(manifest, on_disk)?
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect(),
+        exports: manifest.exports.iter().map(|f| f.name.clone()).collect(),
+        kept: kept.to_vec(),
+        notes,
+    })
+}
+
+/// `build` for a py-worker port: no compiler; the worker must start, import the port and answer.
+pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
+    ensure_built(dir, manifest)?;
+    let python = crate::harness_py::python()?;
+    let worker = dir.join(WORKER);
+    let mut child = Command::new(&python)
+        .arg(&worker)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .with_context(|| format!("starting {}", python.to_string_lossy()))?;
+    {
+        use std::io::Write;
+        let mut stdin = child.stdin.take().context("worker stdin")?;
+        stdin.write_all(b"{\"id\": 0, \"ping\": true}\n")?;
+    }
+    let output = child.wait_with_output()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let reply: serde_json::Value = serde_json::from_str(text.lines().next().unwrap_or(""))
+        .with_context(|| {
+            format!(
+                "the Python worker gave no answer ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            )
+        })?;
+    if reply.get("ok").and_then(serde_json::Value::as_str) != Some("pong") {
+        let why = reply
+            .get("panic")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("an unexpected reply");
+        bail!(
+            "the Python worker in {} does not start: {why}",
+            dir.display()
+        );
+    }
+    Ok(worker)
+}
+
+/// A py-worker port runs from source: it only needs its generated files.
+pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
+    for path in [
+        WORKER.to_string(),
+        "index.cjs".to_string(),
+        format!("{}/port.py", package(manifest)),
+    ] {
+        if !dir.join(&path).exists() {
+            bail!(
+                "{} has no {path} (run `rust-anything refresh {}` to regenerate it)",
+                dir.display(),
+                crate::app::cli_path(dir)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_ts_types_to_python_hints() {
+        assert_eq!(py_type("string"), "str");
+        assert_eq!(py_type("number[]"), "list[float]");
+        assert_eq!(py_type("Array<string | null>"), "list[str | None]");
+        assert_eq!(py_type("string | undefined"), "str | pyjs.Undefined");
+        assert_eq!(py_type("Record<string, number>"), "dict[str, float]");
+        assert_eq!(py_type("'a' | 'b'"), "str");
+        assert_eq!(py_type("Foo"), "Any");
+    }
+
+    #[test]
+    fn python_names_are_snake_case_and_avoid_keywords() {
+        assert_eq!(py_name("toUpperCase"), "to_upper_case");
+        assert_eq!(py_name("from"), "from_");
+    }
+
+    #[test]
+    fn default_names_end_in_py() {
+        assert_eq!(default_name("src/text.ts"), "text-py");
+        assert_eq!(default_name("lib/"), "lib-py");
+    }
+}

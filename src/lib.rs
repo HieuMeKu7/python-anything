@@ -87,6 +87,7 @@ pub mod port_map;
 pub mod process;
 pub mod profile;
 pub mod profile_hotpath;
+pub mod py_worker;
 pub mod recording;
 pub mod report;
 pub mod risks;

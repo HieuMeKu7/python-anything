@@ -42,6 +42,8 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
+    /// A pure-Python port run by a Python worker (TS/JS units).
+    PyWorker,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -1784,6 +1786,7 @@ fn run() -> Result<ExitCode> {
                 kind: kind.map(|k| match k {
                     KindArg::Napi => bridge::Kind::Napi,
                     KindArg::Wasm => bridge::Kind::Wasm,
+                    KindArg::PyWorker => bridge::Kind::PyWorker,
                 }),
                 out,
                 name,
