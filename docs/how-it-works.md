@@ -734,9 +734,9 @@ wrong in the quiet way: it keeps passing. `python-anything selftest` tests the c
 where the refusal happens. In a scratch folder under the system's temp directory (nothing of yours is read; it writes
 only there and to the shared build cache, and the first build needs the same crates any bridged
 port does), for each language whose toolchain is on
-`PATH` (TS/JS needs `node`, Python needs `python3`, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell workers need
+`PATH` (TS/JS needs `node`, Python needs `python3`, C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell workers need
 their source runtimes and Python gate tools; other languages are listed as `not run`), it bridges and records a tiny
-built-in original (`shout`, `grade`, `half` for TS/JS and Python; `DivMod` and `Split` for Go; `adjust` for Ruby,
+built-in original (`shout`, `grade`, `half` for TS/JS and Python; `bump` and `mirror` for C; `DivMod` and `Split` for Go; `adjust` for Ruby,
 `width` and `firstUnit` for Java, `increment` for Kotlin,
 `totals` for PHP, `Add` for C#, `Get-LabelStream` and `Get-DistinctStream` for PowerShell), plants one wrong port at a time, and asks `diff` and,
 when `diff` passes, `gate`. A bug counts as caught only when the check meant to refuse it does:
@@ -744,6 +744,13 @@ a hard-coded table has to fail `literals`, not merely a build. It exits 1 when a
 through, when the correct port is refused, or when a row ends in a way the table does not expect;
 `--strict` also fails on a known gap, `--only <id>` runs one row, `--json` and the MCP tool
 `selftest` return the same rows.
+
+For C, `python-anything selftest --lang c --strict` checks both limits
+of `int32_t`, unsigned addition through `UINT32_MAX` and a real zero.
+Results must be exact and in range before any C cast. A worker exception,
+missing result or Boolean cannot stand in for zero. The control with a
+wrong Python annotation has to pass replay and fail only strict mypy.
+Use a C11 compiler and Python with `ctypes` and `fork`.
 
 For Go, `python-anything selftest --lang go --strict` checks signed integer
 precision, division, result count and types, partial results, and different

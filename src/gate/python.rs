@@ -404,6 +404,7 @@ pub fn runtime_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> Ch
         crate::lang::Lang::Powershell => Some("pwsh"),
         crate::lang::Lang::Go => Some("go"),
         crate::lang::Lang::Java | crate::lang::Lang::Kotlin => Some("java"),
+        crate::lang::Lang::C => Some("cc"),
         crate::lang::Lang::Csharp => Some("dotnet"),
         _ => None,
     };
@@ -506,6 +507,7 @@ fn without_comments(path: &Path, text: &str) -> String {
         Some("go") => Some(tree_sitter_go::LANGUAGE.into()),
         Some("java") => Some(tree_sitter_java::LANGUAGE.into()),
         Some("kt") => Some(tree_sitter_kotlin_ng::LANGUAGE.into()),
+        Some("c" | "h") => Some(tree_sitter_c::LANGUAGE.into()),
         Some("cs") => Some(tree_sitter_c_sharp::LANGUAGE.into()),
         _ => None,
     };
@@ -654,6 +656,7 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
             crate::py_worker::GO_LOADER.to_owned(),
             crate::py_worker::JVM_TRANSPORT.to_owned(),
             crate::codegen_kotlin::TRANSPORT.to_owned(),
+            crate::codegen_c::PY_WRAPPER.to_owned(),
             crate::codegen_csharp::PY_WRAPPER.to_owned(),
         ] {
             if !own.contains(&path) && dir.join(&path).exists() {

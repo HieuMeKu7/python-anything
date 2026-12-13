@@ -387,7 +387,10 @@ pub(crate) fn generate_cases_salted(
         let boxed_kotlin =
             manifest.kind == Kind::PyWorker && manifest.language == crate::lang::Lang::Kotlin;
         let csharp = crate::recording::csharp_worker(manifest);
-        let mut all = if csharp {
+        let c_scalar = crate::recording::c_worker(manifest);
+        let mut all = if c_scalar {
+            crate::harness_c::worker_args(&f.params, opts.count, salt)
+        } else if csharp {
             crate::harness_csharp::worker_args(&f.params, opts.count, salt)
         } else if boxed_kotlin {
             crate::codegen_kotlin::py_check(manifest)?;
@@ -409,7 +412,9 @@ pub(crate) fn generate_cases_salted(
         } else {
             Vec::new()
         };
-        let edges = if csharp {
+        let edges = if c_scalar {
+            crate::harness_c::worker_edges(&f.params, &base)
+        } else if csharp {
             crate::harness_csharp::worker_edges(&f.params, &base)
         } else if boxed_kotlin && !base.is_empty() {
             [
@@ -1080,7 +1085,7 @@ pub(crate) fn record_with(
     let sandbox = opts.sandbox.then_some(manifest.root.as_path());
     Ok(if manifest.language == crate::lang::Lang::Python {
         crate::harness_py::record(opts.crate_dir, cases, sandbox)?
-    } else if manifest.kind == Kind::CAbi {
+    } else if manifest.kind == Kind::CAbi || crate::recording::c_worker(manifest) {
         crate::harness_c::record(opts.crate_dir, manifest, cases, sandbox)?
     } else if manifest.language == crate::lang::Lang::Go {
         crate::harness_go::record(opts.crate_dir, manifest, cases, sandbox)?
@@ -2152,7 +2157,7 @@ fn time_functions(opts: &BenchOptions, manifest: &Manifest, counts: bool) -> Res
     if manifest.language == crate::lang::Lang::Python {
         return crate::harness_py::bench(opts.crate_dir, manifest, opts.min_ms);
     }
-    if manifest.kind == Kind::CAbi {
+    if manifest.kind == Kind::CAbi || crate::recording::c_worker(manifest) {
         return crate::harness_c::bench(opts.crate_dir, manifest, opts.min_ms);
     }
     if manifest.language == crate::lang::Lang::Go {
@@ -2798,6 +2803,8 @@ pub(crate) fn settle_replay(
             // Every Go worker slot is an int64 or an exact error observation.
             // In particular, native Go panic parity is not a worker outcome.
             Some(m) if crate::recording::go_worker(m) => outcome,
+            // Never forgive width or wraparound mistakes with floating point tolerance.
+            Some(m) if crate::recording::c_worker(m) => outcome,
             // Int32, nullable results and .NET exception identity are exact.
             Some(m) if crate::recording::csharp_worker(m) => outcome,
             Some(m) if m.language == crate::lang::Lang::Go => {
@@ -2990,7 +2997,7 @@ fn run_diff_driver(
     use crate::lang::Lang;
     let crate_dir = opts.crate_dir;
     if opts.module.is_none() {
-        if manifest.kind == Kind::CAbi {
+        if manifest.kind == Kind::CAbi || crate::recording::c_worker(manifest) {
             return crate::harness_c::diff_from(crate_dir, manifest, cases);
         }
         match manifest.language {

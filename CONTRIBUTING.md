@@ -22,7 +22,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | --- | --- |
 | TypeScript/JavaScript | Node 24 (22.6+ works except for `profile`) |
 | Python | Python 3.10+ |
-| C | a C compiler (`cc`) and Python 3.10+ (the recorder calls the library through ctypes) |
+| C | `cc` and Python 3.10+ with ctypes and fork; for the Python worker, C11, ruff, pytest and mypy |
 | Go | Go 1.22+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
 | Java | JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
@@ -162,6 +162,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/recording.rs`, `tests/record_cwd.rs` and `tests/record_timeout.rs`: `record` flags a
     stale recording, leaves the working directory alone, and stops a case that never returns.
   - `tests/float_files.rs`: float files compared within the tolerance.
+  - `tests/c_worker.rs`: fixed-width C integers, checked signed and unsigned ranges,
+    real zero versus worker failure, fresh evidence and strict Python verification.
   - `tests/c_pointers.rs` and `tests/c_structs.rs`: C buffers and out-pointers, and structs passed
     or returned by value.
   - `tests/go_internal_packages.rs`, `tests/go_mod_directives.rs`, `tests/go_module_paths.rs` and
@@ -318,7 +320,7 @@ cargo test
 - Note anything you couldn't test (another OS, a runtime you don't have).
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
-CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo,
+CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo, C11 `cc`,
 Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21, kotlinc 2.5.0,
 .NET SDK 10.0.405 and (for TS/JS workers only) `mkfifo`.
 The macOS job also requires `cc`, `pwsh`,

@@ -138,8 +138,8 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
     assert!(
         not_run
             .iter()
-            .any(|r| r.contains("no built-in original for C yet")
-                || r.contains("cc missing (C; no built-in original yet either)")),
+            .any(|r| r.contains("no built-in original for Swift yet")
+                || r.contains("swiftc missing (Swift; no built-in original yet either)")),
         "{not_run:?}"
     );
     for (tool, language) in [("node", "TypeScript/JavaScript"), ("python3", "Python")] {
@@ -191,6 +191,7 @@ fn help_names_only_the_languages_with_a_built_in_original() {
     for language in [
         "ts",
         "python",
+        "c",
         "go",
         "ruby",
         "java",
@@ -200,7 +201,8 @@ fn help_names_only_the_languages_with_a_built_in_original() {
         "powershell",
     ] {
         assert!(
-            help.contains(language),
+            help.split(|c: char| !c.is_ascii_alphabetic())
+                .any(|s| s == language),
             "`{language}` is missing from the selftest help: {help}"
         );
     }
@@ -234,13 +236,13 @@ fn an_unknown_bug_or_a_language_without_an_original_is_an_error() {
     assert!(err.contains("hard-coded-table"), "{err}");
 
     // Nothing ran is a failure that says why, not an empty pass.
-    let out = selftest(&["--lang", "c"]);
+    let out = selftest(&["--lang", "swift"]);
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("nothing ran"), "{err}");
     assert!(
-        err.contains("no built-in original for C yet (cc is on PATH)")
-            || err.contains("cc missing (C; no built-in original yet either)"),
+        err.contains("no built-in original for Swift yet (swiftc is on PATH)")
+            || err.contains("swiftc missing (Swift; no built-in original yet either)"),
         "{err}"
     );
 }

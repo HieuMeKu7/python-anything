@@ -1481,7 +1481,7 @@ pub struct VerifyOptions {
     pub runtime: bool,
 }
 
-/// Common top-level fields in `cases.jsonl`. Only opted-in workers add checked C# values, PowerShell pipeline or
+/// Common top-level fields in `cases.jsonl`. Only opted-in workers add scalar C, checked C# values, PowerShell pipeline or
 /// Go tuple evidence (see `case_field`). The common set covers every recorder and
 /// version: a function case (`fn`, `args`, `kwargs`), a class scenario (`class`, `ctor`, `calls`,
 /// `results`, `state`), the outcome (`ok`, `error`, `error_type`, Go's `panic`, `sentinel` and
@@ -1534,12 +1534,17 @@ pub(crate) fn go_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::Go && m.kind == crate::bridge::Kind::PyWorker
 }
 
+pub(crate) fn c_worker(m: &Manifest) -> bool {
+    m.language == crate::lang::Lang::C && m.kind == crate::bridge::Kind::PyWorker
+}
+
 pub(crate) fn csharp_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::Csharp && m.kind == crate::bridge::Kind::PyWorker
 }
 
 pub(crate) fn case_field(name: &str, manifest: Option<&Manifest>) -> bool {
     CASE_FIELDS.contains(&name)
+        || (name == "c_scalar" && manifest.is_some_and(c_worker))
         || (name == "cs_int" && manifest.is_some_and(csharp_worker))
         || (matches!(name, "ps_pipeline" | "ps_stream") && manifest.is_some_and(powershell_worker))
         || (matches!(name, "go_tuple" | "partial" | "go_error") && manifest.is_some_and(go_worker))
@@ -1564,6 +1569,38 @@ fn unknown_field_for(case: &Value, manifest: Option<&Manifest>) -> Option<String
         {
             return Some(format!("`results[{n}].{k}`"));
         }
+    }
+    None
+}
+
+/// A scalar C worker requires a fresh, exact returned value. Crashes and
+/// bridge failures are not values, even for functions that can return zero.
+fn c_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
+    if case["c_scalar"].as_u64() != Some(1) {
+        return Some("C worker needs a fresh recording of returned values");
+    }
+    if case
+        .as_object()?
+        .keys()
+        .any(|k| !matches!(k.as_str(), "fn" | "args" | FROM | "c_scalar" | "ok"))
+    {
+        return Some("unexpected field in C scalar worker recording");
+    }
+    let Some(f) = m
+        .exports
+        .iter()
+        .find(|f| case["fn"].as_str() == Some(&f.name))
+    else {
+        return Some("unknown C worker function");
+    };
+    if !case["args"]
+        .as_array()
+        .is_some_and(|args| crate::harness_c::worker_inputs(&f.params, args))
+    {
+        return Some("invalid C scalar worker arguments");
+    }
+    if !crate::harness_c::worker_value(&case["ok"], f.native_return.as_deref()) {
+        return Some("invalid or missing C scalar worker result");
     }
     None
 }
@@ -1706,6 +1743,9 @@ fn go_tuple_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
 pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     if let Some(field) = unknown_field_for(case, manifest) {
         return Some(unknown_field_message(&field));
+    }
+    if let Some(m) = manifest.filter(|m| c_worker(m)) {
+        return c_problem(case, m).map(str::to_owned);
     }
     if let Some(m) = manifest.filter(|m| csharp_worker(m)) {
         return csharp_problem(case, m).map(str::to_owned);
@@ -4122,6 +4162,64 @@ mod verify_tests {
             per_export: true,
             ..VerifyOptions::default()
         }
+    }
+
+    #[test]
+    fn c_worker_needs_a_real_integer_in_each_declared_range() {
+        let (dir, mut m) = recorded("c-scalar-rows");
+        m.exports = crate::lang::c::exports(
+            "src/scalar.c",
+            include_str!("../tests/fixtures/lib/c-scalar/src/scalar.c"),
+        );
+        let row = json!({"c_scalar":1,"fn":"bump","args":[u32::MAX],"ok":0});
+        assert!(field_problem(&row, None).is_some());
+        m.kind = crate::bridge::Kind::PyWorker;
+        assert!(field_problem(&row, Some(&m)).is_some());
+        m.language = crate::lang::Lang::C;
+        m.kind = crate::bridge::Kind::CAbi;
+        assert!(field_problem(&row, Some(&m)).is_some());
+        m.kind = crate::bridge::Kind::PyWorker;
+        let accepts = |c: &Value| field_problem(c, Some(&m)).is_none();
+        assert!(accepts(&row));
+        let signed = json!({"c_scalar":1,"fn":"mirror","args":[i32::MIN],"ok":i32::MIN});
+        assert!(accepts(&signed));
+        for key in ["fn", "args", "c_scalar", "ok"] {
+            let mut bad = row.clone();
+            bad.as_object_mut().unwrap().remove(key);
+            assert!(!accepts(&bad), "{bad}");
+        }
+        for (key, value) in [
+            ("fn", json!("Other")),
+            ("c_scalar", json!(1.0)),
+            ("c_scalar", json!(2)),
+            ("args", json!([])),
+            ("args", json!([0, 0])),
+            ("args", json!([null])),
+            ("post", json!(true)),
+            ("error", json!("SIGABRT")),
+            ("panic", json!(false)),
+            ("failure", json!("bridge")),
+            ("cs_int", json!(1)),
+            ("kwargs", json!({})),
+        ] {
+            let mut bad = row.clone();
+            bad[key] = value;
+            assert!(!accepts(&bad), "{bad}");
+        }
+        for (orig, lo, hi) in [
+            (&row, -1, 1_i64 << 32),
+            (&signed, i32::MIN as i64 - 1, 1_i64 << 31),
+        ] {
+            for value in [Value::Null, json!(false), json!(0.0), json!(lo), json!(hi)] {
+                let mut bad = orig.clone();
+                bad["ok"] = value.clone();
+                assert!(!accepts(&bad), "{bad}");
+                bad = orig.clone();
+                bad["args"] = json!([value]);
+                assert!(!accepts(&bad), "{bad}");
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

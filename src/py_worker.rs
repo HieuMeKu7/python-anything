@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin or C# unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C# or C unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin and C# use standard I/O without Node.
+//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin, C# and C use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -161,6 +161,7 @@ pub(crate) fn stdio(language: Lang) -> bool {
             | Lang::Java
             | Lang::Kotlin
             | Lang::Csharp
+            | Lang::C
     )
 }
 
@@ -232,6 +233,9 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
         if m.language == Lang::Go {
             return crate::codegen_go::py_manifest_reason(m);
+        }
+        if m.language == Lang::C {
+            return crate::codegen_c::py_manifest_reason(m);
         }
         if m.language == Lang::Csharp {
             return crate::codegen_csharp::py_manifest_reason(m);
@@ -479,7 +483,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Csharp {
+    let mut out = if m.language == Lang::C {
+        format!(
+            "\"\"\"The Python port of {}.\n\nUse exact integers in the declared int32_t or uint32_t range.\n\
+             Compute any unsigned wraparound here. None and bool are not C integers.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::Csharp {
         format!(
             "\"\"\"The Python port of `{}`.\n\nC# binds defaults first. Use None for nullable inputs only.\n\
              Return signed 32-bit integers. Raise OverflowError for checked overflow.\n\"\"\"\n\n\
@@ -706,6 +717,7 @@ pub fn worker_py(m: &Manifest) -> String {
         Lang::Go => crate::codegen_go::py_worker(m),
         Lang::Java => crate::codegen_java::py_worker(m),
         Lang::Kotlin => crate::codegen_kotlin::py_worker(m),
+        Lang::C => crate::codegen_c::py_worker(m),
         Lang::Csharp => crate::codegen_csharp::py_worker(m),
         _ => render_worker(m, WORKER_PY, PROTOCOL),
     }
@@ -720,6 +732,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
         Lang::Go => GO_LOADER.into(),
         Lang::Java => crate::codegen_java::wrapper_path(m),
         Lang::Kotlin => crate::codegen_kotlin::wrapper_path(m),
+        Lang::C => crate::codegen_c::PY_WRAPPER.into(),
         Lang::Csharp => crate::codegen_csharp::PY_WRAPPER.into(),
         _ => "index.cjs".into(),
     }
@@ -733,6 +746,7 @@ fn loader(m: &Manifest) -> (String, String) {
         Lang::Go => crate::codegen_go::py_wrapper(m),
         Lang::Java => crate::codegen_java::py_wrapper(m),
         Lang::Kotlin => crate::codegen_kotlin::py_wrapper(m),
+        Lang::C => crate::codegen_c::py_wrapper(m),
         Lang::Csharp => crate::codegen_csharp::py_wrapper(m),
         _ => index_cjs(m),
     };
@@ -1006,7 +1020,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin or C# units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C# or C units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -1104,7 +1118,10 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     }
     // Compiled adapters must validate every staged byte against this release,
     // not just a digest supplied by the port's manifest.
-    if matches!(manifest.language, Lang::Java | Lang::Kotlin | Lang::Csharp) {
+    if matches!(
+        manifest.language,
+        Lang::Java | Lang::Kotlin | Lang::Csharp | Lang::C
+    ) {
         let expected = runtime(manifest);
         if manifest.py_runtime.as_ref() != Some(&expected)
             || !staged.join(&pkg).join("port.py").is_file()

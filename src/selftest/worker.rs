@@ -29,6 +29,7 @@ pub(super) struct Suite {
 
 pub(super) fn suite(lang: Lang) -> Option<&'static Suite> {
     match lang {
+        Lang::C => Some(&super::c::SUITE),
         Lang::Csharp => Some(&super::csharp::SUITE),
         Lang::Go => Some(&super::go::SUITE),
         Lang::Ruby => Some(&super::ruby::SUITE),

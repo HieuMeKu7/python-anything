@@ -1,9 +1,27 @@
 ---
 title: C
-description: Port a C file to Rust behind extern "C" functions with the original names and a header.
+description: Verify fixed-width C integer functions in Python on Unix or use the native C ABI bridge.
 ---
 
 # C
+
+## Verify a fixed-width integer function in Python
+
+On Unix with C11 `cc` and Python 3.10+ (`ctypes`, `fork`, ruff, pytest and mypy),
+run `python-anything bridge . src/scalar.c --kind py-worker --out port`.
+Record with `python-anything record port`, implement the generated `port.py`,
+then run `build port`, `diff port` and `gate port`. Check the verifier with
+`python-anything selftest --lang c --strict`.
+
+Use pure functions with one to eight `int32_t` or `uint32_t` arguments and
+one result of either type. For an unsigned increment, use
+`(x + 1) & 0xFFFF_FFFF` so that `UINT32_MAX` maps to zero. The bridge
+rejects Booleans, floats and values outside the declared range rather than
+narrowing them. A crash or missing response is not a valid result. Record
+new cases; do not reuse native evidence. No pointers, buffers, plain `int`,
+Windows workers, deployment or automatic switching in this subset.
+
+## Native Rust bridge (default)
 
 | | |
 | --- | --- |
@@ -17,7 +35,7 @@ C gets no batch classes.
 
 ## Crashes and undefined behavior
 
-Inputs outside a C function's contract (`isalpha(INT_MAX)`) can segfault. The C driver runs each case in a forked child and records `crash: SIGSEGV`; `diff` accepts any port behavior there, since C's is undefined. Undefined behavior that does not crash (`ispunct(1000)` reads past glibc's table and returns 1) has no built-in marker yet: such a case is removed from `cases.jsonl` by hand.
+Inputs outside a C function's contract (`isalpha(INT_MAX)`) can segfault. The C driver runs each case in a forked child and records `crash: SIGSEGV`; `diff` accepts any port behavior there, since C's is undefined. Undefined behavior that does not crash (`ispunct(1000)` reads past glibc's table and returns 1) has no built-in marker yet: avoid undefined inputs and record again rather than editing the evidence.
 
 ## Should you port it?
 

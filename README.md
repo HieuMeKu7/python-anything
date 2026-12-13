@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -100,6 +100,14 @@ the default is one. For `checked` addition, raise `OverflowError` rather than
 wrapping an out-of-range result. Try `python-anything selftest --lang csharp --strict`
 or follow the [C# example](docs/python-anything/worker.md#checked-integer-addition).
 Omitting `--kind` keeps the native P/Invoke bridge.
+
+## Check a fixed-width C function
+
+For pure C functions with `int32_t` or `uint32_t` parameters and results,
+request `--kind py-worker` on Unix. Try `python-anything selftest --lang c --strict`
+or follow the [C example](docs/python-anything/worker.md#fixed-width-c-integers).
+The port must wrap unsigned arithmetic explicitly. An out-of-range return
+is a failure, not a converted value. The native C ABI remains the default.
 
 ## Choose how to roll out a TS/JS Python port
 

@@ -23,9 +23,10 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 9] = [
+const SUPPORTED: [Lang; 10] = [
     Lang::Ts,
     Lang::Python,
+    Lang::C,
     Lang::Go,
     Lang::Ruby,
     Lang::Java,
@@ -35,6 +36,7 @@ const SUPPORTED: [Lang; 9] = [
     Lang::Powershell,
 ];
 
+mod c;
 mod csharp;
 mod go;
 mod java;
@@ -1384,7 +1386,12 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node and named pipes.
 fn py_missing(lang: Lang) -> Option<String> {
-    if cfg!(windows) && matches!(lang, Lang::Go | Lang::Java | Lang::Kotlin | Lang::Csharp) {
+    if cfg!(windows)
+        && matches!(
+            lang,
+            Lang::C | Lang::Go | Lang::Java | Lang::Kotlin | Lang::Csharp
+        )
+    {
         return Some(format!("{} to Python requires a Unix host", lang.name()));
     }
     let python = python();
@@ -1820,8 +1827,8 @@ mod tests {
                 },
             ],
             not_run: vec![NotRun {
-                language: "C",
-                reason: "cc missing (C; no built-in original yet either)".into(),
+                language: "C to Python",
+                reason: "cc missing (C to Python)".into(),
             }],
             scratch: None,
         };

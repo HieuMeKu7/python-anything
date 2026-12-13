@@ -36,6 +36,7 @@ fn historical_templates_match_their_port_and_nothing_else() {
             crate::lang::Lang::Go,
             crate::lang::Lang::Java,
             crate::lang::Lang::Kotlin,
+            crate::lang::Lang::C,
             crate::lang::Lang::Csharp,
         ] {
             let mut other = m.clone();
@@ -212,6 +213,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
         py_worker::GO_LOADER.to_owned(),
         py_worker::JVM_TRANSPORT.to_owned(),
         crate::codegen_kotlin::TRANSPORT.to_owned(),
+        crate::codegen_c::PY_WRAPPER.to_owned(),
         crate::codegen_csharp::PY_WRAPPER.to_owned(),
     ] {
         let foreign = dir.join(path);
@@ -320,14 +322,35 @@ fn csharp_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
     }))
     .unwrap();
     assert!(crate::codegen_csharp::py_manifest_reason(&m).is_none());
+    check_compiled_adapter(dir, m, crate::codegen_csharp::PY_WRAPPER, "stale C# worker");
+}
+
+#[cfg(unix)]
+#[test]
+fn c_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
+    let dir = crate::app::temp_dir("c-runtime").unwrap();
+    let unit = "src/scalar.c";
+    let source = include_str!("../../tests/fixtures/lib/c-scalar/src/scalar.c");
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema": crate::bridge::SCHEMA, "root": dir, "unit": unit,
+        "language": "c", "kind": "py-worker", "crate_name": "scalar-py",
+        "exports": crate::lang::c::exports(unit, source)
+    }))
+    .unwrap();
+    assert!(crate::codegen_c::py_manifest_reason(&m).is_none());
+    check_compiled_adapter(dir, m, crate::codegen_c::PY_WRAPPER, "stale C worker");
+}
+
+#[cfg(unix)]
+fn check_compiled_adapter(dir: std::path::PathBuf, m: Manifest, wrapper: &str, expected: &str) {
     py_worker::refresh(&dir, &m).unwrap();
     let pinned = Manifest::load(&dir).unwrap();
     let check = |m: &Manifest| generated_check(&dir, m, &mut Vec::new());
     assert!(!check(&m).passed);
     assert!(check(&pinned).passed);
-    fs::write(dir.join("scores_py/port.py"), "").unwrap();
+    fs::write(dir.join(py_worker::package(&m)).join("port.py"), "").unwrap();
     let version = crate::state::port_version(&dir);
-    for path in [py_worker::WORKER, crate::codegen_csharp::PY_WRAPPER] {
+    for path in [py_worker::WORKER, wrapper] {
         let changed = "not generated";
         fs::write(dir.join(path), changed).unwrap();
         let mut edited = pinned.clone();
@@ -343,7 +366,7 @@ fn csharp_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
             py_worker::stage(&dir, &edited)
                 .unwrap_err()
                 .to_string()
-                .contains("stale C# worker")
+                .contains(expected)
         );
         py_worker::refresh(&dir, &pinned).unwrap();
         assert!(check(&pinned).passed);
