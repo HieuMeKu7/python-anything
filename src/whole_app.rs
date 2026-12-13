@@ -1,5 +1,5 @@
 //! `analyze --whole-app`: what a whole-app port needs on top of the unit plan. The app's entry
-//! points and shape, every external dependency (imported or declared) with its Rust crate, the
+//! points and shape, every external dependency (imported or declared) with its target package, the
 //! port order as pieces (units that import each other move together), and the decisions to put
 //! to the user in the grilling round.
 
@@ -511,6 +511,7 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
     }
     pieces.sort_by(|a, b| a.wave.cmp(&b.wave).then(a.units.cmp(&b.units)));
 
+    let target = crate::analyze::target(lang);
     let mut decisions = Vec::new();
     let mut ask = |topic: String, question: String, recommendation: String| {
         decisions.push(Decision {
@@ -534,6 +535,9 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
             entries.join(", ")
         ),
         match shape {
+            _ if lang == Lang::Ts => {
+                "Keep the JS entry points. Port their synchronous core to a Python worker, one tested unit at a time".into()
+            }
             "server" => {
                 "Yes: an axum front door (`app front-door`) takes the server over first".into()
             }
@@ -568,13 +572,8 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
     if electron {
         ask(
             "desktop shell".into(),
-            "This is an Electron app. Its main process is Node code that can move to Rust; its \
-             windows are web pages. Port the main-process logic and keep the web UI?"
-                .into(),
-            "Yes: port the main process piece by piece and keep the renderer as it is. Whether \
-             the UI later moves to Tauri (the same web UI on a Rust backend) is a separate \
-             choice, made once the logic is Rust"
-                .into(),
+            "This is an Electron app. Port the main-process logic and keep the web UI?".into(),
+            "Keep Electron and the renderer in JS. Move only data-processing functions to the Python worker".into(),
         );
     }
     if lang == Lang::Php && declared.contains("laravel/framework") {
@@ -594,20 +593,20 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
         ask(
             format!("keep {}", unit.id),
             format!(
-                "{} stays in the source language ({}). What replaces it in the Rust app, or does it stay outside?",
+                "{} stays in the source language ({}). What replaces it in the {target} app, or does it stay outside?",
                 unit.id,
                 unit.notes
                     .first()
-                    .map_or("no Rust equivalent", |n| n.trim_end_matches('.'))
+                    .map_or("no direct equivalent", |n| n.trim_end_matches('.'))
             ),
-            "Keep it outside the Rust app, behind the front door, and decide its replacement once the rest is Rust".into(),
+            format!("Keep it in the original language while porting the rest to {target}"),
         );
     }
     for unit in report.units.iter().filter(|u| u.status == Status::Blocked) {
         ask(
             format!("blocked {}", unit.id),
             format!(
-                "{} is blocked: {}. Rework that part in Rust, or keep the unit outside?",
+                "{} is blocked: {}. Rework that part in {target}, or keep the unit outside?",
                 unit.id,
                 unit.notes
                     .first()
@@ -630,7 +629,7 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
             "none" => ask(
                 format!("dependency {}", dep.name),
                 format!(
-                    "No crate does what {} does ({users}{}). Reimplement what the app uses, or drop the feature?",
+                    "No {target} counterpart is listed for {} ({users}{}). Reimplement what the app uses, or drop the feature?",
                     dep.name,
                     if note.is_empty() {
                         String::new()
@@ -642,11 +641,8 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
             ),
             "unknown" => ask(
                 format!("dependency {}", dep.name),
-                format!("Which crate replaces {} ({users})?", dep.name),
-                format!(
-                    "Research it against primary sources into rust/research/{}.md before porting what uses it",
-                    dep.name.replace(['/', ':'], "-")
-                ),
+                format!("Which {target} package replaces {} ({users})?", dep.name),
+                "Check primary sources and record a dependency decision before porting the code that uses it".into(),
             ),
             "partial" => ask(
                 format!("dependency {}", dep.name),

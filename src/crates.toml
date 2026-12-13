@@ -1,305 +1,365 @@
-# Rust crates for the libraries each source language's code imports. `analyze` reports the
-# first entry that matches: `names` match exactly, `prefixes` match the start of the name.
-# A library missing here is reported as `unknown`, never guessed. fit: good (a maintained crate
-# does the same job), partial (the common case; check the rest), none (keep it in the source
-# language).
+# Target packages. Keep the historical "crates" key for report compatibility.
+# TS/JS targets Python. Other source languages still use the Rust tables below.
+# First matching row wins: names match exactly; prefixes match the beginning.
+# Unknown packages are never guessed. Fit: good, partial (verify details), none (keep).
+# Only explicit pypi entries identify third-party counterparts for D5. Notes and
+# stdlib module names do not authorize installing packages.
 
 [[ts]]
 names = ["yaml", "js-yaml"]
-crates = "saphyr, serde_yaml_ng"
+crates = "PyYAML"
 fit = "partial"
-note = "Parsing is covered. No crate rewrites YAML while keeping comments and layout."
+pypi = ["PyYAML"]
+note = "Use safe_load for data. Check scalar coercion and comment preservation."
 
 [[ts]]
 names = ["json5"]
 crates = "json5"
 fit = "good"
+pypi = ["json5"]
 
 [[ts]]
 names = ["jsonc-parser"]
-crates = "jsonc-parser"
-fit = "good"
-note = "dprint's crate, with a CST for edits."
+crates = "json5"
+fit = "partial"
+pypi = ["json5"]
+note = "Parsing only: JSON5 accepts more input and does not preserve edits."
 
 [[ts]]
 names = ["oxc-parser", "@babel/parser", "acorn", "espree"]
-crates = "oxc"
-fit = "good"
-note = "oxc-parser is already a binding of the Rust crate."
+crates = "tree-sitter, tree-sitter-javascript, tree-sitter-typescript"
+fit = "partial"
+pypi = ["tree-sitter", "tree-sitter-javascript", "tree-sitter-typescript"]
+note = "Syntax trees differ. Keep code depending on a particular AST in JS."
 
 [[ts]]
 names = ["typescript"]
-crates = "oxc"
+crates = "tree-sitter, tree-sitter-typescript"
 fit = "partial"
-note = "Parsing is covered. Type checking has no Rust equivalent."
+pypi = ["tree-sitter", "tree-sitter-typescript"]
+note = "Syntax only. Keep the type checker and compiler in TypeScript."
 
 [[ts]]
 names = ["valibot", "zod", "yup", "superstruct"]
-crates = "serde, garde"
+crates = "pydantic"
 fit = "partial"
-note = "Schemas become types plus validation; error messages will differ."
+pypi = ["pydantic"]
+note = "Check coercion, missing values and error messages."
 
 [[ts]]
 names = ["ajv"]
 crates = "jsonschema"
-fit = "good"
+fit = "partial"
+pypi = ["jsonschema"]
+note = "Match the schema draft and format handling."
 
 [[ts]]
 names = ["picomatch", "minimatch", "micromatch"]
-crates = "globset"
+crates = "fnmatch, pathlib"
 fit = "partial"
-note = "Check brace and extglob edge cases."
+note = "Check dotfiles, separators, negation and extglobs."
 
 [[ts]]
 names = ["tinyglobby", "fast-glob", "globby", "glob"]
-crates = "ignore, globset"
-fit = "good"
+crates = "glob, pathlib"
+fit = "partial"
+note = "Check dotfiles, exclusions, result order and symlinks."
 
 [[ts]]
 names = ["ignore"]
-crates = "ignore"
-fit = "good"
+crates = "pathspec"
+fit = "partial"
+pypi = ["pathspec"]
+note = "Check gitignore syntax and the base directory."
 
 [[ts]]
 names = ["chokidar"]
-crates = "notify"
-fit = "good"
+crates = "watchdog"
+fit = "partial"
+pypi = ["watchdog"]
+note = "Event order and coalescing depend on the platform."
 
 [[ts]]
 names = ["cac", "commander", "yargs", "minimist", "citty"]
-crates = "clap"
+crates = "argparse"
 fit = "partial"
-note = "clap is strict; minimist and yargs accept what clap rejects: record the argument shapes your CLI really gets."
+note = "Check option spelling, defaults and help text."
 
 [[ts]]
 names = ["vscode-languageserver"]
-crates = "tower-lsp-server"
-fit = "good"
+crates = "pygls"
+fit = "partial"
+pypi = ["pygls"]
+note = "Keep editor integration in JS."
 
 [[ts]]
 names = ["vscode-languageserver-textdocument"]
-crates = "lsp-textdocument"
+crates = "pygls, pyjs"
 fit = "partial"
-note = "LSP positions are UTF-16 by default."
+pypi = ["pygls"]
+note = "Check UTF-16 offsets and incremental edits."
 
 [[ts]]
 names = ["vscode-jsonrpc"]
-crates = "lsp-server, jsonrpsee"
+crates = "python-lsp-jsonrpc"
 fit = "partial"
+pypi = ["python-lsp-jsonrpc"]
+note = "Check framing, cancellation and error codes."
 
 [[ts]]
 names = ["jiti", "tsx", "esbuild-register", "unconfig", "c12"]
-crates = "-"
+crates = ""
 fit = "none"
-note = "Loads TS/JS config or plugins at runtime. Keep loading in JS and pass data to Rust."
+note = "Keep loading and evaluating JS configuration in JS."
 
 [[ts]]
 names = ["@vue/compiler-sfc", "@vue/compiler-dom"]
-crates = "-"
+crates = ""
 fit = "none"
-note = "No Rust Vue compiler. Keep SFC parsing in JS or split blocks before the bridge."
+note = "Keep Vue compilation in JS."
 
 [[ts]]
 names = ["svelte"]
-crates = "-"
+crates = ""
 fit = "none"
-note = "The Svelte compiler is JS only. Keep it in JS."
+note = "Keep Svelte compilation and rendering in JS."
 
 [[ts]]
 names = ["semver"]
-crates = "node-semver"
-fit = "good"
-note = "Use node-semver, not semver: npm range syntax differs from Cargo's."
+crates = "semantic-version"
+fit = "partial"
+pypi = ["semantic-version"]
+note = "Test npm ranges and prerelease versions."
 
 [[ts]]
 names = ["pathe", "upath"]
-crates = "std::path, camino"
-fit = "good"
-note = "Normalize to `/` separators."
+crates = "posixpath, pathlib"
+fit = "partial"
+note = "Check normalization and platform separators."
 
 [[ts]]
 names = ["picocolors", "chalk", "kleur", "colorette"]
-crates = "owo-colors, anstream"
-fit = "good"
+crates = "rich"
+fit = "partial"
+pypi = ["rich"]
+note = "Compare ANSI output and terminal detection."
 
 [[ts]]
 names = ["ws"]
-crates = "tokio-tungstenite"
-fit = "good"
+crates = "websockets"
+fit = "partial"
+pypi = ["websockets"]
+note = "Keep long-lived connections outside the worker."
 
 [[ts]]
 names = ["express", "fastify", "h3", "hono", "koa"]
-crates = "axum"
+crates = "Flask"
 fit = "partial"
-note = "Middleware ports by hand."
+pypi = ["Flask"]
+note = "Keep routing and middleware in JS; port pure handlers."
 
 [[ts]]
 names = ["fast-xml-parser", "xml2js", "sax"]
-crates = "quick-xml"
+crates = "xml.etree.ElementTree, xml.sax"
 fit = "partial"
-note = "The first two return JS objects; quick-xml is a pull parser, so the result shape is yours to build."
+note = "Check namespaces, text nodes and attribute representation."
 
 [[ts]]
 names = ["smol-toml", "toml", "@iarna/toml"]
-crates = "toml"
-fit = "good"
+crates = "tomllib, tomli"
+fit = "partial"
+pypi = ["tomli"]
+note = "Read-only. Use tomli for Python 3.10."
 
 [[ts]]
 names = ["dotenv"]
-crates = "dotenvy"
-fit = "good"
+crates = "python-dotenv"
+fit = "partial"
+pypi = ["python-dotenv"]
+note = "Check expansion and overrides."
 
 [[ts]]
-names = ["uuid", "nanoid"]
-crates = "uuid, nanoid"
+names = ["uuid"]
+crates = "uuid"
 fit = "good"
+note = "Match UUID version and byte order."
+
+[[ts]]
+names = ["nanoid"]
+crates = "secrets"
+fit = "partial"
+note = "Match the alphabet, length and randomness source."
 
 [[ts]]
 names = ["dayjs", "date-fns", "luxon", "moment"]
-crates = "jiff"
+crates = "datetime, pyjs"
 fit = "partial"
-note = "Format tokens, lenient non-ISO parsing, locales and (moment, dayjs) mutability differ from jiff: port the calls you use and test them."
+note = "Check parsing, time zones, UTC offsets and invalid dates."
 
 [[ts]]
 names = ["diff", "jsdiff"]
-crates = "similar"
-fit = "good"
+crates = "difflib"
+fit = "partial"
+note = "Edit boundaries and output formats can differ."
 
 [[ts]]
 names = ["lru-cache", "quick-lru"]
-crates = "lru"
-fit = "good"
+crates = "functools, collections"
+fit = "partial"
+note = "Check eviction, expiration and object identity."
 
 [[ts]]
 names = ["p-limit", "p-queue"]
-crates = "tokio::sync::Semaphore"
-fit = "good"
+crates = "asyncio, concurrent.futures"
+fit = "partial"
+note = "Keep promise scheduling and cancellation in JS."
 
 [[ts]]
 names = ["ofetch", "axios", "node-fetch", "undici", "ky"]
-crates = "reqwest"
-fit = "good"
+crates = "urllib.request"
+fit = "partial"
+note = "Check timeouts, redirects and errors. Use httpx only by decision."
 
 [[ts]]
 names = ["pino", "debug", "consola", "winston"]
-crates = "tracing"
+crates = "logging"
 fit = "partial"
-note = "Output format and the DEBUG namespace variable differ from tracing's."
+note = "Keep the original format, destination and log levels."
 
 [[ts]]
 names = ["lodash", "lodash-es", "es-toolkit", "radash"]
-crates = "std, itertools"
+crates = "itertools, functools"
 fit = "partial"
-note = "Only the simple helpers have a std counterpart; merge, get, template, debounce and isEqual have none."
+note = "Use plain Python first. Check equality, missing values and key order."
 
 [[ts]]
 names = ["fuse.js"]
-crates = "nucleo, fuzzy-matcher"
+crates = "difflib"
 fit = "partial"
-note = "Scores and ranking order differ."
+note = "Different scoring and tie breaks. Record ranked results."
 
 [[ts]]
 names = ["magic-string"]
-crates = "string_wizard"
-fit = "partial"
-note = "Check source map output."
+crates = ""
+fit = "none"
+note = "Keep source-map generation and position tracking in JS."
 
 [[ts]]
 names = ["devframe", "vite", "nuxt", "@nuxt/kit", "vitepress"]
-crates = "-"
+crates = ""
 fit = "none"
-note = "Dev server or UI framework: keep in JS."
+note = "Keep the build toolchain in JS."
 
 [[ts]]
 names = ["fluent-ffmpeg", "ffmpeg-static", "@ffmpeg/ffmpeg", "@ffmpeg/core"]
-crates = "ffmpeg-next"
+crates = "av"
 fit = "partial"
-note = "Binds the C libraries. For pure Rust, remade-ffmpeg covers a subset of codecs (and has an ffmpeg-compatible CLI): check its codec table."
+pypi = ["av"]
+note = "Check codec support, timestamps and frame formats."
 
 [[ts]]
 names = ["@discordjs/opus", "opusscript"]
-crates = "opus"
-fit = "good"
-note = "Binds libopus. For pure Rust, rusty-opus implements RFC 6716 (encoder and decoder)."
+crates = "av"
+fit = "partial"
+pypi = ["av"]
+note = "Check codec support, sample rates and framing."
 
 [[ts]]
 names = ["lamejs"]
-crates = "rusty_mp3"
+crates = "av"
 fit = "partial"
-note = "Pure-Rust MP3 encoder and decoder; young, so test it on your files. symphonia decodes MP3 if you only need to read."
+pypi = ["av"]
+note = "Compare encoded samples rather than assuming identical bitstreams."
 
 [[ts]]
 names = ["joi", "@hapi/joi"]
-crates = "garde, validator"
+crates = "pydantic"
 fit = "partial"
+pypi = ["pydantic"]
+note = "Check coercion, missing values and validation messages."
 
 [[ts]]
 names = ["graphql", "@apollo/server", "graphql-yoga", "apollo-server"]
-crates = "async-graphql"
+crates = "graphql-core"
 fit = "partial"
-note = "the schema carries; the resolvers are rewritten"
+pypi = ["graphql-core"]
+note = "Port schema operations separately from the server."
 
 [[ts]]
 names = ["mongoose"]
-crates = "mongodb"
+crates = "pymongo"
 fit = "partial"
-note = "an ODM: schemas, middleware and populate do not carry"
+pypi = ["pymongo"]
+note = "The database driver does not replace the ODM."
 
 [[ts]]
 names = ["ioredis", "redis"]
 crates = "redis"
 fit = "good"
+pypi = ["redis"]
 
 [[ts]]
 names = ["rxjs"]
-crates = "futures, tokio-stream"
+crates = "reactivex"
 fit = "partial"
-note = "operators become stream combinators"
+pypi = ["reactivex"]
+note = "Check scheduling, cancellation and event ordering."
 
 [[ts]]
 names = ["socket.io", "socket.io-client"]
-crates = "socketioxide"
+crates = "python-socketio"
 fit = "partial"
+pypi = ["python-socketio"]
+note = "Check protocol versions and reconnect behavior."
 
 [[ts]]
 names = ["puppeteer", "puppeteer-core", "playwright", "playwright-core"]
-crates = "chromiumoxide"
+crates = "playwright"
 fit = "partial"
-note = "drives Chrome over CDP; the page API differs"
+pypi = ["playwright"]
+note = "Keep browser handles outside the worker."
 
 [[ts]]
 names = ["sharp"]
-crates = "image"
-fit = "good"
+crates = "Pillow"
+fit = "partial"
+pypi = ["Pillow"]
+note = "Check color profiles, resizing and metadata."
 
 [[ts]]
 names = ["bcrypt", "bcryptjs"]
-crates = "argon2, bcrypt"
+crates = "bcrypt"
 fit = "good"
+pypi = ["bcrypt"]
 
 [[ts]]
 names = ["jsonwebtoken", "jose"]
-crates = "jsonwebtoken"
-fit = "good"
+crates = "PyJWT"
+fit = "partial"
+pypi = ["PyJWT"]
+note = "JWT only. Check supported algorithms and validation options."
 
 [[ts]]
 names = ["execa", "cross-spawn"]
-crates = "std::process, tokio::process"
+crates = "subprocess"
 fit = "good"
 
 [[ts]]
 names = ["pg", "postgres"]
-crates = "tokio-postgres, sqlx"
+crates = "psycopg"
 fit = "good"
+pypi = ["psycopg"]
 
 [[ts]]
 names = ["mysql2", "mysql"]
-crates = "mysql_async, sqlx"
+crates = "PyMySQL"
 fit = "partial"
+pypi = ["PyMySQL"]
+note = "Check cursor types, transactions and value conversions."
 
 [[ts]]
 names = ["better-sqlite3", "sqlite3"]
-crates = "rusqlite"
+crates = "sqlite3"
 fit = "good"
 
 [[ts]]
@@ -309,43 +369,50 @@ fit = "good"
 
 [[ts]]
 names = ["cheerio", "node-html-parser"]
-crates = "scraper"
+crates = "beautifulsoup4"
 fit = "partial"
+pypi = ["beautifulsoup4"]
+note = "Check parser recovery and selector support."
 
 [[ts]]
 names = ["marked", "markdown-it", "remark"]
-crates = "pulldown-cmark, comrak"
+crates = "markdown-it-py"
 fit = "partial"
-note = "The HTML differs by flavour and plugins: compare on your own documents."
+pypi = ["markdown-it-py"]
+note = "Check extensions and generated HTML."
 
 [[ts]]
 names = ["helmet", "cors", "compression"]
-crates = "tower-http"
-fit = "good"
-note = "middleware moves into the axum layer stack"
+crates = ""
+fit = "none"
+note = "Keep HTTP middleware in the original server."
 
 [[ts]]
 names = ["multer"]
-crates = "multer"
-fit = "partial"
-note = "parses multipart bodies (axum's Multipart wraps it); storing the files is up to the handler"
+crates = ""
+fit = "none"
+note = "Keep uploads and request streams in the original server."
 
 [[ts]]
 names = ["inquirer", "prompts", "enquirer"]
-crates = "dialoguer"
-fit = "good"
+crates = "prompt-toolkit"
+fit = "partial"
+pypi = ["prompt-toolkit"]
+note = "Keep interactive terminal handling outside the worker."
 
 [[ts]]
 names = ["ora", "listr2", "cli-progress"]
-crates = "indicatif"
+crates = "rich"
 fit = "partial"
-note = "indicatif draws progress; listr2 is a task runner and has no counterpart."
+pypi = ["rich"]
+note = "Keep terminal rendering outside the worker."
 
 [[ts]]
 names = ["@prisma/client", "knex", "drizzle-orm", "sequelize", "typeorm"]
-crates = "sqlx, diesel, sea-orm"
+crates = "SQLAlchemy"
 fit = "partial"
-note = "an ORM's dynamic queries need redesign"
+pypi = ["SQLAlchemy"]
+note = "Check query behavior, generated models and transactions."
 
 [[python]]
 names = ["requests", "httpx", "urllib3", "aiohttp"]
