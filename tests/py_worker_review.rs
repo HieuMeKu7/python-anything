@@ -214,17 +214,17 @@ const quiet = fn => { const write = process.stdout.write; process.stdout.write =
 if (typeof Symbol.dispose === 'symbol') {
   quiet(() => { for (let i = 0; i < 200; i++) { const t = new m.Tally(i); t.add(1, []); t[Symbol.dispose]() } })
   out.live = m.__pythonAnythingLive()
-  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.message}` }
+  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.failure} ${e.message}` }
 }
 const seen = []
 out.added = quiet(() => new m.Tally(1).add(2, seen))
 out.seen = seen
 const t = new m.Tally(0)
-try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.message}` }
-try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.message}` }
+try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.failure} ${e.message}` }
+try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}` }
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
-try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.message}` }
-try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.message}` }
+try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
+try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
 process.stdout.write(JSON.stringify(out))
 "#,
     )
@@ -252,12 +252,14 @@ process.stdout.write(JSON.stringify(out))
         (&serde_json::json!(3), &serde_json::json!([2])),
         "{out:#}"
     );
-    assert!(text("exit").starts_with("RUST_PANIC"), "{out:#}");
+    assert!(text("exit").starts_with("RUST_PANIC exited"), "{out:#}");
     assert!(
-        text("old").contains("belonged to a Python worker that has exited"),
+        text("old").starts_with("RUST_PANIC handle")
+            && text("old").contains("belonged to a Python worker that has exited"),
         "{out:#}"
     );
     assert_eq!(out["fresh"], 6, "{out:#}");
+    assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
     assert!(text("typed").contains("an Int16Array"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
 }
@@ -286,7 +288,7 @@ fn the_wrapper_stops_a_worker_that_hangs_or_floods() {
 const out = {}
 const timed = (key, fn) => {
   const t = Date.now()
-  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.message}` }
+  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.failure} ${e.message}` }
   out[`${key}_ms`] = Date.now() - t
 }
 timed('spin', () => m.shout('spin'))
@@ -320,14 +322,15 @@ process.stdout.write(JSON.stringify(out))
     );
     let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
     assert!(
-        text("spin").starts_with("RUST_PANIC")
+        text("spin").starts_with("RUST_PANIC timeout")
             && text("spin").contains("did not answer within 1.5s"),
         "{out:#}"
     );
     assert!(out["spin_ms"].as_u64().unwrap() < 10_000, "{out:#}");
     assert_eq!(out["after_spin"], "OK!", "{out:#}");
     assert!(
-        text("flood").contains("larger than 100000 bytes"),
+        text("flood").starts_with("RUST_PANIC reply-size")
+            && text("flood").contains("larger than 100000 bytes"),
         "{out:#}"
     );
     assert_eq!(out["after_flood"], "OK!", "{out:#}");
@@ -354,7 +357,7 @@ process.stdout.write(JSON.stringify(out))
         r#"const m = require(process.argv[2])
 const t = Date.now()
 const out = {}
-try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.message}` }
+try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.failure} ${e.message}` }
 out.ms = Date.now() - t
 process.stdout.write(JSON.stringify(out))
 "#,
@@ -371,7 +374,11 @@ process.stdout.write(JSON.stringify(out))
         out["call"]
             .as_str()
             .unwrap_or_default()
-            .contains("did not start within 1.5s"),
+            .contains("did not start within 1.5s")
+            && out["call"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("RUST_PANIC start"),
         "{out:#}"
     );
     assert!(out["ms"].as_u64().unwrap() < 10_000, "{out:#}");

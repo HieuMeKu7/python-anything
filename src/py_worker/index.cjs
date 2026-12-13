@@ -29,9 +29,13 @@ const python = () => process.env.PYTHON_ANYTHING_PYTHON || (process.platform ===
 let worker = null
 // Each worker started gets the next generation: a handle from an earlier one names nothing.
 let generation = 0
-const crash = message => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC' })
+// A crash is never an error the original could throw. `failure` says which kind: `port` (a Python
+// exception that is not a JS error), `bridge` (a value that does not cross), `import`, `start`,
+// `timeout`, `reply-size`, `exited`, `protocol` (a reply that does not fit the call) or `handle`
+// (an instance that is gone). `code` stays `RUST_PANIC`, the name every recording and diff knows.
+const crash = (message, failure) => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC', failure })
 // Ends a worker: kills the process, closes both pipes and forgets it. Returns the crash to throw.
-const stop = (wk, message) => {
+const stop = (wk, message, failure) => {
   if (worker === wk) worker = null
   if (wk.pid) {
     try {
@@ -45,7 +49,7 @@ const stop = (wk, message) => {
     } catch {}
   }
   wk.w = wk.r = undefined
-  return crash(message)
+  return crash(message, failure)
 }
 const seconds = ms => `${ms / 1000}s`
 const start = () => {
@@ -68,38 +72,38 @@ const start = () => {
         break
       } catch (e) {
         if (e.code !== 'ENXIO') throw e
-        if (Date.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`)
+        if (Date.now() > deadline) throw stop(wk, `${python()} did not start within ${seconds(START_MS)}`, 'start')
         pause(5)
       }
     }
     // The reply pipe is opened without waiting for the worker; its first line says it is ready.
     wk.r = fs.openSync(res, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK)
-    const hello = readLine(wk, deadline, `${python()} did not start within ${seconds(START_MS)}`)
-    if (hello !== '{"ready": 1}') throw stop(wk, `the worker did not say it was ready: ${hello.slice(0, 200)}`)
+    const hello = readLine(wk, deadline, `${python()} did not start within ${seconds(START_MS)}`, 'start')
+    if (hello !== '{"ready": 1}') throw stop(wk, `the worker did not say it was ready: ${hello.slice(0, 200)}`, 'start')
     wk.ready = true
     return wk
   } catch (e) {
     if (e.code === 'RUST_PANIC') throw e
-    throw stop(wk, `could not start ${python()}: ${e.message}`)
+    throw stop(wk, `could not start ${python()}: ${e.message}`, 'start')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
-const writeAll = (wk, data, deadline, late) => {
+const writeAll = (wk, data, deadline, late, kind) => {
   let at = 0
   while (at < data.length) {
     try {
       at += fs.writeSync(wk.w, data, at)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw stop(wk, `sending the call: ${e.message}`)
-      if (deadline && Date.now() > deadline) throw stop(wk, late)
+      if (e.code !== 'EAGAIN') throw stop(wk, `sending the call: ${e.message}`, 'exited')
+      if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
       pause(1)
     }
   }
 }
 // One line from the worker, by `deadline` (a time, or 0 for none). Until the worker is ready, an
 // empty read means its end is not open yet; after that, it means the worker exited.
-const readLine = (wk, deadline, late) => {
+const readLine = (wk, deadline, late, kind) => {
   const chunk = Buffer.alloc(1 << 16)
   for (;;) {
     const nl = wk.buf.indexOf(10)
@@ -108,20 +112,20 @@ const readLine = (wk, deadline, late) => {
       wk.buf = wk.buf.subarray(nl + 1)
       return line
     }
-    if (wk.buf.length > MAX_REPLY) throw stop(wk, `the reply is larger than ${MAX_REPLY} bytes (PYTHON_ANYTHING_MAX_REPLY_BYTES)`)
+    if (wk.buf.length > MAX_REPLY) throw stop(wk, `the reply is larger than ${MAX_REPLY} bytes (PYTHON_ANYTHING_MAX_REPLY_BYTES)`, 'reply-size')
     let n
     try {
       n = fs.readSync(wk.r, chunk, 0, chunk.length, null)
     } catch (e) {
-      if (e.code !== 'EAGAIN') throw stop(wk, `reading the reply: ${e.message}`)
+      if (e.code !== 'EAGAIN') throw stop(wk, `reading the reply: ${e.message}`, 'exited')
       n = -1
     }
-    if (n === 0 && wk.ready) throw stop(wk, 'the worker exited')
+    if (n === 0 && wk.ready) throw stop(wk, 'the worker exited', 'exited')
     if (n > 0) {
       wk.buf = Buffer.concat([wk.buf, chunk.subarray(0, n)])
       continue
     }
-    if (deadline && Date.now() > deadline) throw stop(wk, late)
+    if (deadline && Date.now() > deadline) throw stop(wk, late, kind)
     pause(1)
   }
 }
@@ -190,7 +194,7 @@ const unsupported = (v, seen = new Set()) => {
 const send = (request, args, changed) => {
   args.forEach((a, i) => {
     const why = unsupported(a)
-    if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`)
+    if (why) throw crash(`argument ${i + 1} is ${why}, which does not cross to Python`, 'bridge')
   })
   if (worker === null) worker = start()
   const wk = worker
@@ -198,16 +202,16 @@ const send = (request, args, changed) => {
   const line = JSON.stringify({ id, ...request, args: args.map(a => enc(a)), after: changed }) + '\n'
   const deadline = CALL_MS ? Date.now() + CALL_MS : 0
   const late = `the port did not answer within ${seconds(CALL_MS)} (PYTHON_ANYTHING_CALL_MS)`
-  writeAll(wk, Buffer.from(line), deadline, late)
-  const text = readLine(wk, deadline, late)
+  writeAll(wk, Buffer.from(line), deadline, late, 'timeout')
+  const text = readLine(wk, deadline, late, 'timeout')
   let reply
   try {
     reply = JSON.parse(text)
   } catch {
-    throw stop(wk, `the worker sent a line that is not JSON: ${text.slice(0, 200)}`)
+    throw stop(wk, `the worker sent a line that is not JSON: ${text.slice(0, 200)}`, 'protocol')
   }
   if (reply === null || typeof reply !== 'object' || reply.id !== id) {
-    throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`)
+    throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`, 'protocol')
   }
   if (reply.after) for (const [i, v] of Object.entries(reply.after)) copyBack(args[Number(i)], revive(v))
   if (reply.stdout) process.stdout.write(reply.stdout)
@@ -216,7 +220,7 @@ const send = (request, args, changed) => {
     const typed = JS_ERRORS.exec(reply.error)
     throw typed ? new globalThis[typed[1]](typed[2]) : new Error(reply.error)
   }
-  throw crash(reply.panic)
+  throw crash(reply.panic, reply.failure || 'port')
 }
 for (const [name, changed] of Object.entries(FUNCTIONS)) {
   module.exports[name] = { [name]: function (...a) { return send({ fn: name }, a, changed) } }[name]
@@ -235,9 +239,9 @@ const release = held => {
 const registry = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(release) : null
 const handleOf = self => {
   const held = self[HANDLE]
-  if (held === undefined) throw crash('this object was not made by the class constructor')
-  if (held.released) throw crash('this instance was disposed')
-  if (worker === null || worker.generation !== held.generation) throw crash('this instance belonged to a Python worker that has exited')
+  if (held === undefined) throw crash('this object was not made by the class constructor', 'handle')
+  if (held.released) throw crash('this instance was disposed', 'handle')
+  if (worker === null || worker.generation !== held.generation) throw crash('this instance belonged to a Python worker that has exited', 'handle')
   return held.handle
 }
 for (const [cls, methods] of Object.entries(CLASSES)) {
