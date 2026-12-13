@@ -1482,7 +1482,7 @@ const p = (() => { try { return m.later(5) } catch { threw = true } })()
 out.push(!threw && p instanceof Promise)
 ;(p ? p.catch(e => e.name) : Promise.resolve(null)).then(name => {
   out.push(name)
-  return m.later('x').catch(e => e.code)
+  return m.later('x').catch(e => e.failure)
 }).then(code => { out.push(code); console.log(JSON.stringify(out)) })
 "#;
     let output = Command::new("node")
@@ -1494,7 +1494,7 @@ out.push(!threw && p instanceof Promise)
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(
         stdout.trim(),
-        r#"[true,"empty",true,true,"TypeError","RUST_PANIC"]"#,
+        r#"[true,"empty",true,true,"TypeError","native"]"#,
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );

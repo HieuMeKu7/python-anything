@@ -835,7 +835,7 @@ def run_case(mod, c, rename=None):
         except (KeyboardInterrupt, SystemExit):
             raise
         except BaseException as e:  # noqa: BLE001
-            results.append({"error": error_text(e)})
+            results.append(caught_error(e, rename is not None))
             return {"results": results}
         for i, call in enumerate(c["calls"]):
             if snapshot == i:
@@ -846,7 +846,7 @@ def run_case(mod, c, rename=None):
             except (KeyboardInterrupt, SystemExit):
                 raise
             except BaseException as e:  # noqa: BLE001
-                results.append({"error": error_text(e)})
+                results.append(caught_error(e, rename is not None))
         if snapshot == len(c["calls"]):
             state["state"] = fields_of(instance, c.get("ignore", ()))
         return {"results": results, **state}
@@ -862,7 +862,7 @@ def run_case(mod, c, rename=None):
     except (KeyboardInterrupt, SystemExit):
         raise
     except BaseException as e:  # noqa: BLE001
-        result = {"error": error_text(e)}
+        result = caught_error(e, rename is not None)
     if args is not None:
         result["before"] = before
         result["fx"], result["now"] = post_state(args, kwargs, before, buffer)
@@ -1062,11 +1062,21 @@ def error_type(error):
     return error.split(":", 1)[0]
 
 
+def caught_error(e, candidate):
+    # PyO3 raises a BaseException, not an application Exception, on native panic.
+    result = {"error": error_text(e)}
+    if candidate and type(e).__module__ == "pyo3_runtime" and type(e).__name__ == "PanicException":
+        result["failure"] = "native"
+    return result
+
+
 def same(expected, actual, sort, messages=False):
     """Exception types are part of a Python contract and must match, and with `record --messages`
     the whole `Type: message` text. The one allowance: the bindings refusing an argument of the
     wrong type (PyO3 raises `TypeError: argument 'x': ...`) agrees with any error of the
     original, which was handed the same wrong value."""
+    if "failure" in actual:
+        return False
     if "error" in expected or "error" in actual:
         if not ("error" in expected and "error" in actual):
             return False
@@ -1330,6 +1340,11 @@ pairs = {
 }
 out = {k: m.enc(a) != m.enc(b) for k, (a, b) in pairs.items()}
 out["same_value_same_encoding"] = m.enc(decimal.Decimal("1.10")) == m.enc(decimal.Decimal("1.10"))
+NativePanic = type("PanicException", (BaseException,), {"__module__": "pyo3_runtime"})
+failure = m.caught_error(NativePanic("same"), True)
+source = m.caught_error(NativePanic("same"), False)
+out["native_failure_rejected"] = failure.get("failure") == "native" and not m.same(source, failure, False, True)
+out["real_source_error_preserved"] = "failure" not in source
 out["wrong_type_rejected"] = not m.same({"error": "ValueError: x"}, {"error": "TypeError: whatever"}, False)
 out["same_type_accepted"] = m.same({"error": "ValueError: x"}, {"error": "ValueError: y"}, False)
 out["argument_refusal_accepted"] = m.same({"error": "ValueError: x"}, {"error": "TypeError: argument 's': bad"}, False)

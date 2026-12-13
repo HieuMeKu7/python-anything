@@ -460,6 +460,10 @@ fn wire_io(f: impl FnOnce(&mut wire::Reader, &mut wire::Writer) -> Result<(), St
         let keep = |w: wire::Writer| SCRATCH.with(|s| *s.borrow_mut() = w.0);
         match result {
             // A result of another shape than the TS type: JS runs the call through JSON.
+            Err(e) if e.status == napi::Status::Cancelled => {
+                keep(w);
+                return Err(e);
+            }
             Err(e) if e.reason.starts_with(wire::MISMATCH) => {
                 keep(w);
                 return Ok(f64::NAN);

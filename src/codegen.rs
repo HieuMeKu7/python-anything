@@ -1379,7 +1379,7 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 fn run<T>(f: impl FnOnce() -> Result<T, String>) -> napi::Result<T> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(result) => result.map_err(napi::Error::from_reason),
-        Err(payload) => Err(napi::Error::from_reason(format!("Rust panic: {}", panic_message(&*payload)))),
+        Err(payload) => Err(napi::Error::new(napi::Status::Cancelled, panic_message(&*payload))),
     }
 }
 
@@ -1391,7 +1391,7 @@ async fn run_async<T>(f: impl std::future::Future<Output = Result<T, String>>) -
     use futures::FutureExt as _;
     match std::panic::AssertUnwindSafe(f).catch_unwind().await {
         Ok(result) => result.map_err(napi::Error::from_reason),
-        Err(payload) => Err(napi::Error::from_reason(format!("Rust panic: {}", panic_message(&*payload)))),
+        Err(payload) => Err(napi::Error::new(napi::Status::Cancelled, panic_message(&*payload))),
     }
 }
 "#;
@@ -1692,7 +1692,7 @@ const COMPILE_ONCE_CJS: &str = r#"for (const [name, [at, compile, call, structur
 "#;
 
 /// The last layer of `index.cjs`: errors keep their JS class (`TypeError: x` from Rust throws a
-/// `TypeError`), panics carry `code: 'RUST_PANIC'`, async exports reject instead of throwing, and
+/// `TypeError`), native failures carry `failure: 'native'`, async exports reject instead of throwing, and
 /// a string a Rust `String` cannot hold (a lone surrogate) is refused instead of altered.
 /// The parameters a Rust `String` holds, by position: a lone surrogate is refused there.
 pub(crate) fn string_params(f: &PortFn) -> Vec<usize> {
@@ -1810,11 +1810,14 @@ const ADAPTER_GUARD_CJS: &str = r#"for (const [name, isAsync] of Object.entries(
 const GUARD_CJS: &str = r#"const JS_ERRORS = /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|URIError|EvalError|AggregateError): ([\s\S]*)$/
 const jsError = e => {
   const message = typeof e?.message === 'string' ? e.message : ''
-  const typed = JS_ERRORS.exec(message)
-  if (typed) return typed[1] === 'AggregateError' ? new AggregateError([], typed[2]) : new globalThis[typed[1]](typed[2])
+  if (e?.code === 'Cancelled') return Object.assign(new Error(message), { failure: 'native' })
   if (/Expected$/.test(e?.code)) return Object.assign(new TypeError(message), { code: e.code })
-  if (message.startsWith('Rust panic:')) e.code = 'RUST_PANIC'
-  return e
+  const typed = JS_ERRORS.exec(message)
+  const app = typed ? (typed[1] === 'AggregateError' ? new AggregateError([], typed[2]) : new globalThis[typed[1]](typed[2])) : e
+  if (app instanceof Error && app.message.startsWith('Rust panic:')) {
+    Object.defineProperty(app, Symbol.for('python-anything.application-error'), { value: true })
+  }
+  return app
 }
 const illFormed = v => typeof v === 'string' ? !v.isWellFormed() : Array.isArray(v) && v.some(illFormed)
 const checkLone = (label, strings, a) => {

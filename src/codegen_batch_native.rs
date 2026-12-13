@@ -619,7 +619,7 @@ pub fn go_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
              // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
              // SAFETY: callers uphold the contract under `# Safety`.\n\
              pub unsafe extern \"C\" fn python_anything_b_{name}_run({h}: *const {index}{pre}, {outs}, {err}: *mut *mut c_char) -> i32 {{\n    \
-             if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, \"{class} is closed\".into()) }};\n    }}\n{convert}    \
+             if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, (1, \"{class} is closed\".into())) }};\n    }}\n{convert}    \
              // SAFETY: Go keeps the batch alive during the call.\n    let {handle} = unsafe {{ &*{h} }};\n    \
              match crate::run(|| {handle}.run({args})) {{\n        Ok(values) => {{\n{write}\n            0\n        }}\n        \
              // SAFETY: Go passes a valid `{err}`.\n        Err(message) => unsafe {{ crate::fail({err}, message) }},\n    }}\n}}\n",
@@ -639,7 +639,7 @@ pub fn go_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
                  // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
                  // SAFETY: callers uphold the contract under `# Safety`.\n\
                  pub unsafe extern \"C\" fn python_anything_b_{name}_rank({h}: *const {index}{pre}, {min}: f64, {order_out}: *mut u32, {cap}: usize, {n}: *mut usize, {err}: *mut *mut c_char) -> i32 {{\n    \
-                 if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, \"{class} is closed\".into()) }};\n    }}\n{convert}    \
+                 if {h}.is_null() {{\n        // SAFETY: Go passes a valid `{err}`.\n        return unsafe {{ crate::fail({err}, (1, \"{class} is closed\".into())) }};\n    }}\n{convert}    \
                  // SAFETY: Go keeps the batch alive during the call.\n    let {handle} = unsafe {{ &*{h} }};\n    \
                  match crate::run(|| {handle}.run({args})) {{\n        Ok(out) => {{\n            {rank}\n            \
                  // SAFETY: Go passes `{order_out}` of `{cap}` values and a valid `{n}`.\n            unsafe {{\n                \
@@ -722,10 +722,12 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
         let fail = |zero: &str, status: &str, errp: &str| {
             if g.fallible {
                 format!(
-                    "\tif {status} == 1 {{\n\t\treturn {zero}, pythonAnythingToErr(pythonAnythingErr({errp}))\n\t}}\n"
+                    "\tif {status} == 3 {{\n\t\tpanic(pythonAnythingNativeFailure(pythonAnythingErr({errp})))\n\t}}\n\tif {status} == 1 {{\n\t\treturn {zero}, pythonAnythingToErr(pythonAnythingErr({errp}))\n\t}}\n"
                 )
             } else {
-                format!("\tif {status} == 1 {{\n\t\tpanic(pythonAnythingErr({errp}))\n\t}}\n")
+                format!(
+                    "\tif {status} == 3 {{\n\t\tpanic(pythonAnythingNativeFailure(pythonAnythingErr({errp})))\n\t}}\n\tif {status} == 1 {{\n\t\tpanic(pythonAnythingErr({errp}))\n\t}}\n"
+                )
             }
         };
         let ok = if g.fallible { ", nil" } else { "" };
@@ -805,7 +807,7 @@ pub fn go_wrapper(m: &Manifest, api: &PortApi) -> Result<String, String> {
              // Close when done (a finalizer frees it otherwise).\n\
              type {class} struct {{\n\tmu sync.RWMutex\n\th unsafe.Pointer\n\tn int\n}}\n\n\
              // New{class} copies the items into Rust.\nfunc New{class}(items []{item_go}) *{class} {{\n{items}\
-             \tif h == nil {{\n\t\tpanic(\"python-anything: building {class} failed\")\n\t}}\n\
+             \tif h == nil {{\n\t\tpanic(pythonAnythingNativeFailure(\"python-anything: building {class} failed\"))\n\t}}\n\
              \tb := &{class}{{h: h, n: len(items)}}\n\truntime.SetFinalizer(b, (*{class}).Close)\n\treturn b\n}}\n\n\
              // Close frees the items on the Rust side.\nfunc (b *{class}) Close() {{\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tif b.h != nil {{\n\t\tC.python_anything_b_{name}_free(b.h)\n\t\tb.h = nil\n\t\truntime.SetFinalizer(b, nil)\n\t}}\n}}\n\n\
              // Run returns {name}'s result for every item, in order.\nfunc ({recv} *{class}) Run({params}) {ret} {{\n{run_body}}}\n{rank}",
@@ -1166,7 +1168,7 @@ pub fn java_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
              pub extern \"system\" fn {new}<'local>(mut env: jni::JNIEnv<'local>, _class: jni::objects::JClass<'local>, items: {item_array}) -> jni::sys::jlong {{\n\
              {read_items}    match std::panic::catch_unwind(|| {index}::new(items)) {{\n        \
              Ok(index) => Box::into_raw(Box::new(index)) as jni::sys::jlong,\n        \
-             Err(_) => {{\n            let _ = env.throw_new(\"java/lang/RuntimeException\", \"Rust panic building {class}\");\n            0\n        }}\n    }}\n}}\n\n\
+             Err(_) => {{\n            let _ = env.throw_new(\"pythonanything/PythonAnythingError$NativeFailure\", \"failed building {class}\");\n            0\n        }}\n    }}\n}}\n\n\
              /// Frees a `{class}`.\n// SAFETY: the JNI symbol of `{package}.{class}.nFree`; nothing else defines it.\n#[unsafe(no_mangle)]\n\
              pub extern \"system\" fn {free}<'local>(_env: jni::JNIEnv<'local>, _class: jni::objects::JClass<'local>, handle: jni::sys::jlong) {{\n    \
              if handle != 0 {{\n        // SAFETY: Java frees each handle from `nNew` once (its Cleaner runs once).\n        \
@@ -1177,7 +1179,7 @@ pub fn java_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
              {convert}    // SAFETY: Java passes a live handle (it checks for 0 and holds the read lock across the call).\n    \
              let {batch}: &{index} = unsafe {{ crate::batch_ref({handle}) }};\n    \
              match crate::run(|| {batch}.run({args})) {{\n        Ok(values) => {write},\n        \
-             Err(message) => {{\n            crate::report(&mut {env}, &{slot}, &message);\n            std::ptr::null_mut()\n        }}\n    }}\n}}\n",
+             Err(message) => {{\n            crate::report_run(&mut {env}, &{slot}, &message);\n            std::ptr::null_mut()\n        }}\n    }}\n}}\n",
             class = s.class,
             package = g.package,
             name = g.e.name,
@@ -1211,7 +1213,7 @@ pub fn java_rs(m: &Manifest, api: &PortApi) -> Result<String, String> {
                  {convert}    // SAFETY: Java passes a live handle (it checks for 0 and holds the read lock across the call).\n    \
                  let {batch}: &{index} = unsafe {{ crate::batch_ref({handle}) }};\n    \
                  match crate::run(|| {batch}.run({args})) {{\n        Ok(out) => {{\n            {rank}\n            crate::batch_int_array(&mut {env}, &order)\n        }}\n        \
-                 Err(message) => {{\n            crate::report(&mut {env}, &{slot}, &message);\n            std::ptr::null_mut()\n        }}\n    }}\n}}\n",
+                 Err(message) => {{\n            crate::report_run(&mut {env}, &{slot}, &message);\n            std::ptr::null_mut()\n        }}\n    }}\n}}\n",
                 class = s.class,
                 package = g.package,
                 rank_sym = sym("nRank"),

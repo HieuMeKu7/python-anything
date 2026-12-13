@@ -29,7 +29,8 @@ pub const PYJS_VERSION: &str = "0.4.0";
 /// The version of the line protocol between `index.cjs` and `worker.py`. 2: the worker writes a
 /// ready line first, and replies name a failure kind (`failure`).
 /// 3: typed-array bytes, RegExp lastIndex and per-request case identifiers.
-pub const PROTOCOL: u32 = 3;
+/// 4: failures carry a kind separately from error text, including in JS observations.
+pub const PROTOCOL: u32 = 4;
 
 /// What a port's generated files were written with (`python-anything.json`, `py_runtime`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -851,9 +852,14 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
                 String::from_utf8_lossy(&output.stderr).trim()
             )
         })?;
-    if reply.get("ok").and_then(serde_json::Value::as_str) != Some("pong") {
+    if reply.get("ok").and_then(serde_json::Value::as_str) != Some("pong")
+        || reply.get("error").is_some()
+        || reply.get("failure").is_some()
+        || reply.get("panic").is_some()
+    {
         let why = reply
-            .get("panic")
+            .get("error")
+            .or_else(|| reply.get("panic")) // older workers
             .and_then(serde_json::Value::as_str)
             .unwrap_or("an unexpected reply");
         bail!(

@@ -630,7 +630,7 @@ impl ExpectedError {
 
     fn check_expr(&self, lang: Lang) -> String {
         match self {
-            Self::Any => "!is_rust_panic_err(&err)".into(),
+            Self::Any => "!legacy_failure_text(&err)".into(),
             Self::Typed(ty) => format!(
                 "error_matches_typed({:?}, &err, {:?})",
                 error_lang_tag(lang),
@@ -1126,7 +1126,7 @@ fn build_batch_test_body(
         let _ = writeln!(out, "                failed += n;");
         let _ = writeln!(
             out,
-            "                mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string(\"index build\")), (\"actual\", json_string(\"Rust panic in new\"))]));"
+            "                mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string(\"index build\")), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure in new\"))]));"
         );
         let _ = writeln!(out, "            }}");
         let _ = writeln!(out, "            Ok(index) => {{");
@@ -1139,7 +1139,7 @@ fn build_batch_test_body(
         let _ = writeln!(out, "                        failed += n;");
         let _ = writeln!(
             out,
-            "                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string(\"Ok(...)\")), (\"actual\", json_string(\"Rust panic in run\"))]));"
+            "                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string(\"Ok(...)\")), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure in run\"))]));"
         );
         let _ = writeln!(out, "                    }}");
         let _ = writeln!(out, "                    Ok(Err(err)) => {{");
@@ -1241,7 +1241,7 @@ fn build_batch_test_body(
             );
             let _ = writeln!(
                 out,
-                "                                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"kind\", json_string(\"rank\")), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"min\", json_string(&format!(\"{{min:?}}\"))), (\"expected\", json_string(&format!(\"{{expected_order:?}}\"))), (\"actual\", json_string(\"Rust panic in rank\"))]));"
+                "                                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"kind\", json_string(\"rank\")), (\"group\", {g_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"min\", json_string(&format!(\"{{min:?}}\"))), (\"expected\", json_string(&format!(\"{{expected_order:?}}\"))), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure in rank\"))]));"
             );
             let _ = writeln!(out, "                                    }}");
             let _ = writeln!(out, "                                }}");
@@ -1292,7 +1292,7 @@ fn build_batch_test_body(
         let _ = writeln!(out, "                failed += 1;");
         let _ = writeln!(
             out,
-            "                mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"error_case\", {e_idx}.to_string()), (\"item\", json_string({item_lit})), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string({exp_lit})), (\"actual\", json_string(\"Rust panic in new\"))]));"
+            "                mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"error_case\", {e_idx}.to_string()), (\"item\", json_string({item_lit})), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string({exp_lit})), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure in new\"))]));"
         );
         let _ = writeln!(out, "            }}");
         let _ = writeln!(out, "            Ok(index) => {{");
@@ -1413,7 +1413,7 @@ fn build_batch_test_body(
                 );
                 let _ = writeln!(
                     out,
-                    "                                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"kind\", json_string(\"rank\")), (\"error_case\", {e_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"min\", json_string(&format!(\"{{min:?}}\"))), (\"expected\", json_string(&format!(\"{{expected_order:?}}\"))), (\"actual\", json_string(\"Rust panic in rank\"))]));"
+                    "                                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"kind\", json_string(\"rank\")), (\"error_case\", {e_idx}.to_string()), (\"other_args\", json_string({fixed_lit})), (\"min\", json_string(&format!(\"{{min:?}}\"))), (\"expected\", json_string(&format!(\"{{expected_order:?}}\"))), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure in rank\"))]));"
                 );
                 let _ = writeln!(out, "                                    }}");
                 let _ = writeln!(out, "                                }}");
@@ -1436,7 +1436,7 @@ fn build_batch_test_body(
         let _ = writeln!(out, "                        failed += 1;");
         let _ = writeln!(
             out,
-            "                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"error_case\", {e_idx}.to_string()), (\"item\", json_string({item_lit})), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string({exp_lit})), (\"actual\", json_string(\"Rust panic\"))]));"
+            "                        mismatches.push(json_object(&[(\"fn\", json_string({fn_lit})), (\"index\", json_string({idx_lit})), (\"error_case\", {e_idx}.to_string()), (\"item\", json_string({item_lit})), (\"other_args\", json_string({fixed_lit})), (\"expected\", json_string({exp_lit})), (\"failure\", json_string(\"native\")), (\"actual\", json_string(\"native failure\"))]));"
         );
         let _ = writeln!(out, "                    }}");
         let _ = writeln!(out, "                }}");
@@ -2420,7 +2420,8 @@ fn f64_matches(expected: f64, actual: f64, tol: Option<f64>) -> bool {
 "#;
 
 const ERROR_HELPERS: &str = r#"
-fn is_rust_panic_err(err: &str) -> bool {
+// Only legacy string adapters used a text marker; caught panics have their own branch.
+fn legacy_failure_text(err: &str) -> bool {
     err.starts_with("Rust panic:")
         || err
             .split_once(": ")
@@ -2428,7 +2429,7 @@ fn is_rust_panic_err(err: &str) -> bool {
 }
 
 fn error_matches_typed(lang: &str, err: &str, want: &str) -> bool {
-    if is_rust_panic_err(err) {
+    if legacy_failure_text(err) {
         return false;
     }
     match lang {
@@ -2613,7 +2614,7 @@ fn listed_error_matches(lang: &str, err: &str, text: &str, error_type: Option<&s
         || err.split_once(": ").is_some_and(|(_, rest)| rest == text)
         || text.split_once(": ").is_some_and(|(_, rest)| rest == err);
     text_ok
-        && (err == text || !is_rust_panic_err(err))
+        && !legacy_failure_text(err)
         && error_type.is_none_or(|t| error_matches_typed(lang, err, t))
 }
 
@@ -2623,7 +2624,7 @@ fn go_error_matches(
     want_sentinel: Option<&str>,
     sentinels: &[(&str, Option<&str>, Option<&str>)],
 ) -> bool {
-    if is_rust_panic_err(err) {
+    if legacy_failure_text(err) {
         return false;
     }
     let canonical = |idx: usize| -> &str {
@@ -2713,7 +2714,7 @@ fn go_error_is(err: &str, want: &str, sentinels: &[(&str, Option<&str>, Option<&
         .iter()
         .position(|s| s.0 == want)
         .map_or(want, |i| root(i));
-    !is_rust_panic_err(err)
+    !legacy_failure_text(err)
         && sentinels.iter().enumerate().any(|(i, &(name, text, _))| {
             root(i) == want_root
                 && (err == name
@@ -3714,7 +3715,7 @@ mod tests {
         );
         assert!(body2.contains("42.0_f64"), "{body2}");
         assert!(
-            uses_error_check2 && body2.contains("!is_rust_panic_err(&err)"),
+            uses_error_check2 && body2.contains("!legacy_failure_text(&err)"),
             "legacy untyped recording must keep any non-panic error check:\n{body2}"
         );
     }
@@ -3843,10 +3844,10 @@ mod tests {
             "{ERROR_HELPERS}\n\
 fn main() {{\n\
     // Panic rejection across bare and prefixed forms.\n\
-    assert!(is_rust_panic_err(\"Rust panic: boom\"));\n\
-    assert!(is_rust_panic_err(\"RangeError: Rust panic: boom\"));\n\
-    assert!(is_rust_panic_err(\"RuntimeException: Rust panic: boom\"));\n\
-    assert!(!is_rust_panic_err(\"RangeError: out of range\"));\n\
+    assert!(legacy_failure_text(\"Rust panic: boom\"));\n\
+    assert!(legacy_failure_text(\"RangeError: Rust panic: boom\"));\n\
+    assert!(legacy_failure_text(\"RuntimeException: Rust panic: boom\"));\n\
+    assert!(!legacy_failure_text(\"RangeError: out of range\"));\n\
 \n\
     // JS rules.\n\
     assert!(error_matches_typed(\"js\", \"RangeError: bad\", \"RangeError\"));\n\
@@ -3861,6 +3862,7 @@ fn main() {{\n\
     // Errors listed in known-diffs.jsonl match their own text, not any error.\n\
     assert!(listed_error_matches(\"js\", \"rejected\", \"rejected\", None));\n\
     assert!(!listed_error_matches(\"js\", \"unrelated failure\", \"rejected\", None));\n\
+    assert!(!listed_error_matches(\"js\", \"Rust panic: rejected\", \"Rust panic: rejected\", None));\n\
     assert!(!listed_error_matches(\"js\", \"Rust panic: rejected\", \"rejected\", None));\n\
     assert!(listed_error_matches(\"js\", \"RangeError: boom\", \"boom\", Some(\"RangeError\")));\n\
     assert!(!listed_error_matches(\"js\", \"TypeError: boom\", \"boom\", Some(\"RangeError\")));\n\

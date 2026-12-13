@@ -7,11 +7,10 @@
 #           Any call may carry "after": [argument indexes it changes in place].
 #           {"id": 4, "release": 1}                     (drops an instance; answers its count)
 # Reply:    {"id": 1, "ok": value} | {"id": 1, "error": "TypeError: message"}
-#           | {"id": 1, "panic": "...", "failure": "port" | "bridge" | "import" | "protocol"}
+#           | {"id": 1, "error": "...", "failure": "port" | "bridge" | "import" | "protocol"}
 #           plus "after": {"index": value} and "stdout": "printed text" when there are any.
-# Only an error the port raised itself (a `pyjs` error class) is an "error". A value that cannot
-# cross in either direction is a "panic" (a bridge failure, never a match for a recorded error),
-# so a port cannot pass by returning something the bridge refuses.
+# Only an intentional `pyjs` exception crosses without a failure kind. A failure never
+# matches a recording, even if its class and message are identical to an original throw.
 # With two paths (named pipes) it reads the first and writes the second, after a first line
 # {"ready": 1}; with none it uses stdin and stdout (`--ping` answers one ping and exits).
 from __future__ import annotations
@@ -91,7 +90,7 @@ def main() -> None:
         request = json.loads(line)
         reply: dict[str, Any] = {"id": request.get("id")}
         if broken is not None:
-            reply.update({"panic": broken, "failure": "import"})
+            reply.update({"error": broken, "failure": "import"})
         elif request.get("ping"):
             reply["ok"] = "pong"
         elif "release" in request:
@@ -109,7 +108,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         spec = CLASSES.get(request["new"]) if isinstance(request["new"], str) else None
         if spec is None:
             return {
-                "panic": f"no exported class {request['new']!r} in the port",
+                "error": f"no exported class {request['new']!r} in the port",
                 "failure": "protocol",
             }
         target = getattr(port, spec[0], None)
@@ -119,7 +118,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         names = CLASSES[js_class][1] if js_class in CLASSES else {}
         if instance is None or not isinstance(method, str) or method not in names:
             return {
-                "panic": f"no method {method!r} on this instance",
+                "error": f"no method {method!r} on this instance",
                 "failure": "protocol",
             }
         target = getattr(instance, names[method], None)
@@ -129,14 +128,14 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         py = FUNCTIONS.get(name) if isinstance(name, str) else None
         if py is None:
             return {
-                "panic": f"no exported function {name!r} in the port",
+                "error": f"no exported function {name!r} in the port",
                 "failure": "protocol",
             }
         target = getattr(port, py, None)
         void = name
     if target is None:
         return {
-            "panic": "the port does not define what index.cjs calls: run `python-anything refresh`",
+            "error": "the port does not define what index.cjs calls: run `python-anything refresh`",
             "failure": "protocol",
         }
     printed = io.StringIO()
@@ -150,7 +149,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
         args = [decode(pyjs, a) for a in request.get("args", [])]
     except BaseException as e:  # noqa: BLE001 - the port was never called
         return {
-            "panic": f"an argument does not reach the port: {type(e).__name__}: {e}",
+            "error": f"an argument does not reach the port: {type(e).__name__}: {e}",
             "failure": "bridge",
         }
     try:
@@ -163,7 +162,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
     except (KeyboardInterrupt, GeneratorExit):
         raise
     except BaseException as e:  # noqa: BLE001 - any other failure is a crash of the port
-        return {"panic": f"{type(e).__name__}: {e}", "failure": "port"}
+        return {"error": f"{type(e).__name__}: {e}", "failure": "port"}
     else:
         if "new" in request:
             NEXT_HANDLE[0] += 1
@@ -176,7 +175,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
                 reply["ok"] = encode(pyjs, result)
             except BaseException as e:  # noqa: BLE001 - a bridge failure, not the port's error
                 return {
-                    "panic": f"the result does not cross back: {type(e).__name__}: {e}",
+                    "error": f"the result does not cross back: {type(e).__name__}: {e}",
                     "failure": "bridge",
                 }
     # Every argument the call changed goes back, whether `bridge` saw the change in the source
@@ -205,7 +204,7 @@ def call(port: Any, pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
                 after[str(i)] = now
     except BaseException as e:  # noqa: BLE001
         return {
-            "panic": f"a changed argument does not cross back: {type(e).__name__}: {e}",
+            "error": f"a changed argument does not cross back: {type(e).__name__}: {e}",
             "failure": "bridge",
         }
     if after:

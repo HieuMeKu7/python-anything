@@ -553,7 +553,7 @@ pub fn wrapper(m: &Manifest) -> Result<String, String> {
          let text = String(cString: ptr)\n    \
          python_anything_free(ptr)\n    \
          var parser = RAParser(text)\n    \
-         guard let answer = try? parser.parse(), case .object(let pairs) = answer, let first = pairs.first else {{\n        \
+         guard let answer = try? parser.parse(), case .object(let pairs) = answer, let first = pairs.first(where: {{ $0.0 != \"failure\" }}) else {{\n        \
          fatalError(\"python-anything: unreadable answer from `\\(name)`: \\(text)\")\n    }}\n    \
          switch (first.0, first.1) {{\n    \
          case (\"ok\", let value):\n        return .success(value)\n    \
@@ -562,7 +562,7 @@ pub fn wrapper(m: &Manifest) -> Result<String, String> {
          return .failure({error}(typeName: String(message[..<colon.lowerBound]), message: String(message[colon.upperBound...])))\n        }}\n        \
          return .failure({error}(typeName: \"\", message: message))\n    \
          case (\"panic\", .string(let message)):\n        \
-         fatalError(\"Rust panic: \\(message)\")\n    \
+         fatalError(message)\n    \
          default:\n        \
          fatalError(\"python-anything: unreadable answer from `\\(name)`: \\(text)\")\n    }}\n}}\n\n\
          fileprivate func raTrap<T>(_ body: () throws -> T) -> T {{\n    \

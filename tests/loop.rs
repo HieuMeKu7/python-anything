@@ -3479,9 +3479,7 @@ fn ruby_modules_bridge_record_and_diff() {
         diff.failed > 0
             && diff.mismatches.iter().all(|m| {
                 !matches!(m["fn"].as_str(), Some("digit" | "page_count"))
-                    && m["actual"]["error"]
-                        .as_str()
-                        .is_some_and(|e| e.contains("Rust panic:"))
+                    && m["actual"]["failure"] == "native"
             }),
         "{:?}",
         diff.mismatches
@@ -3961,9 +3959,7 @@ fn java_classes_bridge_record_and_diff() {
         diff.failed > 0
             && diff.mismatches.iter().all(|m| {
                 !matches!(m["fn"].as_str(), Some("digit" | "parsePort"))
-                    && m["actual"]["error"]
-                        .as_str()
-                        .is_some_and(|e| e.contains("Rust panic:"))
+                    && m["actual"]["failure"] == "native"
             }),
         "{:?}",
         diff.mismatches
@@ -6303,10 +6299,9 @@ fn csharp_static_methods_bridge_record_and_diff() {
         .count();
     assert_eq!(diff.failed, unported, "{:?}", diff.mismatches);
     assert!(
-        diff.mismatches.iter().all(|m| m["fn"] == "FirstIndex"
-            && m["actual"]["error_type"]
-                .as_str()
-                .is_some_and(|t| t.ends_with("RustPanicException"))),
+        diff.mismatches
+            .iter()
+            .all(|m| m["fn"] == "FirstIndex" && m["actual"]["failure"] == "native"),
         "{:?}",
         diff.mismatches
     );

@@ -636,7 +636,7 @@ pub fn record(
 
 /// The fields of a recorded case that `diff` compares.
 fn expected(case: &Value) -> Map<String, Value> {
-    let mut fields: Map<String, Value> = ["ok", "error", "error_type"]
+    let mut fields: Map<String, Value> = ["ok", "error", "error_type", "failure"]
         .iter()
         .filter_map(|k| case.get(*k).map(|v| ((*k).to_string(), v.clone())))
         .collect();
@@ -694,6 +694,10 @@ fn other_case(expected: &Map<String, Value>, actual: &Map<String, Value>) -> Opt
 }
 
 fn same(expected: &Map<String, Value>, actual: &Map<String, Value>, text: bool) -> bool {
+    // DECISIONS M14 is about native traps, not failed calls to a worker.
+    if expected.contains_key("failure") || actual.contains_key("failure") {
+        return false;
+    }
     match expected.get("error_type").and_then(Value::as_str) {
         // A trap agrees with a trap (DECISIONS M14): an `Int` overflow traps in Swift, and the port
         // reproduces it by panicking, which the wrapper turns into `fatalError`.
@@ -759,11 +763,13 @@ pub(crate) fn diff_from(
                     Value::from("the recorded arguments do not convert any more"),
                 );
                 fields.insert("error_type".into(), Value::from("not run"));
+                fields.insert("failure".into(), Value::from("bridge"));
                 fields
             }
             Ran::TimedOut => {
                 let mut fields = Map::new();
                 fields.insert("error".into(), Value::from("ran past the time limit"));
+                fields.insert("failure".into(), Value::from("timeout"));
                 fields
             }
         };
@@ -904,6 +910,10 @@ mod tests {
             fields(json!({"error": "Fatal error: Rust panic: overflow", "error_type": "trap"}));
         // A port that panics where Swift traps reproduces the trap (DECISIONS M14).
         assert!(same(&trap, &panic, true));
+        let mut failed = panic.clone();
+        failed.insert("failure".into(), Value::from("bridge"));
+        assert!(!same(&trap, &failed, false));
+        assert!(!same(&failed, &trap, true));
         let thrown = fields(json!({"error": "empty", "error_type": "ParseError"}));
         assert!(same(&thrown, &thrown.clone(), true));
         let other = fields(json!({"error": "tooLong", "error_type": "ParseError"}));

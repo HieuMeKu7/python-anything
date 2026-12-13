@@ -235,22 +235,22 @@ const quiet = fn => { const write = process.stdout.write; process.stdout.write =
 if (typeof Symbol.dispose === 'symbol') {
   quiet(() => { for (let i = 0; i < 200; i++) { const t = new m.Tally(i); t.add(1, []); t[Symbol.dispose]() } })
   out.live = m.__pythonAnythingLive()
-  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.failure} ${e.message}` }
+  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.failure} ${e.message}` }
 }
 const seen = []
 out.added = quiet(() => new m.Tally(1).add(2, seen))
 out.seen = seen
 const t = new m.Tally(0)
-try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.failure} ${e.message}` }
-try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.failure} ${e.message}` }
+try { quiet(() => t.add(-999, [])) } catch (e) { if ('code' in e) throw e; out.exit = `${e.failure} ${e.message}` }
+try { t.add(1, []) } catch (e) { out.old = `${e.failure} ${e.message}` }
 out.fresh = quiet(() => new m.Tally(5).add(1, []))
-try { m.shout(new DataView(new ArrayBuffer(4))) } catch (e) { out.typed = `${e.code} ${e.failure} ${e.message}` }
-try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.failure} ${e.message}` }
+try { m.shout(new DataView(new ArrayBuffer(4))) } catch (e) { out.typed = `${e.failure} ${e.message}` }
+try { m.present([1, , 3]) } catch (e) { out.hole = `${e.failure} ${e.message}` }
 const one = { n: 1 }
-try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.code} ${e.failure} ${e.message}` }
+try { m.bump({ a: one, b: one }) } catch (e) { out.shared = `${e.failure} ${e.message}` }
 const loop = { n: 1 }
 loop.self = loop
-try { m.bump(loop) } catch (e) { out.cycle = `${e.code} ${e.failure} ${e.message}` }
+try { m.bump(loop) } catch (e) { out.cycle = `${e.failure} ${e.message}` }
 process.stdout.write(JSON.stringify(out))
 "#,
     )
@@ -278,19 +278,18 @@ process.stdout.write(JSON.stringify(out))
         (&serde_json::json!(3), &serde_json::json!([2])),
         "{out:#}"
     );
-    assert!(text("exit").starts_with("RUST_PANIC exited"), "{out:#}");
+    assert!(text("exit").starts_with("exited"), "{out:#}");
     assert!(
-        text("old").starts_with("RUST_PANIC handle")
+        text("old").starts_with("handle")
             && text("old").contains("belonged to a Python worker that has exited"),
         "{out:#}"
     );
     assert_eq!(out["fresh"], 6, "{out:#}");
-    assert!(text("typed").starts_with("RUST_PANIC bridge"), "{out:#}");
+    assert!(text("typed").starts_with("bridge"), "{out:#}");
     assert!(text("typed").contains("a DataView"), "{out:#}");
     assert!(text("hole").contains("array with holes"), "{out:#}");
     assert!(
-        text("shared").starts_with("RUST_PANIC bridge")
-            && text("shared").contains("already passes"),
+        text("shared").starts_with("bridge") && text("shared").contains("already passes"),
         "{out:#}"
     );
     assert!(text("cycle").contains("holds itself"), "{out:#}");
@@ -320,7 +319,7 @@ fn the_wrapper_stops_a_worker_that_hangs_or_floods() {
 const out = {}
 const timed = (key, fn) => {
   const t = Date.now()
-  try { out[key] = fn() } catch (e) { out[key] = `${e.code} ${e.failure} ${e.message}` }
+  try { out[key] = fn() } catch (e) { out[key] = `${e.failure} ${e.message}` }
   out[`${key}_ms`] = Date.now() - t
 }
 timed('spin', () => m.shout('spin'))
@@ -354,14 +353,13 @@ process.stdout.write(JSON.stringify(out))
     );
     let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
     assert!(
-        text("spin").starts_with("RUST_PANIC timeout")
-            && text("spin").contains("did not answer within 1.5s"),
+        text("spin").starts_with("timeout") && text("spin").contains("did not answer within 1.5s"),
         "{out:#}"
     );
     assert!(out["spin_ms"].as_u64().unwrap() < 10_000, "{out:#}");
     assert_eq!(out["after_spin"], "OK!", "{out:#}");
     assert!(
-        text("flood").starts_with("RUST_PANIC reply-size")
+        text("flood").starts_with("reply-size")
             && text("flood").contains("larger than 100000 bytes"),
         "{out:#}"
     );
@@ -389,7 +387,7 @@ process.stdout.write(JSON.stringify(out))
         r#"const m = require(process.argv[2])
 const t = Date.now()
 const out = {}
-try { out.call = m.shout('ok') } catch (e) { out.call = `${e.code} ${e.failure} ${e.message}` }
+try { out.call = m.shout('ok') } catch (e) { out.call = `${e.failure} ${e.message}` }
 out.ms = Date.now() - t
 process.stdout.write(JSON.stringify(out))
 "#,
@@ -410,7 +408,7 @@ process.stdout.write(JSON.stringify(out))
             && out["call"]
                 .as_str()
                 .unwrap_or_default()
-                .starts_with("RUST_PANIC start"),
+                .starts_with("start"),
         "{out:#}"
     );
     assert!(out["ms"].as_u64().unwrap() < 10_000, "{out:#}");
@@ -464,7 +462,7 @@ fn the_worker_imports_only_the_package_and_the_standard_library() {
         r#"const m = require(process.argv[2])
 const out = {}
 for (const x of ['beside', 'on-path', 'stdlib']) {
-  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.code} ${e.failure} ${e.message}` }
+  try { out[x] = m.shout(x) } catch (e) { out[x] = `${e.failure} ${e.message}` }
 }
 process.stdout.write(JSON.stringify(out))
 "#,
@@ -481,11 +479,11 @@ process.stdout.write(JSON.stringify(out))
     let out: Value = serde_json::from_slice(&run.stdout).unwrap();
     let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
     assert!(
-        text("beside").starts_with("RUST_PANIC port") && text("beside").contains("'beside'"),
+        text("beside").starts_with("port") && text("beside").contains("'beside'"),
         "{out:#}"
     );
     assert!(
-        text("on-path").starts_with("RUST_PANIC port") && text("on-path").contains("'on_path'"),
+        text("on-path").starts_with("port") && text("on-path").contains("'on_path'"),
         "{out:#}"
     );
     assert_eq!(out["stdlib"], "ok", "{out:#}");
@@ -1003,4 +1001,57 @@ export class WithTail { constructor(...ns: number[]) {} answer(): number { retur
             manifest.js_only
         );
     }
+}
+
+#[test]
+fn intentional_error_text_is_not_a_worker_failure() {
+    if !ready() {
+        return;
+    }
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-typed-errors-{}",
+        std::process::id()
+    )));
+    let dir = modern(
+        &root,
+        "export function check(n: number): number { if (n < 0) throw new Error('Rust panic: text'); return n }",
+    )
+    .unwrap();
+    let port = dir.join("modern_py/port.py");
+    let inputs = root.join("inputs.jsonl");
+    std::fs::write(
+        &inputs,
+        r#"{"fn":"check","args":[-1]}
+{"fn":"check","args":[2]}
+"#,
+    )
+    .unwrap();
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 0,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let write_port = |exception: &str| {
+        let code = format!(
+            "from . import _pyjs as pyjs\n\ndef check(n: float) -> float:\n    if n < 0:\n        raise {exception}('Rust panic: text')\n    return n\n"
+        );
+        std::fs::write(&port, code).unwrap();
+        harness::build(&dir).unwrap();
+    };
+    write_port("pyjs.Error");
+    let good = mismatches(&dir);
+    assert!(good.is_empty(), "{good:#?}");
+    write_port("RuntimeError");
+    let wrong = mismatches(&dir);
+    assert!(
+        wrong.iter().any(|m| m["actual"]["failure"] == "port"),
+        "{wrong:#?}"
+    );
+    assert_eq!(before, std::fs::read(dir.join(harness::CASES)).unwrap());
 }

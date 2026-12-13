@@ -252,7 +252,11 @@ const CODEC_PS1: &str = r#"if ($null -eq $script:PythonAnythingCodec) {
             return $g[4].Value
         }
         $answer = & $codec.Parse $text
-        if ($answer.Contains('panic')) { throw "Rust panic: $($answer['panic'])" }
+        if ($answer.Contains('panic')) {
+            $failure = [System.InvalidOperationException]::new([string]$answer['panic'])
+            $failure.Data['python-anything.failure'] = 'native'
+            throw $failure
+        }
         if ($answer.Contains('error')) { throw (& $codec.Error ([string]$answer['error'])) }
         $value = $answer['ok']
         if ($text.Contains('"$')) { $value = & $codec.Unmark $value }
@@ -401,6 +405,9 @@ function PythonAnythingInvoke($Command, $Splat) {
     } catch {
         $result['error'] = & $codec.String $_.Exception.Message
         $result['error_type'] = & $codec.String $_.Exception.GetType().FullName
+        if ($_.Exception.Data['python-anything.failure'] -eq 'native') {
+            $result['failure'] = & $codec.String 'native'
+        }
         # The engine fills `CommandName` when it looks a command up and finds none; a unit that
         # throws `CommandNotFoundException` itself leaves it empty, so that one is behavior. A
         # unit that fills it by hand fails closed too: the message names the command it claims.
@@ -470,7 +477,7 @@ function PythonAnythingWriteSorted($Writer, [System.Text.Json.JsonElement]$Eleme
 }
 
 function PythonAnythingSame($Expected, $Got) {
-    if ($Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:')) { return $false }
+    if ($Got.Contains('failure') -or ($Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:'))) { return $false }
     $eo = if ($Expected.Contains('output')) { $Expected['output'] } else { '""' }
     $go = if ($Got.Contains('output')) { $Got['output'] } else { '""' }
     if ($eo -cne $go) { return $false }

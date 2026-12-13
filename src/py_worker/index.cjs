@@ -35,8 +35,8 @@ let generation = 0
 // A crash is never an error the original could throw. `failure` says which kind: `port` (a Python
 // exception that is not a JS error), `bridge` (a value that does not cross), `import`, `start`,
 // `timeout`, `reply-size`, `exited`, `protocol` (a reply that does not fit the call) or `handle`
-// (an instance that is gone). `code` stays `RUST_PANIC`, the name every recording and diff knows.
-const crash = (message, failure) => Object.assign(new Error(`Python worker: ${message}`), { code: 'RUST_PANIC', failure })
+// (an instance that is gone). Application exceptions never have this property.
+const crash = (message, failure) => Object.assign(new Error(`Python worker: ${message}`), { failure })
 // Ends a worker: kills the process, closes both pipes and forgets it. Returns the crash to throw.
 const stop = (wk, message, failure) => {
   if (worker === wk) worker = null
@@ -121,7 +121,7 @@ const start = () => {
     wk.ready = true
     return wk
   } catch (e) {
-    if (e.code === 'RUST_PANIC') throw e
+    if (e.failure) throw e
     throw stop(wk, `could not start ${python()}: ${e.message}`, 'start')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -265,8 +265,19 @@ const send = (request, args, changed) => {
   } catch {
     throw stop(wk, `the worker sent a line that is not JSON: ${text.slice(0, 200)}`, 'protocol')
   }
-  if (reply === null || typeof reply !== 'object' || reply.id !== id) {
+  if (reply === null || typeof reply !== 'object' || Array.isArray(reply) || reply.id !== id) {
     throw stop(wk, `the worker answered request ${reply && reply.id} to request ${id}`, 'protocol')
+  }
+  // Never let a malformed reply masquerade as a result or a source-language throw.
+  if ('failure' in reply || 'panic' in reply) {
+    const { failure, error = reply.panic } = reply
+    if ('ok' in reply || typeof error !== 'string' || !['port', 'bridge', 'import', 'protocol'].includes(failure)) {
+      throw stop(wk, 'invalid failure reply', 'protocol')
+    }
+    throw crash(error, failure)
+  }
+  if (('ok' in reply) === ('error' in reply) || ('error' in reply && typeof reply.error !== 'string')) {
+    throw stop(wk, 'expected one result or exception', 'protocol')
   }
   try {
     if (reply.after) for (const [i, v] of Object.entries(reply.after)) {
@@ -281,11 +292,12 @@ const send = (request, args, changed) => {
   } catch (e) {
     throw crash('decoding the worker reply: ' + e.message, 'bridge')
   }
-  if ('error' in reply) {
-    const typed = JS_ERRORS.exec(reply.error)
-    throw typed ? new globalThis[typed[1]](typed[2]) : new Error(reply.error)
-  }
-  throw crash(reply.panic, reply.failure || 'port')
+  const typed = JS_ERRORS.exec(reply.error)
+  if (!typed) throw stop(wk, 'unknown JS exception class', 'protocol')
+  // A real application error may have text that an old untyped driver reserved.
+  const error = new globalThis[typed[1]](typed[2])
+  Object.defineProperty(error, Symbol.for('python-anything.application-error'), { value: true })
+  throw error
 }
 for (const [name, changed] of Object.entries(FUNCTIONS)) {
   module.exports[name] = ASYNC.has(name)

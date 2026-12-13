@@ -217,7 +217,8 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
          $answer = \\json_decode($text, true, Codec::DEPTH, \\JSON_THROW_ON_ERROR);\n            \
          if (\\array_key_exists('ok', $answer)) {{\n                return Codec::dec($answer['ok']);\n            }}\n            \
          if (\\array_key_exists('panic', $answer)) {{\n                \
-         throw new \\Error('Rust panic: ' . $answer['panic']);\n            }}\n            \
+         throw new class((string) $answer['panic']) extends \\Error {{\n                    \
+         public string $pythonAnythingFailure = 'native';\n                }};\n            }}\n            \
          throw Codec::error((string) $answer['error']);\n        }}\n    }}\n}}\n",
         unit = m.unit,
     );
@@ -507,6 +508,9 @@ const DRIVER_PHP: &str = r#"namespace {
             $result = ['ok' => Codec::enc($target(...$args))];
         } catch (\Throwable $e) {
             $result = ['error' => $e->getMessage(), 'error_type' => \get_class($e)];
+            if (($e->pythonAnythingFailure ?? null) === 'native') {
+                $result['failure'] = 'native';
+            }
         } finally {
             $output = \ob_get_clean();
         }
@@ -546,7 +550,7 @@ const DRIVER_PHP: &str = r#"namespace {
     // case is compared on. What the call printed is post-call state, compared with the rest of it.
     function python_anything_same(array $expected, array $got): bool
     {
-        if (\str_starts_with((string) ($got['error'] ?? ''), 'Rust panic:')) {
+        if (isset($got['failure']) || \str_starts_with((string) ($got['error'] ?? ''), 'Rust panic:')) {
             return false;
         }
         if (\array_key_exists('error', $expected)) {

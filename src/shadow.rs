@@ -451,7 +451,7 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
          // The comparison `diff` and `gate` make, with the settings saved by `record`: floats within\n\
          // `floatTolerance`, keys in any order with `sortKeys`, and an error agreeing by its class (a\n\
          // plain `Error` for a class of the original's own, or the built-in class that one extends),\n\
-         // its message compared too with `compareMessages`. A Rust panic never agrees.\n\
+         // its message compared too with `compareMessages`. A bridge or runtime failure never agrees.\n\
          const floatTolerance: number | null = {float_tolerance}\n\
          const sortKeys: boolean = {sort_keys}\n\
          const compareMessages: boolean = {compare_messages}\n\
@@ -470,7 +470,7 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
          \x20 const {{ error: wantError, error_type: wantType, error_base: wantBase, ...wantRest }} = want\n\
          \x20 const {{ error: gotError, error_type: gotType, ...gotRest }} = actual\n\
          \x20 if ('error' in want || 'error' in actual) {{\n\
-         \x20   if (!('error' in want && 'error' in actual) || gotError.startsWith('Rust panic:') || !errorTypeOk(wantType, gotType, wantBase)) return false\n\
+         \x20   if (!('error' in want && 'error' in actual) || 'failure' in actual || !errorTypeOk(wantType, gotType, wantBase)) return false\n\
          \x20   if (compareMessages && gotError !== wantError) return false\n\
          \x20 }}\n\
          \x20 return floatTolerance === null ? same(wantRest, gotRest, sortKeys) : close(wantRest, gotRest)\n\
@@ -520,12 +520,15 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
          \x20 }}\n\
          \x20 return undefined\n\
          }}\n\
-         // What the port threw, as `diff` reads it: a panic says so in its message.\n\
+         // What the port threw, as `diff` reads it. Read legacy markers only on older errors.\n\
          function portThrown(error: unknown): {{ error: string, error_type: string, failure?: string }} {{\n\
          \x20 const text = thrownText(error)\n\
-         \x20 if (typeof (error as any)?.failure === 'string') return {{ error: text, error_type: 'Error', failure: (error as any).failure }}\n\
-         \x20 const panic = (error as any)?.code === 'RUST_PANIC' || (typeof WebAssembly !== 'undefined' && error instanceof WebAssembly.RuntimeError) || text.startsWith('Rust panic:')\n\
-         \x20 return {{ error: panic && !text.startsWith('Rust panic:') ? `Rust panic: ${{text}}` : text, error_type: error instanceof Error && error.name ? error.name : 'Error' }}\n\
+         \x20 const e = error as any\n\
+         \x20 let failure: string | undefined\n\
+         \x20 if (e?.failure !== undefined) failure = typeof e.failure === 'string' && e.failure ? e.failure : 'protocol'\n\
+         \x20 else if (typeof WebAssembly !== 'undefined' && error instanceof WebAssembly.RuntimeError) failure = 'trap'\n\
+         \x20 else if (e?.code === 'RUST_PANIC' || (text.startsWith('Rust panic:') && !e?.[Symbol.for('python-anything.application-error')])) failure = 'native'\n\
+         \x20 return {{ error: text, error_type: error instanceof Error && error.name ? error.name : 'Error', ...(failure ? {{ failure }} : {{}}) }}\n\
          }}\n\
          // What a throw says, compared as a port can say it: a Rust String has no lone surrogate, so\n\
          // each one in the original's message reads as U+FFFD, as recordings keep it.\n\
@@ -954,7 +957,7 @@ fn shadow_python(
          \x20   try:\n        line = json.dumps(entry, ensure_ascii=False)\n        with _journal_lock, open(_JOURNAL, \"a\", encoding=\"utf-8\") as f:\n            f.write(line + \"\\n\")\n\
          \x20   except Exception:  # noqa: BLE001\n        pass\n\n\n\
          def _check(name, args, snapshot, expected, run, raised=None):\n    stats[\"calls\"] += 1\n    try:\n        actual = {{\"ok\": enc(run())}}\n\
-         \x20   except (KeyboardInterrupt, SystemExit):\n        raise\n    except BaseException as e:  # noqa: BLE001\n        actual = {{\"error\": error_text(e)}}\n\
+         \x20   except (KeyboardInterrupt, SystemExit):\n        raise\n    except BaseException as e:  # noqa: BLE001\n        actual = caught_error(e, True)\n\
          \x20   want = {{\"error\": error_text(raised)}} if raised is not None else {{\"ok\": _encoded(expected)}}\n    if not _agrees(want, actual):\n\
          \x20       stats[\"mismatches\"] += 1\n        if _JOURNAL:\n            _journal(name, [_encoded(a) for a in args], snapshot, want, actual)\n        _report(_entry(name, args, snapshot, want, actual))\n\n\n\
          _EFFECTFUL = {effectful}\n\n\n\
@@ -975,7 +978,7 @@ fn shadow_python(
          \x20   if theirs is not None:\n        stats[\"calls\"] += 1\n        want = {{\"error\": error_text(raised)}} if raised is not None else {{\"ok\": _encoded(expected)}}\n\
          \x20       want[\"args_after\"], want[\"stdout\"] = [_encoded(a) for a in args], printed.getvalue()\n\
          \x20       before = ([_encoded(a) for a in theirs[0]], _snapshot(theirs[1])) if _JOURNAL else None\n        held = io.StringIO()\n        try:\n            with _printed(held, False):\n                got = {{\"ok\": enc(getattr(_native, name)(*theirs[0], **theirs[1]))}}\n\
-         \x20       except (KeyboardInterrupt, SystemExit):\n            raise\n        except BaseException as e:  # noqa: BLE001\n            got = {{\"error\": error_text(e)}}\n\
+         \x20       except (KeyboardInterrupt, SystemExit):\n            raise\n        except BaseException as e:  # noqa: BLE001\n            got = caught_error(e, True)\n\
          \x20       got[\"args_after\"], got[\"stdout\"] = [_encoded(a) for a in theirs[0]], held.getvalue()\n\
          \x20       if not _agrees(want, got):\n            stats[\"mismatches\"] += 1\n            if before is not None:\n                _journal(name, before[0], before[1], want, got)\n            _report(_entry(name, list(args), _snapshot(kwargs), want, got))\n\
          \x20   if raised is not None:\n        raise raised\n    return expected\n\n\n\
@@ -1042,7 +1045,7 @@ fn shadow_python(
              \x20       if _MODE == \"new\" and _native is not None:\n            self._native = _native.{name}(*args, **kwargs)\n            return\n\
              \x20       snapshot = _snapshot(kwargs)\n        self._legacy = getattr(_legacy[{m}], {name:?})(*args, **kwargs)\n        if _native is None or _MODE == \"old\" or not _compares({name:?}):\n            return\n\
              \x20       try:\n            self._native = _native.{name}(*args, **kwargs)\n        except (KeyboardInterrupt, SystemExit):\n            raise\n        except BaseException as e:  # noqa: BLE001\n\
-             \x20           stats[\"mismatches\"] += 1\n            _report(_entry(\"{name} constructor\", list(args), snapshot, {{\"ok\": True}}, {{\"error\": error_text(e)}}))\n\n\
+             \x20           stats[\"mismatches\"] += 1\n            _report(_entry(\"{name} constructor\", list(args), snapshot, {{\"ok\": True}}, caught_error(e, True)))\n\n\
              \x20   def _call(self, method, args, kwargs):\n        if self._legacy is None:\n            return getattr(self._native, method)(*args, **kwargs)\n\
              \x20       if self._native is None or not _live():\n            return getattr(self._legacy, method)(*args, **kwargs)\n\
              \x20       snapshot = _snapshot(kwargs)\n        try:\n            expected = getattr(self._legacy, method)(*args, **kwargs)\n\
@@ -1147,6 +1150,8 @@ def _close(e, a):
 
 def _agrees(want, got):
     """The original's result and the port's agree as `diff` would have them agree."""
+    if "failure" in got:
+        return False
     if "error" in want or "error" in got:
         errors = ({"error": want["error"]} if "error" in want else {}, {"error": got["error"]} if "error" in got else {})
         if not same(errors[0], errors[1], _SORT, _MESSAGES):
@@ -1885,7 +1890,7 @@ mod tests {
             crate_dir.join("index.cjs"),
             "exports.parse = (s) => { throw new SyntaxError('other words') }\n\
              exports.check = (s) => { throw new RangeError('bad ' + s) }\n\
-             exports.boom = (s) => { throw Object.assign(new Error(s), { code: 'RUST_PANIC' }) }\n\
+             exports.boom = (s) => { throw Object.assign(new Error(s), s === 'legacy' ? { code: 'RUST_PANIC' } : { failure: 'timeout' }) }\n\
              exports.num = (s) => 0.3\n\
              exports.pair = (s) => ({ b: 2, a: 1 })\n",
         )
@@ -1903,6 +1908,7 @@ mod tests {
                      const names = []\n\
                      s.onMismatch(m => names.push(m.fn))\n\
                      for (const f of ['parse', 'check', 'boom', 'num', 'pair']) { try { s[f]('x') } catch {} }\n\
+                     try { s.boom('legacy') } catch {}\n\
                      console.log(JSON.stringify(names))",
                 )
                 .arg(&shadow.path)
@@ -1920,11 +1926,11 @@ mod tests {
         };
         assert_eq!(
             run(),
-            serde_json::json!(["check", "boom", "num", "pair"]),
+            serde_json::json!(["check", "boom", "num", "pair", "boom"]),
             "a subclass of SyntaxError agrees with a SyntaxError of other words"
         );
         save_settings(&crate_dir, Some(1e-9), true, true);
-        assert_eq!(run(), serde_json::json!(["parse", "check", "boom"]));
+        assert_eq!(run(), serde_json::json!(["parse", "check", "boom", "boom"]));
         let _ = std::fs::remove_dir_all(root);
     }
 
