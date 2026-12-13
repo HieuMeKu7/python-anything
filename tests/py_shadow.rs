@@ -380,3 +380,44 @@ http.createServer((req,res) => { res.end('value=' + twice(5)) }).listen(Number(p
     ok(cli(&root, &["disable", "port"]));
     assert_eq!(fs::read_to_string(root.join("demo.ts")).unwrap(), TS);
 }
+
+#[test]
+fn shadow_preserves_a_stateful_regexp_and_reports_a_worker_that_resets_it() {
+    if !ready() {
+        return;
+    }
+    let root = project(
+        "regexp",
+        "export function accepts(pattern: RegExp, text: string): boolean { return pattern.test(text) }",
+        "def accepts(pattern, text):\n    return pattern.test(text)\n",
+    );
+    fs::write(
+        root.join("input.jsonl"),
+        r#"{"fn":"accepts","args":[{"$regexp":{"source":"a","flags":"g","lastIndex":1}},"a"]}"#,
+    )
+    .unwrap();
+    ok(cli(
+        &root,
+        &["record", "port", "--count", "0", "--inputs", "input.jsonl"],
+    ));
+    ok(cli(&root, &["diff", "port"]));
+    ok(cli(&root, &["shadow", "port", "--out", "mirror.ts"]));
+    let script = r#"import { accepts, shadowStats } from './mirror.ts'
+const pattern = /a/g
+pattern.lastIndex = 1
+console.log(accepts(pattern, 'a'), pattern.lastIndex, shadowStats.mismatches)"#;
+    assert_eq!(
+        ok(node(&root, script).output().unwrap()).trim(),
+        "false 0 0"
+    );
+    fs::write(
+        root.join("port/demo_py/port.py"),
+        "def accepts(pattern, text):\n    pattern.last_index = 0\n    return pattern.test(text)\n",
+    )
+    .unwrap();
+    assert!(!cli(&root, &["diff", "port"]).status.success());
+    assert_eq!(
+        ok(node(&root, script).output().unwrap()).trim(),
+        "false 0 1"
+    );
+}
