@@ -1,0 +1,96 @@
+name: macOS
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(src/|pyjs/|tests/|demo/|crates/|Cargo\.(toml|lock)$|build\.rs$|\.github/workflows/(ci|macos)\.yml$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  macos:
+    needs: macos-changes
+    if: needs.macos-changes.outputs.code == 'true'
+    runs-on: macos-latest
+    env:
+      PYTHON_ANYTHING_REQUIRE: node,python3,go,ruby,java,cc,cargo,pwsh,swiftc,php,dotnet,kotlinc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install PowerShell 7 when the image lacks it
+        run: command -v pwsh || brew install powershell
+      - name: Install PHP, the .NET SDK and Kotlin when the image lacks them
+        run: |
+          command -v php || brew install php
+          command -v dotnet || brew install --cask dotnet-sdk
+          command -v kotlinc || brew install kotlin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test
+      - name: Read the wasm demo's locked wasm-bindgen version
+        id: wasm
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import re, tomllib
+          with open("demo/fixtures/classes-rs/Cargo.lock", "rb") as lock:
+              version, = [p["version"] for p in tomllib.load(lock)["package"] if p["name"] == "wasm-bindgen"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Expected one exact wasm-bindgen version")
+          print(f"version={version}")
+          PYTHON
+      - name: Install the prebuilt wasm-bindgen CLI
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: wasm-bindgen-cli@${{ steps.wasm.outputs.version }}
+          fallback: none
+      - name: Gate every demo port
+        run: |
+          # The integration tests build the CLI in the debug profile.
+          for crate in demo/fixtures/*-rs; do
+            ./target/debug/python-anything gate "$crate"
+          done
