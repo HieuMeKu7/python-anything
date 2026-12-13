@@ -33,9 +33,27 @@ function observation(r: Run, args: unknown[], constructor: boolean, original: bo
   return { ok: encoded(r.value), ...effects, ...(alias < 0 ? {} : { returns_arg: alias }), ...(shares ? { shares } : {}) }
 }
 
+// V8 resets RegExp.lastIndex. Carry it over, including in nested containers, without
+// round-tripping all inputs through JSON (which loses cycles and aliased arguments).
+function copyInputs(args: any[]): any[] {
+  const copy = deserialize(serialize(args))
+  const seen = new Set()
+  const children = (v: any): any[] =>
+    v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(v)
+  const restoreIndex = (from: any, to: any): void => {
+    if (from === null || typeof from !== 'object' || seen.has(from) || ArrayBuffer.isView(from)) return
+    seen.add(from)
+    if (from instanceof RegExp) { to.lastIndex = from.lastIndex; return }
+    const targets = children(to)
+    children(from).forEach((v, i) => restoreIndex(v, targets[i]))
+  }
+  restoreIndex(args, copy)
+  return copy
+}
+
 function workerCall(name: string, args: any[], original: any, candidate: any, constructor = false): any {
   let copy: any[] | undefined
-  try { copy = deserialize(serialize(args)) } catch { /* Never fall back to the caller's arguments. */ }
+  try { copy = copyInputs(args) } catch { /* Never fall back to the caller's arguments. */ }
   const snapshot = encoded(copy ?? args)
   const log = { text: '', parent: prints.getStore() }
   const finish = (first: Run): any => {
