@@ -17,8 +17,9 @@ Read this first if you pick the work up. It is kept current after every mileston
 | --- | --- |
 | M1. One TS function end to end (`py-worker` kind) | Done, merged (PR #1) |
 | M2. Full rename and the minimum gate | Done, merged (PR #2) |
-| M3. Value table and `pyjs` core | Done (PR #4) |
-| M4. `analyze` for a Python target | Next |
+| M3. Value table and `pyjs` core | Done, with the review fixes below (PR #4) |
+| M3.5. Verifier correctness, worker isolation, deadlines, gate hardening | Next |
+| M4. `analyze` for a Python target | Built on branch `m4-analyze`, parked until M3.5 merges |
 | M5. Switch over and watch | Not started |
 | M6. Agent loop and docs | Not started |
 | M7. More source languages | Not started |
@@ -121,16 +122,38 @@ Left on purpose:
 
 Async functions, generators, rest parameters, a class with a rest constructor or one that extends
 a class of the unit (the latter goes to `js_only`). Values: `$date` and `$regexp` are refused by
-the worker with a `TypeError` (M5). Non-TS sources (M7). `enable` and `shadow` for `py-worker`
+the worker as a crash (M5). Non-TS sources (M7). `enable` and `shadow` for `py-worker`
 have not been touched (M5).
 
-## Next steps (M4)
+## Review of 2026-12-13 (findings P0-01 to P2-18)
 
-1. `analyze` for a Python target: retarget the risk list (`src/analyze/`, `docs/risks.md`) from
-   Rust traps to Python ones (`\s` and U+001C-U+001F, UTF-16 length, float printing, sort, `-0`,
-   integer division, dict order), the package table, readiness and priority without speed terms.
-2. Done when `analyze` on `tests/fixtures/mini` and one real repository gives a start-here list
-   a person agrees with, and `tests/risks_doc.rs` passes against the new table.
+An outside review of the fork listed findings by number. Each one fixed in PR #4 has a negative
+test in `tests/py_worker_review.rs` that was run against the code before the fix and failed there.
+
+| Finding | State |
+| --- | --- |
+| P0-01 bridge errors read as the port's `TypeError` | Fixed. An argument that does not decode, a result that does not encode and any Python exception that is not a `pyjs` error are crashes now. Partly not reproduced: a port raising Python's own `TypeError` was already a crash. |
+| P0-02 class steps not compared on stdout and arguments | Fixed. Each step records `stdout` and `args_after` (`post` on the scenario); the worker sends back every container argument the call changed, also ones the source scan missed. |
+| P0-03 purity gate and worker isolation | Open, M3.5. |
+| P0-04 object identity | Partly fixed. A result that is one of the original's arguments is recorded (`returns_arg`) and a copy fails `diff` by name. Checked for `py-worker` ports only; `napi` and `wasm` ports are compared as upstream did. Two arguments that are one object, and shared objects inside a value, are still copied: open. |
+| P1-05 Map/Set keys | Fixed. `pyjs` 0.3.0 keys `JSMap`/`JSSet` by SameValueZero (`true`, `1`, `1n` stay three keys; NaN is one; `-0` is `0`; objects by identity). |
+| P1-06 sparse arrays | Fixed. Holes are recorded as `$hole` and the wrapper refuses an array with holes by name. |
+| P1-07 typed arrays | Fixed as a refusal: typed arrays other than `Uint8Array` are refused by the wrapper, and a port cannot return one (diff fails). Exact round trip is not built. |
+| P1-08 copy-back key order | Fixed for key order. Nested identity is part of P0-04. |
+| P1-09 instances never released | Fixed. `Symbol.dispose` and garbage collection release the instance in the worker; handles never repeat; a handle from a worker that exited is refused. |
+| P1-10 deadlines, reply id | Reply id is checked now. Deadlines: open, M3.5. |
+| P1-11 to P1-14 regex lexer, `reads_files`, literal threshold, error profiles | Open, M3.5. |
+| P1-15 to P1-17, P2-18 plan, contract, versions | Open, next PLAN.md change. |
+| Section 6 rename leftovers (bridge default kind for TS, SKILL.md, README, CLI help, `rust/` paths, D7 `python/` ownership) | Open, a separate PR before M3.5. |
+
+## Next steps
+
+1. Merge PR #4 once CI is green.
+2. A PR with PLAN.md's M3.5 milestone (verifier correctness, worker isolation, deadlines, gate
+   hardening: P0-03, P1-10 to P1-14), `enable`/`shadow` moved after it, and the rename
+   leftovers above.
+3. M3.5 itself, then rebase `m4-analyze` (commit `9dfa0fb1`), fix its PLAN and HANDOFF text to
+   this order, and open its PR.
 
 ## Open problems and findings
 
@@ -144,6 +167,9 @@ have not been touched (M5).
 - Fixed in M3: `coverage` counted the driver's own `.python-anything/record.mjs` for a py-worker
   port inside the original's folder (it looked for `Cargo.toml` to tell a port from the
   original; now also `python-anything.json`).
+- Fixed with the review: the worker read a stale `.pyc` when `port.py` changed twice in one second
+  with the same length (Python checks the cache by whole-second mtime and size). The worker now
+  neither reads nor writes bytecode caches.
 - `index.cjs` needs `mkfifo` (Linux, macOS). Windows is out of scope for v1.
 - The `pyjs` version is in `<pkg>/_pyjs/VERSION`, not in the manifest. A port bridged with an
   older `python-anything` fails `generated` after an upgrade until `refresh` rewrites it.
@@ -167,7 +193,7 @@ Each PR is merged once its CI is green (Hiu's request: merge PRs without waiting
 ## How to run things
 
 - Build: `cargo build` (Rust 1.97 here). Tests: `cargo test`; just this work:
-  `cargo test --test py_worker` and `cargo test --lib py_worker gate::python doctor`.
+  `cargo test --test py_worker --test py_worker_review` and `cargo test --lib py_worker gate::python doctor`.
 - A full `cargo test` with debug info fills 50+ GB of `target/`; here it ran with
   `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`.
 - Needs Node 22+, Python 3.10+ (`PYTHON_ANYTHING_PYTHON` picks the interpreter), `mkfifo`, and

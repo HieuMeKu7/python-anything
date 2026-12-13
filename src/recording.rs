@@ -1487,7 +1487,7 @@ pub struct VerifyOptions {
 /// `missing`) and what the call did besides (`post`, `args_after`, `kwargs_after`, `stdout`,
 /// `stdout_empty`, and `output` from PHP, C# and PowerShell), and [`FROM`], where the case came
 /// from.
-pub const CASE_FIELDS: [&str; 22] = [
+pub const CASE_FIELDS: [&str; 23] = [
     "fn",
     "args",
     "kwargs",
@@ -1509,11 +1509,20 @@ pub const CASE_FIELDS: [&str; 22] = [
     "panic",
     "sentinel",
     "missing",
+    "returns_arg",
     FROM,
 ];
 
-/// The fields of one step in a class scenario's `results`.
-pub const STEP_FIELDS: [&str; 4] = ["ok", "error", "error_type", "error_base"];
+/// The fields of one step in a class scenario's `results` (`args_after` and `stdout` when the
+/// scenario was recorded with each step's effects, `post`).
+pub const STEP_FIELDS: [&str; 6] = [
+    "ok",
+    "error",
+    "error_type",
+    "error_base",
+    "args_after",
+    "stdout",
+];
 
 /// The first field of a recorded case that no recorder writes, as `` `name` `` or
 /// `` `results[2].name` ``: a misspelled field is never compared, so the case would check less than

@@ -1,0 +1,279 @@
+//! Regressions from the review of the `py-worker` bridge. Each finding is a planted bug that
+//! `diff` (or `gate`) has to refuse, or a value the bridge has to reject by name instead of
+//! passing it on changed:
+//! - P0-01: a bridge failure (an argument or result that does not cross, a Python exception that
+//!   is not a JS error) is a crash, never an agreeing `TypeError`.
+//! - P0-02: a class method is compared on what it printed and on the arguments it changed.
+//! - P0-04: a result that is one of the original's arguments must be that object, not a copy.
+//! - P1-05: `true`, `1` and `1n` stay three keys of a Set.
+//! - P1-06: an array hole is refused, not read as `null`.
+//! - P1-07: a typed array other than `Uint8Array` is refused.
+//! - P1-09: a disposed instance is dropped in the worker, and a handle from a worker that exited
+//!   is refused.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use python_anything::bridge::{self, Kind};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
+use serde_json::Value;
+
+const GOOD: &str = include_str!("fixtures/py-worker/ports/edge.py");
+
+fn ready() -> bool {
+    common::have("node") && common::python().is_some() && common::have("mkfifo")
+}
+
+/// The bridged, recorded `edge.ts` with the correct port built, and the path of `port.py`.
+fn edge(name: &str) -> (common::Scratch, PathBuf, PathBuf) {
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-py-review-{name}-{}",
+        std::process::id()
+    )));
+    for (path, text) in [
+        ("package.json", r#"{"name":"edge","version":"0.1.0"}"#),
+        (
+            "src/edge.ts",
+            include_str!("fixtures/py-worker/src/edge.ts"),
+        ),
+        (
+            "inputs.jsonl",
+            include_str!("fixtures/py-worker/edge-inputs.jsonl"),
+        ),
+    ] {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let dir = root.join("port");
+    bridge::bridge(&bridge::Options {
+        root: &root,
+        unit: "src/edge.ts",
+        kind: Some(Kind::PyWorker),
+        out: Some(dir.clone()),
+        name: None,
+        force: false,
+        keep: Vec::new(),
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .unwrap();
+    let inputs = root.join("inputs.jsonl");
+    harness::record(&RecordOptions {
+        crate_dir: &dir,
+        count: 8,
+        inputs: Some(&inputs),
+        module: None,
+        resolve_from: None,
+        node_args: &[],
+        sandbox: false,
+    })
+    .unwrap();
+    let port = dir.join("edge_py/port.py");
+    std::fs::write(&port, GOOD).unwrap();
+    harness::build(&dir).unwrap();
+    (root, dir, port)
+}
+
+fn mismatches(dir: &Path) -> Vec<Value> {
+    let outcome = harness::diff(&DiffOptions {
+        crate_dir: dir,
+        module: None,
+        ignore_key_order: false,
+        node_args: &[],
+        float_tolerance: None,
+    })
+    .unwrap();
+    // The first mismatches, and one example of every distinct difference past them.
+    let mut all = outcome.mismatches.clone();
+    for group in &outcome.groups {
+        let group = serde_json::to_value(group).unwrap();
+        all.push(group["example"].clone());
+    }
+    all
+}
+
+fn name(m: &Value) -> &str {
+    m["fn"].as_str().or(m["class"].as_str()).unwrap_or_default()
+}
+
+/// The mismatches of the correct port: only the values the bridge cannot carry, each refused by
+/// name; never a silent pass.
+fn expected_refusals(all: &[Value]) {
+    for m in all {
+        let text = m.to_string();
+        let explained = match name(m) {
+            // P1-07: the port cannot return an Int16Array.
+            "halves" => m["expected"]["ok"]["$typed"]["kind"] == "Int16Array",
+            // P0-04: the port returns a copy of its argument.
+            "bump" => m["actual"]["returns_arg"] == "a copy, not the argument",
+            // P1-06: the hole is refused before the call.
+            "present" => text.contains("array with holes"),
+            // P0-01: the Date never reaches the port; a crash, not the original's TypeError.
+            "shout" => text.contains("$date") && text.contains("does not reach the port"),
+            _ => false,
+        };
+        assert!(explained, "unexpected mismatch: {m:#}");
+    }
+    for (unit, at_least) in [("halves", 1), ("bump", 1), ("present", 1), ("shout", 1)] {
+        assert!(
+            all.iter().filter(|m| name(m) == unit).count() >= at_least,
+            "{unit} should be refused: {all:#?}"
+        );
+    }
+    assert!(
+        all.iter()
+            .all(|m| name(m) != "Tally" && name(m) != "mixedKeys"),
+        "{all:#?}"
+    );
+}
+
+#[test]
+fn review_findings_are_refused_by_diff() {
+    if !ready() {
+        return;
+    }
+    let (_root, dir, port) = edge("diff");
+    expected_refusals(&mismatches(&dir));
+
+    // Each planted bug adds a mismatch in the unit it is in, with the text that tells why.
+    let bugs: &[(&str, &str, &str, &str)] = &[
+        // P0-01: a Python TypeError is not the original's JS TypeError.
+        (
+            "        raise pyjs.TypeError(\"want a string\")\n",
+            "        raise TypeError(\"want a string\")\n",
+            "shout",
+            "Python worker: TypeError",
+        ),
+        // P0-01: a result the encoder refuses is a crash, not an agreeing TypeError.
+        (
+            "        raise pyjs.TypeError(\"want a string\")\n",
+            "        return {1, 2}  # type: ignore[return-value]\n",
+            "shout",
+            "does not cross back",
+        ),
+        // P0-02: a method that forgets to print.
+        (
+            "        print(\"add \" + pyjs.number_to_string(n))\n",
+            "",
+            "Tally",
+            "stdout",
+        ),
+        // P0-02: a method that forgets to change its argument.
+        ("        seen.append(n)\n", "", "Tally", "args_after"),
+        // P1-05: `1` and `true` are one key in a Python set, three in a JS Set.
+        (
+            "    return pyjs.JSSet([True, 1, pyjs.BigInt(1)])\n",
+            "    return pyjs.JSSet({True, 1, pyjs.BigInt(1)})\n",
+            "mixedKeys",
+            "$set",
+        ),
+    ];
+    for (from, to, unit, why) in bugs {
+        assert!(GOOD.contains(from), "no {from:?} in the port");
+        std::fs::write(&port, GOOD.replacen(from, to, 1)).unwrap();
+        let all = mismatches(&dir);
+        assert!(
+            all.iter()
+                .any(|m| name(m) == *unit && m.to_string().contains(why)),
+            "planted bug in {unit} ({to:?}) not caught with {why:?}: {all:#?}"
+        );
+    }
+    std::fs::write(&port, GOOD).unwrap();
+    expected_refusals(&mismatches(&dir));
+}
+
+/// P1-07, P1-09: what the wrapper refuses outright, and how instances live and end.
+#[test]
+fn the_wrapper_refuses_by_name_and_releases_instances() {
+    if !ready() {
+        return;
+    }
+    let (root, dir, port) = edge("wrapper");
+    // A method that ends the worker, to see what an instance from it does next.
+    std::fs::write(
+        &port,
+        GOOD.replacen(
+            "        print(\"add \"",
+            "        if n == -999:\n            import os\n\n            os._exit(3)\n        print(\"add \"",
+            1,
+        ),
+    )
+    .unwrap();
+    let script = root.join("live.cjs");
+    std::fs::write(
+        &script,
+        r#"const m = require(process.argv[2])
+const out = {}
+const quiet = fn => { const write = process.stdout.write; process.stdout.write = () => true; try { return fn() } finally { process.stdout.write = write } }
+if (typeof Symbol.dispose === 'symbol') {
+  quiet(() => { for (let i = 0; i < 200; i++) { const t = new m.Tally(i); t.add(1, []); t[Symbol.dispose]() } })
+  out.live = m.__pythonAnythingLive()
+  try { const t = new m.Tally(0); t[Symbol.dispose](); t.add(1, []) } catch (e) { out.disposed = `${e.code} ${e.message}` }
+}
+const seen = []
+out.added = quiet(() => new m.Tally(1).add(2, seen))
+out.seen = seen
+const t = new m.Tally(0)
+try { quiet(() => t.add(-999, [])) } catch (e) { out.exit = `${e.code} ${e.message}` }
+try { t.add(1, []) } catch (e) { out.old = `${e.code} ${e.message}` }
+out.fresh = quiet(() => new m.Tally(5).add(1, []))
+try { m.shout(new Int16Array(2)) } catch (e) { out.typed = `${e.code} ${e.message}` }
+try { m.present([1, , 3]) } catch (e) { out.hole = `${e.code} ${e.message}` }
+process.stdout.write(JSON.stringify(out))
+"#,
+    )
+    .unwrap();
+    let run = std::process::Command::new("node")
+        .arg(&script)
+        .arg(dir.join("index.cjs"))
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let out: Value = serde_json::from_slice(&run.stdout).unwrap();
+    let text = |k: &str| out[k].as_str().unwrap_or_default().to_string();
+    if out.get("live").is_some() {
+        // Disposed instances are dropped: none of the 200 stays in the worker.
+        assert_eq!(out["live"], 0, "{out:#}");
+        assert!(text("disposed").contains("was disposed"), "{out:#}");
+    }
+    // A change the source scan cannot see still reaches the caller's array.
+    assert_eq!(
+        (&out["added"], &out["seen"]),
+        (&serde_json::json!(3), &serde_json::json!([2])),
+        "{out:#}"
+    );
+    assert!(text("exit").starts_with("RUST_PANIC"), "{out:#}");
+    assert!(
+        text("old").contains("belonged to a Python worker that has exited"),
+        "{out:#}"
+    );
+    assert_eq!(out["fresh"], 6, "{out:#}");
+    assert!(text("typed").contains("an Int16Array"), "{out:#}");
+    assert!(text("hole").contains("array with holes"), "{out:#}");
+}
+
+/// A changed `bridge/worker.py` fails `gate` like a changed `_pyjs/`.
+#[test]
+fn gate_fails_a_changed_worker() {
+    if !ready() || !common::have("ruff") {
+        return;
+    }
+    let (_root, dir, _port) = edge("gate");
+    let worker = dir.join("bridge/worker.py");
+    let text = std::fs::read_to_string(&worker).unwrap();
+    std::fs::write(&worker, format!("{text}\nANSWERS = {{}}\n")).unwrap();
+    let outcome = python_anything::gate::gate(&dir, &[]).unwrap();
+    assert!(
+        outcome.failed.contains(&"generated"),
+        "{:?}",
+        outcome.failed
+    );
+}

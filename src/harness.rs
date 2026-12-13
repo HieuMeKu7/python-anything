@@ -3022,6 +3022,12 @@ fn run_diff_driver(
         .arg(error_text(opts.crate_dir));
     crate::pin::apply(&mut cmd, opts.crate_dir)?;
     crate::enable::original_only(&mut cmd, manifest);
+    // A Python port answers through a copy of every value, so a result that must be one of the
+    // original's arguments (`returns_arg`) is checked there. A native module hands back objects
+    // the same way; its comparison keeps the one it always had.
+    if manifest.kind == Kind::PyWorker {
+        cmd.env("PYTHON_ANYTHING_IDENTITY", "1");
+    }
     if opts.module.is_some() {
         // A package's loader falls back to the original JS when its native module will not load;
         // `new` makes it throw instead, so a diff through a package never passes without Rust
@@ -5122,7 +5128,9 @@ const enc = (v, stack = []) => {
   if (v === null || typeof v !== 'object') return v
   if (stack.includes(v)) return { $cycle: true }
   const next = [...stack, v]
-  if (Array.isArray(v)) return v.map(x => enc(x, next))
+  // A hole (`Array(1)`, `[, 1]`) is not `undefined` or `null`: `0 in a` tells them apart, so it
+  // has a marker of its own.
+  if (Array.isArray(v)) return Array.from({ length: v.length }, (_, i) => i in v ? enc(v[i], next) : { $hole: true })
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return { $buffer: [...v] }
   if (v instanceof Uint8Array) return { $bytes: [...v] }
   if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return { $typed: { kind: v.constructor.name, values: [...v].map(x => enc(x, next)) } }
@@ -5134,13 +5142,19 @@ const enc = (v, stack = []) => {
   const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
   return looksLikeMarker(plain) ? { $object: plain } : plain
 }
-const MARKERS = ['$undefined', '$num', '$bigint', '$utf16', '$map', '$set', '$date', '$regexp', '$bytes', '$buffer', '$typed', '$object']
+const MARKERS = ['$undefined', '$num', '$bigint', '$utf16', '$map', '$set', '$date', '$regexp', '$bytes', '$buffer', '$typed', '$hole', '$object']
 const looksLikeMarker = (v) => {
   const keys = Object.keys(v)
   return keys.length === 1 && MARKERS.includes(keys[0])
 }
 const dec = (v) => {
-  if (Array.isArray(v)) return v.map(dec)
+  if (Array.isArray(v)) {
+    const isHole = (x) => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length === 1 && x.$hole === true
+    if (!v.some(isHole)) return v.map(dec)
+    const out = new Array(v.length)
+    v.forEach((x, i) => { if (!isHole(x)) out[i] = dec(x) })
+    return out
+  }
   if (v === null || typeof v !== 'object') return v
   if (!looksLikeMarker(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))
   if ('$object' in v) return Object.fromEntries(Object.entries(v.$object).map(([k, x]) => [k, dec(x)]))
@@ -5309,23 +5323,36 @@ const fieldsOf = (instance, ignore = []) => {
     return null
   }
 }
+// Each step keeps what it changed in its arguments and what it printed, as a function's case
+// does (`args_after`, `stdout`), so a method is compared on its effects too.
+const withEffects = (step, before, args, printed) => {
+  const after = changedArgs(before, args)
+  return { ...step, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}) }
+}
 const runScenario = async (Class, c) => {
   const results = []
   let state
   let instance
+  const ctorArgs = c.ctor.map(dec)
+  const ctorBefore = JSON.stringify(encodeArgs(ctorArgs))
+  const stopCtor = captureStdout()
   try {
-    instance = new Class(...c.ctor.map(dec))
-    results.push({ ok: true })
+    instance = new Class(...ctorArgs)
   }
   catch (error) {
-    results.push(thrownRecord(error))
+    results.push(withEffects(thrownRecord(error), ctorBefore, ctorArgs, stopCtor()))
     return { results, state }
   }
+  results.push(withEffects({ ok: true }, ctorBefore, ctorArgs, stopCtor()))
   for (const [i, call] of c.calls.entries()) {
     if (c.snapshot === i) state = fieldsOf(instance, c.ignore)
-    const step = await callRecord(() => instance[call.method](...call.args.map(dec)))
+    const args = call.args.map(dec)
+    const before = JSON.stringify(encodeArgs(args))
+    const stop = captureStdout()
+    const step = await callRecord(() => instance[call.method](...args))
+    const printed = stop()
     if (step === undefined) return undefined
-    results.push(step)
+    results.push(withEffects(step, before, args, printed))
   }
   if (c.snapshot === c.calls.length) state = fieldsOf(instance, c.ignore)
   return { results, state }
@@ -5346,7 +5373,7 @@ for (const [index, c] of inputs.entries()) {
     pinCase(index)
     const run = await runScenario(Class, c)
     if (run === undefined) continue
-    lines.push(JSON.stringify({ class: c.class, ctor: c.ctor, calls: c.calls, results: run.results, ...(run.state !== undefined ? { state: run.state } : {}) }))
+    lines.push(JSON.stringify({ class: c.class, ctor: c.ctor, calls: c.calls, results: run.results, post: true, ...(run.state !== undefined ? { state: run.state } : {}) }))
     continue
   }
   const fn = mod[c.fn] ?? mod.default?.[c.fn]
@@ -5358,13 +5385,17 @@ for (const [index, c] of inputs.entries()) {
   const args = c.args.map(dec)
   const before = JSON.stringify(encodeArgs(args))
   const stop = captureStdout()
-  const result = await callRecord(() => fn(...args))
+  let raw
+  const result = await callRecord(async () => (raw = await fn(...args)))
   const printed = stop()
   if (result === undefined) continue
   const after = changedArgs(before, args)
+  // An object the original returns that is one of its own arguments (`return a`): a port must
+  // return that same object, not a copy (`returns_arg`, the argument's index).
+  const alias = 'ok' in result && raw !== null && typeof raw === 'object' ? args.indexOf(raw) : -1
   // `post`: this line holds what the call changed and printed (`args_after` when an argument
   // changed, `stdout` when it printed), so the port is compared on both.
-  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}) }))
+  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}), ...(alias >= 0 ? { returns_arg: alias } : {}) }))
 }
 "#;
 
@@ -5516,30 +5547,50 @@ import { openSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const [modulePath, casesPath, outPath, keyOrder, errorText] = process.argv.slice(2)
+const identity = process.env.PYTHON_ANYTHING_IDENTITY === '1'
 // Consume the checked input before any port initialization runs.
 const cases = readFileSync(casesPath, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l))
 const loaded = await import(pathToFileURL(modulePath).href)
 const mod = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
 const summary = { total: cases.length, passed: 0, failed: 0, missing: [], mismatches: [], untyped_errors: 0, legacy_cases: 0 }
+// With `post` (recorded with each step's effects) every step also keeps what it changed in its
+// arguments and what it printed, as the recording does.
 const scenario = async (Class, c) => {
   const results = []
   let instance
+  const effects = (step, before, args, printed) => {
+    if (!c.post) return step
+    const after = changedArgs(before, args)
+    return { ...step, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}) }
+  }
+  const ctorArgs = c.ctor.map(dec)
+  const ctorBefore = JSON.stringify(encodeArgs(ctorArgs))
+  const stopCtor = captureStdout()
   try {
-    instance = new Class(...c.ctor.map(dec))
-    results.push({ ok: true })
+    instance = new Class(...ctorArgs)
   }
   catch (error) {
-    results.push(portThrown(error))
+    results.push(effects(portThrown(error), ctorBefore, ctorArgs, stopCtor()))
     return results
   }
+  results.push(effects({ ok: true }, ctorBefore, ctorArgs, stopCtor()))
   for (const call of c.calls) {
+    const args = call.args.map(dec)
+    const before = JSON.stringify(encodeArgs(args))
+    const stop = captureStdout()
+    let step
     try {
-      results.push({ ok: enc(await instance[call.method](...call.args.map(dec))) })
+      step = { ok: enc(await instance[call.method](...args)) }
     }
     catch (error) {
-      results.push(portThrown(error))
+      step = portThrown(error)
     }
+    results.push(effects(step, before, args, stop()))
   }
+  try {
+    instance?.[Symbol.dispose]?.()
+  }
+  catch {}
   return results
 }
 // A recorded error without a class (a recording from before classes were kept) agrees with any
@@ -5549,8 +5600,10 @@ const errorsAgree = (want, got) => {
   if (want.error_type === undefined) summary.untyped_errors++
   return !got.error.startsWith('Rust panic:') && errorTypeOk(want.error_type, got.error_type, want.error_base) && (errorText !== 'messages' || got.error === want.error)
 }
-const stepsMatch = (want, got) => want.length === got.length && want.every((w, i) =>
-  ('error' in w && 'error' in got[i] && errorsAgree(w, got[i])) || ('ok' in w && 'ok' in got[i] && same(w.ok, got[i].ok, keyOrder === 'sort')))
+const stepEffectsMatch = (w, g) => same(w.args_after ?? null, g.args_after ?? null, keyOrder === 'sort') && (w.stdout ?? '') === (g.stdout ?? '')
+const stepsMatch = (want, got, post) => want.length === got.length && want.every((w, i) =>
+  (!post || stepEffectsMatch(w, got[i])) &&
+  (('error' in w && 'error' in got[i] && errorsAgree(w, got[i])) || ('ok' in w && 'ok' in got[i] && same(w.ok, got[i].ok, keyOrder === 'sort'))))
 // The index of each case as it starts, for the watchdog that stops a port looping on one.
 const progress = process.env.PYTHON_ANYTHING_PROGRESS ? openSync(process.env.PYTHON_ANYTHING_PROGRESS, 'a') : null
 for (const [index, c] of cases.entries()) {
@@ -5564,7 +5617,7 @@ for (const [index, c] of cases.entries()) {
       continue
     }
     const got = await scenario(Class, c)
-    if (stepsMatch(c.results, got)) {
+    if (stepsMatch(c.results, got, c.post)) {
       summary.passed++
     }
     else {
@@ -5583,13 +5636,20 @@ for (const [index, c] of cases.entries()) {
     const args = c.args.map(dec)
     const before = JSON.stringify(encodeArgs(args))
     const stop = captureStdout()
+    let raw
     try {
-      actual = { ok: enc(await fn(...args)) }
+      raw = await fn(...args)
+      actual = { ok: enc(raw) }
     }
     catch (error) {
       actual = portThrown(error)
     }
     const printed = stop()
+    // The original returned its own argument (`returns_arg`): a Python port must return that
+    // object, not an equal copy. The worker copies every value, so it fails here by design.
+    if (identity && 'returns_arg' in c && 'ok' in actual && raw !== args[c.returns_arg]) {
+      actual.returns_arg = raw !== null && typeof raw === 'object' && args.includes(raw) ? args.indexOf(raw) : 'a copy, not the argument'
+    }
     // A recording from before post-call state was kept (no `post`) is compared by result only.
     if (c.post) {
       const after = changedArgs(before, args)
@@ -5602,6 +5662,7 @@ for (const [index, c] of cases.entries()) {
     }
   }
   const expected = 'error' in c ? { error: c.error, ...('error_type' in c ? { error_type: c.error_type } : {}), ...('error_base' in c ? { error_base: c.error_base } : {}) } : { ok: c.ok }
+  if ('returns_arg' in c && actual && 'returns_arg' in actual) expected.returns_arg = c.returns_arg
   if (c.post) {
     if ('args_after' in c) expected.args_after = c.args_after
     if ('stdout' in c) expected.stdout = c.stdout
@@ -5610,7 +5671,8 @@ for (const [index, c] of cases.entries()) {
   // `record --messages`); a Rust panic is never an agreeing error. A call must also leave its arguments
   // and its output as the original did, whether it returned or threw.
   const sameEffects = !c.post || actual.missing || (same(expected.args_after ?? null, actual.args_after ?? null, keyOrder === 'sort') && (expected.stdout ?? '') === (actual.stdout ?? ''))
-  const pass = sameEffects && (('error' in expected && 'error' in actual && errorsAgree(expected, actual)) || ('ok' in expected && 'ok' in actual && same(expected.ok, actual.ok, keyOrder === 'sort')))
+  const sameIdentity = !('returns_arg' in expected)
+  const pass = sameIdentity && sameEffects && (('error' in expected && 'error' in actual && errorsAgree(expected, actual)) || ('ok' in expected && 'ok' in actual && same(expected.ok, actual.ok, keyOrder === 'sort')))
   if (pass) {
     summary.passed++
   }
