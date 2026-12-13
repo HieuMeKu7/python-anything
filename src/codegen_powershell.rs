@@ -276,6 +276,159 @@ fn native_var(m: &Manifest) -> String {
     format!("PythonAnything_{}", m.lib_name())
 }
 
+/// P4 worker support starts with explicitly bound scalar functions in .ps1
+/// files. Pass only the bound values to Python: parameters that inspect their
+/// own invocation need a different contract.
+pub fn py_reason(f: &crate::ts::exports::ExportedFn) -> Option<String> {
+    static LITERAL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)^(?:-?[0-9]+|'(?:[^'\r\n]|'')*'|\$(?:true|false|null))$").unwrap()
+    });
+    static ATTR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)\[(?:cmdletbinding\(\)|allownull\(\)|string|switch|bool|int|int32|long|int64)\]",
+        )
+        .unwrap()
+    });
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    let signature = crate::lang::powershell::param_text(f);
+    if !f.file.ends_with(".ps1")
+        || f.prototype.is_none()
+        || !f.mutates.is_empty()
+        || f.prints
+        || f.is_generator
+        || f.is_async
+        || !f
+            .name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        || ATTR.replace_all(signature, "").contains(['[', ']'])
+    {
+        return Some("the PowerShell worker supports simple .ps1 functions only".into());
+    }
+    let mut seen = std::collections::HashSet::new();
+    for p in &f.params {
+        let ty = p.native_type.as_deref().unwrap_or("").to_ascii_lowercase();
+        if p.rest
+            || !matches!(
+                ty.as_str(),
+                "[string]" | "[switch]" | "[bool]" | "[int]" | "[int32]" | "[long]" | "[int64]"
+            )
+            || !p
+                .name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            || !seen.insert(crate::py_worker::py_name(&p.name))
+            || p.default.as_ref().is_some_and(|s| !LITERAL.is_match(s))
+        {
+            return Some(format!("unsupported PowerShell parameter {}", p.name));
+        }
+    }
+    None
+}
+
+/// Apply only when bridging a PowerShell unit to Python. Keep unsupported
+/// input/side channels and invocation introspection out of this first subset.
+pub fn py_source(functions: &mut [crate::ts::exports::ExportedFn], source: &str) {
+    let text = source.to_ascii_lowercase();
+    let unsupported = [
+        "$psboundparameters",
+        "$myinvocation",
+        "write-host",
+        "write-verbose",
+        "write-error",
+        "write-warning",
+        "write-information",
+        "write-debug",
+        "write-progress",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker));
+    for f in functions {
+        if let Some(reason) = py_reason(f) {
+            f.blocker = Some(reason);
+        } else if unsupported {
+            f.blocker = Some("the PowerShell worker compares the success pipeline only and does not expose invocation metadata".into());
+        }
+    }
+}
+
+/// Just the value codec; a Python worker does not need the native loader.
+fn py_codec() -> String {
+    let (values, _) = CODEC_PS1
+        .split_once("    $script:PythonAnythingCodec.Error = ")
+        .expect("PowerShell value codec");
+    format!("{values}}}\n")
+}
+
+/// Each Python result is a list of emissions. Keep the shared protocol 4
+/// import isolation, request identity and ping loop unchanged.
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            (
+                f.name.clone(),
+                serde_json::Value::String(crate::py_worker::py_name(&f.name)),
+            )
+        })
+        .collect();
+    include_str!("py_worker/powershell_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+/// PowerShell binds switches and defaults by name, before the worker is called.
+pub fn py_wrapper(m: &Manifest) -> String {
+    if m.exports.iter().any(|f| py_reason(f).is_some()) {
+        return "throw 'unsupported PowerShell worker signature'\n".into();
+    }
+    let var = native_var(m);
+    let mut out = py_codec();
+    out.push('\n');
+    out.push_str(&include_str!("py_worker/powershell_wrapper.ps1").replace("__BRIDGE__", &var));
+    for f in &m.exports {
+        let mut args = "pythonAnythingArgs".to_owned();
+        while f.params.iter().any(|p| p.name.eq_ignore_ascii_case(&args)) {
+            args.push('_');
+        }
+        let _ = writeln!(out, "\nfunction {} {{", f.name);
+        for line in crate::lang::powershell::param_text(f).lines() {
+            let _ = writeln!(out, "    {}", line.trim_end());
+        }
+        let _ = writeln!(out, "    ${args} = [object[]]::new({})", f.params.len());
+        for (i, p) in f.params.iter().enumerate() {
+            let _ = writeln!(out, "    ${args}[{i}] = ${{{}}}", p.name);
+        }
+        let _ = writeln!(
+            out,
+            "    & $script:{var}.Call $script:{var} '{}' ${args}\n}}",
+            f.name
+        );
+    }
+    out
+}
+
+pub fn py_driver() -> String {
+    format!(
+        "{DRIVER_HEAD}\n{}\n{DRIVER_LOAD}$PythonAnythingRun.WorkerStream = $true\ntry {{\n& {{\n{DRIVER_PS1}}} @PythonAnythingRun\n}} finally {{\n    if ($null -ne $script:PythonAnythingPSWorker) {{ & $script:PythonAnythingPSWorker.Close $script:PythonAnythingPSWorker }}\n}}\n",
+        py_codec()
+    )
+}
+
 pub fn wrapper(m: &Manifest) -> String {
     let lib = m.lib_name();
     let var = native_var(m);
@@ -357,7 +510,7 @@ foreach ($file in $Files) {
 }
 "#;
 
-const DRIVER_PS1: &str = r#"param([string]$Mode, [string]$TargetsPath, [string]$CasesPath, [string]$OutPath, [int]$MinMs)
+const DRIVER_PS1: &str = r#"param([string]$Mode, [string]$TargetsPath, [string]$CasesPath, [string]$OutPath, [int]$MinMs, [switch]$WorkerStream)
 $codec = $script:PythonAnythingCodec
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 $targets = & $codec.Parse ([System.IO.File]::ReadAllText($TargetsPath))
@@ -369,10 +522,16 @@ foreach ($name in $targets.Keys) {
 function PythonAnythingSplat($Target, $Arguments) {
     $splat = [ordered]@{}
     $params = $Target['params']
+    if ($WorkerStream -and $Arguments.Count -gt $params.Count) { throw 'too many PowerShell worker arguments' }
     for ($i = 0; $i -lt $Arguments.Count -and $i -lt $params.Count; $i++) {
         $a = $Arguments[$i]
         if ($a -is [System.Collections.IDictionary] -and $a.Count -eq 1 -and $a.Contains('$undefined')) { continue }
-        $splat[$params[$i]] = & $codec.Unmark $a
+        if ($WorkerStream -and $null -eq $a) {
+            # An empty scriptblock pipeline is AutomationNull, not an explicit null.
+            $splat[$params[$i]] = $null
+        } else {
+            $splat[$params[$i]] = & $codec.Unmark $a
+        }
     }
     $splat
 }
@@ -381,9 +540,17 @@ function PythonAnythingInvoke($Command, $Splat) {
     $text = [System.Text.StringBuilder]::new()
     $result = [ordered]@{}
     try {
-        $all = @(& $Command @Splat 2>&1 3>&1 6>&1)
+        if ($WorkerStream) {
+            $all = [System.Collections.Generic.List[object]]::new()
+            & $Command @Splat 2>&1 3>&1 4>&1 5>&1 6>&1 | ForEach-Object { $all.Add($_) }
+        } else {
+            $all = @(& $Command @Splat 2>&1 3>&1 6>&1)
+        }
         $items = [System.Collections.Generic.List[object]]::new()
         foreach ($o in $all) {
+            if ($WorkerStream -and ($o -is [System.Management.Automation.VerboseRecord] -or $o -is [System.Management.Automation.DebugRecord] -or $o -is [Collections.IDictionary])) {
+                throw 'unsupported PowerShell emission'
+            }
             if ($o -is [System.Management.Automation.InformationRecord]) {
                 [void]$text.Append([string]$o.MessageData).Append("`n")
             } elseif ($o -is [System.Management.Automation.WarningRecord]) {
@@ -402,10 +569,18 @@ function PythonAnythingInvoke($Command, $Splat) {
             $value = $items.ToArray()
         }
         $result['ok'] = & $codec.Json $value
+        if ($WorkerStream) {
+            # Keep the original projection for diagnostics AND compare all emissions.
+            $result['ps_stream'] = & $codec.Json ($items.ToArray())
+        }
     } catch {
+        if ($WorkerStream -and $all.Count -gt 0) { throw 'unsupported PowerShell stream or output before a terminating error' }
         $result['error'] = & $codec.String $_.Exception.Message
         $result['error_type'] = & $codec.String $_.Exception.GetType().FullName
-        if ($_.Exception.Data['python-anything.failure'] -eq 'native') {
+        $failure = $_.Exception.Data['python-anything.failure']
+        if ($WorkerStream -and $Mode -eq 'diff' -and $failure) {
+            $result['failure'] = & $codec.String ([string]$failure)
+        } elseif ($failure -eq 'native') {
             $result['failure'] = & $codec.String 'native'
         }
         # The engine fills `CommandName` when it looks a command up and finds none; a unit that
@@ -434,6 +609,12 @@ function PythonAnythingCases([string]$Path) {
 
 function PythonAnythingExpected($Case) {
     $fields = [ordered]@{}
+    if ($WorkerStream) {
+        if ($Case['ps_pipeline'] -ne 1 -or ($Case.Contains('ok') -and $Case['ps_stream'] -isnot [array])) {
+            throw 'PowerShell worker replay needs fresh pipeline evidence; rerun record'
+        }
+        if ($Case.Contains('ok')) { $fields['ps_stream'] = & $codec.Json $Case['ps_stream'] }
+    }
     foreach ($k in 'ok', 'error', 'error_type', 'output') {
         if ($Case.Contains($k)) { $fields[$k] = & $codec.Json $Case[$k] }
     }
@@ -477,7 +658,11 @@ function PythonAnythingWriteSorted($Writer, [System.Text.Json.JsonElement]$Eleme
 }
 
 function PythonAnythingSame($Expected, $Got) {
-    if ($Got.Contains('failure') -or ($Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:'))) { return $false }
+    if ($Got.Contains('failure') -or (-not $WorkerStream -and $Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:'))) { return $false }
+    if ($WorkerStream -and $Expected.Contains('ps_stream')) {
+        if (-not $Got.Contains('ps_stream') -or
+            -not [string]::Equals((PythonAnythingSorted $Expected['ps_stream']), (PythonAnythingSorted $Got['ps_stream']), [StringComparison]::Ordinal)) { return $false }
+    }
     $eo = if ($Expected.Contains('output')) { $Expected['output'] } else { '""' }
     $go = if ($Got.Contains('output')) { $Got['output'] } else { '""' }
     if ($eo -cne $go) { return $false }
@@ -508,6 +693,10 @@ switch ($Mode) {
                 exit 1
             }
             $line = [ordered]@{ fn = & $codec.String $name; args = & $codec.Json $arguments }
+            if ($WorkerStream) {
+                if ($got.Contains('output')) { throw 'only the PowerShell success stream is supported' }
+                $line['ps_pipeline'] = '1'
+            }
             foreach ($k in $got.Keys) { $line[$k] = $got[$k] }
             $writer.WriteLine((PythonAnythingFields $line))
         }
@@ -522,8 +711,8 @@ switch ($Mode) {
             $name = [string]$c['fn']
             $arguments = @()
             if ($c.Contains('args')) { $arguments = $c['args'] }
-            $got = PythonAnythingInvoke $commands[$name] (PythonAnythingSplat $targets[$name] $arguments)
             $expected = PythonAnythingExpected $c
+            $got = PythonAnythingInvoke $commands[$name] (PythonAnythingSplat $targets[$name] $arguments)
             if (PythonAnythingSame $expected $got) {
                 $passed++
             } else {

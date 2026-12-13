@@ -109,3 +109,55 @@ Classes, references, variadics, printing and computed defaults are outside
 this scope. Do not assume mixed-key arrays, nested objects or arbitrary
 exceptions cross the bridge. Keep caller routing unchanged: no automatic
 switch, shadow or benchmark is provided.
+
+## PowerShell success streams
+
+Start with a simple `.ps1` function on Unix. Use PowerShell 7.4+ (`pwsh`),
+Python 3.10+, ruff, pytest and mypy. The wrapper calls a persistent Python
+worker over standard input and output. Neither Node nor `mkfifo` is needed.
+
+Copy only `lib/` and `inputs.jsonl` from `tests/fixtures/lib/powershell/` to
+a fresh directory. Run there:
+
+```sh
+python-anything bridge . lib/Labels.ps1 --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement port/labels_py/port.py; see the fixture's ports/labels.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang powershell --strict
+```
+
+PowerShell binds the original parameters first. Python receives the resulting
+values in declaration order, not information about which parameters were
+supplied. In the example an omitted `Name` defaults to `Alpha`; explicit null
+binds to the empty string. A null switch is false. The `{"$undefined":true}`
+input marker omits that argument, even when a later one is supplied. Check
+case behavior against the original. The example covers mixed-case `-eq` and
+invariant uppercase for `ßeta`, not all Unicode or culture-specific comparisons.
+
+Return a Python list of **emissions**, even for zero or one success:
+
+| PowerShell output | Python return | Scalar assignment |
+| --- | --- | --- |
+| No output | `[]` | `$null` |
+| `Write-Output $null` | `[None]` | `$null` |
+| `Write-Output -NoEnumerate @(1,2)` | `[[1, 2]]` | array of two integers |
+| Two integers in order | `[1, 2]` | array of two integers |
+
+Worker recordings use `ps_pipeline: 1` on every row. Successes compare both
+`ok` (the scalar assignment) and `ps_stream` (the ordered emissions). Start
+a new worker port and record the original; do not transfer, annotate or
+reconstruct native evidence. A dictionary emits a PSCustomObject with ordered
+properties. An exact Python `ValueError` maps to `System.InvalidOperationException`.
+A worker failure is not an application error; bare `None` is not silence.
+
+The initial subset is typed scalar parameters (string, switch, Boolean and
+signed 32- or 64-bit integers), simple literal defaults and a success stream of
+supported scalars, scalar arrays or simple objects. Modules, pipeline input,
+other output streams, output before a terminating error, invocation metadata,
+reference mutation and general nested .NET objects are outside this scope.
+Verification does not switch callers, generate a shadow or benchmark the port.
+Windows worker transport is not supported. Omit `--kind` to keep the native
+P/Invoke bridge and its existing switching behavior.

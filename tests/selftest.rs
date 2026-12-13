@@ -182,7 +182,7 @@ fn help_names_only_the_languages_with_a_built_in_original() {
     let out = selftest(&["--help"]);
     assert!(out.status.success(), "{out:?}");
     let help = String::from_utf8_lossy(&out.stdout);
-    for language in ["ts", "python", "ruby", "php"] {
+    for language in ["ts", "python", "ruby", "php", "powershell"] {
         assert!(
             help.contains(language),
             "`{language}` is missing from the selftest help: {help}"

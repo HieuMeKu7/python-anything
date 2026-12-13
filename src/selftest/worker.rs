@@ -31,6 +31,7 @@ pub(super) fn suite(lang: Lang) -> Option<&'static Suite> {
     match lang {
         Lang::Ruby => Some(&super::ruby::SUITE),
         Lang::Php => Some(&super::php::SUITE),
+        Lang::Powershell => Some(&super::powershell::SUITE),
         _ => None,
     }
 }

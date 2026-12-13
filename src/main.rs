@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript or supported Ruby and PHP functions in pure Python, one verified piece at a time",
-    after_help = "Python ports (TS/JS by default, Ruby and PHP with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
+    about = "Rewrite TypeScript/JavaScript or supported Ruby, PHP and PowerShell functions in pure Python, one verified piece at a time",
+    after_help = "Python ports (TS/JS by default, Ruby, PHP and PowerShell with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
-    /// A pure-Python port of a TS/JS unit, Ruby module functions or typed PHP functions.
+    /// A pure-Python port of a TS/JS unit or supported Ruby, PHP or PowerShell functions.
     PyWorker,
 }
 
@@ -95,14 +95,15 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a port for one unit: a Python package for TS/JS, Ruby or PHP, or a Rust crate.
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS, Ruby, PHP or PowerShell, or a Rust crate.
     Bridge {
         /// Repository root.
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
-        /// TS/JS units: py-worker (default), napi or wasm. Ruby module functions and typed PHP
-        /// functions: pass py-worker for Python or omit this option for native magnus or PHP FFI.
+        /// TS/JS units: py-worker (default), napi or wasm. For supported Ruby module functions,
+        /// typed PHP functions and scalar PowerShell .ps1 functions on Unix, request py-worker
+        /// to verify Python without switching callers. Omit for the native bridge.
         #[arg(long, value_enum)]
         kind: Option<KindArg>,
         /// Output folder; defaults to `<root>/python/<name>` for `py-worker`, `<root>/rust/<name>` otherwise.
@@ -551,7 +552,7 @@ enum Cmd {
         command: Vec<String>,
     },
     /// Switch a ported unit on: one marked block in the original source files rebinds its
-    /// functions to the port, for every caller (TS/JS, Python and PowerShell). `disable` removes it.
+    /// functions to the port, for every caller (TS/JS, Python and native PowerShell). `disable` removes it.
     Enable {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -689,7 +690,7 @@ enum Cmd {
     /// a tiny built-in original in a scratch folder, and require `diff` or `gate` to refuse
     /// each one and to pass one correct port. Prints each planted bug and whether it was caught.
     Selftest {
-        /// Languages to test: ts, python, ruby or php; other languages are listed as not run.
+        /// Languages to test: ts, python, ruby, php or powershell; other languages are listed as not run.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Vec<python_anything::lang::Lang>,
         /// Leave the scratch folder in place and print where it is.

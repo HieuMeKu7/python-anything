@@ -178,7 +178,7 @@ prints what to use instead.
 | C++ | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 | Swift | yes | yes (any program: `app record`/`app replay`) | JSON dispatcher over the C ABI (module map) | yes (`swiftc` on PATH) | no | no | no (Instruments) | no |
 | Dart | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
-| PowerShell | yes | yes (any program: `app record`/`app replay`) | JSON dispatcher over P/Invoke (Reflection.Emit) | yes (`pwsh` 7.4+) | no | yes | no (`Measure-Command`; start-up first) | no |
+| PowerShell | yes | yes (any program: `app record`/`app replay`) | native P/Invoke, opt-in Python for typed scalar functions on Unix | yes (`pwsh` 7.4+) | no | native only | no (`Measure-Command`; start-up first) | no |
 | CUDA | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 | Assembly | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 
@@ -205,7 +205,10 @@ also installs PHP, the .NET SDK and Kotlin when the image lacks them and lists `
 `kotlinc` among the tools it requires, so the PHP, C# and Kotlin tests run there and a missing one
 fails the job. Ubuntu also requires PHP 8+ CLI, runs the native suite with FFI, and
 tests the opt-in PHP Python worker without FFI (`tests/php_worker.rs`). The worker
-requires `proc_open`, 64-bit PHP and Python gate tools. No CI job installs
+requires `proc_open`, 64-bit PHP and Python gate tools. The Ubuntu PowerShell job
+also requires the opt-in Python worker tests (`tests/powershell_worker.rs`) with
+fresh success-stream recordings and strict mypy. The Windows job exercises
+the native P/Invoke path only. No CI job installs
 the Android NDK or an Android device, so the Android tests skip and run only on a machine that has
 them: that row is **not in CI**.
 `tests/swift.rs` runs wherever `swiftc` is on PATH (GitHub's macOS images ship Xcode) and the

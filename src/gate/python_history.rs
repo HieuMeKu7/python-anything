@@ -29,7 +29,11 @@ fn historical_templates_match_their_port_and_nothing_else() {
         ),
     ] {
         let m: Manifest = serde_json::from_str(manifest).unwrap();
-        for language in [crate::lang::Lang::Ruby, crate::lang::Lang::Php] {
+        for language in [
+            crate::lang::Lang::Ruby,
+            crate::lang::Lang::Php,
+            crate::lang::Lang::Powershell,
+        ] {
             let mut other = m.clone();
             other.language = language;
             assert!(
@@ -161,6 +165,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
     for path in [
         "index.cjs".to_owned(),
         crate::harness_ruby::wrapper_path(&pinned),
+        crate::codegen_powershell::wrapper_path(&pinned),
     ] {
         let foreign = dir.join(path);
         fs::create_dir_all(foreign.parent().unwrap()).unwrap();

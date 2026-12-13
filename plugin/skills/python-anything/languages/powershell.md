@@ -1,6 +1,21 @@
 # PowerShell ports
 
-The bridge is a JSON dispatcher over P/Invoke, in a generated `ps/<crate>.ps1` that redeclares each
+## Python verification on Unix (opt in)
+
+For a simple `.ps1` function with typed scalar inputs, use `bridge ROOT UNIT --kind py-worker`
+and record afresh with `--messages`. Native cases do not preserve success-stream
+shape. Never infer or add `ps_stream` from an old `ok`. PowerShell binds defaults
+and switches first. Return a Python list of emissions: `[]` for silence, `[None]`
+for one null, `[[1, 2]]` for one array, `[1, 2]` for two integers. Keep property
+order and test case-insensitive comparisons. Use `ValueError` for
+`System.InvalidOperationException`. Implement `<package>/port.py`, then run
+`build`, `diff` and `gate`. Check `selftest --lang powershell --strict` with
+PowerShell 7.4+ and Python gate tools. No modules, pipeline input, other
+streams, automatic switch, shadow or Windows worker.
+
+## Native Rust bridge (default)
+
+Without `--kind`, the bridge is a JSON dispatcher over P/Invoke, in a generated `ps/<crate>.ps1` that redeclares each
 function with its original `param()` block; `enable` dot-sources it at the end of the original
 file. Filters, `begin`/`process` blocks, pipeline input, `[scriptblock]`, `[ref]` and other .NET
 types stay in PowerShell. There is no `shadow`, `--batch` or `profile`. Each call costs about

@@ -23,9 +23,16 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 4] = [Lang::Ts, Lang::Python, Lang::Ruby, Lang::Php];
+const SUPPORTED: [Lang; 5] = [
+    Lang::Ts,
+    Lang::Python,
+    Lang::Ruby,
+    Lang::Php,
+    Lang::Powershell,
+];
 
 mod php;
+mod powershell;
 mod ruby;
 mod worker;
 

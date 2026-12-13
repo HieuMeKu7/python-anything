@@ -29,7 +29,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | Kotlin | the Kotlin compiler (`kotlinc`) and a JDK 17+ |
 | PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
 | C# | the .NET SDK |
-| PowerShell | PowerShell 7.4+ (`pwsh`) |
+| PowerShell | PowerShell 7.4+ (`pwsh`); for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`) |
 | wasm bridges | `rustup target add wasm32-unknown-unknown` and the matching `wasm-bindgen-cli` |
 
@@ -180,6 +180,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/php_worker.rs`: opt-in PHP to Python, typed and ordered arrays, intentional
     exceptions, strict selftest and held-out checks with FFI disabled.
   - `tests/php_record_autoload.rs`: a PHP unit whose functions use the project's other classes is recorded with the same class map `diff` uses;
+  - `tests/powershell_worker.rs`: opt-in PowerShell to Python, direct pipeline oracle,
+    native recording refusal, strict selftest and nonempty held-out comparisons on Unix.
   - `tests/powershell.rs`: a PowerShell module bridged, recorded, diffed, gated and enabled;
     skipped without `pwsh` 7.4+.
   - `tests/swift.rs`: a SwiftPM target bridged, recorded (an overflow trap and thrown errors
@@ -315,8 +317,9 @@ The macOS job also requires Go, Java, `cc`, `pwsh`,
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
 `doctor` suites (the debug CLI on Windows' 1 MB main-thread stack) and the `native` bridge suite; the
 rest of `cargo test` runs only on Ubuntu and macOS, so check a change to CLI code on Windows yourself
-if you can. The `powershell` job runs the PowerShell tests on
-Ubuntu and Windows, and the Ubuntu and macOS images have `pwsh` too. The .NET SDK and Kotlin are installed only on macOS, so their
+if you can. The `powershell` job runs the native tests on Ubuntu and Windows.
+Its Ubuntu lane also requires the Python worker tests with Python 3.13, ruff,
+pytest and strict mypy. The .NET SDK and Kotlin are installed only on macOS, so their
 tests run there and skip on Ubuntu and Windows
 (`docs/STATUS.md`, "Where the tests run", has the same split). For a first-time contributor, GitHub
 waits for a maintainer to approve the CI run, so expect a short delay before the checks start.

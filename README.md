@@ -1,12 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Ruby and PHP functions. Work in progress: see
+> but writes pure Python for TS/JS and, on request, supported Ruby, PHP and PowerShell functions.
+> Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Ruby or PHP.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Ruby, PHP or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -56,6 +57,15 @@ Python port without switching callers. You need 64-bit PHP 8+ CLI with
 `proc_open`, Python 3.10+ and the Python gate tools. PHP FFI is only needed
 for the native default. Try `python-anything selftest --lang php --strict`
 or follow the [PHP example](docs/python-anything/worker.md#typed-php-functions).
+
+## Check a PowerShell success pipeline
+
+On Unix with PowerShell 7.4+ and the Python gate tools, use
+`python-anything bridge . lib/Labels.ps1 --kind py-worker` for supported
+functions with typed scalar inputs. Make a **fresh** recording: a native
+recording cannot distinguish no output from one null. This path verifies
+without switching callers. Try `python-anything selftest --lang powershell --strict`
+or follow the [PowerShell example](docs/python-anything/worker.md#powershell-success-streams).
 
 ## Choose how to roll out a TS/JS Python port
 

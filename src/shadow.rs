@@ -31,6 +31,13 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
                 .display(),
             kept_first(manifest)
         ),
+        Lang::Powershell if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a PowerShell Python worker; verify with `diff` and \
+             `gate`. Keep the original script in place; {} is for verification only.",
+            crate_dir
+                .join(crate::codegen_powershell::wrapper_path(manifest))
+                .display()
+        ),
         Lang::Php if manifest.kind == crate::bridge::Kind::PyWorker => format!(
             "there is no automatic switch or shadow for a PHP Python worker; verify with `diff` and \
              `gate`. If integrating manually, require {} instead of the original definitions. \
@@ -84,7 +91,9 @@ pub(crate) fn link_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Optio
 }
 
 pub(crate) fn unsupported_shadow_advice(crate_dir: &Path, manifest: &Manifest) -> Option<String> {
-    if manifest.language == crate::lang::Lang::Powershell {
+    if manifest.language == crate::lang::Lang::Powershell
+        && manifest.kind != crate::bridge::Kind::PyWorker
+    {
         return Some(format!(
             "there is no shadow module for PowerShell yet; once `diff` passes, `python-anything \
              enable {}` dot-sources {} at the end of the original file",

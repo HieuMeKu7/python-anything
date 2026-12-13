@@ -49,7 +49,7 @@ Read-only.
 
 Tool `bridge` · CLI `python-anything bridge`
 
-Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions or typed PHP functions, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
+Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions, typed PHP functions or scalar PowerShell .ps1 functions on Unix, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
 
 Runs rustfmt and gofmt on the generated code.
 
@@ -57,7 +57,7 @@ Runs rustfmt and gofmt on the generated code.
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
 | `unit` | string | yes | Unit id from analyze, or a source file inside a unit to bridge on its own. |
-| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. Ruby and PHP: py-worker for Python; omit for native magnus or PHP FFI. |
+| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. Ruby, PHP and PowerShell: py-worker for Python verification; omit for the native bridge. |
 | `out` | string |  | Output folder: <root>/python/<name> for py-worker, otherwise <root>/rust/<name>. |
 | `name` | string |  | Port name: <unit>-py for py-worker, otherwise <unit>-rs. |
 | `force` | boolean |  | Bridge a unit the plan marks blocked or keep. |
@@ -210,7 +210,7 @@ May overwrite files, runs the original's code or commands.
 
 Tool `enable` · CLI `python-anything enable`
 
-Switch a ported TS/JS, Python or PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built port, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.
+Switch a ported TS/JS, Python or native PowerShell unit on: one marked block in each original source file rebinds the unit's functions to the built port, for every caller, with no import changed. `PYTHON_ANYTHING_MODE=old` or `PYTHON_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or the port runs the original or holds recorded values; `force` goes past those too and says so in the result `notes` and the audit log.
 
 May overwrite files, runs the built port and its language tools.
 
@@ -295,7 +295,7 @@ Runs the original's code or commands.
 
 Tool `shadow` · CLI `python-anything shadow`
 
-Ruby Python workers have no automatic switch or shadow. For supported targets, generate a drop-in shadow (a TS or Python module, Go package, native Ruby file, Java classes or C file) that runs the original and the port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.
+Ruby, PHP and PowerShell Python workers have no automatic switch or shadow. For supported targets, generate a drop-in shadow (a TS or Python module, Go package, native Ruby file, Java classes or C file) that runs the original and the port side by side and reports mismatches. TS, Python, Go and Ruby read PYTHON_ANYTHING_MODE=old|shadow|new at runtime; Java and Kotlin read the JVM property -Dpython-anything.mode=old|shadow|new; a C shadow has no switch and always returns the original's result. PYTHON_ANYTHING_UNIT_<NAME>=original sends one unit to the original, in every shadow but C. TS/JS and Python shadows append each mismatching function call to the file PYTHON_ANYTHING_SHADOW_JOURNAL names, which fuzz's `journal` turns into cases; a class method or constructor mismatch is reported but not journaled.
 
 Runs gofmt for generated Go modules.
 
@@ -399,13 +399,13 @@ Runs the original's code or commands.
 
 Tool `selftest` · CLI `python-anything selftest`
 
-Check the checking: bridge and record tiny built-in originals in a scratch folder. Ruby to Python tests arithmetic, integer precision, exception text, worker failures and strict typing; it needs Ruby 3 and Python gate tools, not Node or mkfifo. PHP to Python checks ordered arrays, exact integers, overflow, exceptions and typing with 64-bit PHP 8+ CLI and the Python gate tools. Unavailable toolchains and other languages are listed as `not_run`. TS/JS and Python plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.
+Check the checking: bridge and record tiny built-in originals in a scratch folder. Ruby to Python tests arithmetic, integer precision, exception text, worker failures and strict typing; it needs Ruby 3 and Python gate tools, not Node or mkfifo. PHP to Python checks ordered arrays, exact integers, overflow, exceptions and typing with 64-bit PHP 8+ CLI and the Python gate tools. PowerShell to Python checks switches, nulls, case, stream shape, exceptions and typing with PowerShell 7.4+ on Unix and the Python gate tools. Unavailable toolchains and other languages are listed as `not_run`. TS/JS and Python plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `lang` | string[] |  | Languages to test (`ts`, `python`, `ruby`, `php`); every supported one whose toolchain is on PATH when omitted. |
+| `lang` | string[] |  | Languages to test (`ts`, `python`, `ruby`, `php`, `powershell`); every supported one whose toolchain is on PATH when omitted. |
 | `keep` | boolean |  | Leave the scratch folder in place and return where it is. |
 | `strict` | boolean |  | Fail on a documented known gap too, not only on a bug that should have been caught. |
 | `only` | string[] |  | Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted. |

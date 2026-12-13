@@ -561,7 +561,7 @@ pub(crate) fn parse_inputs(
         if let Some(k) = case.as_object().and_then(|o| {
             o.keys().find(|k| {
                 !INPUT_FIELDS.contains(&k.as_str())
-                    && !crate::recording::CASE_FIELDS.contains(&k.as_str())
+                    && !crate::recording::case_field(k, Some(manifest))
             })
         }) {
             bail!(
