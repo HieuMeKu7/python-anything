@@ -1,3 +1,9 @@
+> **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
+> by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate,
+> switch over) but writes each port in pure Python. Work in progress: see
+> [HANDOFF.md](HANDOFF.md) for what works today and [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
+> Everything below is the upstream README and still describes rust-anything until the rename (M2).
+
 <p align="center">
   <a href="https://rustanything.ai/">
     <img src="docs/assets/logo.png" width="140" height="140" alt="The Rust Anything crab">
