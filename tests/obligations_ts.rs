@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::obligations::{self, Completeness, Family, Ledger, Obligation};
+use python_anything::obligations::{self, Completeness, Family, Ledger, Obligation};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -261,7 +261,7 @@ fn routes_mounted_under_a_constant_or_an_array_prefix_leave_sites() {
 
 fn written(tag: &str, files: &[(&str, &str)]) -> Ledger {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-obligations-ts-{}-{tag}",
+        "python-anything-obligations-ts-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);

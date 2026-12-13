@@ -363,7 +363,9 @@ fn size(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> Op
     unknown_keys(table, &SIZE_KEYS, fault);
     let unit = text_of(table, "unit").map(str::to_string);
     if unit.is_none() {
-        fault("`unit` is missing or empty: name the unit as its `rust-anything.json` does".into());
+        fault(
+            "`unit` is missing or empty: name the unit as its `python-anything.json` does".into(),
+        );
     }
     let cap = crate::gate::MAX_GROWTH;
     let max = table

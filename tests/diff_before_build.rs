@@ -1,20 +1,20 @@
 //! `diff`, `bench` and `fuzz` on an unbuilt crate stop before starting node, python or go,
-//! with `no built library in <dir> (run `rust-anything build <crate>` first)`.
+//! with `no built library in <dir> (run `python-anything build <crate>` first)`.
 
 mod common;
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::fuzz::{self, FuzzOptions};
-use rust_anything::harness::{self, BenchOptions, DiffOptions, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::fuzz::{self, FuzzOptions};
+use python_anything::harness::{self, BenchOptions, DiffOptions, RecordOptions};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini")
 }
 
 fn bridged_ts(name: &str, kind: Kind) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &fixture(),
@@ -51,9 +51,9 @@ fn unbuilt_ts_napi_crate_reports_run_build_first() {
     .unwrap();
 
     let expected = format!(
-        "no built library in {} (run `rust-anything build {}` first)",
+        "no built library in {} (run `python-anything build {}` first)",
         dir.display(),
-        rust_anything::app::cli_path(&dir)
+        python_anything::app::cli_path(&dir)
     );
 
     let diff_err = harness::diff(&DiffOptions {
@@ -100,9 +100,9 @@ fn unbuilt_ts_wasm_crate_reports_run_build_first() {
     std::fs::write(dir.join(harness::CASES), "{\"fn\":\"test\",\"args\":[]}\n").unwrap();
 
     let expected = format!(
-        "no built library in {} (run `rust-anything build {}` first)",
+        "no built library in {} (run `python-anything build {}` first)",
         dir.join("pkg").display(),
-        rust_anything::app::cli_path(&dir)
+        python_anything::app::cli_path(&dir)
     );
 
     let diff_err = harness::diff(&DiffOptions {
@@ -120,11 +120,12 @@ fn unbuilt_ts_wasm_crate_reports_run_build_first() {
 
 #[test]
 fn unbuilt_python_crate_reports_run_build_first() {
-    let dir = std::env::temp_dir().join(format!("rust-anything-unbuilt-py-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-unbuilt-py-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "test.py",
         "language": "python",
@@ -133,16 +134,16 @@ fn unbuilt_python_crate_reports_run_build_first() {
         "exports": []
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest.to_string(),
     )
     .unwrap();
     std::fs::write(dir.join(harness::CASES), "{\"fn\":\"test\",\"args\":[]}\n").unwrap();
 
     let expected = format!(
-        "no built library in {} (run `rust-anything build {}` first)",
+        "no built library in {} (run `python-anything build {}` first)",
         dir.join("python").join("test_rs").display(),
-        rust_anything::app::cli_path(&dir)
+        python_anything::app::cli_path(&dir)
     );
 
     let diff_err = harness::diff(&DiffOptions {
@@ -169,11 +170,12 @@ fn unbuilt_python_crate_reports_run_build_first() {
 
 #[test]
 fn unbuilt_go_crate_reports_run_build_first() {
-    let dir = std::env::temp_dir().join(format!("rust-anything-unbuilt-go-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-unbuilt-go-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "test.go",
         "language": "go",
@@ -182,16 +184,16 @@ fn unbuilt_go_crate_reports_run_build_first() {
         "exports": []
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest.to_string(),
     )
     .unwrap();
     std::fs::write(dir.join(harness::CASES), "{\"fn\":\"test\",\"args\":[]}\n").unwrap();
 
     let expected = format!(
-        "no built library in {} (run `rust-anything build {}` first)",
+        "no built library in {} (run `python-anything build {}` first)",
         dir.join("target/release").display(),
-        rust_anything::app::cli_path(&dir)
+        python_anything::app::cli_path(&dir)
     );
 
     let diff_err = harness::diff(&DiffOptions {
@@ -263,7 +265,7 @@ fn a_port_that_exits_zero_does_not_reuse_the_previous_green_verdict() {
 }
 
 fn thrower_project() -> (PathBuf, PathBuf) {
-    let root = std::env::temp_dir().join(format!("rust-anything-errors-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-errors-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -390,12 +392,14 @@ fn stale_crate(
     library: &str,
     with_dependency: bool,
 ) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-stale-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-stale-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     let manifest = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "test",
         "language": language,
@@ -404,7 +408,7 @@ fn stale_crate(
         "exports": []
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest.to_string(),
     )
     .unwrap();
@@ -448,7 +452,10 @@ fn stale_crate(
     for old in ["Cargo.toml", "src/port.rs"] {
         set(&dir.join(old), now - 2 * minute);
     }
-    set(&dir.join(rust_anything::bridge::MANIFEST), now - 2 * minute);
+    set(
+        &dir.join(python_anything::bridge::MANIFEST),
+        now - 2 * minute,
+    );
     match dependency {
         Some(source) => set(&source, now),
         None => set(&dir.join("src/port.rs"), now),
@@ -490,7 +497,7 @@ fn diff_refuses_a_library_older_than_the_port_for_every_kind() {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(
             error.contains("older than the crate's sources")
-                && error.contains("rust-anything build"),
+                && error.contains("python-anything build"),
             "{name}: {error}"
         );
     }
@@ -550,7 +557,8 @@ fn a_csharp_crate_missing_its_wrapper_names_the_file_and_the_crate() {
     if !common::have("dotnet") {
         return;
     }
-    let src = std::env::temp_dir().join(format!("rust-anything-cs-wrapper-{}", std::process::id()));
+    let src =
+        std::env::temp_dir().join(format!("python-anything-cs-wrapper-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&src);
     std::fs::create_dir_all(&src).unwrap();
     std::fs::write(
@@ -595,8 +603,8 @@ fn a_csharp_crate_missing_its_wrapper_names_the_file_and_the_crate() {
     assert_eq!(
         err,
         format!(
-            "the C# wrapper cs/CalcRs.cs is missing (run `rust-anything refresh {}`)",
-            rust_anything::app::cli_path(&dir)
+            "the C# wrapper cs/CalcRs.cs is missing (run `python-anything refresh {}`)",
+            python_anything::app::cli_path(&dir)
         )
     );
     let _ = std::fs::remove_dir_all(&src);

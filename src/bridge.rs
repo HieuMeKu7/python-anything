@@ -18,8 +18,8 @@ use crate::ts::exports::{
     ExportedClass, ExportedFn, LocalType, Param, exported_classes, exported_functions, local_types,
 };
 
-pub const MANIFEST: &str = "rust-anything.json";
-pub const SCHEMA: &str = "rust-anything/bridge@1";
+pub const MANIFEST: &str = "python-anything.json";
+pub const SCHEMA: &str = "python-anything/bridge@1";
 /// Ends the "no manifest" error that names the crates under `rust/`; the CLI's `--json` error code
 /// and the MCP classifier look for it to call that error `not_bridged` too.
 pub const PASS_THE_CRATE: &str = "pass the crate folder, as in";
@@ -1160,7 +1160,7 @@ impl Manifest {
             }
             Err(e) => {
                 return Err(anyhow::Error::new(e).context(format!(
-                    "reading {} (run `rust-anything bridge` first)",
+                    "reading {} (run `python-anything bridge` first)",
                     path.display()
                 )));
             }
@@ -1171,13 +1171,13 @@ impl Manifest {
     pub(crate) fn missing(crate_dir: &Path) -> anyhow::Error {
         let dir = crate_dir.display();
         if !crate_dir.is_dir() {
-            return anyhow::anyhow!("no folder {dir} (run `rust-anything bridge` first)");
+            return anyhow::anyhow!("no folder {dir} (run `python-anything bridge` first)");
         }
         // Run in the repository root, where `bridge` ran, the crate is one folder down: name it
         // rather than advise a second `bridge` (issue #1590).
         let crates = crates_under_rust(crate_dir);
         let Some(first) = crates.first() else {
-            return anyhow::anyhow!("no {MANIFEST} in {dir} (run `rust-anything bridge` first)");
+            return anyhow::anyhow!("no {MANIFEST} in {dir} (run `python-anything bridge` first)");
         };
         const SHOWN: usize = 3;
         let mut list = crates
@@ -1195,7 +1195,7 @@ impl Manifest {
             "the crates here are"
         };
         anyhow::anyhow!(
-            "no {MANIFEST} in {dir}; {crates_here} {list}: {PASS_THE_CRATE} `rust-anything gate {}`",
+            "no {MANIFEST} in {dir}; {crates_here} {list}: {PASS_THE_CRATE} `python-anything gate {}`",
             crate::app::cli_path(first)
         )
     }
@@ -1212,7 +1212,7 @@ impl Manifest {
         }
         let mut manifest: Self = serde_json::from_value(raw).map_err(|e| {
             let hint = if e.to_string().starts_with("unknown field") {
-                ": a misspelled setting, or one from a newer rust-anything (update it)"
+                ": a misspelled setting, or one from a newer python-anything (update it)"
             } else {
                 ""
             };
@@ -2148,7 +2148,7 @@ fn with_drop_hint(
         .find(|b| text.contains(&format!("batch `{}:{}`", b.function, b.param)))
     {
         Some(b) => anyhow::anyhow!(
-            "{text}. To drop this batch and keep the rest: rust-anything refresh {} {flag} {}",
+            "{text}. To drop this batch and keep the rest: python-anything refresh {} {flag} {}",
             crate::app::cli_path(crate_dir),
             b.function
         ),
@@ -2157,7 +2157,7 @@ fn with_drop_hint(
 }
 
 /// Cargo.toml with the dependencies and library types today's bindings need, for crates
-/// bridged by an older rust-anything; versions and features already set are kept.
+/// bridged by an older python-anything; versions and features already set are kept.
 fn with_template_deps(cargo: &str, template: &str) -> Result<String> {
     let mut doc: toml_edit::DocumentMut = cargo.parse().context("Cargo.toml")?;
     let template: toml_edit::DocumentMut = template.parse().context("Cargo.toml template")?;
@@ -2806,7 +2806,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
     let unit = match whole.cloned().or_else(single) {
         Some(unit) => unit,
         None => bail!(
-            "no unit or source file `{wanted}`; `rust-anything analyze` lists unit ids, and any \
+            "no unit or source file `{wanted}`; `python-anything analyze` lists unit ids, and any \
              source file inside a unit can be bridged on its own"
         ),
     };
@@ -2825,7 +2825,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         bail!(
             "unit `{}` has {} (a syntax error, or a file that is not UTF-8): its export list may \
              miss functions that follow the error. Fix the syntax or save the file as UTF-8 (run \
-             `rust-anything analyze` to see where), or pass --force to bridge only what was read.",
+             `python-anything analyze` to see where), or pass --force to bridge only what was read.",
             unit.id,
             crate::report::count(unit.parse_errors, "parse error"),
         );
@@ -3082,7 +3082,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         bail!(
             "`{}` is defined twice in `{}` ({} and {}), and the bridge names every export by \
              itself, so one would silently replace the other. Bridge the module you want on its \
-             own (`rust-anything bridge <root> <that file>`), or rename one of them",
+             own (`python-anything bridge <root> <that file>`), or rename one of them",
             pair[0].0,
             unit.id,
             pair[0].1,
@@ -3096,7 +3096,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         bail!(
             "`{}` ({}:{}) and `{}` ({}:{}) both become `{}` in Rust, so the crate would define \
              it twice. Keep one of them in {} with `--keep '{}'`, or bridge the file you want on its \
-             own (`rust-anything bridge <root> <that file>`)",
+             own (`python-anything bridge <root> <that file>`)",
             a.name,
             a.file,
             a.line,
@@ -3149,8 +3149,8 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             .is_some()
     {
         bail!(
-            "{dir} already exists and is not empty; rust-anything never overwrites a port in \
-             progress. Run `rust-anything refresh {arg}` to regenerate the bindings, pass --out or \
+            "{dir} already exists and is not empty; python-anything never overwrites a port in \
+             progress. Run `python-anything refresh {arg}` to regenerate the bindings, pass --out or \
              --name for a new crate, or remove the folder to start over",
             dir = crate_dir.display(),
             arg = crate::app::cli_path(&crate_dir)
@@ -3223,7 +3223,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         loader_file(&manifest, &fns),
         (
             ".gitignore".into(),
-            "target/\n*.node\npkg/\n.rust-anything/\n*.so\n*.pyd\n__pycache__/\n".into(),
+            "target/\n*.node\npkg/\n.python-anything/\n*.so\n*.pyd\n__pycache__/\n".into(),
         ),
         ("README.md".into(), readme(&manifest)),
         (
@@ -3257,7 +3257,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
 
     format_rust(&crate_dir);
     let mut notes = vec![format!(
-        "Port each function in src/port.rs, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+        "Port each function in src/port.rs, then: python-anything record {0} && python-anything build {0} && python-anything diff {0}",
         crate::app::cli_path(&crate_dir)
     )];
     if unit.parse_errors > 0 {
@@ -3269,7 +3269,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
     for j in &js_only {
         // The shadow forwards a default only when one source file has it.
         let tail = if j.reason == MULTI_DEFAULT_REASON {
-            "The shadow module cannot forward it: keep default imports on the original files, or bridge each file on its own (`rust-anything bridge <root> <file>`)."
+            "The shadow module cannot forward it: keep default imports on the original files, or bridge each file on its own (`python-anything bridge <root> <file>`)."
         } else {
             "The shadow module re-exports the original."
         };
@@ -3426,7 +3426,7 @@ fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".rust-anything.{}.{seq}.tmp", std::process::id()));
+    name.push(format!(".python-anything.{}.{seq}.tmp", std::process::id()));
     let tmp = path.with_file_name(name);
     std::fs::write(&tmp, text)
         .and_then(|()| std::fs::rename(&tmp, path))
@@ -3556,21 +3556,21 @@ fn ffi_bindings(m: &Manifest, api: &codegen::PortApi) -> Result<Vec<(String, Str
             );
             files.push((
                 format!(
-                    "java/rustanything/{}.java",
+                    "java/pythonanything/{}.java",
                     crate::codegen_ffi::java_native_class(m)
                 ),
                 crate::codegen_java::native_class(m, api),
             ));
             files.push((
-                "java/rustanything/RustAnythingJson.java".into(),
+                "java/pythonanything/PythonAnythingJson.java".into(),
                 crate::codegen_java::JSON_JAVA.into(),
             ));
             files.push((
-                "java/rustanything/RustAnythingWire.java".into(),
+                "java/pythonanything/PythonAnythingWire.java".into(),
                 crate::codegen_java::WIRE_JAVA.into(),
             ));
             files.push((
-                "java/rustanything/RustAnythingError.java".into(),
+                "java/pythonanything/PythonAnythingError.java".into(),
                 crate::codegen_java::ERROR_JAVA.into(),
             ));
         }
@@ -3602,7 +3602,7 @@ fn bridge_ffi(
         ("src/port.rs".into(), port),
         (
             ".gitignore".into(),
-            "target/\n.rust-anything/\nruby/*.so\nruby/*.bundle\nphp/*.so\nphp/*.dylib\nphp/*.dll\ncs/*.so\ncs/*.dylib\ncs/*.dll\nps/*.so\nps/*.dylib\nps/*.dll\nswift/*.so\nswift/*.dylib\nswift/*.dll\n".into(),
+            "target/\n.python-anything/\nruby/*.so\nruby/*.bundle\nphp/*.so\nphp/*.dylib\nphp/*.dll\ncs/*.so\ncs/*.dylib\ncs/*.dll\nps/*.so\nps/*.dylib\nps/*.dll\nswift/*.so\nswift/*.dylib\nswift/*.dll\n".into(),
         ),
         ("README.md".into(), readme(manifest)),
         (
@@ -3615,7 +3615,7 @@ fn bridge_ffi(
     format_rust(crate_dir);
     format_wrapper(crate_dir);
     let mut notes = vec![format!(
-        "Port each function in src/port.rs, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+        "Port each function in src/port.rs, then: python-anything record {0} && python-anything build {0} && python-anything diff {0}",
         crate::app::cli_path(crate_dir)
     )];
     for j in kept {
@@ -3704,7 +3704,7 @@ fn bridge_c(
         ("src/port.rs".into(), crate::codegen_c::port_rs(manifest)),
         (
             ".gitignore".into(),
-            "target/\n.rust-anything/\nruby/*.so\nruby/*.bundle\nphp/*.so\nphp/*.dylib\nphp/*.dll\n".into(),
+            "target/\n.python-anything/\nruby/*.so\nruby/*.bundle\nphp/*.so\nphp/*.dylib\nphp/*.dll\n".into(),
         ),
         ("README.md".into(), readme(manifest)),
         (
@@ -3718,7 +3718,7 @@ fn bridge_c(
     format_rust(crate_dir);
     let mut notes = vec![
         format!(
-            "Port each function in src/port.rs, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+            "Port each function in src/port.rs, then: python-anything record {0} && python-anything build {0} && python-anything diff {0}",
             crate::app::cli_path(crate_dir)
         ),
         c_link_note(crate_dir, &manifest.lib_name()),
@@ -3850,7 +3850,7 @@ fn readme(m: &Manifest) -> String {
     };
     let shadow = match m.language {
         Lang::Php | Lang::Csharp | Lang::Powershell | Lang::Swift => String::new(),
-        _ => "rust-anything shadow .   # run both in the app, log mismatches\n".into(),
+        _ => "python-anything shadow .   # run both in the app, log mismatches\n".into(),
     };
     // Issue #1198: the wrapper replaces the original file, so what stays there has to move first.
     let kept_step = |step: &str| -> String {
@@ -3868,7 +3868,7 @@ fn readme(m: &Manifest) -> String {
             ))
         ),
         Lang::Powershell => format!(
-            "\nPowerShell has no shadow module: once `diff` passes, `rust-anything enable .` \
+            "\nPowerShell has no shadow module: once `diff` passes, `python-anything enable .` \
              dot-sources `{}` at the end of the original file, so every caller (the module's own \
              functions too) gets Rust. Most slow PowerShell is the start-up of a new `pwsh` per \
              command, which no port fixes: keep one shell open and call into it.\n",
@@ -3894,10 +3894,10 @@ fn readme(m: &Manifest) -> String {
         _ => String::new(),
     };
     format!(
-        "# {name}\n\nRust port of `{unit}`, bridged with {kind}. Generated by rust-anything.\n\n{listing}\
-         ## Loop\n\n```sh\nrust-anything record .   # record what the {original} code does\nrust-anything build .    # build the {module}\n\
-         rust-anything diff .     # run the recorded cases against Rust\n{shadow}\
-         rust-anything gate .     # fmt, clippy, tests, unsafe, API, diff\n```\n{switch}",
+        "# {name}\n\nRust port of `{unit}`, bridged with {kind}. Generated by python-anything.\n\n{listing}\
+         ## Loop\n\n```sh\npython-anything record .   # record what the {original} code does\npython-anything build .    # build the {module}\n\
+         python-anything diff .     # run the recorded cases against Rust\n{shadow}\
+         python-anything gate .     # fmt, clippy, tests, unsafe, API, diff\n```\n{switch}",
         name = m.crate_name,
         unit = m.unit,
         kind = m.kind.label_for(m.language),
@@ -3995,7 +3995,7 @@ mod tests {
     #[test]
     fn a_python_unit_uses_its_allocator_only_for_its_own_extension() {
         let manifest: Manifest = serde_json::from_str(
-            r#"{"schema":"rust-anything/bridge@1","root":".","unit":"f.py","language":"python","kind":"pyo3","crate_name":"f-rs","exports":[]}"#,
+            r#"{"schema":"python-anything/bridge@1","root":".","unit":"f.py","language":"python","kind":"pyo3","crate_name":"f-rs","exports":[]}"#,
         )
         .unwrap();
         let cargo = "[dependencies]\n[features]\ndefault = [\"fast\", \"global-allocator\"]\npython-module = [\"other\"]\nfast = []\nother = []\n";
@@ -4018,7 +4018,7 @@ mod tests {
         assert!(!path_glob(&["crates", "*"], &path("rust/slug-rs")));
 
         let root =
-            std::env::temp_dir().join(format!("rust-anything-own-ws-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-own-ws-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let krate = root.join("rust/slug-rs");
@@ -4049,7 +4049,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_a_crate_under_rust_names_it_instead_of_advising_bridge() {
-        // Issue #1590: run in the repository root, the crate commands said "run `rust-anything
+        // Issue #1590: run in the repository root, the crate commands said "run `python-anything
         // bridge` first" with the crate already under `rust/`.
         let root = std::env::temp_dir().join(format!("ra-crates-here-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -4058,7 +4058,7 @@ mod tests {
         assert_eq!(
             message(),
             format!(
-                "no {MANIFEST} in {} (run `rust-anything bridge` first)",
+                "no {MANIFEST} in {} (run `python-anything bridge` first)",
                 root.display()
             ),
             "with no crate under rust/, the advice stays"
@@ -4075,7 +4075,7 @@ mod tests {
         assert_eq!(
             message(),
             format!(
-                "no {MANIFEST} in {}; the crate here is {tally}: {PASS_THE_CRATE} `rust-anything gate {tally}`",
+                "no {MANIFEST} in {}; the crate here is {tally}: {PASS_THE_CRATE} `python-anything gate {tally}`",
                 root.display()
             )
         );
@@ -4085,7 +4085,7 @@ mod tests {
         assert_eq!(
             message(),
             format!(
-                "no {MANIFEST} in {}; the crates here are {shown} and 2 more: {PASS_THE_CRATE} `rust-anything gate {}`",
+                "no {MANIFEST} in {}; the crates here are {shown} and 2 more: {PASS_THE_CRATE} `python-anything gate {}`",
                 root.display(),
                 others[0]
             )
@@ -4769,7 +4769,7 @@ mod tests {
         let dir = crate::app::temp_dir("bridge-save-atomic").unwrap();
         std::fs::write(
             dir.join(MANIFEST),
-            r#"{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#,
+            r#"{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#,
         )
         .unwrap();
         let before = std::fs::read_to_string(dir.join(MANIFEST)).unwrap();
@@ -4823,13 +4823,14 @@ mod tests {
 
     #[test]
     fn a_relative_root_is_resolved_from_the_crate_and_kept_relative() {
-        let base = std::env::temp_dir().join(format!("rust-anything-root-{}", std::process::id()));
+        let base =
+            std::env::temp_dir().join(format!("python-anything-root-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let crate_dir = base.join("repo/rust/x-rs");
         std::fs::create_dir_all(&crate_dir).unwrap();
         std::fs::write(
             crate_dir.join(MANIFEST),
-            r#"{"schema": "rust-anything/bridge@1", "root": "../..", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#,
+            r#"{"schema": "python-anything/bridge@1", "root": "../..", "unit": "src/x.ts", "kind": "napi", "crate_name": "x-rs", "exports": []}"#,
         )
         .unwrap();
         let m = Manifest::load(&crate_dir).unwrap();
@@ -5173,27 +5174,29 @@ mod tests {
     fn readme_fits_the_language() {
         let manifest = |language: &str, kind: &str| -> Manifest {
             serde_json::from_str(&format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/X.cs", "language": "{language}", "kind": "{kind}", "crate_name": "x-rs", "exports": []}}"#
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/X.cs", "language": "{language}", "kind": "{kind}", "crate_name": "x-rs", "exports": []}}"#
             ))
             .unwrap()
         };
         let ts = readme(&manifest("ts", "napi"));
         assert!(ts.contains("what the TS code does") && ts.contains("build the napi-rs module"));
-        assert!(ts.contains("rust-anything shadow ."));
+        assert!(ts.contains("python-anything shadow ."));
         let c = readme(&manifest("c", "c-abi"));
         assert!(c.contains("what the C code does") && c.contains("build the C library"));
         let cs = readme(&manifest("csharp", "ffi"));
         assert!(cs.contains("what the C# code does") && cs.contains("build the shared library"));
-        assert!(!cs.contains("rust-anything shadow") && cs.contains("C# has no shadow module"));
+        assert!(!cs.contains("python-anything shadow") && cs.contains("C# has no shadow module"));
         let php = readme(&manifest("php", "ffi"));
-        assert!(!php.contains("rust-anything shadow") && php.contains("PHP has no shadow module"));
+        assert!(
+            !php.contains("python-anything shadow") && php.contains("PHP has no shadow module")
+        );
     }
 
     #[test]
     fn readme_names_the_language_bridge() {
         let readme = |language: &str| -> String {
             let manifest: Manifest = serde_json::from_str(&format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "src/X", "language": "{language}", "kind": "ffi", "crate_name": "x-rs", "exports": []}}"#
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "src/X", "language": "{language}", "kind": "ffi", "crate_name": "x-rs", "exports": []}}"#
             ))
             .unwrap();
             readme(&manifest)
@@ -5217,7 +5220,7 @@ mod tests {
                 })
                 .collect();
             serde_json::from_str(&format!(
-                r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "{unit}", "language": "{language}", "kind": "ffi", "crate_name": "text-rs", "exports": [], "js_only": [{}]}}"#,
+                r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "{unit}", "language": "{language}", "kind": "ffi", "crate_name": "text-rs", "exports": [], "js_only": [{}]}}"#,
                 js_only.join(", ")
             ))
             .unwrap()
@@ -5382,7 +5385,7 @@ mod tests {
         let readme_of = |exports: &str, classes: &str| {
             readme(
                 &serde_json::from_str::<Manifest>(&format!(
-                    r#"{{"schema": "rust-anything/bridge@1", "root": ".", "unit": "a.ts", "language": "ts", "kind": "napi", "crate_name": "a-rs", "exports": [{exports}], "classes": [{classes}]}}"#
+                    r#"{{"schema": "python-anything/bridge@1", "root": ".", "unit": "a.ts", "language": "ts", "kind": "napi", "crate_name": "a-rs", "exports": [{exports}], "classes": [{classes}]}}"#
                 ))
                 .unwrap(),
             )

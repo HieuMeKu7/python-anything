@@ -17,8 +17,8 @@
     "closeMenu": "بستن منو",
     "menu": "منو",
     "language": "زبان",
-    "home": "صفحه‌ی اصلی Rust Anything",
-    "github": "Rust Anything در GitHub",
+    "home": "صفحه‌ی اصلی Python Anything",
+    "github": "Python Anything در GitHub",
     "onThisPage": "در این صفحه",
     "editPage": "ویرایش این صفحه در GitHub",
     "previous": "قبلی",
@@ -55,7 +55,7 @@
       "project": "پروژه"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything چیست",
+      "/docs/introduction/what-is-python-anything": "python-anything چیست",
       "/docs/introduction/quick-start": "شروع سریع",
       "/docs/introduction/install": "نصب",
       "/docs/introduction/agents": "راه‌اندازی عامل",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "برنامه‌تان را به Rust بازنویسی کنید.",
     "title2": "ثابت کنید که همان رفتار را دارد.",
-    "sub": "Rust Anything آنچه کدتان انجام می‌دهد را ضبط می‌کند و سپس هر مورد ضبط‌شده را روی پورت Rust بازپخش می‌کند. عامل شما Rust را می‌نویسد. تا زمانی که خروجی‌ها یکی نشوند، چیزی ارسال نمی‌شود.",
+    "sub": "Python Anything آنچه کدتان انجام می‌دهد را ضبط می‌کند و سپس هر مورد ضبط‌شده را روی پورت Rust بازپخش می‌کند. عامل شما Rust را می‌نویسد. تا زمانی که خروجی‌ها یکی نشوند، چیزی ارسال نمی‌شود.",
     "cta": "خواندن شروع سریع",
     "source": "کد منبع در GitHub",
     "sourceLanguage": "زبان مبدأ",
@@ -139,10 +139,10 @@
     "installTitle": "نصب",
     "installDesc": "CLI را نصب کنید و سپس سرور MCP و مهارت گردش‌کار را در Claude Code، Codex، Cursor، Gemini CLI و OpenCode ثبت کنید.",
     "installNote": "باینری‌های از پیش ساخته برای macOS، Linux و Windows در هر [انتشار GitHub]({releases}) هست.",
-    "agentPrompt": "Rust Anything را نصب کن: `cargo install rust-anything` را اجرا کن، سپس `rust-anything setup`.",
+    "agentPrompt": "Python Anything را نصب کن: `cargo install python-anything` را اجرا کن، سپس `python-anything setup`.",
     "agentRestart": "بگو چه وقت باید دوباره راه‌اندازی‌ات کنم.",
     "loopTitle": "یک پورت چگونه ساخته می‌شود",
-    "loopDesc": "نسخه‌ی اصلی مرجع می‌ماند. Rust Anything کد را ترجمه نمی‌کند: چیزی را فراهم می‌کند که عامل نمی‌تواند حدس بزند و دروازه‌ای که می‌گوید پورت چه زمانی تمام است.",
+    "loopDesc": "نسخه‌ی اصلی مرجع می‌ماند. Python Anything کد را ترجمه نمی‌کند: چیزی را فراهم می‌کند که عامل نمی‌تواند حدس بزند و دروازه‌ای که می‌گوید پورت چه زمانی تمام است.",
     "steps": [
       {
         "title": "ضبط",
@@ -271,7 +271,7 @@
       "java": "JNI و یک wire دودویی. نمای JDK: 4,492/4,492"
     },
     "sponsorsTitle": "حامیان مالی",
-    "sponsorsDesc": "Rust Anything رایگان و متن‌باز است. اگر در کارتان به شما کمک می‌کند، لطفاً از آن حمایت کنید. حمایت شما توسعه را ادامه‌دار نگه می‌دارد.",
+    "sponsorsDesc": "Python Anything رایگان و متن‌باز است. اگر در کارتان به شما کمک می‌کند، لطفاً از آن حمایت کنید. حمایت شما توسعه را ادامه‌دار نگه می‌دارد.",
     "companySponsor": "حامی شرکتی",
     "partner": "همکار",
     "domainSponsor": "حامی دامنه",

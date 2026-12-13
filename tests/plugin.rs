@@ -12,7 +12,7 @@ fn the_plugin_ships_the_same_skill_and_mcp_server() {
         "new-app.md".to_string(),
     ];
     for entry in std::fs::read_dir(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/rust-anything/languages"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/python-anything/languages"),
     )
     .unwrap()
     {
@@ -21,32 +21,32 @@ fn the_plugin_ships_the_same_skill_and_mcp_server() {
     }
     for dir in ["plugin", "directory"] {
         for file in &files {
-            let source = read(&format!("skills/rust-anything/{file}"));
+            let source = read(&format!("skills/python-anything/{file}"));
             let expected = if dir == "directory" && file == "SKILL.md" {
                 directory_skill(&source)
             } else {
                 source
             };
             assert_eq!(
-                read(&format!("{dir}/skills/rust-anything/{file}")),
+                read(&format!("{dir}/skills/python-anything/{file}")),
                 expected,
-                "{dir}/skills/rust-anything/{file} differs from skills/rust-anything/{file}"
+                "{dir}/skills/python-anything/{file} differs from skills/python-anything/{file}"
             );
         }
     }
     assert_eq!(read("plugin/.mcp.json"), read(".mcp.json"));
 }
 
-const DIRECTORY_TOOLS: &str = "Tools: the `rust-anything` CLI (`rust-anything --help` lists every command). `obligations waive`,
+const DIRECTORY_TOOLS: &str = "Tools: the `python-anything` CLI (`python-anything --help` lists every command). `obligations waive`,
 `obligations attest` and rust/obligations-bindings.toml hold the user's decisions: do not run or
-write them yourself, see \"Rules\" in [whole-app.md](whole-app.md). If `rust-anything` is not
-installed, ask the user to install it (`cargo install rust-anything`). When a step fails because a
-runtime is missing or out of date, run `rust-anything doctor`: it checks each one and prints the
+write them yourself, see \"Rules\" in [whole-app.md](whole-app.md). If `python-anything` is not
+installed, ask the user to install it (`cargo install python-anything`). When a step fails because a
+runtime is missing or out of date, run `python-anything doctor`: it checks each one and prints the
 command that fixes it.";
 
 fn directory_skill(source: &str) -> String {
     let start = source
-        .find("Tools: the `rust-anything` CLI, or")
+        .find("Tools: the `python-anything` CLI, or")
         .expect("the skill's Tools paragraph moved: update directory_skill");
     let end_marker = "prints the command that fixes it.";
     let end = start
@@ -56,18 +56,22 @@ fn directory_skill(source: &str) -> String {
         + end_marker.len();
     let skill = format!("{}{DIRECTORY_TOOLS}{}", &source[..start], &source[end..]);
     assert!(
-        skill.contains("rust-anything CLI or MCP tools,"),
+        skill.contains("python-anything CLI or MCP tools,"),
         "the skill description moved: update directory_skill"
     );
-    skill.replacen("rust-anything CLI or MCP tools,", "rust-anything CLI,", 1)
+    skill.replacen(
+        "python-anything CLI or MCP tools,",
+        "python-anything CLI,",
+        1,
+    )
 }
 
 #[test]
 fn the_directory_skill_never_asks_for_the_mcp_server() {
-    let skill = read("directory/skills/rust-anything/SKILL.md");
+    let skill = read("directory/skills/python-anything/SKILL.md");
     for needle in [
-        "rust-anything mcp",
-        "rust-anything setup",
+        "python-anything mcp",
+        "python-anything setup",
         "MCP tools",
         "MCP server",
     ] {
@@ -82,7 +86,7 @@ fn the_directory_skill_never_asks_for_the_mcp_server() {
 
 /// The help of a command of the binary, as a person reads it; `None` if it does not exist.
 fn help(args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_rust-anything"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_python-anything"))
         .args(args)
         .arg("--help")
         .output()
@@ -101,7 +105,7 @@ fn has_option(help: &str, option: &str) -> bool {
     regex::Regex::new(&pattern).unwrap().is_match(help)
 }
 
-/// Each `rust-anything ...` command written between backticks in a text of the skill (even when
+/// Each `python-anything ...` command written between backticks in a text of the skill (even when
 /// split by a line break; code blocks, which carry comments and commands of the ported project,
 /// are left out).
 fn cited_commands(text: &str) -> Vec<Vec<String>> {
@@ -114,7 +118,7 @@ fn cited_commands(text: &str) -> Vec<Vec<String>> {
                 .map(|c| c[1].split_whitespace().map(str::to_string).collect())
                 .collect::<Vec<Vec<String>>>()
         })
-        .filter(|words| words.first().map(String::as_str) == Some("rust-anything"))
+        .filter(|words| words.first().map(String::as_str) == Some("python-anything"))
         .collect()
 }
 
@@ -123,7 +127,7 @@ fn every_command_and_option_the_skill_cites_exists_as_a_whole_word_in_the_binary
     let mut checked = 0;
     let name = regex::Regex::new(r"^[a-z][a-z-]*$").unwrap();
     for file in ["SKILL.md", "whole-app.md"] {
-        for words in cited_commands(&read(&format!("skills/rust-anything/{file}"))) {
+        for words in cited_commands(&read(&format!("skills/python-anything/{file}"))) {
             let shown = words.join(" ");
             // The subcommand, and the sub-subcommand when there is one (`app lift`).
             let mut path: Vec<&str> = Vec::new();
@@ -153,7 +157,7 @@ fn every_command_and_option_the_skill_cites_exists_as_a_whole_word_in_the_binary
                     let option = word.trim_end_matches([',', '.', ';', ')']);
                     assert!(
                         has_option(&text, option),
-                        "{file}: `{shown}` cites {option}, which `rust-anything {} --help` does not list",
+                        "{file}: `{shown}` cites {option}, which `python-anything {} --help` does not list",
                         path.join(" ")
                     );
                     checked += 1;
@@ -176,7 +180,7 @@ fn an_option_renamed_to_a_longer_one_is_not_found_by_the_whole_word_check() {
 
 #[test]
 fn the_skill_names_the_registry_commands_files_variable_and_tools_of_the_binary() {
-    let guide = read("skills/rust-anything/whole-app.md");
+    let guide = read("skills/python-anything/whole-app.md");
     let one_line = guide.split_whitespace().collect::<Vec<_>>().join(" ");
     for sub in ["waive", "attest", "fallbacks"] {
         assert!(
@@ -185,8 +189,8 @@ fn the_skill_names_the_registry_commands_files_variable_and_tools_of_the_binary(
         );
     }
     // The journal variable and the files are those of the code, not copies.
-    assert!(guide.contains(rust_anything::app::JOURNAL_ENV));
-    assert!(guide.contains(rust_anything::obligations::evidence::BINDINGS_FILE));
+    assert!(guide.contains(python_anything::app::JOURNAL_ENV));
+    assert!(guide.contains(python_anything::obligations::evidence::BINDINGS_FILE));
     for file in [
         "rust/obligations-decisions.toml",
         "rust/obligations-fallbacks.jsonl",
@@ -194,7 +198,7 @@ fn the_skill_names_the_registry_commands_files_variable_and_tools_of_the_binary(
         assert!(guide.contains(file), "the guide no longer cites {file}");
     }
     // The three MCP tools of the registry, as `tools/list` names them.
-    let skill = read("skills/rust-anything/SKILL.md");
+    let skill = read("skills/python-anything/SKILL.md");
     for tool in ["obligations", "obligations_check", "obligations_fallbacks"] {
         assert!(
             skill.contains(&format!("`{tool}`")),
@@ -209,7 +213,7 @@ fn the_skill_names_the_registry_commands_files_variable_and_tools_of_the_binary(
 
 #[test]
 fn each_of_the_four_rules_is_pinned_on_the_sentence_that_forbids() {
-    let guide = read("skills/rust-anything/whole-app.md");
+    let guide = read("skills/python-anything/whole-app.md");
     let rules = guide
         .split("\n## Rules\n")
         .nth(1)
@@ -228,7 +232,7 @@ fn each_of_the_four_rules_is_pinned_on_the_sentence_that_forbids() {
             "the items waived, the families attested and the obligations bound by hand",
         ],
         &[
-            "Never run `rust-anything obligations waive` or `obligations attest` on your own initiative",
+            "Never run `python-anything obligations waive` or `obligations attest` on your own initiative",
             "never write a binding on your own either",
         ],
         &[
@@ -246,7 +250,7 @@ fn each_of_the_four_rules_is_pinned_on_the_sentence_that_forbids() {
 
 #[test]
 fn the_skill_description_names_every_language_the_crate_does() {
-    let skill = read("skills/rust-anything/SKILL.md");
+    let skill = read("skills/python-anything/SKILL.md");
     let languages = env!("CARGO_PKG_DESCRIPTION").rsplit_once(". ").unwrap().1;
     assert!(
         skill.contains(languages),
@@ -301,7 +305,7 @@ fn plugin_install_docs_use_marketplace_id_not_flag() {
         );
         for line in install_lines {
             assert!(
-                line.contains("rust-anything@rust-anything"),
+                line.contains("python-anything@python-anything"),
                 "{}: unexpected plugin install line: {line}",
                 path.display()
             );

@@ -6,7 +6,7 @@ description: bench, kaydedilen vakaları orijinal ve Rust üzerinde köprü dahi
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench`, kaydedilen vakaları orijinal ve derlenmiş Rust modülü üzerinde köprü dahil ölçer; satırları ve öneri içeren bir karar döndürür: yayına alın, yavaş fonksiyonları kaynak dilde tutun ya da daha büyük bir birimi port edin. 1'in altındaki bir hızlanma, portun çağıranların çağırdığı şekliyle daha yavaş olduğu anlamına gelir. `--min-ms`, fonksiyon ve taraf başına ölçülen asgari süreyi belirler (varsayılan 200).

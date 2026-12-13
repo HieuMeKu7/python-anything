@@ -17,10 +17,10 @@ description: Bridge public static C# methods to Rust, or record and replay a CLI
 Record a built app:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Public static methods bridge through P/Invoke; the ones that cannot cross stay in C# with the reason.

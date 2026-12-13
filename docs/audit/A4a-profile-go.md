@@ -22,8 +22,8 @@ tests baseline, `run`, `rust_checks`, `ported_check`), `src/enable.rs` 40-206, `
 NOT read: `src/from_tests.rs` (how `--from-tests` captures calls and edits the original), the Go, Ruby and Java bench drivers, the rest of
 `gate.rs` and `error_paths.rs`, `src/mcp_prompts.rs`, `src/bridge.rs`. Findings that depend on them are marked PLAUSIBLE.
 
-Experiments (all in `/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A4a/proj*`, using the
-existing `target/debug/rust-anything` 5.0.2 with `CARGO_TARGET_DIR` pointed at the scratch folder; no repo file touched, no cargo run in
+Experiments (all in `/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A4a/proj*`, using the
+existing `target/debug/python-anything` 5.0.2 with `CARGO_TARGET_DIR` pointed at the scratch folder; no repo file touched, no cargo run in
 the repo): Python 3.13, Node 22.23.5. The agent step was not run (no `claude` available); I hand-wrote `port.rs` where a port was needed,
 which is the path `go` documents as "run it again after porting by hand".
 
@@ -54,11 +54,11 @@ which is the path `go` documents as "run it again after porting by hand".
   baseline exists, and is only text); `src/recording.rs:447-460` (`apply_known`); `src/enable.rs` (no checks at all).
 - What happens: `harness::diff` counts a mismatch as passed when `known-diffs.jsonl` holds `{fn,args,actual,reason}` for it. `go` then prints
   `diff: {passed}/{total} cases match` (passed includes the accepted ones), gate passes, `bench` runs, `enable` writes the block. `Outcome`
-  has no field for accepted diffs and the step lines do not mention them. `TASK.md` says the bindings, cases and `rust-anything.json` are
+  has no field for accepted diffs and the step lines do not mention them. `TASK.md` says the bindings, cases and `python-anything.json` are
   generated; it does not mention `known-diffs.jsonl`. The retry prompt (`differences`) prints each mismatch as JSON with `args`, `expected`, `actual`
   - the exact shape an entry needs - and the agent runs with `--permission-mode acceptEdits` in `crate_dir`.
 - Failing scenario (run): crate `run-rs` whose port returns `t + 1` (wrong on 8 of 13 recorded cases). Write one known-diffs line per
-  mismatch from `diff --json` with `"reason":"rounding"`. `rust-anything go . -- python3 app.py` printed:
+  mismatch from `diff --json` with `"reason":"rounding"`. `python-anything go . -- python3 app.py` printed:
   `go: diff: 13/13 cases match`, `go: gate passed`, `go: bench: 7.9x faster...`, `go: switched on: run runs in Rust now`, exit 0.
 - Evidence: `go.rs:610 if diff.failed > 0 || !diff.missing.is_empty() || diff.total == 0`; `gate.rs:735 behavior_detail` only formats text.
 - Fix / verification improvement:
@@ -79,7 +79,7 @@ which is the path `go` documents as "run it again after porting by hand".
 - Failing scenario (run): `demo/mod.py::run(items)` counts words with `str.split()` and `len(w) > 2`. `go` recorded 13 cases:
   8 with garbage argument types (5 raise TypeError/AttributeError), 4 trivial, 1 real call (90 strings). Port with Rust `split_whitespace()`
   (Rust does not treat `\x1c`-`\x1f` as whitespace, Python does): `diff: 13/13`, `gate passed`, `bench: 7.6x faster`, switched on. After enable
-  `run(["ab\x1ccd\x1cef"])` -> 400 with the port, 0 with `RUST_ANYTHING_MODE=old`. The README says `go` "switches it on only when everything matches".
+  `run(["ab\x1ccd\x1cef"])` -> 400 with the port, 0 with `PYTHON_ANYTHING_MODE=old`. The README says `go` "switches it on only when everything matches".
 - Evidence: `recorded-from.json` after the run holds only `unit, files, fingerprint, cases, cases_hash`.
 - Fix / verification improvement:
   1. `go` refuses to enable (stage `Thin`, exit 1) when: non-error cases < 20 per exported function, or the function's own lines reached by the
@@ -157,14 +157,14 @@ which is the path `go` documents as "run it again after porting by hand".
 - Where: `src/go.rs:312-331` (`m.exports.iter().any(|f| f.name == pick.function)`), `src/go.rs:358-381` (cases kept), `src/go.rs:383-386` (TASK.md names `pick.file`).
 - Failing scenario (run): `pkg/a.py::score` and `pkg/b.py::score`. `go -- python3 app_a.py` creates `score-rs` for `pkg/a.py`; `go -- python3 app_b.py` prints
   `porting score (pkg/b.py:1) ... kept the crate ... kept the recorded cases` and writes TASK.md "`score` (`pkg/b.py:1`) took 75% ... Port it in src/port.rs";
-  `rust-anything.json` says `"unit": "pkg/a.py"`. An agent follows the prompt (b.py semantics) and fails diff against a.py's cases, or reads a.py and then `enable`s a.py
+  `python-anything.json` says `"unit": "pkg/a.py"`. An agent follows the prompt (b.py semantics) and fails diff against a.py's cases, or reads a.py and then `enable`s a.py
   while `Outcome.pick` reports b.py. The kept recording also comes from the other workload.
 - Fix: compare `m.unit` (and the export's file/line) with `pick.file`; on mismatch bail ("`rust/score-rs` ports pkg/a.py; pass a different name or move it"); name crates
   by file as well when a name is ambiguous (`pkg-b-score-rs`). `--function` also matches by name only (`go.rs:101-107`): add `file:name`.
 
 ### A4a-go-05 [H3] [MEDIUM] [CONFIRMED] After `go` switches a unit on, the project fails its own gate, and running `go` again gives a misleading error
 - Where: `src/recording.rs:23-58` (fingerprint = whole unit file contents), `src/enable.rs:153-195` (block written into the unit file), `src/gate.rs:923-930` (stale check).
-- Failing scenario (run): `go` -> On. `rust-anything gate rust/run-rs` -> `FAIL recording demo/mod.py changed since it was recorded: re-run record`, "Gate failed."
+- Failing scenario (run): `go` -> On. `python-anything gate rust/run-rs` -> `FAIL recording demo/mod.py changed since it was recorded: re-run record`, "Gate failed."
   (`disable` makes it pass again, `enable` fails it again). `go` run again prints `error: no hot function to port: none of the 4 hot functions is exported by a portable unit...`
   because the profile now sees the Rust-enabled app. The docs promise "Run it again after porting by hand: every finished step is kept" (go.rs:4).
   A user or agent that follows the `fix:` line runs `record`, which re-records against the file that now contains the block.
@@ -172,19 +172,19 @@ which is the path `go` documents as "run it again after porting by hand".
   "already switched on" and run `check`, not profile.
 
 ### A4a-go-06 [H4] [MEDIUM] [PLAUSIBLE] The agent is only advised, not constrained, outside `src/port.rs`
-- Where: `src/go.rs:255-276` (`claude -p --permission-mode acceptEdits --allowedTools Bash(cargo:*) Bash(rust-anything:*)`, cwd = crate dir; custom agents run unrestricted), `src/go.rs:224-243` (TASK.md).
-- What happens: after the agent, `go` re-runs build/diff/gate (good) but does not diff the crate tree against what it generated: `src/lib.rs`, `Cargo.toml`/`build.rs`, `rust-anything.json`
-  (the manifest decides `api` and what `enable` rebinds), `known-diffs.jsonl`, `test-inputs.jsonl` are editable, and `Bash(rust-anything:*)` lets the agent run `record --count 3`, `record`
+- Where: `src/go.rs:255-276` (`claude -p --permission-mode acceptEdits --allowedTools Bash(cargo:*) Bash(python-anything:*)`, cwd = crate dir; custom agents run unrestricted), `src/go.rs:224-243` (TASK.md).
+- What happens: after the agent, `go` re-runs build/diff/gate (good) but does not diff the crate tree against what it generated: `src/lib.rs`, `Cargo.toml`/`build.rs`, `python-anything.json`
+  (the manifest decides `api` and what `enable` rebinds), `known-diffs.jsonl`, `test-inputs.jsonl` are editable, and `Bash(python-anything:*)` lets the agent run `record --count 3`, `record`
   on a changed original (the gate's own `fix:` says to), `enable --force`, `disable`. Gate protects `cases.jsonl` lines, tests/asserts counts and recorded literals, not these.
   Gate has no check that `port.rs` does not call the original (`std::process::Command` running `python3`/`node`, loading the source): I found no such check in `gate.rs` (`grep` for
   `std::process`/`Command` shows only cargo calls); `pitfalls.md` mentions only the front door's `original::`.
-- Fix: before the agent, hash every generated file (`lib.rs`, `Cargo.toml`, `build.rs`, `rust-anything.json`, `cases.jsonl`, `known-diffs.jsonl`); after each turn fail with "the agent changed X" and restore
-  it; narrow the allowlist to `Bash(cargo build:*) Bash(cargo test:*) Bash(rust-anything build:*) Bash(rust-anything diff:*) Bash(rust-anything gate:*)`; add a gate check for
+- Fix: before the agent, hash every generated file (`lib.rs`, `Cargo.toml`, `build.rs`, `python-anything.json`, `cases.jsonl`, `known-diffs.jsonl`); after each turn fail with "the agent changed X" and restore
+  it; narrow the allowlist to `Bash(cargo build:*) Bash(cargo test:*) Bash(python-anything build:*) Bash(python-anything diff:*) Bash(python-anything gate:*)`; add a gate check for
   `std::process::Command`, `libloading`, `pyo3::Python::with_gil` in the port. Mutation test: a port that shells to `python3 -c` must fail gate.
 
 ### A4a-go-07 [H3] [LOW-MEDIUM] [CONFIRMED] `go` exits 0 when nothing was ported or enabled
 - Where: `src/main.rs:1513-1516` (`WaitingForPort` and `Passed` -> SUCCESS), `src/go.rs:407-426`.
-- What happens: `rust-anything go -- cmd && next-step` treats "I wrote TASK.md and stopped" as success; `Stage::Passed` (Go/Ruby/Java) is success though the unit is off. The JSON `stage` is right,
+- What happens: `python-anything go -- cmd && next-step` treats "I wrote TASK.md and stopped" as success; `Stage::Passed` (Go/Ruby/Java) is success though the unit is off. The JSON `stage` is right,
   the process status is not. Also `Stage::On` is reached on `diff` + `gate` + `bench`; the workload (`opts.command`) is never run again with the port on, so a unit that
   matches its recorded cases but breaks the application (state, aliasing, call shape) is reported as "switched on" (README: "switches it on only when everything matches").
 - Fix: exit 2 for `WaitingForPort`; after `enable`, re-run the workload and compare exit status and stdout with the profile run (it was already run once), and disable + report
@@ -224,7 +224,7 @@ which is the path `go` documents as "run it again after porting by hand".
 - Java: overloads of one name in one file share `(file, name)` in `lowest` (`profile.rs:1395-1399`) and so one declaration line; anonymous/inner classes are folded to the outer file by `split('$')`, so
   `Outer$1.run` merges with `Outer.run` (`1384-1388`). Time of several methods is charged to one key.
 - Ruby: the TracePoint stack is shared across fibers on the main thread (Enumerator `next`, Fiber schedulers), so a switch mid-method pops the wrong frame; `RUBYOPT` also reaches child Ruby processes
-  which then overwrite `RUST_ANYTHING_PROFILE_OUT` (same path for all).
+  which then overwrite `PYTHON_ANYTHING_PROFILE_OUT` (same path for all).
 - Node: anonymous functions are keyed by line only (`(anonymous):N`, `profile.rs:593-597`), two arrows on one line merge; `hitCount * (duration/samples)` assumes uniform sampling.
 - `--function NAME` matches by name across files (`go.rs:101-107`); top callers shown are repository callers only, so a library caller (`map`, `sorted(key=)`) is skipped and the next repo frame is shown as "the caller".
 - Fix: key by `(file, name, line)` consistently including inner-class names; include the process id in the Ruby output path; add one fixture per language with two same-named functions.

@@ -17,10 +17,10 @@ description: C# はプレビュー版です。analyze は .csproj プロジェ�
 ビルドしたアプリを記録します:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 P/Invoke を通じたユニットの移植は次に対応予定です。それまでは、`bridge` は明確なメッセージとともに C# のユニットを拒否します。

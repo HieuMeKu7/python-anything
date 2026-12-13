@@ -6,7 +6,7 @@ description: gate визначає, коли порт готовий. Кожна
 # Gate
 
 ```sh
-rust-anything gate <crate>
+python-anything gate <crate>
 ```
 
 Готово означає, що `gate` проходить. Він перевіряє:

@@ -1,6 +1,6 @@
 ---
 title: État
-description: Ce qui fonctionne aujourd'hui dans rust-anything, et comment chaque partie a été vérifiée pour la dernière fois.
+description: Ce qui fonctionne aujourd'hui dans python-anything, et comment chaque partie a été vérifiée pour la dernière fois.
 ---
 
 # État

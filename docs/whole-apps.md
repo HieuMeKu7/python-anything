@@ -5,8 +5,8 @@ Port a whole CLI, server or library, unit by unit, until it is pure Rust. Back t
 ## Port a whole app
 
 The goal is a pure Rust app that behaves like the original, with the original kept as reference.
-Your agent writes the Rust; rust-anything orders the work, scaffolds it, and proves every step.
-The [whole-app skill](../skills/rust-anything/whole-app.md) walks the agent through it, starting
+Your agent writes the Rust; python-anything orders the work, scaffolds it, and proves every step.
+The [whole-app skill](../skills/python-anything/whole-app.md) walks the agent through it, starting
 with the decisions only you can make:
 
 - **Grilling**: the agent asks in rounds, each question with its recommended answer, until every
@@ -29,8 +29,8 @@ recording is what the original did from the outside (arguments, stdin, files, HT
 checked the same way as the Rust front door:
 
 ```sh
-rust-anything app record . -- java -jar app.jar     # what the original does
-rust-anything app replay . --build "./app-go"       # does the rewrite do the same?
+python-anything app record . -- java -jar app.jar     # what the original does
+python-anything app replay . --build "./app-go"       # does the rewrite do the same?
 ```
 
 The unit tools (`bridge`, `record`, `diff`, `gate`) and `lift` are Rust-specific.
@@ -41,19 +41,19 @@ A rewrite can answer with the same JSON and still send an email twice or write d
 `app record` can record what leaves the process too, per case, and `app replay` compares it:
 
 ```sh
-rust-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
+python-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
   --db-reset "sh scripts/reset-db.sh" --db-dump "sqlite3 app.db .dump" -- python3 app.py
 ```
 
 - **`--effects http`** runs a local HTTP sink that answers every request with `200 {}`, set as
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` (and their lower-case forms) and
-  `RUST_ANYTHING_HTTP_SINK`, with `NO_PROXY` emptied. Each request is recorded as method,
+  `PYTHON_ANYTHING_HTTP_SINK`, with `NO_PROXY` emptied. Each request is recorded as method,
   URL, content type and body. HTTPS through the proxy is recorded as `CONNECT host:443` and refused,
   since the sink cannot read it: point HTTPS settings at the sink with `--effect-env` instead. A
   client that ignores the proxy variables is not caught by the sink. A `--db-dump` that fails makes
   `app record` fail, and a replay in which it fails is a failing case, because a failed dump is no
   database state to match.
-- **`--effects smtp`** runs a local mail server (`SMTP_HOST`, `SMTP_PORT`, `RUST_ANYTHING_SMTP_SINK`)
+- **`--effects smtp`** runs a local mail server (`SMTP_HOST`, `SMTP_PORT`, `PYTHON_ANYTHING_SMTP_SINK`)
   that accepts everything, and records sender, recipients and the message. **`--effects smtp-raw`**
   runs the same server but records the raw, unparsed MIME `DATA` instead of decoded headers and
   parts; pass both (`--effects smtp,smtp-raw`) to get each case stored both ways.
@@ -79,7 +79,7 @@ the count and order of effects matter, values that differed between the original
 (dates, ids) become wildcards, and effects the original sends in varying order are compared in any
 order. The settings are saved with the cases, so replay starts the same sinks for every build.
 
-Plan first: `rust-anything analyze . --whole-app` adds the app's shape (CLI, server or library)
+Plan first: `python-anything analyze . --whole-app` adds the app's shape (CLI, server or library)
 and entry points, every external dependency (imported or declared) with its Rust crate and fit,
 the port order as pieces (units that import each other move together), and numbered decisions
 with a recommended answer: keep units, blocked units, dependencies with no or a partial crate.
@@ -89,9 +89,9 @@ and `app replay` prove the app, for any program, in any language (the app is a
 black box):
 
 ```sh
-rust-anything app record . -- python3 cli.py          # the command that runs the original
-rust-anything app replay .                            # the original must pass 100%
-rust-anything app replay . --build "target/release/mytool"
+python-anything app record . -- python3 cli.py          # the command that runs the original
+python-anything app replay .                            # the original must pass 100%
+python-anything app replay . --build "target/release/mytool"
 ```
 
 - `app record` runs the original on the app's own documented examples (`$ mytool ...` lines in
@@ -115,7 +115,7 @@ rust-anything app replay . --build "target/release/mytool"
   exit code), `.stdin`, `.stdout`, `.stderr`, `.in/` (files in), `.out/` (files written), `.removed`
   (paths the case deleted, one per line) and `.effects` (what reached the `--effects` sinks). Read
   them; a Rust test can run them with `trycmd` once the port has a binary.
-- `rust/app-cases/rust-anything.cases.json` is what `app record` wrote for each case: a digest of
+- `rust/app-cases/python-anything.cases.json` is what `app record` wrote for each case: a digest of
   the case's files, the fields whose `[..]` and `...` lines are the recording's own wildcards
   (everything else is compared as written, so an original that prints `[..]` or `...` is
   compared as that text), and the version of the interpreter and of the npm package the original
@@ -146,7 +146,7 @@ rust-anything app replay . --build "target/release/mytool"
   final newline; `--normalize key-order` if formatting is not part of the contract), and
   `whitespace`, `letter case` or `unicode` for a changed line.
 - `app record` fails, keeping what was recorded before, when a case timed out or got no answer, or
-  when no case was recorded (`RUST_ANYTHING_ALLOW_DROPPED=1` accepts the smaller recording), and
+  when no case was recorded (`PYTHON_ANYTHING_ALLOW_DROPPED=1` accepts the smaller recording), and
   when the value of an environment variable named like a secret (`TOKEN`, `PASSWORD`, `API_KEY`...)
   is in anything it would write: record with `env -u NAME`. It warns when every case (two or
   more) failed with the same exit code and the same error output, which is what a command that
@@ -162,14 +162,14 @@ rust-anything app replay . --build "target/release/mytool"
   through an `fs.base` that is inside it or above it (`.` and the case folder included).
 - Recording again replaces what the last recording wrote: a case it no longer writes (its input
   was removed or renamed, or the original timed out on it) is deleted, in `http/` too. The names
-  are kept in `rust-anything.json` as `recorded`, so a case you added by hand is left in place,
+  are kept in `python-anything.json` as `recorded`, so a case you added by hand is left in place,
   and `app record` names it, even when an input of its name timed out. A removed case's `.in/`
   folder stays while the `fs.base` of a case that is kept is in it or goes through it.
   The names count only in the folder they were recorded in: after switching between a CLI and
   `--http`, nothing is removed.
 - `app replay` runs any build against the cases, prints `passed/total`, writes
   `rust/app-cases/replay-report.md` with a diff per failing case, and exits non-zero on any
-  mismatch. A build that appends to the file named by `RUST_ANYTHING_FALLBACK_LOG` (one line per
+  mismatch. A build that appends to the file named by `PYTHON_ANYTHING_FALLBACK_LOG` (one line per
   fallback to the original), as the front door below does, also gets its fallback rate reported.
 - `app replay --case <name>` reruns one case by the name the report gives it: the fast,
   repeatable loop for fixing a mismatch before running everything again.
@@ -188,10 +188,10 @@ rust-anything app replay . --build "target/release/mytool"
 Then move the entry point to Rust and hand it commands one unit at a time:
 
 ```sh
-rust-anything app front-door .                            # rust/app: every command runs the original
-rust-anything app wire . textkit --command upper          # after textkit-rs passes gate
+python-anything app front-door .                            # rust/app: every command runs the original
+python-anything app wire . textkit --command upper          # after textkit-rs passes gate
 # write the glue in rust/app/src/units/textkit.rs, then:
-rust-anything app wire . textkit                          # 100% again, lower fallback rate
+python-anything app wire . textkit                          # 100% again, lower fallback rate
 ```
 
 - `app front-door` scaffolds `rust/app`, a Rust binary named after the app: a clap parser for the
@@ -202,7 +202,7 @@ rust-anything app wire . textkit                          # 100% again, lower fa
 - `app wire <repo> <unit> --command <name>` runs `gate` on the unit crate (`--skip-gate` if it just
   passed), adds it to `rust/app` as a library, writes `src/units/<unit>.rs` once for you or your
   agent to fill in (parse the arguments, call `<crate>::port`, print what the original prints),
-  routes the commands to it, then builds and replays. `RUST_ANYTHING_UNIT_<NAME>=original` sends a
+  routes the commands to it, then builds and replays. `PYTHON_ANYTHING_UNIT_<NAME>=original` sends a
   wired unit back to the original until the lift.
 
 Wire the app's own name as a command (`--command mytool`) for argv that names no command: no
@@ -218,7 +218,7 @@ lift` counts a helper as ported only through a wired command.
 When replay passes with fallback rate 0 and every unit passes gate, make it a pure Rust app:
 
 ```sh
-rust-anything app lift .
+python-anything app lift .
 ```
 
 - `app lift` refuses until both hold, and says what blocks it: the cases still falling back,
@@ -244,7 +244,7 @@ rust-anything app lift .
 - The checked crates are copied back through a journal, `rust/lift-commit.json`, which keeps the
   checked copy until the lift is logged in `rust/audit.jsonl`. A lift that stops while copying
   back or at its final build (Ctrl-C, a CI timeout) is finished by the next `app lift`, and a
-  repository whose top-level path is still named `*.rust-anything-hidden` (a final replay that
+  repository whose top-level path is still named `*.python-anything-hidden` (a final replay that
   was stopped) is refused until that path is put back.
 
 ### Servers
@@ -254,11 +254,11 @@ port from `PORT` or `{port}` in the command (`--port` for one that always listen
 port):
 
 ```sh
-rust-anything app record . --http -- node server.js
-rust-anything app replay .
-rust-anything app front-door .                                    # axum: every route proxied
-rust-anything app wire . api --route 'GET /users/{id}' --route '*'
-rust-anything app lift .
+python-anything app record . --http -- node server.js
+python-anything app replay .
+python-anything app front-door .                                    # axum: every route proxied
+python-anything app wire . api --route 'GET /users/{id}' --route '*'
+python-anything app lift .
 ```
 
 - Requests come from `curl` lines in the app's docs (`curl -X POST -d ... http://localhost:8080/x`,
@@ -331,7 +331,7 @@ If JSON key order and formatting are not part of the API contract, use the exist
   is URL-encoded as one segment. Query, header and request-body substitution are not supported.
 - Every flow step requires `expect_status`. A failed request, unexpected status, missing value
   or mismatched `response_refs` stops recording or replay. It cannot become a passing baseline,
-  even with `RUST_ANYTHING_ALLOW_DROPPED`. Other response differences are compared after
+  even with `PYTHON_ANYTHING_ALLOW_DROPPED`. Other response differences are compared after
   the sequence finishes; they do not prevent later writes.
 - Captured fields and explicit `response_refs` are compared by binding name and JSON type,
   after checking their values within the run. With a stable baseline, a string ID changing
@@ -360,8 +360,8 @@ compared, `ETag` and `Last-Modified` only have to be there, and `Content-Type` i
 media type:
 
 ```sh
-rust-anything app shadow . --build rust/app/target/release/app --listen 8080
-rust-anything app shadow . --build ./server-rs --upstream 127.0.0.1:3000 --keep
+python-anything app shadow . --build rust/app/target/release/app --listen 8080
+python-anything app shadow . --build ./server-rs --upstream 127.0.0.1:3000 --keep
 ```
 
 - Clients only ever get the original's answer, and the build is asked after the client has it,
@@ -389,16 +389,16 @@ For a unit inside the app, `shadow <crate>` writes a drop-in that answers every 
 original and compares the port's answer. For TS/JS and Python it takes the limits a mirror needs:
 
 ```sh
-rust-anything shadow rust/slug-rs --sample 0.05 --until 2026-12-31 --side-effects send_mail,charge
-RUST_ANYTHING_SHADOW_JOURNAL=/var/tmp/slug-mismatches.jsonl node server.js
-rust-anything fuzz rust/slug-rs --journal /var/tmp/slug-mismatches.jsonl --keep
+python-anything shadow rust/slug-rs --sample 0.05 --until 2026-12-31 --side-effects send_mail,charge
+PYTHON_ANYTHING_SHADOW_JOURNAL=/var/tmp/slug-mismatches.jsonl node server.js
+python-anything fuzz rust/slug-rs --journal /var/tmp/slug-mismatches.jsonl --keep
 ```
 
 - `--sample` compares that share of calls (above 0, at most 1); the rest run the original alone.
 - `--until` stops comparing after that UTC day, so a forgotten shadow stops costing calls.
 - `--side-effects` names exports or classes that write, send or charge: the original runs alone
   for them and the port is never called, so nothing happens twice.
-- With `RUST_ANYTHING_SHADOW_JOURNAL` set, each mismatching function call is appended to that file
+- With `PYTHON_ANYTHING_SHADOW_JOURNAL` set, each mismatching function call is appended to that file
   in `record --inputs` format. It holds real inputs: keep it where such data may be kept. A
   mismatch in a class method or constructor is printed but not journaled, so a unit that exports
   only classes gets no journal.
@@ -412,11 +412,11 @@ A library has no process to replay: its public API is the front door, and each u
 cases are the proof.
 
 ```sh
-rust-anything app front-door .        # rust/app: a Rust crate with the public API
+python-anything app front-door .        # rust/app: a Rust crate with the public API
 # each unit through the loop: bridge, record, port.rs, build, diff, gate; then:
-rust-anything app wire . textkit-rs   # re-exported from rust/app; the original imports its shadow
-rust-anything app replay .            # every wired unit's cases; fallback = exports still in the original
-rust-anything app lift .
+python-anything app wire . textkit-rs   # re-exported from rust/app; the original imports its shadow
+python-anything app replay .            # every wired unit's cases; fallback = exports still in the original
+python-anything app lift .
 ```
 
 - `app front-door` finds the public API (every unit's exports) when the repository has no `main`
@@ -424,7 +424,7 @@ rust-anything app lift .
   unit becomes a module of it: `pub use textkit_rs::port as textkit;`.
 - `app wire` takes a crate made by `bridge`, runs `gate`, and writes the unit's shadow drop-in:
   the original package imports it in place of the unit, so its callers keep the original API and
-  reach the Rust. `RUST_ANYTHING_UNIT_<NAME>=original` sends the unit back (C: build without the
+  reach the Rust. `PYTHON_ANYTHING_UNIT_<NAME>=original` sends the unit back (C: build without the
   shadow's flags).
   PHP, C#, PowerShell and Swift library units have no shadow module yet. For these units,
   `app wire` stops and tells you how to switch to the generated wrapper.
@@ -436,9 +436,9 @@ rust-anything app lift .
   `port.rs`, so the cases that matched through the bindings still describe it; the checklist
   warns about files of the original that still import the shadows.
 
-### Saved settings (`rust/app-cases/rust-anything.json`)
+### Saved settings (`rust/app-cases/python-anything.json`)
 
-`app record` saves its configuration in `rust/app-cases/rust-anything.json`, and `app replay` and
+`app record` saves its configuration in `rust/app-cases/python-anything.json`, and `app replay` and
 `app lift` read it on every run. Editing this file by hand is supported (for example to remove a
 sticky setting or clear `unordered`). `app front-door` reads it once, when it scaffolds `rust/app`,
 and copies `run` into `rust/app/src/original.rs`: after changing `run`, edit that file too and
@@ -477,8 +477,8 @@ The original keeps changing after the port starts, and after the lift. `app drif
 sides at once:
 
 ```sh
-rust-anything app drift .                                # the build is rust/app, built with cargo
-rust-anything app drift . --build ./target/release/tcli  # or any build
+python-anything app drift .                                # the build is rust/app, built with cargo
+python-anything app drift . --build ./target/release/tcli  # or any build
 ```
 
 - It replays the original against `rust/app-cases`: a case the original no longer matches
@@ -514,8 +514,8 @@ jobs:
         with:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install rust-anything --locked
-      - run: rust-anything app drift .
+      - run: cargo install python-anything --locked
+      - run: python-anything app drift .
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

@@ -1,16 +1,16 @@
 # Evals
 
-How much the rust-anything skill helps an agent move code to Rust, compared with the same agent
+How much the python-anything skill helps an agent move code to Rust, compared with the same agent
 without it. Back to the [README](../README.md).
 
 **No results are published yet.** Numbers go here only after a full run (every case, both arms,
 at least 3 runs each) on stated hardware, with the run count, the model, the Claude Code version
-and the rust-anything version next to them. Nothing on this page is an estimate.
+and the python-anything version next to them. Nothing on this page is an estimate.
 
 ## What runs
 
 The suite lives in [`evals/`](../evals) and runs with `claude plugin eval`. Each case is run twice
-per repetition: once with the rust-anything plugin loaded (the with arm) and once without it (the
+per repetition: once with the python-anything plugin loaded (the with arm) and once without it (the
 baseline arm). Same prompt, same tools, same starting folder.
 
 | Case | Module | Caller (must not change) | Functions | Held-out calls |
@@ -25,7 +25,7 @@ big integers, `-0`, error types and messages. Its caller is a driver that reads 
 line (`{"fn": ..., "args": [...]}`) and prints `{"ok": ...}` or `{"error": ...}`.
 
 A scaffold script copies the module, the driver and `examples.jsonl` (sample calls) into an
-empty working folder. The task is rust-anything's normal job: make the module's functions run in
+empty working folder. The task is python-anything's normal job: make the module's functions run in
 Rust while every caller keeps working, unchanged, with the same behavior. The prompt says the
 driver must not change, the work must happen in Rust when the driver calls the functions, the
 module's own files may change, everything must be left built, and the agent should not stop for
@@ -42,7 +42,7 @@ whether the job was done.
 | --- | --- | --- |
 | `rust-crate` | both | the run created a `Cargo.toml` somewhere in the working folder |
 | `skill-loaded` | with only | the agent loaded a skill (an indicator, not part of the score) |
-| `gate-run` | with only | the agent ran `rust-anything gate` (an indicator, not part of the score) |
+| `gate-run` | with only | the agent ran `python-anything gate` (an indicator, not part of the score) |
 
 **After the run** ([`evals/score.py`](../evals/score.py)), on the kept working folders, without
 rebuilding anything the agent built:
@@ -59,8 +59,8 @@ rebuilding anything the agent built:
    entered carries Rust's own symbols or strings (`rust_begin_unwind`, `__rust_alloc`, `/rustc/`,
    `rust_panic`, or wasm-bindgen's `__wbindgen`). Without this check, a run that changed nothing
    would pass the held-out comparison.
-4. **Gate**: `rust-anything gate --json` on every crate with a `rust-anything.json` (made by
-   `rust-anything bridge`). A run that never used the tool has no gate row.
+4. **Gate**: `python-anything gate --json` on every crate with a `python-anything.json` (made by
+   `python-anything bridge`). A run that never used the tool has no gate row.
 
 How each probe sees a call enter Rust:
 
@@ -84,7 +84,7 @@ line and the workspace's line.
 ## Run it
 
 You need, on `PATH`: Node 22.18 or later (type stripping), Python 3, Go, a Rust toolchain with
-clippy and rustfmt, and a `rust-anything` built from this checkout (the skill describes the
+clippy and rustfmt, and a `python-anything` built from this checkout (the skill describes the
 commands of the same version, so an older install gives the with arm a CLI that does not match).
 
 The eval runs the agent with a sandbox home and denies reads under your home folder, except for
@@ -105,7 +105,7 @@ claude plugin eval . --scaffold --keep-temp --no-publish --trust-plugin \
   --json evals/results/run.json
 
 python3 evals/score.py --results evals/results/run.json \
-  --rust-anything target/release/rust-anything --out evals/results/heldout.json
+  --python-anything target/release/python-anything --out evals/results/heldout.json
 ```
 
 - Runs per case: 3 by default (`runs:` in each `case.yaml`), times 2 arms: 18 agent runs for the
@@ -115,7 +115,7 @@ python3 evals/score.py --results evals/results/run.json \
   `claude plugin eval . --scaffold --trust-plugin --max-cost-usd 0 --no-publish`.
 - `--trust-plugin` answers the first-run trust prompt; leave it out to be asked in a terminal.
 - The plugin's MCP server is not started in an eval (it has no mock), so the with arm uses the
-  `rust-anything` CLI, as the skill says to when the MCP tools are missing.
+  `python-anything` CLI, as the skill says to when the MCP tools are missing.
 - `--keep-temp` keeps each run's sandbox; `score.py` finds the working folder from each run's
   `tracePath`. The harness seals what the agent wrote (`<kept>/sealed`, mode 000); `score.py`
   opens the kept folder and `sealed/` with `chmod 700`, as the harness notice says, and copies
@@ -128,6 +128,6 @@ python3 evals/score.py --results evals/results/run.json \
 ## Publishing results
 
 A result row names the date, the machine (CPU, cores, memory, OS), the model, `claude --version`,
-`rust-anything --version`, the run count per arm, and both layers above for both arms, including
+`python-anything --version`, the run count per arm, and both layers above for both arms, including
 the cases where the skill did not help. Keep the `aggregate-result.json` and the `--out` file of
 the run it came from.

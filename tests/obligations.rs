@@ -3,10 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::lang::Lang;
-use rust_anything::obligations::{self, Completeness, Family, Ledger, Obligation};
+use python_anything::lang::Lang;
+use python_anything::obligations::{self, Completeness, Family, Ledger, Obligation};
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -29,7 +29,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-obligations-it-{}-{tag}",
+        "python-anything-obligations-it-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -243,7 +243,7 @@ fn exports_the_helpers_cannot_list_are_reported_not_dropped() {
         .filter(|u| u.family != Family::Export)
         .map(|u| (u.family, u.reason.as_str()))
         .collect();
-    let unknown = "package other-package is not one rust-anything knows: it may declare commands, flags or routes, or read the environment";
+    let unknown = "package other-package is not one python-anything knows: it may declare commands, flags or routes, or read the environment";
     assert_eq!(
         others,
         [
@@ -337,7 +337,7 @@ fn the_command_prints_text_and_json() {
     let ledger: Ledger = serde_json::from_slice(&json.stdout).unwrap();
     assert_eq!(ledger, obligations::ledger(&repo, None).unwrap());
     let raw: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
-    assert_eq!(raw["schema"], "rust-anything/obligations@1");
+    assert_eq!(raw["schema"], "python-anything/obligations@1");
     assert_eq!(raw["families"][5]["family"], "error-path");
     assert_eq!(raw["families"][1]["completeness"], "unknown");
     assert_eq!(raw["families"][0]["detectors"][0], "oxc-exports");
@@ -408,7 +408,7 @@ fn write_refuses_a_folder_with_nothing_to_list() {
         assert!(
             stderr.contains(&format!(
                 "nothing to list under `docs`: {}; nothing was written",
-                rust_anything::analyze::NO_SOURCE
+                python_anything::analyze::NO_SOURCE
             )),
             "{args:?}: {stderr}"
         );

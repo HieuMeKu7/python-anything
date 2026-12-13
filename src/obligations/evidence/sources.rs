@@ -147,13 +147,13 @@ pub(crate) struct Sources {
 impl Sources {
     /// Reads the cases of the repository `root` (already canonical).
     pub(crate) fn read(root: &Path) -> Result<Self> {
-        // An application started with `rust-anything new` keeps its cases in `spec/cases`, which
+        // An application started with `python-anything new` keeps its cases in `spec/cases`, which
         // `replay` reads instead of `rust/app-cases` (`app::cases_dir`). The registry reads only
         // `rust/app-cases`: rather than say "no case" of a repository where `replay` replays
         // some, the read stops, and whatever depends on it blocks.
         anyhow::ensure!(
             !crate::spec::is_new_app(root),
-            "the recorded cases of this repository are in {} (an app started with `rust-anything new`), which the obligation registry does not read: it reads {CASES_DIR} only",
+            "the recorded cases of this repository are in {} (an app started with `python-anything new`), which the obligation registry does not read: it reads {CASES_DIR} only",
             crate::spec::CASES
         );
         let mut refused = Vec::new();
@@ -243,7 +243,7 @@ fn toml_cases<T>(
     Ok(out)
 }
 
-/// The unit crates: `rust/*/rust-anything.json` of schema `bridge@1` whose root names this
+/// The unit crates: `rust/*/python-anything.json` of schema `bridge@1` whose root names this
 /// repository. A manifest of another schema (`app-cases`, `app`) or one that names another
 /// repository is ignored, and a manifest that is there but does not parse is ignored and listed
 /// in `refused` with the reason: fewer cases read means more obligations without a case, the safe
@@ -359,7 +359,7 @@ mod tests {
 
     fn scratch(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-sources-{}-{tag}",
+            "python-anything-sources-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -409,19 +409,19 @@ mod tests {
         // The unit is left out of the cases (fewer cases read, the safe side), but a unit that is
         // there and rejected must not read like a unit that does not exist.
         let root = scratch("bad-manifest");
-        let manifest = r#"{"schema":"rust-anything/bridge@1","root":"../..","unit":"src/a.ts",
+        let manifest = r#"{"schema":"python-anything/bridge@1","root":"../..","unit":"src/a.ts",
                            "kind":"napi","crate_name":"a","exports":[]}"#;
         std::fs::create_dir_all(root.join("rust/a")).unwrap();
-        std::fs::write(root.join("rust/a/rust-anything.json"), manifest).unwrap();
+        std::fs::write(root.join("rust/a/python-anything.json"), manifest).unwrap();
         std::fs::create_dir_all(root.join("rust/bad")).unwrap();
         // A `crate_name` that is not a string: `Manifest::parse` refuses it, as it refuses a name
         // that is not legal (`#1832`).
         let broken = manifest.replace(r#""crate_name":"a""#, r#""crate_name":42"#);
         assert_ne!(broken, manifest);
-        std::fs::write(root.join("rust/bad/rust-anything.json"), broken).unwrap();
+        std::fs::write(root.join("rust/bad/python-anything.json"), broken).unwrap();
         // Not JSON at all: no schema to tell another project's manifest by, so it is bad too.
         std::fs::create_dir_all(root.join("rust/garbage")).unwrap();
-        std::fs::write(root.join("rust/garbage/rust-anything.json"), "= 1\n").unwrap();
+        std::fs::write(root.join("rust/garbage/python-anything.json"), "= 1\n").unwrap();
 
         let sources = Sources::read(&root).unwrap();
         let folders: Vec<&str> = sources.units.iter().map(|u| u.folder.as_str()).collect();
@@ -432,13 +432,13 @@ mod tests {
             .map(|r| r.split_once(": ").unwrap())
             .collect();
         assert_eq!(reasons.len(), 2, "{:#?}", sources.refused);
-        assert_eq!(reasons[0].0, "rust/bad/rust-anything.json");
+        assert_eq!(reasons[0].0, "rust/bad/python-anything.json");
         assert!(
             reasons[0].1.contains("expected a string"),
             "{}",
             reasons[0].1
         );
-        assert_eq!(reasons[1].0, "rust/garbage/rust-anything.json");
+        assert_eq!(reasons[1].0, "rust/garbage/python-anything.json");
         assert!(reasons[1].1.contains("expected value"), "{}", reasons[1].1);
     }
 

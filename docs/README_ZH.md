@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything 螃蟹">
+    <img src="assets/logo.png" width="140" height="140" alt="python-anything 螃蟹">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -32,7 +32,7 @@
 
 <p align="center"><sub>本译文由社区维护，可能落后于<a href="../README.md">英文 README</a>。</sub></p>
 
-> Rust Anything 里面没有翻译器。Rust 代码由你的编程代理来写。Rust Anything 记录原始代码的行为，把每一个录制的用例在移植上重放，只有每个用例都匹配，才认为移植完成。[文档](https://rustanything.ai/zh)
+> Python Anything 里面没有翻译器。Rust 代码由你的编程代理来写。Python Anything 记录原始代码的行为，把每一个录制的用例在移植上重放，只有每个用例都匹配，才认为移植完成。[文档](https://rustanything.ai/zh)
 
 > [!IMPORTANT]
 > **没有任何加密代币。** 本项目没有任何币或代币，以后也不会有。任何使用本项目名称或我的名字的代币（例如 pump.fun 上的）都与我无关：不是我创建的，我不支持它，也不从中获取任何收益。请不要购买。
@@ -50,12 +50,12 @@
 ## 赞助商
 
 <p align="center">由 <a href="https://github.com/erkamyaman">erKam Yaman</a> 在 Türkiye 🇹🇷 制作<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything 免费且开源。如果它对你的工作有帮助，你的赞助能让它持续发展。</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything 免费且开源。如果它对你的工作有帮助，你的赞助能让它持续发展。</p>
 
 <p align="center"><sub>你的安全优先：赞助商在这里获得一个 logo 和一条链接，以及社交媒体上的一次推荐。没有付费推荐，也不为第三方 AI API 转售商提供配置指南，所以这里没有任何东西会把你的代码、密钥或数据引向你没有选择的地方。</sub></p>
 
-<p align="center"><sub><b>Rust Anything 没有任何币或代币。</b>任何推销或出售此类东西的人都与本项目无关，请不要相信任何借用这个名字的可疑东西。</sub></p>
+<p align="center"><sub><b>Python Anything 没有任何币或代币。</b>任何推销或出售此类东西的人都与本项目无关，请不要相信任何借用这个名字的可疑东西。</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -105,24 +105,24 @@ Rust Anything 免费且开源。如果它对你的工作有帮助，你的赞助
 把这段粘贴到你的编程代理中：
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 或者自己安装：
 
 ```sh
-cargo install rust-anything   # 或： npm install -g rust-anything
-rust-anything setup           # 把它添加到 Claude Code、Codex、Cursor、Gemini CLI 和 OpenCode
-rust-anything doctor          # 检查原始代码需要的运行时，并给出每一项的修复方法
+cargo install python-anything   # 或： npm install -g python-anything
+python-anything setup           # 把它添加到 Claude Code、Codex、Cursor、Gemini CLI 和 OpenCode
+python-anything doctor          # 检查原始代码需要的运行时，并给出每一项的修复方法
 ```
 
 或者用包管理器安装（`.deb` 附在每个[发布版本](https://github.com/erkamyaman/rust-anything/releases/latest)中；详见[安装](install.md#package-managers)）：
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -137,14 +137,14 @@ nix run github:erkamyaman/rust-anything                                # Nix
 安装完成后，把下面这段连同你应用中那个慢命令一起粘贴给代理：
 
 ```text
-Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
-`go` 会分析负载，挑出最热且可以移植的函数，为它建立桥接、录制它，把移植交给你的代理，最后用 `gate` 验收。想先看计划？`rust-anything analyze .` 会给出一份按优先级排序的清单，说明该移植什么、哪里风险大，不需要模型，也不消耗 token。
+`go` 会分析负载，挑出最热且可以移植的函数，为它建立桥接、录制它，把移植交给你的代理，最后用 `gate` 验收。想先看计划？`python-anything analyze .` 会给出一份按优先级排序的清单，说明该移植什么、哪里风险大，不需要模型，也不消耗 token。
 
 ## 实测结果
 
-下面都是别人写的真实代码，用 Rust Anything 跑出来的结果。每一行都链接到完整记录，里面写着日期、命令以及过程中失败的用例（[全部运行记录](real-world.md)）。
+下面都是别人写的真实代码，用 Python Anything 跑出来的结果。每一行都链接到完整记录，里面写着日期、命令以及过程中失败的用例（[全部运行记录](real-world.md)）。
 
 | 项目 | 移植了什么 | 行为 | 速度 |
 |---|---|---|---|
@@ -163,15 +163,15 @@ Rust 并不自动更快。一个小函数如果每次都要跨桥接调用一次
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/zh-dark.svg">
-    <img src="assets/how-it-works/zh-light.svg" width="880" alt="analyze 规划要移植什么；rust-anything go 建立桥接、录制、让你的代理移植并用 gate 检查，循环直到每个录制的用例都匹配；然后 enable 把调用切换到 Rust">
+    <img src="assets/how-it-works/zh-light.svg" width="880" alt="analyze 规划要移植什么；python-anything go 建立桥接、录制、让你的代理移植并用 gate 检查，循环直到每个录制的用例都匹配；然后 enable 把调用切换到 Rust">
   </picture>
 </p>
 
 **怎样才算完成。** 看行为，而不是你的测试。`record` 用生成的和给定的输入运行原始代码，保存每次调用的返回值、抛出的异常和打印的输出。`gate` 通过时移植才算完成：每个录制的用例都匹配（包括错误类型），并且 fmt、clippy、`cargo test`、`unsafe` 检查、桩代码检查，以及检查录制的答案是否被直接粘贴进移植代码，全部通过。错误消息默认被忽略。`record --messages` 会让之后的每次 `diff` 和 `gate` 都比较它们。Go 和 Swift 无论有没有 `--messages` 都会比较消息，Swift 的 trap 除外。你自己的测试也会运行。
 
-**这不是证明。** Rust Anything 检查 port 在它运行过的用例上与原始程序一致。[Anneal](https://github.com/google/anneal) 则依据规格证明 Rust 代码，例如 `unsafe` 代码没有未定义行为。保留 `unsafe` 的 port 可以两者兼得：安装了 Anneal 时，`gate` 会运行它并打印一行 `anneal`。
+**这不是证明。** Python Anything 检查 port 在它运行过的用例上与原始程序一致。[Anneal](https://github.com/google/anneal) 则依据规格证明 Rust 代码，例如 `unsafe` 代码没有未定义行为。保留 `unsafe` 的 port 可以两者兼得：安装了 Anneal 时，`gate` 会运行它并打印一行 `anneal`。
 
-**选择 Python 解释器。** 将 `RUST_ANYTHING_PYTHON` 设为虚拟环境中的 Python 可执行文件。Python 的录制、比对、`gate`、构建和启用都会使用该解释器。`doctor` 会显示选定的可执行文件。对于 `record --from-tests`，你在 `--` 之后传入的测试命令仍按原样运行。
+**选择 Python 解释器。** 将 `PYTHON_ANYTHING_PYTHON` 设为虚拟环境中的 Python 可执行文件。Python 的录制、比对、`gate`、构建和启用都会使用该解释器。`doctor` 会显示选定的可执行文件。对于 `record --from-tests`，你在 `--` 之后传入的测试命令仍按原样运行。
 
 **你的测试变成用例。** `record --from-tests -- npx jest`（或 `pytest`）运行原始代码自带的测试套件，并录制它对该单元的每一次调用。`--pin-clock` 在两边固定时钟和随机数（TS/JS 走 napi 桥接，以及 Python），让依赖日期的代码也能匹配。参数里含函数、symbol、循环引用、RegExp 或 Error 的调用，不会被 `--from-tests` 录制。
 
@@ -186,19 +186,19 @@ Rust 并不自动更快。一个小函数如果每次都要跨桥接调用一次
 
 **副作用也算数。** 忘了发送 webhook 或邮件的移植必须失败。`app record --effects http,smtp`（或 `--effect-env WEBHOOK_URL=http-url`）让应用连接本地替身，录制每一个外发调用和邮件，`--db-dump "sqlite3 app.db .dump"` 则在每个请求之后录制数据库；replay 会检查移植是否做了同样的事。
 
-**`app lift` 在等什么。** `rust-anything obligations <repo>` 列出原始代码提供的东西（导出、命令、标志、路由、环境变量、它故意失败的地方），`--evidence` 把每一项关联到覆盖它的录制用例。`obligations --check` 说明还有什么在阻止 `app lift`：没有用例覆盖的项、没人认证过的类别、带有 `...` 行的期望文件、前门走了却没有用例能解释的回退。只有导出能完整列出；其余是检测器识别出的内容，由人来认证（`obligations attest`）或附上理由豁免某一项（`obligations waive`）；每个决定都会写一份 ADR。MCP 服务器提供 `obligations`、`obligations_check` 和 `obligations_fallbacks`；前两个只读，第三个只有在收到 `write` 或 `inputs` 时才写入，它们都不会豁免、认证或把用例绑定到某项义务：决定权在你。用较早版本做的移植会在下一次 `app lift` 时停下，直到 `obligations <repo> --check` 什么都不列出。
+**`app lift` 在等什么。** `python-anything obligations <repo>` 列出原始代码提供的东西（导出、命令、标志、路由、环境变量、它故意失败的地方），`--evidence` 把每一项关联到覆盖它的录制用例。`obligations --check` 说明还有什么在阻止 `app lift`：没有用例覆盖的项、没人认证过的类别、带有 `...` 行的期望文件、前门走了却没有用例能解释的回退。只有导出能完整列出；其余是检测器识别出的内容，由人来认证（`obligations attest`）或附上理由豁免某一项（`obligations waive`）；每个决定都会写一份 ADR。MCP 服务器提供 `obligations`、`obligations_check` 和 `obligations_fallbacks`；前两个只读，第三个只有在收到 `write` 或 `inputs` 时才写入，它们都不会豁免、认证或把用例绑定到某项义务：决定权在你。用较早版本做的移植会在下一次 `app lift` 时停下，直到 `obligations <repo> --check` 什么都不列出。
 
 **原始代码还在变？** `app drift` 用录制结果重放原始代码，列出现在响应不同的地方，[GitHub Action](install.md#in-ci) 会在每次 push 时运行 `gate`。
 
-**由你做决定。** 当你纠正移植的行为时，`rules --add "<rule>"` 会保存它，之后每个代理提示都会包含它。rust-anything 写入的所有内容都在 `<repo>/rust/` 里；`enable` 会在原始代码的文件里加一个可以整块删掉的改动，`setup` 则会写好你各个代理的配置。
+**由你做决定。** 当你纠正移植的行为时，`rules --add "<rule>"` 会保存它，之后每个代理提示都会包含它。python-anything 写入的所有内容都在 `<repo>/rust/` 里；`enable` 会在原始代码的文件里加一个可以整块删掉的改动，`setup` 则会写好你各个代理的配置。
 
 **只看报告还是直接迁移，由你选择。** `analyze` 和 `profile` 只出报告：一份按优先级排序的移植计划，以及真实负载下哪些代码最热。它们是普通命令，所以报告不消耗 token。`go` 迁移一个单元：为最热的函数建立桥接，录制它，把移植交给你的代理，然后构建、比对并运行 `gate`，只有全部匹配时才启用。`go` 需要 `profile`，所以适用于 TS/JS、Python、Go、Ruby 和 Java；在 TS/JS 和 Python 中会就地启用单元（`disable` 可以再关掉），其他语言则在 `gate` 和 `bench` 之后停下。PowerShell 单元要手动走完 `bridge`、`record`、`diff`、`gate` 和 `enable`：`profile` 不会运行 PowerShell。
 
 **一次运行要多久。** 一次 `go` 运行移植一个单元，最多 `--rounds` 轮代理交互（默认 3）：一轮用于移植，之后每次 diff 或 gate 失败各一轮。整个应用就是每个单元运行一次，所以你可以在任何一次之后停下。
 
-**计划用便宜的模型，移植用强的模型。** 计划不需要模型。移植时，传入任意代理命令：`rust-anything go --agent "claude --model <model>" -- <workload>`。
+**计划用便宜的模型，移植用强的模型。** 计划不需要模型。移植时，传入任意代理命令：`python-anything go --agent "claude --model <model>" -- <workload>`。
 
-**代理。** `rust-anything setup` 会把它加到 Claude Code、Codex、Cursor、Gemini CLI 和 OpenCode 中。其他 MCP 客户端可以运行 `rust-anything mcp`，这个 skill 也可以用 `npx skills add erkamyaman/rust-anything` 单独安装（见[安装](install.md)）。
+**代理。** `python-anything setup` 会把它加到 Claude Code、Codex、Cursor、Gemini CLI 和 OpenCode 中。其他 MCP 客户端可以运行 `python-anything mcp`，这个 skill 也可以用 `npx skills add erkamyaman/rust-anything` 单独安装（见[安装](install.md)）。
 
 ## Shopify 是怎么做的
 
@@ -209,7 +209,7 @@ Shopify 用大约 90 天把 Storefront Renderer 从 Ruby 重写为 Rust，赶上
 - CPU 只用 Ruby 的一半，响应时间中位数也只有一半，服务器响应时间中位数下降 48%；
 - Black Friday 和 Cyber Monday 的五天里处理了约 3,500 亿个请求，没有发生一次 incident。
 
-Shopify 没有使用 Rust Anything。这是同一种方法，为你的应用打包好了：录制的 case 就是 spec，`diff`、`gate` 和 `app replay` 在本地评判每一次改动，`fuzz --keep`、`shadow` 和 `app shadow --keep` 找出没人写过的 case，front door 带着 kill switch 一次迁移一个单元。他们的文章教了什么，以及每一部分由哪个命令完成：[移植指南](porting-guide.md)和 [rollout](rollout.md)。
+Shopify 没有使用 Python Anything。这是同一种方法，为你的应用打包好了：录制的 case 就是 spec，`diff`、`gate` 和 `app replay` 在本地评判每一次改动，`fuzz --keep`、`shadow` 和 `app shadow --keep` 找出没人写过的 case，front door 带着 kill switch 一次迁移一个单元。他们的文章教了什么，以及每一部分由哪个命令完成：[移植指南](porting-guide.md)和 [rollout](rollout.md)。
 
 ## 语言
 
@@ -233,40 +233,40 @@ Shopify 没有使用 Rust Anything。这是同一种方法，为你的应用打�
 
 | 命令 | 作用 |
 | --- | --- |
-| `rust-anything go -- <workload>` | 分析性能，为最热的函数建立桥接，录制它，把移植交给你的代理，运行 gate，然后启用 |
-| `rust-anything analyze <repo>` | 按优先级排序的迁移计划：单元、就绪程度、风险、依赖 |
-| `rust-anything profile <repo> -- <workload>` | 真实负载下哪些代码最热，以及哪些该移植或批量调用 |
-| `rust-anything bridge <repo> <unit>` | 带有单个单元绑定的 Rust crate，桩代码在 `src/port.rs` |
-| `rust-anything record <crate>` | 录制原始代码的返回值、抛出的异常和打印的输出（`--inputs`、`--from-tests`、`--pin-clock`） |
-| `rust-anything explore <crate>` | 类能到达的每个状态，各自按最短调用序列列出（`--dot` 画出状态图） |
-| `rust-anything diff <crate>` | 用 Rust 模块重放每个录制的用例 |
-| `rust-anything bench <crate>` | 在录制的用例上为原始代码和 Rust 计时，包括桥接开销 |
-| `rust-anything fuzz <crate>` | 给两边喂新的输入：找出录制没有覆盖的部分 |
-| `rust-anything gate <crate>` | 完成的定义 |
-| `rust-anything selftest` | 在临时文件夹中放入错误的移植，并检查 `diff` 和 `gate` 是否都会拒绝 |
-| `rust-anything enable` / `disable <crate>` | 把调用方切换到 Rust，或切回去 |
-| `rust-anything report <crate>` | `REPORT.md` 和一张用于 pull request 的卡片 |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | 移植整个 CLI 或服务器 |
-| `rust-anything obligations <repo>` | 原始代码提供的东西，加上 `--check` 时说明还有什么在阻止 `app lift` |
-| `rust-anything result <id>` | 读取一个大到无法整体返回的结果的一部分（`--detail summary` 或 `auto` 会保存它），按 JSON pointer、`--match` 和分页 |
-| `rust-anything rules <repo> --add "<rule>"` | 你纠正过的行为，之后每次移植都会保留 |
-| `rust-anything map <repo>` | 每个单元、它的 crate、用例和最近一次 diff |
-| `rust-anything cases <crate>` | 按函数：用例数、抛出异常的比例、最常见的错误；`--stats` 增加每个参数和结果的值类型；`--minimize` 列出没有带来新内容的用例 |
-| `rust-anything log <repo>` | 每一次启用或关闭，以及每个 wire、lift 和 gate 的结果，来自 `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | 为代理安装、检查运行时、MCP 服务器 |
+| `python-anything go -- <workload>` | 分析性能，为最热的函数建立桥接，录制它，把移植交给你的代理，运行 gate，然后启用 |
+| `python-anything analyze <repo>` | 按优先级排序的迁移计划：单元、就绪程度、风险、依赖 |
+| `python-anything profile <repo> -- <workload>` | 真实负载下哪些代码最热，以及哪些该移植或批量调用 |
+| `python-anything bridge <repo> <unit>` | 带有单个单元绑定的 Rust crate，桩代码在 `src/port.rs` |
+| `python-anything record <crate>` | 录制原始代码的返回值、抛出的异常和打印的输出（`--inputs`、`--from-tests`、`--pin-clock`） |
+| `python-anything explore <crate>` | 类能到达的每个状态，各自按最短调用序列列出（`--dot` 画出状态图） |
+| `python-anything diff <crate>` | 用 Rust 模块重放每个录制的用例 |
+| `python-anything bench <crate>` | 在录制的用例上为原始代码和 Rust 计时，包括桥接开销 |
+| `python-anything fuzz <crate>` | 给两边喂新的输入：找出录制没有覆盖的部分 |
+| `python-anything gate <crate>` | 完成的定义 |
+| `python-anything selftest` | 在临时文件夹中放入错误的移植，并检查 `diff` 和 `gate` 是否都会拒绝 |
+| `python-anything enable` / `disable <crate>` | 把调用方切换到 Rust，或切回去 |
+| `python-anything report <crate>` | `REPORT.md` 和一张用于 pull request 的卡片 |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | 移植整个 CLI 或服务器 |
+| `python-anything obligations <repo>` | 原始代码提供的东西，加上 `--check` 时说明还有什么在阻止 `app lift` |
+| `python-anything result <id>` | 读取一个大到无法整体返回的结果的一部分（`--detail summary` 或 `auto` 会保存它），按 JSON pointer、`--match` 和分页 |
+| `python-anything rules <repo> --add "<rule>"` | 你纠正过的行为，之后每次移植都会保留 |
+| `python-anything map <repo>` | 每个单元、它的 crate、用例和最近一次 diff |
+| `python-anything cases <crate>` | 按函数：用例数、抛出异常的比例、最常见的错误；`--stats` 增加每个参数和结果的值类型；`--minimize` 列出没有带来新内容的用例 |
+| `python-anything log <repo>` | 每一次启用或关闭，以及每个 wire、lift 和 gate 的结果，来自 `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | 为代理安装、检查运行时、MCP 服务器 |
 
 ## 安全与隐私
 
 录制会真正运行原始代码。请在副本上操作，并让服务器指向测试数据库。
 `record --sandbox` 和 `app record --sandbox` 会在无网络、仓库只读并限制 CPU 的环境里运行它（macOS 上用 sandbox-exec，Linux 上用 bubblewrap；`doctor` 会检查）。macOS 上没有内存限制，Linux 这条路也还没实际跑过（见 [STATUS](STATUS.md)）。
 
-rust-anything 在你自己的机器上运行。CLI、MCP 服务器和 skill 不会把你的代码、录制结果或运行结果发送到任何地方，不收集遥测，也不需要账号。会上网的只有你或你的代理主动运行的东西：Cargo、原始代码需要的包管理器，以及 `gate` 运行 `cargo deny` 或 `cargo audit` 时的 RustSec 数据库。详情见[隐私说明](privacy.md)。
+python-anything 在你自己的机器上运行。CLI、MCP 服务器和 skill 不会把你的代码、录制结果或运行结果发送到任何地方，不收集遥测，也不需要账号。会上网的只有你或你的代理主动运行的东西：Cargo、原始代码需要的包管理器，以及 `gate` 运行 `cargo deny` 或 `cargo audit` 时的 RustSec 数据库。详情见[隐私说明](privacy.md)。
 
 ## 许可证
 
 [MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman)。你在自己仓库中生成的移植代码与产物均归你所有。
 
-除非你另有明确声明，否则你主动提交并希望被纳入 rust-anything 的任何贡献，均按 MIT 授权，不附加任何额外条款或条件。
+除非你另有明确声明，否则你主动提交并希望被纳入 python-anything 的任何贡献，均按 MIT 授权，不附加任何额外条款或条件。
 
 ## 社区
 

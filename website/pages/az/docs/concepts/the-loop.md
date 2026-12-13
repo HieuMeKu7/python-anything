@@ -7,7 +7,7 @@ description: profile, analyze, bridge, record, port, diff, bench, shadow və gat
 
 Hər port, bir isti funksiyadan bütöv tətbiqə qədər, eyni addımlardan vahid-vahid keçir. Port yalnız `gate` keçəndə hazırdır.
 
-rust-anything portu necə yoxlayır, onun əmrləri nəyə qərar verir və məhdudiyyətləri haradadır. [README](/)-yə qayıt.
+python-anything portu necə yoxlayır, onun əmrləri nəyə qərar verir və məhdudiyyətləri haradadır. [README](/)-yə qayıt.
 
 ## Necə işləyir
 
@@ -36,16 +36,16 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 
 | Addım | Əmr | Nə edir |
 | --- | --- | --- |
-| 0. Profil | `rust-anything profile <repo> -- node bench.mjs` | Real iş yükünü dilin profiler-i altında işə salır (node, cProfile, `go test` pprof, JFR, Ruby tracer): daxil olan vaxta görə isti funksiyalar, onları çağıranlar və hansı dövrlərin batch-lənəcəyi; artıq kompilyasiya olunmuş kodu (numba, Cython, JAX) işarələyir, çünki orada Rust az qazandırır |
-| 1. Plan | `rust-anything analyze <repo>` | Vahidlər, port ardıcıllığı, `file:line` ilə risklər, hər vahid üçün körpü, asılılıq-crate uyğunluğu, ən yaxşı ilk portlar; `--whole-app` giriş nöqtələrini və strukturu, crate-i ilə birlikdə hər asılılığı (import edilmiş və ya elan edilmiş), hissələri (bir-birini import edən vahidlər birlikdə köçür) və tövsiyə olunan cavabla nömrələnmiş qərarları əlavə edir |
-| 2. Körpü | `rust-anything bridge <repo> <unit>` | Binding-ləri olan crate (`lib.rs` və mənbə dilin yüklədiyi wrapper) və port ediləcək stub-lar (`port.rs`); `--batch fn:param` çoxlu `param` dəyərini Rust-da saxlayan sinif əlavə edir; `--as-json T` tətbiqin yalnız məlumatla doldurduğu tip parametrini JSON dəyərləri kimi körpü ilə bağlayır |
-| 3. Qeyd | `rust-anything record <crate>` | Orijinalı yaradılmış kənar hallarla (ASCII olmayan, emoji, `-0`, `NaN`, float gözlənilən yerdə int, ...) və hər parametrdəki hər semantik tələ ilə (string uzunluğu və hərf registri, işarəli bölmə, daşma sərhədləri, float çapı, map və sıralama ardıcıllığı) işə salır və `cases.jsonl`-i saxlayır; `--from-tests -- npx jest` (və ya `-- pytest`) həmçinin orijinalın öz test dəstinin etdiyi hər çağırışı qeydə alır; `--float-tolerance 1e-9` rəqəmsal kod üçün float-ların bu pay daxilində uyğun gəlməsinə icazə verir |
-| 3. Qurma | `rust-anything build <crate>` | Rust tərəfini qurur: `.node`, wasm paketi, Python genişlənməsi və ya paylaşılan kitabxana |
-| 3. Diff | `rust-anything diff <crate>` | Qeydə alınmış halları Rust-a qarşı, orijinalı çağıranların çağırdığı kimi təkrar oynadır; uyğunsuzluqları siyahıya alır |
-| 3. Bench | `rust-anything bench <crate>` | Qeydə alınmış halların orijinalda və Rust-da, körpü daxil, vaxtını ölçür |
-| 4. Shadow | `rust-anything shadow <crate>` | Hər ikisini işə salan, orijinalın nəticəsini qaytaran və uyğunsuzluqları bildirən drop-in; `RUST_ANYTHING_MODE=old\|shadow\|new` |
-| 5. Gate | `rust-anything gate <crate>` | fmt, clippy `-D warnings`, testlər, `unsafe` auditi, port edilməmiş heç nə qalmaması, orijinalın hər xəta yolu üçün qeydə alınmış uğursuz hal, orijinalın xəta qaytardığı yerdə `unwrap`/`expect`/`panic!` olmaması (`// INFALLIBLE: <why>` ilə işarələnməyibsə), qurma, API, davranış |
-| Agentlər | `rust-anything setup` | MCP serveri (`rust-anything mcp`, hər addım alət kimi) və iş axını skill-ini ([`skills/rust-anything/SKILL.md`](https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/SKILL.md)) kodlaşdırma agentlərinizdə qeydiyyatdan keçirir |
+| 0. Profil | `python-anything profile <repo> -- node bench.mjs` | Real iş yükünü dilin profiler-i altında işə salır (node, cProfile, `go test` pprof, JFR, Ruby tracer): daxil olan vaxta görə isti funksiyalar, onları çağıranlar və hansı dövrlərin batch-lənəcəyi; artıq kompilyasiya olunmuş kodu (numba, Cython, JAX) işarələyir, çünki orada Rust az qazandırır |
+| 1. Plan | `python-anything analyze <repo>` | Vahidlər, port ardıcıllığı, `file:line` ilə risklər, hər vahid üçün körpü, asılılıq-crate uyğunluğu, ən yaxşı ilk portlar; `--whole-app` giriş nöqtələrini və strukturu, crate-i ilə birlikdə hər asılılığı (import edilmiş və ya elan edilmiş), hissələri (bir-birini import edən vahidlər birlikdə köçür) və tövsiyə olunan cavabla nömrələnmiş qərarları əlavə edir |
+| 2. Körpü | `python-anything bridge <repo> <unit>` | Binding-ləri olan crate (`lib.rs` və mənbə dilin yüklədiyi wrapper) və port ediləcək stub-lar (`port.rs`); `--batch fn:param` çoxlu `param` dəyərini Rust-da saxlayan sinif əlavə edir; `--as-json T` tətbiqin yalnız məlumatla doldurduğu tip parametrini JSON dəyərləri kimi körpü ilə bağlayır |
+| 3. Qeyd | `python-anything record <crate>` | Orijinalı yaradılmış kənar hallarla (ASCII olmayan, emoji, `-0`, `NaN`, float gözlənilən yerdə int, ...) və hər parametrdəki hər semantik tələ ilə (string uzunluğu və hərf registri, işarəli bölmə, daşma sərhədləri, float çapı, map və sıralama ardıcıllığı) işə salır və `cases.jsonl`-i saxlayır; `--from-tests -- npx jest` (və ya `-- pytest`) həmçinin orijinalın öz test dəstinin etdiyi hər çağırışı qeydə alır; `--float-tolerance 1e-9` rəqəmsal kod üçün float-ların bu pay daxilində uyğun gəlməsinə icazə verir |
+| 3. Qurma | `python-anything build <crate>` | Rust tərəfini qurur: `.node`, wasm paketi, Python genişlənməsi və ya paylaşılan kitabxana |
+| 3. Diff | `python-anything diff <crate>` | Qeydə alınmış halları Rust-a qarşı, orijinalı çağıranların çağırdığı kimi təkrar oynadır; uyğunsuzluqları siyahıya alır |
+| 3. Bench | `python-anything bench <crate>` | Qeydə alınmış halların orijinalda və Rust-da, körpü daxil, vaxtını ölçür |
+| 4. Shadow | `python-anything shadow <crate>` | Hər ikisini işə salan, orijinalın nəticəsini qaytaran və uyğunsuzluqları bildirən drop-in; `PYTHON_ANYTHING_MODE=old\|shadow\|new` |
+| 5. Gate | `python-anything gate <crate>` | fmt, clippy `-D warnings`, testlər, `unsafe` auditi, port edilməmiş heç nə qalmaması, orijinalın hər xəta yolu üçün qeydə alınmış uğursuz hal, orijinalın xəta qaytardığı yerdə `unwrap`/`expect`/`panic!` olmaması (`// INFALLIBLE: <why>` ilə işarələnməyibsə), qurma, API, davranış |
+| Agentlər | `python-anything setup` | MCP serveri (`python-anything mcp`, hər addım alət kimi) və iş axını skill-ini ([`skills/python-anything/SKILL.md`](https://github.com/erkamyaman/rust-anything/blob/main/skills/python-anything/SKILL.md)) kodlaşdırma agentlərinizdə qeydiyyatdan keçirir |
 
 ## Hot path-lar: məlumatı Rust-da saxlayın
 
@@ -54,9 +54,9 @@ dövrü köçürməkdir: `profile` onu tapır, `--batch` isə elementləri bir d
 və funksiyanı hər çağırışda hamısının üzərində bütün nüvələrdə, typed array nəticələri ilə işlədən sinif yaradır.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: işləmənin dörddə biri, `matched` tərəfindən hər açar üçün çağırılır: batch edin
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js
@@ -175,16 +175,16 @@ zərər verən şey adətən qeydin xaricində olur, buna görə sərhədlərin 
 
 | Addım | Əmr | Nə edir |
 | --- | --- | --- |
-| 0. Profil | `rust-anything profile <repo> -- node bench.mjs` | Real iş yükünü dilin profiler-i altında işə salır (node, cProfile, `go test` pprof, JFR, Ruby tracer): daxil olan vaxta görə isti funksiyalar, onları çağıranlar və hansı dövrlərin batch-lənəcəyi; artıq kompilyasiya olunmuş kodu (numba, Cython, JAX) işarələyir, çünki orada Rust az qazandırır |
-| 1. Plan | `rust-anything analyze <repo>` | Vahidlər, port ardıcıllığı, `file:line` ilə risklər, hər vahid üçün körpü, asılılıq-crate uyğunluğu, ən yaxşı ilk portlar; `--whole-app` giriş nöqtələrini və strukturu, crate-i ilə birlikdə hər asılılığı (import edilmiş və ya elan edilmiş), hissələri (bir-birini import edən vahidlər birlikdə köçür) və tövsiyə olunan cavabla nömrələnmiş qərarları əlavə edir |
-| 2. Körpü | `rust-anything bridge <repo> <unit>` | Binding-ləri olan crate (`lib.rs` və mənbə dilin yüklədiyi wrapper) və port ediləcək stub-lar (`port.rs`); `--batch fn:param` çoxlu `param` dəyərini Rust-da saxlayan sinif əlavə edir; `--as-json T` tətbiqin yalnız məlumatla doldurduğu tip parametrini JSON dəyərləri kimi körpü ilə bağlayır |
-| 3. Qeyd | `rust-anything record <crate>` | Orijinalı yaradılmış kənar hallarla (ASCII olmayan, emoji, `-0`, `NaN`, float gözlənilən yerdə int, ...) və hər parametrdəki hər semantik tələ ilə (string uzunluğu və hərf registri, işarəli bölmə, daşma sərhədləri, float çapı, map və sıralama ardıcıllığı) işə salır və `cases.jsonl`-i saxlayır; `--from-tests -- npx jest` (və ya `-- pytest`) həmçinin orijinalın öz test dəstinin etdiyi hər çağırışı qeydə alır; `--float-tolerance 1e-9` rəqəmsal kod üçün float-ların bu pay daxilində uyğun gəlməsinə icazə verir |
-| 3. Qurma | `rust-anything build <crate>` | Rust tərəfini qurur: `.node`, wasm paketi, Python genişlənməsi və ya paylaşılan kitabxana |
-| 3. Diff | `rust-anything diff <crate>` | Qeydə alınmış halları Rust-a qarşı, orijinalı çağıranların çağırdığı kimi təkrar oynadır; uyğunsuzluqları siyahıya alır |
-| 3. Bench | `rust-anything bench <crate>` | Qeydə alınmış halların orijinalda və Rust-da, körpü daxil, vaxtını ölçür |
-| 4. Shadow | `rust-anything shadow <crate>` | Hər ikisini işə salan, orijinalın nəticəsini qaytaran və uyğunsuzluqları bildirən drop-in; `RUST_ANYTHING_MODE=old\|shadow\|new` |
-| 5. Gate | `rust-anything gate <crate>` | fmt, clippy `-D warnings`, testlər, `unsafe` auditi, port edilməmiş heç nə qalmaması, orijinalın hər xəta yolu üçün qeydə alınmış uğursuz hal, orijinalın xəta qaytardığı yerdə `unwrap`/`expect`/`panic!` olmaması (`// INFALLIBLE: <why>` ilə işarələnməyibsə), qurma, API, davranış |
-| Agentlər | `rust-anything setup` | MCP serveri (`rust-anything mcp`, hər addım alət kimi) və iş axını skill-ini ([`skills/rust-anything/SKILL.md`](https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/SKILL.md)) kodlaşdırma agentlərinizdə qeydiyyatdan keçirir |
+| 0. Profil | `python-anything profile <repo> -- node bench.mjs` | Real iş yükünü dilin profiler-i altında işə salır (node, cProfile, `go test` pprof, JFR, Ruby tracer): daxil olan vaxta görə isti funksiyalar, onları çağıranlar və hansı dövrlərin batch-lənəcəyi; artıq kompilyasiya olunmuş kodu (numba, Cython, JAX) işarələyir, çünki orada Rust az qazandırır |
+| 1. Plan | `python-anything analyze <repo>` | Vahidlər, port ardıcıllığı, `file:line` ilə risklər, hər vahid üçün körpü, asılılıq-crate uyğunluğu, ən yaxşı ilk portlar; `--whole-app` giriş nöqtələrini və strukturu, crate-i ilə birlikdə hər asılılığı (import edilmiş və ya elan edilmiş), hissələri (bir-birini import edən vahidlər birlikdə köçür) və tövsiyə olunan cavabla nömrələnmiş qərarları əlavə edir |
+| 2. Körpü | `python-anything bridge <repo> <unit>` | Binding-ləri olan crate (`lib.rs` və mənbə dilin yüklədiyi wrapper) və port ediləcək stub-lar (`port.rs`); `--batch fn:param` çoxlu `param` dəyərini Rust-da saxlayan sinif əlavə edir; `--as-json T` tətbiqin yalnız məlumatla doldurduğu tip parametrini JSON dəyərləri kimi körpü ilə bağlayır |
+| 3. Qeyd | `python-anything record <crate>` | Orijinalı yaradılmış kənar hallarla (ASCII olmayan, emoji, `-0`, `NaN`, float gözlənilən yerdə int, ...) və hər parametrdəki hər semantik tələ ilə (string uzunluğu və hərf registri, işarəli bölmə, daşma sərhədləri, float çapı, map və sıralama ardıcıllığı) işə salır və `cases.jsonl`-i saxlayır; `--from-tests -- npx jest` (və ya `-- pytest`) həmçinin orijinalın öz test dəstinin etdiyi hər çağırışı qeydə alır; `--float-tolerance 1e-9` rəqəmsal kod üçün float-ların bu pay daxilində uyğun gəlməsinə icazə verir |
+| 3. Qurma | `python-anything build <crate>` | Rust tərəfini qurur: `.node`, wasm paketi, Python genişlənməsi və ya paylaşılan kitabxana |
+| 3. Diff | `python-anything diff <crate>` | Qeydə alınmış halları Rust-a qarşı, orijinalı çağıranların çağırdığı kimi təkrar oynadır; uyğunsuzluqları siyahıya alır |
+| 3. Bench | `python-anything bench <crate>` | Qeydə alınmış halların orijinalda və Rust-da, körpü daxil, vaxtını ölçür |
+| 4. Shadow | `python-anything shadow <crate>` | Hər ikisini işə salan, orijinalın nəticəsini qaytaran və uyğunsuzluqları bildirən drop-in; `PYTHON_ANYTHING_MODE=old\|shadow\|new` |
+| 5. Gate | `python-anything gate <crate>` | fmt, clippy `-D warnings`, testlər, `unsafe` auditi, port edilməmiş heç nə qalmaması, orijinalın hər xəta yolu üçün qeydə alınmış uğursuz hal, orijinalın xəta qaytardığı yerdə `unwrap`/`expect`/`panic!` olmaması (`// INFALLIBLE: <why>` ilə işarələnməyibsə), qurma, API, davranış |
+| Agentlər | `python-anything setup` | MCP serveri (`python-anything mcp`, hər addım alət kimi) və iş axını skill-ini ([`skills/python-anything/SKILL.md`](https://github.com/erkamyaman/rust-anything/blob/main/skills/python-anything/SKILL.md)) kodlaşdırma agentlərinizdə qeydiyyatdan keçirir |
 ## Növbəti
 
 Hər addımın öz səhifəsi var: [Profil və analiz](/docs/concepts/analyze), [Körpü](/docs/concepts/bridge), [Qeyd](/docs/concepts/record), [Port](/docs/concepts/port), [Diff](/docs/concepts/diff), [Bench](/docs/concepts/bench), [Shadow](/docs/concepts/shadow) və [Gate](/docs/concepts/gate).

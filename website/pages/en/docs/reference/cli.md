@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-description: Every rust-anything command and option, from rust-anything --help and each subcommand's --help.
+description: Every python-anything command and option, from python-anything --help and each subcommand's --help.
 ---
 
 # CLI reference

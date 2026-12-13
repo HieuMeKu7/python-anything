@@ -1,6 +1,6 @@
 ---
 title: ステータス
-description: rust-anything で現在動作するもの、そして各部分が最後にどう確認されたか。
+description: python-anything で現在動作するもの、そして各部分が最後にどう確認されたか。
 ---
 
 # ステータス

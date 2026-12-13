@@ -10,14 +10,14 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::app::{self, RecordOptions};
-use rust_anything::obligations::evidence::{
+use python_anything::app::{self, RecordOptions};
+use python_anything::obligations::evidence::{
     self, BINDINGS_FILE, EVIDENCE_FILE, EVIDENCE_SCHEMA, Entry, Evidence, Link,
 };
-use rust_anything::obligations::{self, Family, Ledger};
+use python_anything::obligations::{self, Family, Ledger};
 use serde_json::{Value, json};
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -40,7 +40,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-evidence-it-{}-{tag}",
+        "python-anything-evidence-it-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -98,7 +98,7 @@ fn http_case(root: &Path, name: &str, method: &str, path: &str, status: u16) {
 
 fn app_config(root: &Path, http: Option<Value>) {
     let mut config = json!({
-        "schema": "rust-anything/app-cases@1",
+        "schema": "python-anything/app-cases@1",
         "name": "t",
         "run": ["node", "server.js"],
     });
@@ -107,7 +107,7 @@ fn app_config(root: &Path, http: Option<Value>) {
     }
     put(
         root,
-        "rust/app-cases/rust-anything.json",
+        "rust/app-cases/python-anything.json",
         &serde_json::to_string_pretty(&config).unwrap(),
     );
 }
@@ -138,7 +138,7 @@ fn unit_crate(
     cases: &[&str],
 ) {
     let manifest = json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": "../..",
         "unit": unit,
         "language": "ts",
@@ -150,7 +150,7 @@ fn unit_crate(
     });
     put(
         root,
-        &format!("rust/{name}/rust-anything.json"),
+        &format!("rust/{name}/python-anything.json"),
         &serde_json::to_string_pretty(&manifest).unwrap(),
     );
     put(
@@ -775,7 +775,7 @@ fn a_manifest_of_another_schema_or_another_repository_is_not_read() {
         vec![],
         &[r#"{"fn":"parse","args":["1"],"ok":1}"#],
     );
-    let path = root.join("rust/elsewhere/rust-anything.json");
+    let path = root.join("rust/elsewhere/python-anything.json");
     let text = std::fs::read_to_string(&path)
         .unwrap()
         .replace("\"../..\"", "\"../../..\"");
@@ -783,8 +783,8 @@ fn a_manifest_of_another_schema_or_another_repository_is_not_read() {
     // A third one with a schema that is not a bridge's.
     put(
         &root,
-        "rust/other/rust-anything.json",
-        r#"{"schema":"rust-anything/app@1"}"#,
+        "rust/other/python-anything.json",
+        r#"{"schema":"python-anything/app@1"}"#,
     );
     let (_, ev) = read(&root);
     assert_eq!(ev.sources.units.len(), 1, "{:#?}", ev.sources);
@@ -804,10 +804,10 @@ fn a_manifest_of_another_bridge_schema_is_not_read_even_if_it_otherwise_reads() 
         vec![],
         &[r#"{"fn":"double","args":[2],"ok":4}"#],
     );
-    let path = root.join("rust/future-port/rust-anything.json");
+    let path = root.join("rust/future-port/python-anything.json");
     let text = std::fs::read_to_string(&path)
         .unwrap()
-        .replace("rust-anything/bridge@1", "rust-anything/bridge@2");
+        .replace("python-anything/bridge@1", "python-anything/bridge@2");
     assert!(text.contains("bridge@2"));
     std::fs::write(&path, text).unwrap();
     let (_, ev) = read(&root);
@@ -1960,7 +1960,7 @@ fn the_port_variable_is_not_linked_when_the_recording_fixes_the_port() {
     let root = repo("ts-server", "http-port-none");
     http_case(&root, "health", "GET", "/health", 200);
     let (_, ev) = read(&root);
-    assert_note(&ev, "env:PORT", "rust-anything.json");
+    assert_note(&ev, "env:PORT", "python-anything.json");
     app_config(&root, None);
     let (_, ev) = read(&root);
     assert_note(&ev, "env:PORT", "no `http` section");
@@ -2711,8 +2711,8 @@ fn app_record_ends_with_the_obligations_that_have_no_case() {
     );
     assert!(
         text.contains(&format!(
-            "run `rust-anything obligations {} --evidence` for candidates",
-            rust_anything::app::cli_path(&root)
+            "run `python-anything obligations {} --evidence` for candidates",
+            python_anything::app::cli_path(&root)
         )),
         "{text}"
     );
@@ -2770,7 +2770,7 @@ fn app_record_on_a_script_with_no_obligations_says_so_instead_of_0_of_0() {
             .unwrap()
     };
     let hint = format!(
-        "No obligations were listed; run `rust-anything obligations {}` to see which \
+        "No obligations were listed; run `python-anything obligations {}` to see which \
          families could not be enumerated\n",
         app::cli_path(path)
     );
@@ -2830,7 +2830,7 @@ fn obligations_evidence_with_a_language_points_to_the_ledger_of_that_language() 
     };
     let hint = |lang: &str| {
         format!(
-            ")\n\nNo obligations were listed; run `rust-anything obligations {}{lang}` to see \
+            ")\n\nNo obligations were listed; run `python-anything obligations {}{lang}` to see \
              which families could not be enumerated\n",
             app::cli_path(path)
         )
@@ -2876,7 +2876,7 @@ fn obligations_evidence_hint_accepts_a_dashed_relative_repo() {
     let evidence = run(&["--evidence", "--lang", "python", "--", "-mixed dir"]);
     assert!(evidence.status.success(), "{evidence:?}");
     let hint = format!(
-        "rust-anything obligations {} --lang python",
+        "python-anything obligations {} --lang python",
         app::cli_path("./-mixed dir")
     );
     let printed = stdout(&evidence);

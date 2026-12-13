@@ -186,7 +186,7 @@ fn bridge_crate(entry: &DirEntry) -> bool {
         && entry.path().join(crate::bridge::MANIFEST).is_file()
 }
 
-/// The repository's `rust/` folder once rust-anything works in it (a recording in `app-cases/`
+/// The repository's `rust/` folder once python-anything works in it (a recording in `app-cases/`
 /// or a front door in `app/`): everything a port writes lives there, and none of it is the
 /// original's source. A project's own `rust/` folder without that state is walked as usual.
 fn port_folder(entry: &DirEntry) -> bool {
@@ -445,7 +445,7 @@ mod tests {
         std::fs::create_dir_all(tmp.join("src")).unwrap();
         std::fs::create_dir_all(tmp.join("rust/x-rs/java")).unwrap();
         std::fs::write(tmp.join("src/A.java"), "").unwrap();
-        std::fs::write(tmp.join("rust/x-rs/rust-anything.json"), "{}").unwrap();
+        std::fs::write(tmp.join("rust/x-rs/python-anything.json"), "{}").unwrap();
         std::fs::write(tmp.join("rust/x-rs/java/A.java"), "").unwrap();
         assert_eq!(files(&tmp), ["src/A.java"]);
         assert!(

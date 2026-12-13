@@ -6,9 +6,9 @@ description: "record ஆன ஒவ்வொரு case-ஐயும் diff Rust
 # Diff மற்றும் known diffs
 
 ```sh
-rust-anything build <crate>
-rust-anything diff <crate>                     # N/N ஆக இருக்கணும்
-rust-anything diff <crate> --json
+python-anything build <crate>
+python-anything diff <crate>                     # N/N ஆக இருக்கணும்
+python-anything diff <crate> --json
 ```
 
 `diff` build ஆன Rust module மேல, original-ஓட callers call பண்ற அதே முறையில call பண்ணி `cases.jsonl`-ஐ replay பண்ணி, mismatches-ஐ list பண்ணும். ஒரு mismatch என்பது behavior வித்தியாசம்: port-ஐ சரி பண்ணுங்க, எப்பவும் recording-ஐ மாத்தாதீங்க.

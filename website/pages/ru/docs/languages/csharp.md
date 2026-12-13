@@ -17,10 +17,10 @@ description: "C# находится в превью. analyze читает про
 Запись собранного приложения:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Портирование модулей через P/Invoke появится следующим. До тех пор `bridge` отклоняет модули C# с понятным сообщением.

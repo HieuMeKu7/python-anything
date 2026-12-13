@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 fn sandbox_runs() -> bool {
-    match rust_anything::process::sandbox_ready() {
+    match python_anything::process::sandbox_ready() {
         Ok(_) => true,
         Err(why) => {
             eprintln!("skipped: no sandbox here ({why})");
@@ -20,7 +20,7 @@ fn sandbox_runs() -> bool {
 
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-sandbox-{name}-{}",
+        "python-anything-sandbox-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -176,7 +176,7 @@ fn a_sandboxed_fuzz_run_cannot_write_the_source() {
         crate_dir.as_os_str(),
     ]));
     // A pure-Python stand-in for the built package, so the port side needs no build.
-    let lib = rust_anything::bridge::Manifest::load(&crate_dir)
+    let lib = python_anything::bridge::Manifest::load(&crate_dir)
         .unwrap()
         .lib_name();
     let package = crate_dir.join("python").join(&lib);

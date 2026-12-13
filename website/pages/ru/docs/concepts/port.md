@@ -5,7 +5,7 @@ description: Написание port.rs, единственного файла, 
 
 # Порт
 
-Порт пишете вы или ваш агент в `src/port.rs`. Всё остальное в крейте генерируется. После изменения сигнатуры в `port.rs` запустите `rust-anything refresh <crate>`.
+Порт пишете вы или ваш агент в `src/port.rs`. Всё остальное в крейте генерируется. После изменения сигнатуры в `port.rs` запустите `python-anything refresh <crate>`.
 
 ## Правила, которые экономят раунд diff
 
@@ -28,11 +28,11 @@ description: Написание port.rs, единственного файла, 
 [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo):
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # напишите src/port.rs
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Первый порт, который индексировал по Rust `char`, прошёл простые тесты, но провалил `diff`:
@@ -46,7 +46,7 @@ rust-anything gate demo/fuzzy-rs
 `demo/*/src/port.rs` использует сгенерированные хелперы `utf16` и проходит 2000/2000 кейсов и гейт,
 и как napi-rs (`demo/fuzzy-napi`), и как wasm-bindgen (`demo/fuzzy-rs`).
 
-План, который rust-anything пишет для всего x18n: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+План, который python-anything пишет для всего x18n: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 ## Каким большим он должен быть?
 
 `gate` сравнивает число строк порта с оригиналом и падает при превышении в 3x (плюс 50 строк на импорты и сигнатуры). Превышение обычно означает, что вы вручную пишете то, что уже делает какой-то крейт, или обрабатываете кейсы по одному. `analyze` перечисляет крейты, которые стоит использовать.

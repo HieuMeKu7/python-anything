@@ -328,11 +328,13 @@ fn go_build_tag_matches_host(source: &str) -> bool {
     true
 }
 
-/// Re-declares exported sentinel errors and emits `rustAnythingToErr` so `errors.Is` and `==`
+/// Re-declares exported sentinel errors and emits `pythonAnythingToErr` so `errors.Is` and `==`
 /// match the package's own error values.
 fn emit_sentinel_lookup(out: &mut String, sentinels: &[crate::lang::go::SentinelError]) {
     if sentinels.is_empty() {
-        out.push_str("\nfunc rustAnythingToErr(msg string) error {\n\treturn errors.New(msg)\n}\n");
+        out.push_str(
+            "\nfunc pythonAnythingToErr(msg string) error {\n\treturn errors.New(msg)\n}\n",
+        );
         return;
     }
     out.push('\n');
@@ -346,11 +348,11 @@ fn emit_sentinel_lookup(out: &mut String, sentinels: &[crate::lang::go::Sentinel
         }
     }
     out.push_str(
-        "\ntype rustAnythingWrappedErr struct {\n\tsentinel error\n\tmsg      string\n}\n\n\
-         func (e *rustAnythingWrappedErr) Error() string { return e.msg }\n\
-         func (e *rustAnythingWrappedErr) Unwrap() error { return e.sentinel }\n\n\
-         type rustAnythingSentinel struct {\n\tname    string\n\ttext    string\n\thasText bool\n\terr     error\n}\n\n\
-         var rustAnythingSentinels = []rustAnythingSentinel{\n",
+        "\ntype pythonAnythingWrappedErr struct {\n\tsentinel error\n\tmsg      string\n}\n\n\
+         func (e *pythonAnythingWrappedErr) Error() string { return e.msg }\n\
+         func (e *pythonAnythingWrappedErr) Unwrap() error { return e.sentinel }\n\n\
+         type pythonAnythingSentinel struct {\n\tname    string\n\ttext    string\n\thasText bool\n\terr     error\n}\n\n\
+         var pythonAnythingSentinels = []pythonAnythingSentinel{\n",
     );
     for s in sentinels {
         let name_q = serde_json::to_string(&s.name).unwrap_or_else(|_| format!("{:?}", s.name));
@@ -370,17 +372,17 @@ fn emit_sentinel_lookup(out: &mut String, sentinels: &[crate::lang::go::Sentinel
     out.push_str(
         r#"}
 
-func rustAnythingToErr(msg string) error {
-	for _, s := range rustAnythingSentinels {
+func pythonAnythingToErr(msg string) error {
+	for _, s := range pythonAnythingSentinels {
 		if msg == s.name || (s.hasText && msg == s.text) {
 			return s.err
 		}
 	}
-	for _, s := range rustAnythingSentinels {
+	for _, s := range pythonAnythingSentinels {
 		if prefix := s.name + ": "; strings.HasPrefix(msg, prefix) {
 			rest := strings.TrimPrefix(msg, prefix)
 			if !s.hasText {
-				return &rustAnythingWrappedErr{sentinel: s.err, msg: rest}
+				return &pythonAnythingWrappedErr{sentinel: s.err, msg: rest}
 			}
 			return fmt.Errorf("%w: %s", s.err, rest)
 		}
@@ -401,8 +403,8 @@ func rustAnythingToErr(msg string) error {
 
 /// JSON helpers shared by the wrapper and the driver.
 const HELPERS_GO: &str = r#"
-// rustAnythingDecode decodes JSON into target; floats may be {"$num": "NaN" | "Infinity" | ...}.
-func rustAnythingDecode(raw json.RawMessage, target any) error {
+// pythonAnythingDecode decodes JSON into target; floats may be {"$num": "NaN" | "Infinity" | ...}.
+func pythonAnythingDecode(raw json.RawMessage, target any) error {
 	if f, ok := target.(*float64); ok && len(raw) > 0 && raw[0] == '{' {
 		var marker map[string]string
 		if err := json.Unmarshal(raw, &marker); err != nil {
@@ -430,7 +432,7 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 		}
 		out := make([]float64, len(items))
 		for i, item := range items {
-			if err := rustAnythingDecode(item, &out[i]); err != nil {
+			if err := pythonAnythingDecode(item, &out[i]); err != nil {
 				return err
 			}
 		}
@@ -440,7 +442,7 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 	// The same for float32, which Go keeps apart from float64.
 	if f32, ok := target.(*float32); ok && len(raw) > 0 && raw[0] == '{' {
 		var f float64
-		if err := rustAnythingDecode(raw, &f); err != nil {
+		if err := pythonAnythingDecode(raw, &f); err != nil {
 			return err
 		}
 		*f32 = float32(f)
@@ -453,7 +455,7 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 		}
 		out := make([]float32, len(items))
 		for i, item := range items {
-			if err := rustAnythingDecode(item, &out[i]); err != nil {
+			if err := pythonAnythingDecode(item, &out[i]); err != nil {
 				return err
 			}
 		}
@@ -475,7 +477,7 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 			return errors.New("a list of the wrong length for a fixed-size array")
 		}
 		for i, item := range items {
-			if err := rustAnythingDecode(item, rv.Elem().Index(i).Addr().Interface()); err != nil {
+			if err := pythonAnythingDecode(item, rv.Elem().Index(i).Addr().Interface()); err != nil {
 				return err
 			}
 		}
@@ -487,14 +489,14 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 	return json.Unmarshal(raw, target)
 }
 
-// rustAnythingEncode marks the floats JSON cannot carry.
-func rustAnythingEncode(v any) any {
-	// A fixed-size array, item by item: rustAnythingDecode reads markers in one, so a NaN that
+// pythonAnythingEncode marks the floats JSON cannot carry.
+func pythonAnythingEncode(v any) any {
+	// A fixed-size array, item by item: pythonAnythingDecode reads markers in one, so a NaN that
 	// reached the original's call must reach the port's too instead of failing json.Marshal.
 	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Array {
 		items := make([]any, rv.Len())
 		for i := range items {
-			items[i] = rustAnythingEncode(rv.Index(i).Interface())
+			items[i] = pythonAnythingEncode(rv.Index(i).Interface())
 		}
 		return items
 	}
@@ -541,16 +543,16 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
         (false, true) => "\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n",
     };
     let mut out = format!(
-        "// Package {pkg} is the Rust port of `{unit}`, generated by rust-anything: the same API, each\n\
-         // function calling the Rust library. Regenerate with `rust-anything refresh`.\n\
+        "// Package {pkg} is the Rust port of `{unit}`, generated by python-anything: the same API, each\n\
+         // function calling the Rust library. Regenerate with `python-anything refresh`.\n\
          package {pkg}\n\n\
          /*\n#cgo LDFLAGS: -L${{SRCDIR}}/../target/release -l{lib} -Wl,-rpath,${{SRCDIR}}/../target/release\n\
          #include <stdbool.h>\n#include <stdint.h>\n#include <stdlib.h>\n\
-         char *rust_anything_call(const char *name, const char *args);\n\
-         void rust_anything_free(char *ptr);\n\
-         void rust_anything_take(void *held, uint8_t *out);\n{typed_c}*/\nimport \"C\"\n\n\
+         char *python_anything_call(const char *name, const char *args);\n\
+         void python_anything_free(char *ptr);\n\
+         void python_anything_take(void *held, uint8_t *out);\n{typed_c}*/\nimport \"C\"\n\n\
          import (\n\t\"encoding/binary\"\n\t\"encoding/json\"\n\t\"errors\"\n{extra_imports}\t\"math\"\n\t\"reflect\"\n\t\"runtime\"\n\t\"sync\"\n\t\"unsafe\"\n)\n\nvar _ = binary.LittleEndian\nvar _ = runtime.KeepAlive\nvar _ sync.RWMutex\n\n\
-         var RustAnythingStdout interface{{ Write([]byte) (int, error) }}\n",
+         var PythonAnythingStdout interface{{ Write([]byte) (int, error) }}\n",
         pkg = package_name(m),
         unit = m.unit,
         typed_c = typed_prototypes(m, api),
@@ -562,15 +564,15 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     out.push_str(HELPERS_GO);
     out.push_str(
         r#"
-type rustAnythingAnswer struct {
+type pythonAnythingAnswer struct {
 	Ok    json.RawMessage `json:"ok"`
 	Error *string         `json:"error"`
 	Panic *string         `json:"panic"`
 }
 
-func rustAnythingCall(name string, args ...any) (json.RawMessage, error) {
+func pythonAnythingCall(name string, args ...any) (json.RawMessage, error) {
 	for i, a := range args {
-		args[i] = rustAnythingEncode(a)
+		args[i] = pythonAnythingEncode(a)
 	}
 	encoded, err := json.Marshal(args)
 	if err != nil {
@@ -580,12 +582,12 @@ func rustAnythingCall(name string, args ...any) (json.RawMessage, error) {
 	defer C.free(unsafe.Pointer(cName))
 	cArgs := C.CString(string(encoded))
 	defer C.free(unsafe.Pointer(cArgs))
-	answer := C.rust_anything_call(cName, cArgs)
+	answer := C.python_anything_call(cName, cArgs)
 	if answer == nil {
-		panic("rust-anything: no answer from " + name)
+		panic("python-anything: no answer from " + name)
 	}
-	defer C.rust_anything_free(answer)
-	var a rustAnythingAnswer
+	defer C.python_anything_free(answer)
+	var a pythonAnythingAnswer
 	if err := json.Unmarshal([]byte(C.GoString(answer)), &a); err != nil {
 		panic(err)
 	}
@@ -593,12 +595,12 @@ func rustAnythingCall(name string, args ...any) (json.RawMessage, error) {
 		panic("Rust panic: " + *a.Panic)
 	}
 	if a.Error != nil {
-		return nil, rustAnythingToErr(*a.Error)
+		return nil, pythonAnythingToErr(*a.Error)
 	}
 	return a.Ok, nil
 }
 
-func rustAnythingMust(err error) {
+func pythonAnythingMust(err error) {
 	if err != nil {
 		panic(err)
 	}
@@ -673,8 +675,8 @@ func rustAnythingMust(err error) {
             // into the caller's slice or map, the text to `os.Stdout`, then the result or error.
             let _ = writeln!(
                 out,
-                "\tanswer, err := rustAnythingCall(\"{}\"{call_args})\n\trustAnythingMust(err)\n\
-                 \tvar fx rustAnythingEffects\n\trustAnythingMust(json.Unmarshal(answer, &fx))",
+                "\tanswer, err := pythonAnythingCall(\"{}\"{call_args})\n\tpythonAnythingMust(err)\n\
+                 \tvar fx pythonAnythingEffects\n\tpythonAnythingMust(json.Unmarshal(answer, &fx))",
                 f.name
             );
             let mut n = 0;
@@ -683,23 +685,23 @@ func rustAnythingMust(err error) {
                     let ty = f.params[i].native_type.as_deref().unwrap_or("any");
                     let _ = writeln!(
                         out,
-                        "\tvar after{n} {ty}\n\trustAnythingMust(rustAnythingDecode(fx.After[{n}], &after{n}))\n\
-                         \trustAnythingCopyBack({}, after{n})",
+                        "\tvar after{n} {ty}\n\tpythonAnythingMust(pythonAnythingDecode(fx.After[{n}], &after{n}))\n\
+                         \tpythonAnythingCopyBack({}, after{n})",
                         wrapper_arg(i)
                     );
                     n += 1;
                 }
             }
             out.push_str(
-                "\tif RustAnythingStdout != nil {\n\t\tRustAnythingStdout.Write([]byte(fx.Stdout))\n\t} else {\n\t\tos.Stdout.WriteString(fx.Stdout)\n\t}\n\tvar raw json.RawMessage = fx.Ret\n\tvar err2 error\n\
-                 \tif fx.Error != nil {\n\t\terr2 = rustAnythingToErr(*fx.Error)\n\t}\n\t_ = raw\n",
+                "\tif PythonAnythingStdout != nil {\n\t\tPythonAnythingStdout.Write([]byte(fx.Stdout))\n\t} else {\n\t\tos.Stdout.WriteString(fx.Stdout)\n\t}\n\tvar raw json.RawMessage = fx.Ret\n\tvar err2 error\n\
+                 \tif fx.Error != nil {\n\t\terr2 = pythonAnythingToErr(*fx.Error)\n\t}\n\t_ = raw\n",
             );
         }
         let raw = if results.is_empty() { "_" } else { "raw" };
         if effects.is_none() {
             let _ = writeln!(
                 out,
-                "\t{raw}, err := rustAnythingCall(\"{}\"{call_args})",
+                "\t{raw}, err := pythonAnythingCall(\"{}\"{call_args})",
                 f.name
             );
         }
@@ -715,22 +717,22 @@ func rustAnythingMust(err error) {
                 }
             );
         } else {
-            let _ = writeln!(out, "\trustAnythingMust({err_var})");
+            let _ = writeln!(out, "\tpythonAnythingMust({err_var})");
         }
         out.push_str(&decls);
         match results.len() {
             0 => {}
-            1 => out.push_str("\trustAnythingMust(rustAnythingDecode(raw, &r0))\n"),
+            1 => out.push_str("\tpythonAnythingMust(pythonAnythingDecode(raw, &r0))\n"),
             n => {
                 let _ = writeln!(
                     out,
-                    "\tvar parts []json.RawMessage\n\trustAnythingMust(json.Unmarshal(raw, &parts))\n\
-                     \tif len(parts) != {n} {{\n\t\tpanic(\"rust-anything: expected {n} results\")\n\t}}"
+                    "\tvar parts []json.RawMessage\n\tpythonAnythingMust(json.Unmarshal(raw, &parts))\n\
+                     \tif len(parts) != {n} {{\n\t\tpanic(\"python-anything: expected {n} results\")\n\t}}"
                 );
                 for i in 0..n {
                     let _ = writeln!(
                         out,
-                        "\trustAnythingMust(rustAnythingDecode(parts[{i}], &r{i}))"
+                        "\tpythonAnythingMust(pythonAnythingDecode(parts[{i}], &r{i}))"
                     );
                 }
             }
@@ -836,7 +838,7 @@ fn typed_prototypes(m: &Manifest, api: &crate::codegen::PortApi) -> String {
         params.push("char **err".into());
         let _ = writeln!(
             out,
-            "int rust_anything_t_{}({});",
+            "int python_anything_t_{}({});",
             f.js_name,
             params.join(", ")
         );
@@ -845,7 +847,7 @@ fn typed_prototypes(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     for (e, ..) in wire_fns(m, api) {
         let _ = writeln!(
             out,
-            "int rust_anything_w_{}(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap, size_t *out_len, void **held, char **err);",
+            "int python_anything_w_{}(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap, size_t *out_len, void **held, char **err);",
             e.name
         );
     }
@@ -854,17 +856,17 @@ fn typed_prototypes(m: &Manifest, api: &crate::codegen::PortApi) -> String {
 
 /// What the Go wrapper does with the answer of a function that changes arguments or prints.
 const EFFECTS_HELPERS_GO: &str = r#"
-type rustAnythingEffects struct {
+type pythonAnythingEffects struct {
 	Ret    json.RawMessage   `json:"ret"`
 	After  []json.RawMessage `json:"after"`
 	Error  *string           `json:"error"`
 	Stdout string            `json:"stdout"`
 }
 
-// rustAnythingCopyBack writes `source` into the caller's own slice or map: the elements a slice
+// pythonAnythingCopyBack writes `source` into the caller's own slice or map: the elements a slice
 // holds, as the original changes them (a slice cannot change its length for its caller), and a
 // map's entries.
-func rustAnythingCopyBack(target, source any) {
+func pythonAnythingCopyBack(target, source any) {
 	t, s := reflect.ValueOf(target), reflect.ValueOf(source)
 	switch t.Kind() {
 	case reflect.Slice:
@@ -884,18 +886,18 @@ func rustAnythingCopyBack(target, source any) {
 "#;
 
 const TYPED_HELPERS_GO: &str = r#"
-// rustAnythingStr is a string's bytes for C, without copying; nil for "".
-func rustAnythingStr(s string) *C.uint8_t {
+// pythonAnythingStr is a string's bytes for C, without copying; nil for "".
+func pythonAnythingStr(s string) *C.uint8_t {
 	if len(s) == 0 {
 		return nil
 	}
 	return (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(s)))
 }
 
-// rustAnythingErr takes the error message the Rust side allocated.
-func rustAnythingErr(p *C.char) string {
+// pythonAnythingErr takes the error message the Rust side allocated.
+func pythonAnythingErr(p *C.char) string {
 	msg := C.GoString(p)
-	C.rust_anything_free(p)
+	C.python_anything_free(p)
 	return msg
 }
 "#;
@@ -941,7 +943,7 @@ fn typed_go(e: &ExportedFn) -> String {
         let t = typed_type(p.native_type.as_deref().unwrap_or_default()).expect("typed");
         match t.c {
             "string" => {
-                args.push(format!("rustAnythingStr({name})"));
+                args.push(format!("pythonAnythingStr({name})"));
                 args.push(format!("C.size_t(len({name}))"));
             }
             "int64_t" => args.push(format!("C.int64_t({name})")),
@@ -960,15 +962,15 @@ fn typed_go(e: &ExportedFn) -> String {
     let fail = |body: &mut String| {
         if fallible {
             let ret = if zero.is_empty() {
-                "rustAnythingToErr(rustAnythingErr(errp))".to_string()
+                "pythonAnythingToErr(pythonAnythingErr(errp))".to_string()
             } else {
-                format!("{zero}, rustAnythingToErr(rustAnythingErr(errp))")
+                format!("{zero}, pythonAnythingToErr(pythonAnythingErr(errp))")
             };
             let _ = writeln!(body, "\tif status == 1 {{\n\t\treturn {ret}\n\t}}");
         } else {
             let _ = writeln!(
                 body,
-                "\tif status == 1 {{\n\t\tpanic(rustAnythingErr(errp))\n\t}}"
+                "\tif status == 1 {{\n\t\tpanic(pythonAnythingErr(errp))\n\t}}"
             );
         }
     };
@@ -983,7 +985,7 @@ fn typed_go(e: &ExportedFn) -> String {
                 a.push("&n".into());
                 a.push("&held".into());
                 a.push("&errp".into());
-                format!("C.rust_anything_t_{}({})", e.name, a.join(", "))
+                format!("C.python_anything_t_{}({})", e.name, a.join(", "))
             };
             let _ = writeln!(
                 body,
@@ -991,7 +993,7 @@ fn typed_go(e: &ExportedFn) -> String {
                 call("buf")
             );
             body.push_str(
-                "\tif status == 2 {\n\t\tbuf = make([]byte, int(n))\n\t\tC.rust_anything_take(held, (*C.uint8_t)(unsafe.Pointer(&buf[0])))\n\t\tstatus = 0\n\t}\n",
+                "\tif status == 2 {\n\t\tbuf = make([]byte, int(n))\n\t\tC.python_anything_take(held, (*C.uint8_t)(unsafe.Pointer(&buf[0])))\n\t\tstatus = 0\n\t}\n",
             );
             fail(&mut body);
             let _ = writeln!(body, "\treturn string(buf[:n]){ok_tail}");
@@ -1007,7 +1009,7 @@ fn typed_go(e: &ExportedFn) -> String {
             a.push("&errp".into());
             let _ = writeln!(
                 body,
-                "\tvar out {ty}\n\tstatus := C.rust_anything_t_{}({})",
+                "\tvar out {ty}\n\tstatus := C.python_anything_t_{}({})",
                 e.name,
                 a.join(", ")
             );
@@ -1023,7 +1025,7 @@ fn typed_go(e: &ExportedFn) -> String {
             a.push("&errp".into());
             let _ = writeln!(
                 body,
-                "\tstatus := C.rust_anything_t_{}({})",
+                "\tstatus := C.python_anything_t_{}({})",
                 e.name,
                 a.join(", ")
             );
@@ -1045,7 +1047,7 @@ fn typed_go(e: &ExportedFn) -> String {
 }
 
 /// The typed `extern "C"` functions for `lib.rs`. Status: 0 ok, 1 error (message in `err`,
-/// freed with `rust_anything_free`), 2 the string result needs `*out_len` bytes.
+/// freed with `python_anything_free`), 2 the string result needs `*out_len` bytes.
 pub fn typed_rs(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     let mut out = String::from(
         r#"
@@ -1091,7 +1093,7 @@ unsafe fn fail(err: *mut *mut c_char, message: String) -> i32 {
     1
 }
 
-/// Copies `bytes` into Go's buffer, or keeps them for `rust_anything_take` and answers 2.
+/// Copies `bytes` into Go's buffer, or keeps them for `python_anything_take` and answers 2.
 ///
 /// # Safety
 ///
@@ -1116,10 +1118,10 @@ unsafe fn give(bytes: Vec<u8>, out: *mut u8, out_cap: usize, out_len: *mut usize
 /// # Safety
 ///
 /// `held` is what that call wrote, taken once; `out` has room for the bytes.
-// SAFETY: exported unmangled under a name only rust-anything defines.
+// SAFETY: exported unmangled under a name only python-anything defines.
 #[unsafe(no_mangle)]
 // SAFETY: callers uphold the contract under `# Safety`.
-pub unsafe extern "C" fn rust_anything_take(held: *mut std::ffi::c_void, out: *mut u8) {
+pub unsafe extern "C" fn python_anything_take(held: *mut std::ffi::c_void, out: *mut u8) {
     // SAFETY: `held` came from `give` (see above).
     let bytes = unsafe { Box::from_raw(held.cast::<Vec<u8>>()) };
     // SAFETY: `out` has room for the bytes (see above).
@@ -1176,9 +1178,9 @@ pub unsafe extern "C" fn rust_anything_take(held: *mut std::ffi::c_void, out: *m
         let _ = writeln!(
             out,
             "\n/// `{proto}`: a typed call.\n///\n/// # Safety\n///\n/// Called by the generated Go wrapper with valid pointers.\n\
-             // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+             // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
              // SAFETY: callers uphold the contract under `# Safety`.\n\
-             pub unsafe extern \"C\" fn rust_anything_t_{name}({params}) -> i32 {{\n{convert}    \
+             pub unsafe extern \"C\" fn python_anything_t_{name}({params}) -> i32 {{\n{convert}    \
              match {run_call} {{\n        Ok(value) => {ok}\n        \
              // SAFETY: Go passes a valid `err`.\n        Err(message) => unsafe {{ fail(err, message) }},\n    }}\n}}",
             proto = e.prototype.as_deref().unwrap_or(&e.name),
@@ -1409,26 +1411,26 @@ fn wire_go(e: &ExportedFn, params: &[(String, Ty)], result: Option<&Ty>) -> Stri
     }
     let call = |buf: &str| {
         format!(
-            "C.rust_anything_w_{}(cwPtr(cwb), C.size_t(len(cwb)), (*C.uint8_t)(unsafe.Pointer(&{buf}[0])), C.size_t(len({buf})), &n, &held, &errp)",
+            "C.python_anything_w_{}(cwPtr(cwb), C.size_t(len(cwb)), (*C.uint8_t)(unsafe.Pointer(&{buf}[0])), C.size_t(len({buf})), &n, &held, &errp)",
             e.name
         )
     };
     let _ = writeln!(
         body,
         "\tvar cwStack [512]byte\n\tcwOut := cwStack[:]\n\tvar n C.size_t\n\tvar errp *C.char\n\tvar held unsafe.Pointer\n\tstatus := {}\n\
-         \tif status == 2 {{\n\t\tcwOut = make([]byte, int(n))\n\t\tC.rust_anything_take(held, (*C.uint8_t)(unsafe.Pointer(&cwOut[0])))\n\t\tstatus = 0\n\t}}",
+         \tif status == 2 {{\n\t\tcwOut = make([]byte, int(n))\n\t\tC.python_anything_take(held, (*C.uint8_t)(unsafe.Pointer(&cwOut[0])))\n\t\tstatus = 0\n\t}}",
         call("cwOut"),
     );
     let mut fail_ret: Vec<String> = names.clone();
     if fallible {
-        fail_ret.push("rustAnythingToErr(rustAnythingErr(errp))".into());
+        fail_ret.push("pythonAnythingToErr(pythonAnythingErr(errp))".into());
         let _ = writeln!(
             body,
             "\tif status == 1 {{\n\t\treturn {}\n\t}}",
             fail_ret.join(", ")
         );
     } else {
-        body.push_str("\tif status == 1 {\n\t\tpanic(rustAnythingErr(errp))\n\t}\n");
+        body.push_str("\tif status == 1 {\n\t\tpanic(pythonAnythingErr(errp))\n\t}\n");
     }
     if !results.is_empty() {
         body.push_str("\tcwr := &cwReader{b: cwOut[:n]}\n");
@@ -1525,9 +1527,9 @@ fn wire_rs_fn(
     };
     Some(format!(
         "\n{statics}\n/// `{proto}`: binary wire.\n///\n/// # Safety\n///\n/// Called by the generated Go wrapper with valid pointers.\n\
-         // SAFETY: exported unmangled under a name only rust-anything defines.\n#[unsafe(no_mangle)]\n\
+         // SAFETY: exported unmangled under a name only python-anything defines.\n#[unsafe(no_mangle)]\n\
          // SAFETY: callers uphold the contract under `# Safety`.\n\
-         pub unsafe extern \"C\" fn rust_anything_w_{name}(in_ptr: *const u8, in_len: usize, out: *mut u8, out_cap: usize, out_len: *mut usize, held: *mut *mut std::ffi::c_void, err: *mut *mut c_char) -> i32 {{\n    \
+         pub unsafe extern \"C\" fn python_anything_w_{name}(in_ptr: *const u8, in_len: usize, out: *mut u8, out_cap: usize, out_len: *mut usize, held: *mut *mut std::ffi::c_void, err: *mut *mut c_char) -> i32 {{\n    \
          let input: &[u8] = if in_len == 0 {{\n        &[]\n    }} else {{\n        \
          // SAFETY: Go passes its buffer and length.\n        unsafe {{ std::slice::from_raw_parts(in_ptr, in_len) }}\n    }};\n    \
          let result = run(|| {{\n        let r = &mut wire::Reader::new(input);\n{reads}        let w = &mut wire::Writer::default();\n{write}        \
@@ -1560,7 +1562,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
             let t = qualify(p.native_type.as_deref().unwrap_or("any"));
             let _ = writeln!(
                 cases,
-                "\t\tvar a{i} {t}\n\t\tif rustAnythingDecode(argAt(args, {i}), &a{i}) != nil {{\n\t\t\treturn invalid\n\t\t}}"
+                "\t\tvar a{i} {t}\n\t\tif pythonAnythingDecode(argAt(args, {i}), &a{i}) != nil {{\n\t\t\treturn invalid\n\t\t}}"
             );
             args.push(format!("a{i}"));
         }
@@ -1569,7 +1571,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
             let t = qualify(p.native_type.as_deref().unwrap_or("any"));
             let _ = writeln!(
                 prepares,
-                "\t\tvar a{i} {t}\n\t\tif rustAnythingDecode(argAt(args, {i}), &a{i}) != nil {{\n\t\t\treturn nil\n\t\t}}"
+                "\t\tvar a{i} {t}\n\t\tif pythonAnythingDecode(argAt(args, {i}), &a{i}) != nil {{\n\t\t\treturn nil\n\t\t}}"
             );
         }
         let _ = writeln!(
@@ -1600,7 +1602,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
         );
         if fallible {
             cases.push_str(
-                "\t\tif err != nil {\n\t\t\tres := map[string]any{\"error\": err.Error(), \"fx\": fx, \"now\": now}\n\t\t\tif s := rustAnythingSentinelName(err); s != \"\" {\n\t\t\t\tres[\"sentinel\"] = s\n\t\t\t}\n\t\t\treturn res\n\t\t}\n",
+                "\t\tif err != nil {\n\t\t\tres := map[string]any{\"error\": err.Error(), \"fx\": fx, \"now\": now}\n\t\t\tif s := pythonAnythingSentinelName(err); s != \"\" {\n\t\t\t\tres[\"sentinel\"] = s\n\t\t\t}\n\t\t\treturn res\n\t\t}\n",
             );
         }
         let ok = match results.len() {
@@ -1620,7 +1622,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
         );
     }
     let sentinels = crate::lang::go::sentinel_errors(&sentinel_sources(m));
-    let mut sentinel_fn = String::from("func rustAnythingSentinelName(err error) string {\n");
+    let mut sentinel_fn = String::from("func pythonAnythingSentinelName(err error) string {\n");
     if !sentinels.is_empty() {
         sentinel_fn.push_str("\tfor e := err; e != nil; e = errors.Unwrap(e) {\n");
         for s in &sentinels {
@@ -1641,7 +1643,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
             s.name
         );
     }
-    sentinel_fn.push_str("\treturn \"\"\n}\n\nvar rustAnythingDynamic = map[string]bool{");
+    sentinel_fn.push_str("\treturn \"\"\n}\n\nvar pythonAnythingDynamic = map[string]bool{");
     for s in sentinels
         .iter()
         .filter(|s| s.message.is_none() && s.alias_of.is_none())
@@ -1658,7 +1660,7 @@ pub fn driver(m: &Manifest, import_path: &str) -> String {
         .replace("// HELPERS\n", HELPERS_GO)
 }
 
-const DRIVER_GO: &str = r#"// Generated by rust-anything: calls the package's functions by name.
+const DRIVER_GO: &str = r#"// Generated by python-anything: calls the package's functions by name.
 package main
 
 import (
@@ -1680,13 +1682,13 @@ import (
 
 var _ = errors.New
 
-// driverEncode is rustAnythingEncode at any depth. encoding/json refuses NaN and infinities
+// driverEncode is pythonAnythingEncode at any depth. encoding/json refuses NaN and infinities
 // wherever they sit, and rewrites a string that is not valid UTF-8 to U+FFFD: both would drop or
 // blur a recorded case. Floats become {"$num": ...} markers and such a string becomes
 // {"$bytes": [...]}. Values json.Marshal already carries are returned untouched, so their key
 // order and shape stay as before.
 func driverEncode(v any) any {
-	v = rustAnythingEncode(v)
+	v = pythonAnythingEncode(v)
 	text, err := json.Marshal(v)
 	// An invalid byte is written as the six characters \ufffd by encoding/json, and as a literal
 	// U+FFFD by newer Go versions: look for both, or the string is carried as U+FFFD without a
@@ -1739,7 +1741,7 @@ func deepEncode(v reflect.Value, depth int) any {
 	}
 	switch v.Kind() {
 	case reflect.Float32, reflect.Float64:
-		return rustAnythingEncode(v.Float())
+		return pythonAnythingEncode(v.Float())
 	case reflect.String:
 		text := v.String()
 		if utf8.ValidString(text) {
@@ -2053,7 +2055,7 @@ func record(inputs, out string) {
 	defer f.Close()
 	w := bufio.NewWriter(f)
 	defer w.Flush()
-	progress := os.Getenv("RUST_ANYTHING_PROGRESS")
+	progress := os.Getenv("PYTHON_ANYTHING_PROGRESS")
 	for index, c := range cases {
 		if progress != "" {
 			if p, err := os.OpenFile(progress, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
@@ -2177,7 +2179,7 @@ func diff(cases, out string) {
 			delete(got, "effects_error")
 			legacy++
 		}
-		if s, ok := got["sentinel"].(string); ok && rustAnythingDynamic[s] {
+		if s, ok := got["sentinel"].(string); ok && pythonAnythingDynamic[s] {
 			var wantS, wantE string
 			json.Unmarshal(c["sentinel"], &wantS)
 			json.Unmarshal(c["error"], &wantE)
@@ -2188,7 +2190,7 @@ func diff(cases, out string) {
 				}
 			}
 		}
-		if e, ok := got["error"]; ok && os.Getenv("RUST_ANYTHING_ERROR_TEXT") == "ignore" {
+		if e, ok := got["error"]; ok && os.Getenv("PYTHON_ANYTHING_ERROR_TEXT") == "ignore" {
 			if want, ok := expected["error"]; ok && !strings.Contains(fmt.Sprint(e), "Rust panic:") {
 				got["error"] = want
 				if canon(expected) == canon(got) {
@@ -2283,7 +2285,7 @@ func main() {
 
 /// A shadow package with the original's API: each call runs the original and the Rust port
 /// (through the wrapper), returns the original's results and logs mismatches.
-/// `RUST_ANYTHING_MODE=old` runs the original only, `new` the port only.
+/// `PYTHON_ANYTHING_MODE=old` runs the original only, `new` the port only.
 pub fn shadow(m: &Manifest, original: &str) -> String {
     let wrapper = crate::harness_go::wrapper_module(m);
     let sentinels = crate::lang::go::sentinel_errors(&sentinel_sources(m));
@@ -2295,16 +2297,16 @@ pub fn shadow(m: &Manifest, original: &str) -> String {
     };
     let mut out = format!(
         "// Package {pkg} runs the Go original and the Rust port of `{unit}` side by side. Generated\n\
-         // by rust-anything: import it in place of {original}. RUST_ANYTHING_MODE=old|shadow|new.\n\
+         // by python-anything: import it in place of {original}. PYTHON_ANYTHING_MODE=old|shadow|new.\n\
          package {pkg}\n\n\
          import (\n\t\"encoding/json\"\n{extra_imports}\t\"log\"\n\t\"os\"\n\t\"reflect\"\n\t\"sync/atomic\"\n\n\
          \torig \"{original}\"\n\tport \"{wrapper}\"\n)\n\n\
-         var mode = func() string {{\n\tif m := os.Getenv(\"RUST_ANYTHING_MODE\"); m != \"\" {{\n\t\treturn m\n\t}}\n\treturn \"shadow\"\n}}()\n\n\
+         var mode = func() string {{\n\tif m := os.Getenv(\"PYTHON_ANYTHING_MODE\"); m != \"\" {{\n\t\treturn m\n\t}}\n\treturn \"shadow\"\n}}()\n\n\
          // Calls and Mismatches count shadowed calls.\nvar Calls, Mismatches atomic.Int64\n\n\
          // convert moves a value between the original's and the wrapper's identical types.\n\
          func convert[T any](v any) T {{\n\tvar out T\n\tif text, err := json.Marshal(v); err == nil {{\n\t\t_ = json.Unmarshal(text, &out)\n\t}}\n\treturn out\n}}\n\n\
          func compare(name string, expected, actual []any) {{\n\tCalls.Add(1)\n\tif !reflect.DeepEqual(expected, actual) {{\n\
-         \t\tif Mismatches.Add(1) <= 10 {{\n\t\t\tlog.Printf(\"[rust-anything] mismatch in %s: expected %v, got %v\", name, expected, actual)\n\t\t}}\n\t}}\n}}\n",
+         \t\tif Mismatches.Add(1) <= 10 {{\n\t\t\tlog.Printf(\"[python-anything] mismatch in %s: expected %v, got %v\", name, expected, actual)\n\t\t}}\n\t}}\n}}\n",
         pkg = package_name(m),
         unit = m.unit,
     );
@@ -2352,8 +2354,8 @@ pub fn shadow(m: &Manifest, original: &str) -> String {
         out.push_str("\treturn err\n}\n");
     }
     out.push_str(
-        "\ntype rustAnythingHeld struct{}\n\nfunc (rustAnythingHeld) Write(p []byte) (int, error) { return len(p), nil }\n\n\
-         func init() {\n\tif mode != \"new\" {\n\t\tport.RustAnythingStdout = rustAnythingHeld{}\n\t}\n}\n",
+        "\ntype pythonAnythingHeld struct{}\n\nfunc (pythonAnythingHeld) Write(p []byte) (int, error) { return len(p), nil }\n\n\
+         func init() {\n\tif mode != \"new\" {\n\t\tport.PythonAnythingStdout = pythonAnythingHeld{}\n\t}\n}\n",
     );
     for f in &m.exports {
         let (results, fallible) = results(f);
@@ -2695,12 +2697,12 @@ func Json(raw uint64) uint64 { return raw }"#,
         crate::bridge::match_export_names(&manifest, &mut api);
         let go = wrapper(&manifest, &api);
         assert!(go.contains("func Typed(raArg0 int, raArg1 string) int {"));
-        assert!(go.contains("C.rust_anything_t_Typed(C.int64_t(raArg0),"));
+        assert!(go.contains("C.python_anything_t_Typed(C.int64_t(raArg0),"));
         assert!(go.contains("int64_t ra_arg0, const uint8_t *ra_arg1_ptr"));
         assert!(go.contains("func Wire(raArg0 []int, raArg1 []int) []int {"));
-        assert!(go.contains("C.rust_anything_w_Wire(cwPtr(cwb)"));
+        assert!(go.contains("C.python_anything_w_Wire(cwPtr(cwb)"));
         assert!(go.contains("func Json(raArg0 uint64) uint64 {"));
-        assert!(go.contains(r#"raw, err := rustAnythingCall("Json", raArg0)"#));
+        assert!(go.contains(r#"raw, err := pythonAnythingCall("Json", raArg0)"#));
         let typed = typed_rs(&manifest, &api);
         assert!(typed.contains("port::typed(ra_arg0, ra_arg1)"));
         let wire = wire_rs(&manifest, &api);
@@ -2762,8 +2764,10 @@ func Label(mode string, orig string) string { return mode + orig }"#,
 
     #[test]
     fn maps_sentinel_errors_in_wrapper_driver_and_shadow() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-go-sentinels-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-go-sentinels-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("store")).unwrap();
         let src = r#"package store
@@ -2832,15 +2836,15 @@ func Lookup(id int) (string, error) {
         assert!(!w.contains("ErrOtherOS"), "{w}");
         assert!(w.contains("hasText: true"), "{w}");
         assert!(
-            w.contains("func rustAnythingToErr(msg string) error"),
+            w.contains("func pythonAnythingToErr(msg string) error"),
             "{w}"
         );
         assert!(w.contains("fmt.Errorf(\"%w: %s\""), "{w}");
         assert!(
-            w.contains("rustAnythingToErr(rustAnythingErr(errp))"),
+            w.contains("pythonAnythingToErr(pythonAnythingErr(errp))"),
             "{w}"
         );
-        assert!(!w.contains("errors.New(rustAnythingErr(errp))"), "{w}");
+        assert!(!w.contains("errors.New(pythonAnythingErr(errp))"), "{w}");
 
         let d = driver(&manifest, "example.com/app/store");
         assert!(d.contains("errors.Is(err, pkg.ErrNotFound)"), "{d}");
@@ -2853,7 +2857,7 @@ func Lookup(id int) (string, error) {
         assert!(s.contains("func remapErr(err error) error"), "{s}");
         assert!(s.contains("remapErr(n1)"), "{s}");
         assert!(
-            s.contains("port.RustAnythingStdout = rustAnythingHeld{}"),
+            s.contains("port.PythonAnythingStdout = pythonAnythingHeld{}"),
             "a port that prints though the original does not would write to os.Stdout: {s}"
         );
 
@@ -2870,7 +2874,7 @@ func Lookup(id int) (string, error) {
             return;
         }
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-go-sentinel-diff-{}",
+            "python-anything-go-sentinel-diff-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -3146,7 +3150,7 @@ func TestPanicEffects(t *testing.T) {
             return;
         }
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-go-encode-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-go-encode-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("calc")).unwrap();
         std::fs::create_dir_all(dir.join("drv")).unwrap();

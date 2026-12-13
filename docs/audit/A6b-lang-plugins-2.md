@@ -24,7 +24,7 @@ Read for context (not in scope, partial): `src/lang/mod.rs` 1-430 (all), `src/la
 (manifest helpers).
 
 Experiments (scratch folder `.../scratchpad/A6b/`, nothing written in the repository except this report). I
-copied the prebuilt `target/debug/rust-anything` to the scratch folder and ran `analyze`, `bridge` and (Ruby,
+copied the prebuilt `target/debug/python-anything` to the scratch folder and ran `analyze`, `bridge` and (Ruby,
 PHP, which only need `ruby` and `php`) `record` on small fixtures I wrote: `rb`, `rb2`, `rb3`, `ph`, `kt`,
 `kt2`/`kt3`, `cs`, `cs2`, `sw`, `sw2`, `ps`. `kotlinc`, `dotnet`, `swiftc` and `pwsh` are not installed, so for
 Kotlin, C#, Swift and PowerShell I confirmed what `analyze`/`bridge` claim (exports, blockers, risks, generated
@@ -200,7 +200,7 @@ wrapper text), not the replay verdicts. No `cargo` was run in the repository.
 
 ### A6b-10 [H5] [MEDIUM] [PLAUSIBLE] Locale, culture and time zone are neither pinned nor flagged (C#, Ruby, PHP, Kotlin, Swift)
 - No harness sets `LANG`, `LC_ALL`, `TZ`, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` (grep of `.env(` in
-  `harness_*.rs`: only .NET telemetry, `RUST_ANYTHING_*`). C# `ToUpper()`, `StartsWith(string)`, `string.Compare`,
+  `harness_*.rs`: only .NET telemetry, `PYTHON_ANYTHING_*`). C# `ToUpper()`, `StartsWith(string)`, `string.Compare`,
   `ToString("N2")`, `SortedDictionary<string,..>` (mapped to `Record<string, ..>` at `csharp.rs:691`) and
   `OrderBy` are culture-sensitive and the plugin has no risk for them (`csharp.rs:384-392` lists only
   `Substring/IndexOf/...`); PowerShell has the pitfall text for `İ` but a `-f`/`.ToString()` format uses the current
@@ -278,7 +278,7 @@ wrapper text), not the replay verdicts. No `cargo` was run in the repository.
   script blocks, `[ref]` and unknown .NET types are blockers; the wrapper reuses the original `param()` block so
   defaults and validation attributes stay in PowerShell (`tests/powershell.rs` checks it and mutates the port).
 - `tests/powershell.rs`, `tests/swift.rs`, `tests/ruby_recording.rs` skip with a printed `skipped: ...` when the
-  runtime is missing, and `RUST_ANYTHING_REQUIRE` turns that into a failure (`tests/common/mod.rs:3,39`); the first
+  runtime is missing, and `PYTHON_ANYTHING_REQUIRE` turns that into a failure (`tests/common/mod.rs:3,39`); the first
   test of each of the PowerShell and Swift files (bridge only) runs without the runtime. STATUS marks all of them
   "Tested", not "Verified".
 - Comments and string contents do not produce AST-based risks (Ruby, PHP, C#, Swift, PowerShell); only Kotlin's

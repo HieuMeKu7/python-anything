@@ -6,7 +6,7 @@ description: Eine Portierung, die einmal pro Element aufgerufen wird, verliert g
 # Batches und Hot Paths
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # oder: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # oder: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` erzeugt eine Klasse, die die `param`-Werte einmal entgegennimmt und in Rust hält: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Pro Anfrage liefert `run(<other args>)` jedes Ergebnis als ein Array, und `rank(<other args>, min)` liefert die Indizes der Elemente, die besten zuerst. Es läuft auf allen Kernen, und die Fehler sind die des Originals. Jede Sprache außer C bekommt Batches.
@@ -16,9 +16,9 @@ die Schleife zu verlagern: `profile` findet sie, und `--batch` erzeugt eine Klas
 und die Funktion pro Aufruf über alle ausführt, auf allen Kernen, mit Ergebnissen als Typed Arrays.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: ein Viertel des Laufs, pro Key von `matched` aufgerufen: als Batch ausführen
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

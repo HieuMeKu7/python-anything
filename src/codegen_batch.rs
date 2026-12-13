@@ -191,7 +191,7 @@ fn spec_of<'a>(b: &Batch, api: &'a PortApi, dynamic: bool) -> Result<Spec<'a>, S
         return Err(format!(
             "batch results must be numbers, booleans or strings (`String` or `Vec<u16>`); `{}` returns `{}`; \
              drop the batch: leave out `--batch`, or, if the crate already has it, run \
-             `rust-anything refresh <crate> --no-batch {}`",
+             `python-anything refresh <crate> --no-batch {}`",
             b.function, f.ret, b.function
         ));
     }

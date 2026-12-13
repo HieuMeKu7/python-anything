@@ -9,7 +9,7 @@ description: "Set up பண்றது, tests எங்க போகும், 
 
 ## தொடங்குறதுக்கு முன்னாடி
 
-- **ஒரு bug:** நீங்க run பண்ண command, அதன் output, உங்க platform மற்றும் rust-anything version (`rust-anything --version`) கூட ஒரு [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) திறங்க. ஒரு சின்ன repro project ரொம்ப உதவும்.
+- **ஒரு bug:** நீங்க run பண்ண command, அதன் output, உங்க platform மற்றும் python-anything version (`python-anything --version`) கூட ஒரு [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) திறங்க. ஒரு சின்ன repro project ரொம்ப உதவும்.
 - **ஒரு பெரிய மாற்றம்** (ஒரு புது language, ஒரு புது command, ஒரு unit அல்லது recording என்னங்கிறதுல மாற்றம்): நீங்க எழுதுறதுக்கு முன்னாடி வடிவத்துல ஒத்துப்போக முதல்ல ஒரு issue திறங்க. பழைய முடிவுகளுக்கான காரணங்கள் [DECISIONS.md](https://github.com/erkamyaman/rust-anything/blob/main/DECISIONS.md)-ல இருக்கு.
 - **ஒரு security பிரச்சனை:** public issue திறக்காதீங்க; [SECURITY.md](https://github.com/erkamyaman/rust-anything/blob/main/SECURITY.md) பாருங்க.
 
@@ -33,14 +33,14 @@ description: "Set up பண்றது, tests எங்க போகும், 
 
 ```sh
 git clone https://github.com/erkamyaman/rust-anything
-cd rust-anything
+cd python-anything
 git config core.hooksPath .githooks
 cargo test
 ```
 
 [mise](https://mise.jdx.dev) வச்சு, `mise install` CI பயன்படுத்துற அதே Rust, Node, Python, Go, Ruby மற்றும் Java versions-ஐக் கொண்டுவரும், மேலும் `hk.pkl`-ல உள்ள [hk](https://hk.jdx.dev) hooks-ஐ install பண்ணும் (மேல உள்ள secrets check, கூடவே ஒவ்வொரு commit-க்கு முன்னாடியும் `cargo fmt` மற்றும் `cargo clippy`). `core.hooksPath` வரிக்குப் பதிலா அதைப் பயன்படுத்துங்க.
 
-`cargo run -- doctor` இந்த runtimes-ல எது உங்ககிட்ட இருக்கு, அவற்றோட versions, மற்றும் ஒவ்வொண்ணையும் install அல்லது update பண்ற command-ஐப் பட்டியலிடும். ஒரு இல்லாத runtime அதோட tests-ஐ skip பண்றதுக்குப் பதிலா fail ஆக்க (CI இதைத்தான் பண்ணுது), அதை `RUST_ANYTHING_REQUIRE`-ல குறிப்பிடுங்க, எ.கா. `RUST_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
+`cargo run -- doctor` இந்த runtimes-ல எது உங்ககிட்ட இருக்கு, அவற்றோட versions, மற்றும் ஒவ்வொண்ணையும் install அல்லது update பண்ற command-ஐப் பட்டியலிடும். ஒரு இல்லாத runtime அதோட tests-ஐ skip பண்றதுக்குப் பதிலா fail ஆக்க (CI இதைத்தான் பண்ணுது), அதை `PYTHON_ANYTHING_REQUIRE`-ல குறிப்பிடுங்க, எ.கா. `PYTHON_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
 
 Hook `scripts/check-secrets.sh`-ஐ run பண்ணும், அது நீங்க commit பண்றதுல keys, tokens மற்றும் personal home-folder paths-ஐ மறுக்கும். CI இதை ஒவ்வொரு file-லயும் run பண்ணும்.
 
@@ -86,11 +86,11 @@ Hook `scripts/check-secrets.sh`-ஐ run பண்ணும், அது நீ�
   - `tests/swift.rs`: bridge, record (ஒரு overflow trap மற்றும் throw ஆன errors உட்பட), diff மற்றும் gate செய்யப்பட்ட ஒரு SwiftPM target, `diff`-ல fail ஆக வேண்டிய ரெண்டு தவறான ports கூட; `swiftc` இல்லன்னா skip ஆகும்.
   - `tests/untyped_js_types.rs`: JSDoc அல்லது ஒரு sibling declaration file-ல இருந்து untyped JavaScript-க்கான types.
   - `tests/android_device.rs`: adb வழியா on-device recording; device இல்லன்னா skip ஆகும்.
-  - `tests/diff_before_build.rs`: build செய்யாத crate-ல `diff`, `bench` மற்றும் `fuzz`, node, python அல்லது go-வை start பண்றதுக்கு முன்னாடியே "no built library ... (run `rust-anything build <crate>` first)"-ன்னு நிக்கும்.
+  - `tests/diff_before_build.rs`: build செய்யாத crate-ல `diff`, `bench` மற்றும் `fuzz`, node, python அல்லது go-வை start பண்றதுக்கு முன்னாடியே "no built library ... (run `python-anything build <crate>` first)"-ன்னு நிக்கும்.
   - `tests/diff_missing_folder.rs` மற்றும் `tests/missing_crate.rs`: இல்லாத ஒரு crate folder-ல run செய்யப்படுற commands (எ.கா. crate folder-ல manifest இல்லாதபோது `diff` `record`-ஐப் பரிந்துரைக்காதது, மற்றும் இல்லாத crate folder-ல `disable`, `report` மற்றும் `shadow` அந்த folder-ஐப் பெயரிட்டு முதல்ல `bridge`-ஐப் பரிந்துரைப்பது).
   - Unit tests code பக்கத்துலயே இருக்கும்.
 - **Fixtures** என்பவை `tests/fixtures/` கீழ இருக்குற சின்ன apps. CLI மற்றும் HTTP fixtures எல்லா மொழிகளிலும் ஒரே commands மற்றும் routes-ஐ implement பண்ணும் (`tcli upper|len|div|words|copy|now`, `/hello`, `/upper`, `/div/{a}/{b}`, `/now`), அதனால ஒரு புது ஒண்ணை மத்தவற்றோட behavior-க்கு ஒண்ணே மாதிரி வச்சுக்கோங்க.
-- **Generate ஆன code** (rust-anything எழுதுற bridges, drivers மற்றும் front doors) `clippy -D warnings`-ஐயும் pass பண்ணணும், ஏன்னா பயனர்களின் crates-ல `gate` அதை run பண்ணும்.
+- **Generate ஆன code** (python-anything எழுதுற bridges, drivers மற்றும் front doors) `clippy -D warnings`-ஐயும் pass பண்ணணும், ஏன்னா பயனர்களின் crates-ல `gate` அதை run பண்ணும்.
 - **Style:** உங்களைச் சுத்தி இருக்குற code கூட பொருத்துங்க. Code-ஆல தானா சொல்ல முடியாததுக்கு மட்டும் comments வச்சுக்கோங்க, ஒரு மாற்றத்துக்கான காரணத்தைப் பதிலுக்கு pull request-ல போடுங்க.
 
 ## ஒரு crate mapping சேர்க்க {#add-a-crate-mapping}
@@ -131,17 +131,17 @@ cargo test
 - உங்களால test பண்ண முடியாத எதையும் குறிப்பிடுங்க (வேற ஒரு OS, உங்ககிட்ட இல்லாத ஒரு runtime).
 - ஒரே மாற்றமா வச்சுக்கோங்க: ரெண்டு fixes ரெண்டு pull requests-ஆ review பண்ண ஈஸியா இருக்கும்.
 
-CI Ubuntu, macOS மற்றும் Windows-ல run ஆகுது. Ubuntu `check` job-ல Node மற்றும் cargo இருக்கு (`RUST_ANYTHING_REQUIRE=node,cargo`); macOS Python, Go, Ruby, Java மற்றும் wasm-bindgen CLI-ஐச் சேர்க்கும். Windows `cargo test --lib app::tests::shell_words`, `analyze`, `diff_missing_folder` மற்றும் `doctor` suites (Windows-ஓட 1 MB main-thread stack-ல debug CLI) மற்றும் `native` bridge suite-ஐ மட்டுமே run பண்ணும்; `cargo test`-ஓட மிச்சம் Ubuntu மற்றும் macOS-ல மட்டுமே run ஆகுது, அதனால முடிஞ்சா CLI code-ல பண்ற ஒரு மாற்றத்தை Windows-ல நீங்களே check பண்ணுங்க. `powershell` job Ubuntu மற்றும் Windows-ல PowerShell tests-ஐ run பண்ணும், Ubuntu மற்றும் macOS images-லயும் `pwsh` இருக்கு. PHP, .NET மற்றும் Kotlin எங்கயும் install செய்யப்படல, அதனால அவற்றோட tests அங்க skip ஆகும்: அவற்றைத் தொடுற ஒரு மாற்றத்துக்கு முன்னாடி `PATH`-ல அவற்றோட local-ஆ `cargo test` run பண்ணுங்க (`docs/STATUS.md`, "Tests எங்க run ஆகுது"-ல அதே பிரிவு இருக்கு). ஒரு முதல் தடவை contributor-க்கு, CI run-ஐ ஒரு maintainer approve பண்ண GitHub காத்திருக்கும், அதனால checks தொடங்குறதுக்கு முன்னாடி ஒரு சின்ன தாமதத்தை எதிர்பாருங்க.
+CI Ubuntu, macOS மற்றும் Windows-ல run ஆகுது. Ubuntu `check` job-ல Node மற்றும் cargo இருக்கு (`PYTHON_ANYTHING_REQUIRE=node,cargo`); macOS Python, Go, Ruby, Java மற்றும் wasm-bindgen CLI-ஐச் சேர்க்கும். Windows `cargo test --lib app::tests::shell_words`, `analyze`, `diff_missing_folder` மற்றும் `doctor` suites (Windows-ஓட 1 MB main-thread stack-ல debug CLI) மற்றும் `native` bridge suite-ஐ மட்டுமே run பண்ணும்; `cargo test`-ஓட மிச்சம் Ubuntu மற்றும் macOS-ல மட்டுமே run ஆகுது, அதனால முடிஞ்சா CLI code-ல பண்ற ஒரு மாற்றத்தை Windows-ல நீங்களே check பண்ணுங்க. `powershell` job Ubuntu மற்றும் Windows-ல PowerShell tests-ஐ run பண்ணும், Ubuntu மற்றும் macOS images-லயும் `pwsh` இருக்கு. PHP, .NET மற்றும் Kotlin எங்கயும் install செய்யப்படல, அதனால அவற்றோட tests அங்க skip ஆகும்: அவற்றைத் தொடுற ஒரு மாற்றத்துக்கு முன்னாடி `PATH`-ல அவற்றோட local-ஆ `cargo test` run பண்ணுங்க (`docs/STATUS.md`, "Tests எங்க run ஆகுது"-ல அதே பிரிவு இருக்கு). ஒரு முதல் தடவை contributor-க்கு, CI run-ஐ ஒரு maintainer approve பண்ண GitHub காத்திருக்கும், அதனால checks தொடங்குறதுக்கு முன்னாடி ஒரு சின்ன தாமதத்தை எதிர்பாருங்க.
 
 Pull requests அவற்றோட commits அப்படியே வைக்கப்பட்டு merge செய்யப்படும், அதனால உங்க history உங்களோடதாகவே இருக்கும். ஒரு மாற்றத்துக்குச் சின்ன சரிசெய்தல்கள் தேவைப்பட்டா, இன்னொரு round கேட்குறதுக்குப் பதிலா ஒரு maintainer மேல ஒரு commit சேர்க்கலாம்.
 
 ## உங்க contribution-ஓட license
 
-rust-anything [MIT](https://github.com/erkamyaman/rust-anything/blob/main/LICENSE-MIT) கீழ license செய்யப்பட்டது. நீங்க வெளிப்படையா வேற மாதிரி சொன்னாலன்றி, rust-anything-ல சேர்க்க நீங்க வேண்டுமென்றே submit பண்ற எந்த contribution-உம் எந்தக் கூடுதல் நிபந்தனைகளும் இல்லாம MIT license செய்யப்படும்.
+python-anything [MIT](https://github.com/erkamyaman/rust-anything/blob/main/LICENSE-MIT) கீழ license செய்யப்பட்டது. நீங்க வெளிப்படையா வேற மாதிரி சொன்னாலன்றி, python-anything-ல சேர்க்க நீங்க வேண்டுமென்றே submit பண்ற எந்த contribution-உம் எந்தக் கூடுதல் நிபந்தனைகளும் இல்லாம MIT license செய்யப்படும்.
 
 ## ஒரு real port-ஐப் பகிருங்க {#share-a-real-port}
 
-என்ன வேலை செய்யுது மற்றும் என்ன உடையுதுங்கிறதுக்கு உண்மையான projects-ஓட ports தான் சிறந்த ஆதாரம். நீங்க உண்மையான எதுலயாவது rust-anything-ஐப் பயன்படுத்தியிருந்தா, அதை [docs/real-world.md](/docs/real-world/overview)-ல சேர்க்குற ஒரு issue அல்லது pull request ரொம்ப வரவேற்கப்படுது. அந்த project, நீங்க run பண்ண commands, case counts, மற்றும் உங்களை ஆச்சரியப்படுத்திய எதையும் சேருங்க.
+என்ன வேலை செய்யுது மற்றும் என்ன உடையுதுங்கிறதுக்கு உண்மையான projects-ஓட ports தான் சிறந்த ஆதாரம். நீங்க உண்மையான எதுலயாவது python-anything-ஐப் பயன்படுத்தியிருந்தா, அதை [docs/real-world.md](/docs/real-world/overview)-ல சேர்க்குற ஒரு issue அல்லது pull request ரொம்ப வரவேற்கப்படுது. அந்த project, நீங்க run பண்ண commands, case counts, மற்றும் உங்களை ஆச்சரியப்படுத்திய எதையும் சேருங்க.
 
 ## Code of conduct
 

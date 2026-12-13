@@ -1,4 +1,4 @@
-# Contributing to rust-anything
+# Contributing to python-anything
 
 Thanks for helping. Bug reports, fixes, new language support and write-ups of real ports are all
 welcome, and you don't need to ask before opening a pull request for a bug fix.
@@ -6,8 +6,8 @@ welcome, and you don't need to ask before opening a pull request for a bug fix.
 ## Before you start
 
 - **A bug:** open an [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) with
-  the command you ran, its output, your platform and the rust-anything version
-  (`rust-anything --version`). A tiny repro project helps most.
+  the command you ran, its output, your platform and the python-anything version
+  (`python-anything --version`). A tiny repro project helps most.
 - **A bigger change** (a new language, a new command, a change to what a unit or a recording is):
   open an issue first so we can agree on the shape before you write it. The reasons behind past
   choices are in [DECISIONS.md](./DECISIONS.md).
@@ -35,7 +35,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 
 ```sh
 git clone https://github.com/erkamyaman/rust-anything
-cd rust-anything
+cd python-anything
 git config core.hooksPath .githooks
 cargo test
 ```
@@ -47,8 +47,8 @@ check above, plus `cargo fmt` and `cargo clippy` before each commit). Use it ins
 
 `cargo run -- doctor` lists which of these runtimes you have, their versions, and the command
 that installs or updates each one. To make a missing runtime fail its tests instead of skipping
-them (CI does this), name it in `RUST_ANYTHING_REQUIRE`, e.g.
-`RUST_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
+them (CI does this), name it in `PYTHON_ANYTHING_REQUIRE`, e.g.
+`PYTHON_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
 
 The hook runs `scripts/check-secrets.sh`, which refuses keys, tokens and personal home-folder
 paths in what you commit. CI runs it on every file.
@@ -56,9 +56,9 @@ paths in what you commit. CI runs it on every file.
 ## A fast loop
 
 A full `cargo test` builds and runs every language's suites: about 20 minutes on a 4-core
-container. While you work, and when a port you are making needs a fix in rust-anything:
+container. While you work, and when a port you are making needs a fix in python-anything:
 
-- **Build in debug.** `cargo build`, then run `target/debug/rust-anything` (or
+- **Build in debug.** `cargo build`, then run `target/debug/python-anything` (or
   `cargo run -- <command>`). The generated glue, drivers and templates are compiled into the
   binary, so a debug build checks a fix against a real port as well as a release build does, and
   builds in a fraction of the time. A port's own crate is built with `--release` either way.
@@ -74,7 +74,7 @@ container. While you work, and when a port you are making needs a fix in rust-an
     "Picked up ..." line is recorded as the program's stderr. Unset both.
   - A POSIX locale (`LANG` unset or `C`): `java_cli_lifts_to_pure_rust` also fails, as the JVM
     reads `héllo` as 6 characters. Run with `LANG=C.UTF-8`.
-  - A missing runtime: its tests skip, and say so in the log, unless `RUST_ANYTHING_REQUIRE`
+  - A missing runtime: its tests skip, and say so in the log, unless `PYTHON_ANYTHING_REQUIRE`
     names it.
   - A loaded machine: the Java CLI tests can time out, and pass when run alone.
 
@@ -174,7 +174,7 @@ container. While you work, and when a port you are making needs a fix in rust-an
     file.
   - `tests/android_device.rs`: on-device recording over adb; skipped without a device.
   - `tests/diff_before_build.rs`: `diff`, `bench` and `fuzz` on an unbuilt crate stop before starting
-    node, python or go, with "no built library ... (run `rust-anything build <crate>` first)".
+    node, python or go, with "no built library ... (run `python-anything build <crate>` first)".
   - `tests/diff_missing_folder.rs` and `tests/missing_crate.rs`: commands run on a crate folder
     that is missing (e.g. `diff` not suggesting `record` when the crate folder has no manifest,
     and every crate command on a non-existent or empty crate folder naming it and suggesting
@@ -225,7 +225,7 @@ container. While you work, and when a port you are making needs a fix in rust-an
 - **Fixtures** are small apps under `tests/fixtures/`. The CLI and HTTP fixtures implement the same
   commands and routes in every language (`tcli upper|len|div|words|copy|now`, `/hello`, `/upper`,
   `/div/{a}/{b}`, `/now`), so keep a new one identical in behavior to the others.
-- **Generated code** (the bridges, drivers and front doors rust-anything writes) has to pass
+- **Generated code** (the bridges, drivers and front doors python-anything writes) has to pass
   `clippy -D warnings` too, since `gate` runs it on users' crates.
 - **Style:** match the code around you. Keep comments for what the code can't say on its own, and
   put the reasoning for a change in the pull request instead.
@@ -270,7 +270,7 @@ Translations are welcome and community-maintained. Say which language you are ta
 
 ## Ideas from other projects
 
-`.github/upstreams.json` lists the projects whose ideas rust-anything rebuilt, each with the commit
+`.github/upstreams.json` lists the projects whose ideas python-anything rebuilt, each with the commit
 that was read. Every Monday the `upstream` workflow compares each one with its latest commit and,
 when it has moved, opens or updates an issue "Upstream changed: <repo>": features, fixes and other
 changes first (60 at most), then a count of the refactor, test, docs and chore commits (`sh
@@ -294,7 +294,7 @@ cargo test
 - Keep it to one change: two fixes are easier to review as two pull requests.
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job has Node and cargo
-(`RUST_ANYTHING_REQUIRE=node,cargo`); macOS also requires Python, Go, Ruby, Java, `cc`, `pwsh`,
+(`PYTHON_ANYTHING_REQUIRE=node,cargo`); macOS also requires Python, Go, Ruby, Java, `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
 `doctor` suites (the debug CLI on Windows' 1 MB main-thread stack) and the `native` bridge suite; the
@@ -310,14 +310,14 @@ small adjustments, a maintainer may add a commit on top rather than ask for anot
 
 ## License of your contribution
 
-rust-anything is licensed under [MIT](LICENSE-MIT). Unless you explicitly state otherwise, any
-contribution you intentionally submit for inclusion in rust-anything is licensed under MIT, without
+python-anything is licensed under [MIT](LICENSE-MIT). Unless you explicitly state otherwise, any
+contribution you intentionally submit for inclusion in python-anything is licensed under MIT, without
 any additional terms or conditions.
 
 ## Share a real port
 
 Ports of real projects are the best evidence of what works and what breaks. If you used
-rust-anything on something real, an issue or a pull request adding it to
+python-anything on something real, an issue or a pull request adding it to
 [docs/real-world.md](./docs/real-world.md) is very welcome. Include the project, the commands you
 ran, the case counts, and anything that surprised you.
 

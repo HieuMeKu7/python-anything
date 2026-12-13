@@ -2,7 +2,7 @@ mod common;
 
 use std::{path::PathBuf, process::Command};
 
-use rust_anything::{
+use python_anything::{
     bridge::{Kind, Manifest},
     codegen_csharp, codegen_php,
     lang::Lang,
@@ -14,7 +14,7 @@ fn csharp_error_resolution_matches_qualified_and_nested_exceptions_and_falls_bac
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-cs-err-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-cs-err-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
 
@@ -38,7 +38,7 @@ fn csharp_error_resolution_matches_qualified_and_nested_exceptions_and_falls_bac
              \x20 <PropertyGroup>\n\
              \x20   <OutputType>Exe</OutputType>\n\
              \x20   <TargetFramework>{framework}</TargetFramework>\n\
-             \x20   <StartupObject>RustAnything.Driver.CheckErrors</StartupObject>\n\
+             \x20   <StartupObject>PythonAnything.Driver.CheckErrors</StartupObject>\n\
              \x20   <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n\
              \x20   <Nullable>enable</Nullable>\n\
              \x20   <LangVersion>latest</LangVersion>\n\
@@ -84,7 +84,7 @@ namespace Acme.Geo
     }
 }
 
-namespace RustAnything.Driver
+namespace PythonAnything.Driver
 {
     public static class CheckErrors
     {
@@ -143,7 +143,7 @@ fn php_error_resolution_matches_namespaced_throwables_and_falls_back() {
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-php-err-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-php-err-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
 
@@ -190,7 +190,7 @@ namespace Acme\Numbers {
 
 namespace {
     require_once __DIR__ . '/wrapper.php';
-    use RustAnything\Codec;
+    use PythonAnything\Codec;
 
     $cases = [
         ["InvalidArgumentException: bad", "InvalidArgumentException", "bad"],

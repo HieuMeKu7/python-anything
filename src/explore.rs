@@ -1881,7 +1881,7 @@ fn refuse_secrets(
         .collect();
     bail!(
         "the states explored held the value of {}, which `explore` would show: nothing was \
-         printed or written. Explore without those variables (`env -u NAME rust-anything explore \
+         printed or written. Explore without those variables (`env -u NAME python-anything explore \
          ...`), or list the fields that hold them under \"ignore\" in {SETTINGS}",
         listed.join("; ")
     )
@@ -1956,7 +1956,7 @@ pub fn gate_notes(crate_dir: &Path, manifest: &Manifest) -> Vec<String> {
             None => notes.push(format!(
                 "state exploration: {} was recorded without it (before it existed, or with \
                  `--explore-states 0`): its methods were checked on random call sequences only; \
-                 `rust-anything record {}` checks the port in every state it reaches",
+                 `python-anything record {}` checks the port in every state it reaches",
                 class.name,
                 crate::app::cli_path(crate_dir)
             )),
@@ -2862,7 +2862,7 @@ mod tests {
     #[test]
     fn settings_name_real_classes_and_methods() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-explore-settings-{}",
+            "python-anything-explore-settings-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2901,7 +2901,7 @@ mod tests {
     fn a_class_file_that_cannot_be_read_is_not_a_class_with_no_types() {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-explore-unreadable-{}",
+            "python-anything-explore-unreadable-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2916,7 +2916,7 @@ mod tests {
         std::fs::write(
             dir.join(crate::bridge::MANIFEST),
             json!({
-                "schema": "rust-anything/bridge@1",
+                "schema": "python-anything/bridge@1",
                 "root": "",
                 "unit": "s.ts",
                 "kind": "wasm",

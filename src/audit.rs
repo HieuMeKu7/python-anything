@@ -3,8 +3,8 @@
 //! One JSON line per change in `<repo>/rust/audit.jsonl`, next to the port rules and the map.
 //! `enable`, `disable`, `app wire`, `app lift` and `go` (when it switches a unit on) append an
 //! entry, and so does every `gate`, passed or failed. The file is only ever appended to: nothing
-//! rust-anything does rewrites or trims it. An entry holds the time in UTC, the command, the unit
-//! and crate, what changed, the rust-anything version and the repository's git commit; never a
+//! python-anything does rewrites or trims it. An entry holds the time in UTC, the command, the unit
+//! and crate, what changed, the python-anything version and the repository's git commit; never a
 //! user name, an email or an absolute path, so it can be committed with the port.
 
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
@@ -27,7 +27,7 @@ pub const FILE: &str = "rust/audit.jsonl";
 pub struct Entry {
     /// UTC, to the second: `2026-11-28T10:15:03Z`.
     pub time: String,
-    /// The rust-anything command that made the change: `enable`, `disable`, `gate`, `app wire`,
+    /// The python-anything command that made the change: `enable`, `disable`, `gate`, `app wire`,
     /// `app lift` or `go`.
     pub command: String,
     /// `on`, `off`, `gate`, `wire` or `lift`.
@@ -476,7 +476,7 @@ pub fn text(log: &Log) -> String {
         }
         let _ = writeln!(
             out,
-            "    rust-anything {}{}",
+            "    python-anything {}{}",
             e.version,
             e.commit.as_deref().map_or_else(String::new, |c| format!(
                 ", commit {}",

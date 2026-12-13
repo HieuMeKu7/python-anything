@@ -3,17 +3,17 @@ import { codeToHtml } from '@pierre/highlights'
 import { githubDark } from '@pierre/highlights/themes'
 
 const BASH = [
-  'cargo install rust-anything',
-  'npm install -g rust-anything',
-  'rust-anything setup',
-  'rust-anything profile . -- node bench.mjs',
-  'rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text',
-  'rust-anything record rust/fuzzy-rs',
-  'rust-anything build rust/fuzzy-rs',
-  'rust-anything diff rust/fuzzy-rs',
-  'rust-anything bench rust/fuzzy-rs',
-  'rust-anything gate rust/fuzzy-rs',
-  'rust-anything bridge . src/words.ts',
+  'cargo install python-anything',
+  'npm install -g python-anything',
+  'python-anything setup',
+  'python-anything profile . -- node bench.mjs',
+  'python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text',
+  'python-anything record rust/fuzzy-rs',
+  'python-anything build rust/fuzzy-rs',
+  'python-anything diff rust/fuzzy-rs',
+  'python-anything bench rust/fuzzy-rs',
+  'python-anything gate rust/fuzzy-rs',
+  'python-anything bridge . src/words.ts',
 ]
 const JSON_LINES = ['{"fn":"wordCount","args":["a\\u00a0b"],"ok":1}']
 

@@ -5,8 +5,8 @@
     "redirects": {
       "/en": { "to": "/", "status": 301 },
       "/en/*": { "to": "/:splat", "status": 301 },
-      "/docs": { "to": "/docs/introduction/what-is-rust-anything", "status": 301 },
-      "/docs/": { "to": "/docs/introduction/what-is-rust-anything", "status": 301 },
+      "/docs": { "to": "/docs/introduction/what-is-python-anything", "status": 301 },
+      "/docs/": { "to": "/docs/introduction/what-is-python-anything", "status": 301 },
       "/docs/*/": { "to": "/docs/:splat", "status": 301 }
     },
     "rewrites": {
@@ -23,11 +23,11 @@
     }
   },
   "head": {
-    "titleTemplate": "%s · Rust Anything",
+    "titleTemplate": "%s · Python Anything",
     "htmlAttrs": { "lang": "en" },
     "meta": [
       { "name": "viewport", "content": "width=device-width, initial-scale=1" },
-      { "property": "og:site_name", "content": "Rust Anything" },
+      { "property": "og:site_name", "content": "Python Anything" },
       { "property": "og:type", "content": "website" },
       { "name": "twitter:card", "content": "summary_large_image" },
       { "name": "theme-color", "content": "#0d0d0d" }

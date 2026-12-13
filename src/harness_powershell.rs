@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::bridge::Manifest;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 
-const WORK_DIR: &str = ".rust-anything";
+const WORK_DIR: &str = ".python-anything";
 
 fn run(cmd: &mut Command, what: &str) -> Result<()> {
     let _scratch = crate::harness::scratch_cwd(cmd)?;
@@ -179,7 +179,7 @@ fn need_cases(crate_dir: &Path) -> Result<PathBuf> {
     let cases = crate_dir.join(CASES);
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
@@ -210,13 +210,13 @@ pub(crate) fn diff_from(
 ) -> Result<DiffOutcome> {
     if !cases.exists() {
         bail!(
-            "no {CASES} in {} (run `rust-anything record` first)",
+            "no {CASES} in {} (run `python-anything record` first)",
             crate_dir.display()
         );
     }
     if built_file(crate_dir, m).is_none() {
         bail!(
-            "no built library in {} (run `rust-anything build {}` first)",
+            "no built library in {} (run `python-anything build {}` first)",
             crate_dir.join("ps").display(),
             crate::app::cli_path(crate_dir)
         );

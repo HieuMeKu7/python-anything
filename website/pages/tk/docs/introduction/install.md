@@ -1,6 +1,6 @@
 ---
 title: Gurnamak
-description: rust-anything-i crates.io, npm ýa-da release binar faýlyndan gurnaň, şeýle hem her diliň talap edýän runtime-laryny.
+description: python-anything-i crates.io, npm ýa-da release binar faýlyndan gurnaň, şeýle hem her diliň talap edýän runtime-laryny.
 ---
 
 # Gurnamak
@@ -10,13 +10,13 @@ description: rust-anything-i crates.io, npm ýa-da release binar faýlyndan gurn
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS, Linux we Windows üçin taýýar binar faýllar her [GitHub release](http
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Çeşme kodundan
@@ -47,7 +47,7 @@ cargo install --path .
 toolchain-ini we **Desktop development with C++** iş ýükli Visual Studio Build Tools-y gurnaň;
 C kompilýatory we linker C bridge-leri we ýerli Rust giňeltmeleri üçin zerur. Geçirýän çeşme
 diliňiziň runtime-yny gurnaň. Python `python3` ýa-da
-`python` hökmünde elýeterli bolup biler; rust-anything ikisini hem tapýar. GNU Windows target-i CI-de barlanmaýar.
+`python` hökmünde elýeterli bolup biler; python-anything ikisini hem tapýar. GNU Windows target-i CI-de barlanmaýar.
 
 Ýerli bridge integrasiýa toplumyny Developer PowerShell penjiresinden işlediň:
 
@@ -66,11 +66,11 @@ PowerShell-den işlediň we `where.exe link` buýrugynyň MSVC linker-i tapýand
 şol sanda boşluklary we Unicode nyşanlary bolan ýoly ulanýar we üstünlikli işletmeden soň döredilen
 artefaktlary aýyrýar.
 
-Agentler üçin `rust-anything setup` hemme zady hasaba alýar (Çalt başlangyç sahypasyna serediň). MCP serweri
+Agentler üçin `python-anything setup` hemme zady hasaba alýar (Çalt başlangyç sahypasyna serediň). MCP serweri
 ýeke taslama el bilen goşmak üçin (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Her gural, onuň parametrleri we onuň nämä degip biljekdigi: [docs/tools.md](/docs/reference/mcp-tools). Serwer şeýle hem
@@ -78,12 +78,12 @@ skill-den gurlan iki prompt hödürleýär: `port_unit` we `port_whole_app`.
 ## Täzelemek ýa-da aýyrmak
 
 ```sh
-cargo install rust-anything                                    # täzelemek (Cargo)
-npm install -g rust-anything@latest                            # täzelemek (npm)
-rust-anything setup                                            # agent sazlamalaryny täzelemek
-rust-anything setup --remove && cargo uninstall rust-anything  # aýyrmak (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # aýyrmak (npm)
+cargo install python-anything                                    # täzelemek (Cargo)
+npm install -g python-anything@latest                            # täzelemek (npm)
+python-anything setup                                            # agent sazlamalaryny täzelemek
+python-anything setup --remove && cargo uninstall python-anything  # aýyrmak (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # aýyrmak (npm)
 ```
 
-`setup --remove` diňe rust-anything-iň ýazgylaryny aýyrýar; onuň saklan nusgalary
-(`<file>.rust-anything.bak`) siz olary pozýançaňyz galýar.
+`setup --remove` diňe python-anything-iň ýazgylaryny aýyrýar; onuň saklan nusgalary
+(`<file>.python-anything.bak`) siz olary pozýançaňyz galýar.

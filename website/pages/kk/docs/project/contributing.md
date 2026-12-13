@@ -10,8 +10,8 @@ description: Ортаны баптау, тесттер қайда орналас
 
 ## Бастамас бұрын
 
-- **Қате:** іске қосқан командаңыз, оның шығысы, платформаңыз және rust-anything нұсқасы
-  (`rust-anything --version`) көрсетілген [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) ашыңыз.
+- **Қате:** іске қосқан командаңыз, оның шығысы, платформаңыз және python-anything нұсқасы
+  (`python-anything --version`) көрсетілген [issue](https://github.com/erkamyaman/rust-anything/issues/new/choose) ашыңыз.
   Кішкентай қайталау жобасы ең көп көмектеседі.
 - **Үлкенірек өзгеріс** (жаңа тіл, жаңа команда, бірліктің немесе жазбаның не екенін өзгерту):
   жазбас бұрын пішіні туралы келісу үшін алдымен issue ашыңыз. Бұрынғы
@@ -37,15 +37,15 @@ runtime-ы жоқ бөлікті өткізіп жібереді, сондықт
 
 ```sh
 git clone https://github.com/erkamyaman/rust-anything
-cd rust-anything
+cd python-anything
 git config core.hooksPath .githooks
 cargo test
 ```
 
 `cargo run -- doctor` осы runtime-дардың қайсысы сізде бар екенін, олардың нұсқаларын және әрқайсысын
 орнататын не жаңартатын команданы тізімдейді. Жоқ runtime тесттерін өткізіп жібермей, құлатуы үшін
-(CI осылай істейді), оны `RUST_ANYTHING_REQUIRE` ішінде атаңыз, мысалы
-`RUST_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
+(CI осылай істейді), оны `PYTHON_ANYTHING_REQUIRE` ішінде атаңыз, мысалы
+`PYTHON_ANYTHING_REQUIRE=node,python3,go,ruby,java cargo test`.
 
 Hook `scripts/check-secrets.sh` іске қосады, ол commit жасайтын нәрсеңіздегі кілттерді, токендерді және жеке
 home-бума жолдарын қабылдамайды. CI оны әр файлда іске қосады.
@@ -64,7 +64,7 @@ home-бума жолдарын қабылдамайды. CI оны әр файл
 - **Fixture-лер** `tests/fixtures/` астындағы кішкентай қолданбалар. CLI және HTTP fixture-лері әр тілде бірдей
   командалар мен маршруттарды жүзеге асырады (`tcli upper|len|div|words|copy|now`, `/hello`, `/upper`,
   `/div/{a}/{b}`, `/now`), сондықтан жаңасының мінез-құлқын басқаларымен бірдей етіп сақтаңыз.
-- **Генерацияланған код** (rust-anything жазатын bridge-тер, драйверлер және front door-лар) да
+- **Генерацияланған код** (python-anything жазатын bridge-тер, драйверлер және front door-лар) да
   `clippy -D warnings` тексерісінен өтуі керек, өйткені `gate` оны пайдаланушылардың crate-терінде іске қосады.
 - **Стиль:** айналаңыздағы кодқа сәйкес жазыңыз. Түсініктемелерді код өзі айта алмайтын нәрсе үшін қалдырыңыз, ал
   өзгерістің себебін оның орнына pull request ішінде жазыңыз.
@@ -138,7 +138,7 @@ Pull request-тер commit-тері сақталып біріктіріледі,
 ## Нақты портпен бөлісу
 
 Нақты жобалардың порттары нені жұмыс істейтінін және нені бұзатынын көрсететін ең жақсы дәлел. Егер
-rust-anything-ті нақты бір нәрседе қолдансаңыз, оны [docs/real-world.md](/docs/real-world/overview)
+python-anything-ті нақты бір нәрседе қолдансаңыз, оны [docs/real-world.md](/docs/real-world/overview)
 файлына қосатын issue немесе pull request өте құпталады. Жобаны, іске қосқан командаларыңызды,
 кейстер санын және сізді таңғалдырған кез келген нәрсені көрсетіңіз.
 

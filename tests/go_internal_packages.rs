@@ -1,6 +1,6 @@
 mod common;
 
-use rust_anything::{bridge, harness};
+use python_anything::{bridge, harness};
 
 #[test]
 fn records_go_internal_packages() {
@@ -8,8 +8,10 @@ fn records_go_internal_packages() {
         return;
     }
 
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-go-internal-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-go-internal-{}",
+        std::process::id()
+    ));
     let unit = root.join("internal/textkit");
     std::fs::create_dir_all(&unit).unwrap();
     std::fs::write(root.join("go.mod"), "module example.com/app\n\ngo 1.21\n").unwrap();

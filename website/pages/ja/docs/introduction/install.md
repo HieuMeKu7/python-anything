@@ -1,6 +1,6 @@
 ---
 title: インストール
-description: crates.io、npm、またはリリースバイナリから rust-anything をインストールする方法と、各言語に必要なランタイム。
+description: crates.io、npm、またはリリースバイナリから python-anything をインストールする方法と、各言語に必要なランタイム。
 ---
 
 # インストール
@@ -10,13 +10,13 @@ description: crates.io、npm、またはリリースバイナリから rust-anyt
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS、Linux、Windows 向けのビルド済みバイナリは、各 [GitHub �
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## ソースから
@@ -47,7 +47,7 @@ cargo install --path .
 ツールチェーンと、**Desktop development with C++** ワークロード付きの Visual Studio Build Tools をインストールしてください。
 C コンパイラとリンカーは C ブリッジとネイティブ Rust 拡張に必要です。移行する元の言語の
 ランタイムもインストールしてください。Python は `python3` と
-`python` のどちらでも構いません。rust-anything は両方を検出します。GNU の Windows ターゲットは CI では検証していません。
+`python` のどちらでも構いません。python-anything は両方を検出します。GNU の Windows ターゲットは CI では検証していません。
 
 ネイティブブリッジの統合テストスイートは Developer PowerShell のプロンプトから実行します:
 
@@ -66,11 +66,11 @@ PowerShell から実行し、`where.exe link` が MSVC リンカーを見つけ�
 （スペースと Unicode 文字を含むパスを含む）を使い、成功した実行の後に生成物を
 削除します。
 
-エージェント向けには、`rust-anything setup` がすべてを登録します（クイックスタートを参照）。代わりに 1 つのプロジェクトに手動で MCP サーバーを
+エージェント向けには、`python-anything setup` がすべてを登録します（クイックスタートを参照）。代わりに 1 つのプロジェクトに手動で MCP サーバーを
 追加するには（`.mcp.json`）:
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 各ツール、そのパラメータ、触れる可能性のあるもの: [docs/tools.md](/docs/reference/mcp-tools)。サーバーは
@@ -78,12 +78,12 @@ PowerShell から実行し、`where.exe link` が MSVC リンカーを見つけ�
 ## 更新または削除
 
 ```sh
-cargo install rust-anything                                    # 更新（Cargo）
-npm install -g rust-anything@latest                            # 更新（npm）
-rust-anything setup                                            # エージェントの設定を更新
-rust-anything setup --remove && cargo uninstall rust-anything  # 削除（Cargo）
-rust-anything setup --remove && npm uninstall -g rust-anything # 削除（npm）
+cargo install python-anything                                    # 更新（Cargo）
+npm install -g python-anything@latest                            # 更新（npm）
+python-anything setup                                            # エージェントの設定を更新
+python-anything setup --remove && cargo uninstall python-anything  # 削除（Cargo）
+python-anything setup --remove && npm uninstall -g python-anything # 削除（npm）
 ```
 
-`setup --remove` は rust-anything のエントリだけを取り除きます。保存したコピー
-（`<file>.rust-anything.bak`）は、あなたが削除するまで残ります。
+`setup --remove` は python-anything のエントリだけを取り除きます。保存したコピー
+（`<file>.python-anything.bak`）は、あなたが削除するまで残ります。

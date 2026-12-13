@@ -46,8 +46,8 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="rust-anything-$GITHUB_REF_NAME-${{ matrix.target }}"
-          bin="target/${{ matrix.target }}/release/rust-anything"
+          name="python-anything-$GITHUB_REF_NAME-${{ matrix.target }}"
+          bin="target/${{ matrix.target }}/release/python-anything"
           [ -f "$bin.exe" ] && bin="$bin.exe"
           mkdir -p "dist/$name" npm-bin
           cp "$bin" README.md LICENSE-MIT CHANGELOG.md "dist/$name/"
@@ -113,16 +113,16 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
-          sh scripts/homebrew-formula.sh "$version" SHA256SUMS > homebrew-tap/Formula/rust-anything.rb
+          sh scripts/homebrew-formula.sh "$version" SHA256SUMS > homebrew-tap/Formula/python-anything.rb
           cd homebrew-tap
-          git add Formula/rust-anything.rb
+          git add Formula/python-anything.rb
           if git diff --cached --quiet; then
-            echo "Formula/rust-anything.rb is already at $version"
+            echo "Formula/python-anything.rb is already at $version"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "rust-anything $version"
+          git commit -m "python-anything $version"
           git push
 
   npm:
@@ -171,9 +171,9 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          if curl -sf -A "rust-anything-release (github.com/erkamyaman/rust-anything)" \
-              "https://crates.io/api/v1/crates/rust-anything/$version" > /dev/null; then
-            echo "rust-anything $version is already on crates.io"
+          if curl -sf -A "python-anything-release (github.com/erkamyaman/rust-anything)" \
+              "https://crates.io/api/v1/crates/python-anything/$version" > /dev/null; then
+            echo "python-anything $version is already on crates.io"
           else
             cargo publish --locked
           fi

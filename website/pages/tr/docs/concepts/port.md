@@ -5,7 +5,7 @@ description: Sizin ya da ajanınızın yazdığı tek dosya olan port.rs'i yazma
 
 # Port
 
-Portu siz ya da ajanınız `src/port.rs` içinde yazarsınız. Crate'teki diğer her şey üretilir. `port.rs`'te bir imzayı değiştirdikten sonra `rust-anything refresh <crate>` çalıştırın.
+Portu siz ya da ajanınız `src/port.rs` içinde yazarsınız. Crate'teki diğer her şey üretilir. `port.rs`'te bir imzayı değiştirdikten sonra `python-anything refresh <crate>` çalıştırın.
 
 ## Bir diff turunu kurtaran kurallar
 
@@ -28,11 +28,11 @@ Portu siz ya da ajanınız `src/port.rs` içinde yazarsınız. Crate'teki diğer
 içinde iki şekilde port edildi:
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: hazır, wasm-bindgen (core tarayıcılarda çalışır)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: hazır, wasm-bindgen (core tarayıcılarda çalışır)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # src/port.rs'i yazın
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Rust `char` ile indeksleyen ilk port basit testleri geçti ama `diff`'te kaldı:
@@ -46,7 +46,7 @@ JS `indexOf` UTF-16 kod birimlerini sayar, bu yüzden bir emoji iki konum tutar.
 içindeki port üretilen `utf16` yardımcılarını kullanır ve hem napi-rs (`demo/fuzzy-napi`) hem de
 wasm-bindgen (`demo/fuzzy-rs`) olarak 2000/2000 vakayı ve gate'i geçer.
 
-rust-anything'in x18n'in tamamı için yazdığı plan: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+python-anything'in x18n'in tamamı için yazdığı plan: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 
 ## Ne kadar büyük olmalı?
 

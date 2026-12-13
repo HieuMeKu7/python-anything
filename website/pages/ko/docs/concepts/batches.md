@@ -6,7 +6,7 @@ description: 항목마다 한 번씩 호출되는 포트는 JIT에 집니다. �
 # 배치와 핫 패스
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # 또는: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # 또는: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch`는 `param` 값들을 한 번 받아 Rust 안에 유지하는 클래스를 생성합니다: `new FnBatch(items)`(TS, Java), `FnBatch(items)`(Python, Kotlin), `Mod::FnBatch.new(items)`(Ruby), `NewFnBatch(items)`(Go). 쿼리마다 `run(<other args>)`은 모든 결과를 하나의 배열로 반환하고, `rank(<other args>, min)`은 항목 인덱스를 좋은 순서로 반환합니다. 모든 코어에서 실행되며, 오류는 원본과 같습니다. C를 제외한 모든 언어가 배치를 지원합니다.
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # 또는: rust-anything r
 호출마다 모든 항목에 함수를 실행하는 클래스를 생성합니다. 모든 코어에서 실행되며 결과는 typed array로 돌려줍니다.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: a quarter of the run, called per key by `matched`: batch it
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

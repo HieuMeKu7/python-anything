@@ -5,7 +5,7 @@ description: The unit, bridge and recorder for TypeScript/JavaScript, Python, C,
 
 # Languages
 
-rust-anything bridges units and records behavior for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.
+python-anything bridges units and records behavior for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.
 
 <!-- include: docs/languages.md#languages -->
 

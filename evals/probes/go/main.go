@@ -1,4 +1,4 @@
-// go run ./cmd/rust-anything-probe <held-out jsonl>, copied into the workspace by score.py.
+// go run ./cmd/python-anything-probe <held-out jsonl>, copied into the workspace by score.py.
 // Counts, per function, the held-out calls during which the process made a cgo call.
 package main
 

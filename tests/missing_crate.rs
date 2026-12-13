@@ -5,11 +5,11 @@ mod common;
 
 use std::path::PathBuf;
 
-use rust_anything::{card, enable, harness, shadow};
+use python_anything::{card, enable, harness, shadow};
 
 fn missing(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "rust-anything-missing-{name}-{}",
+        "python-anything-missing-{name}-{}",
         std::process::id()
     ))
 }
@@ -17,7 +17,7 @@ fn missing(name: &str) -> PathBuf {
 fn assert_hint(err: anyhow::Error, dir: &std::path::Path) {
     let msg = format!("{err:#}");
     assert!(msg.contains(&dir.display().to_string()), "{msg}");
-    assert!(msg.contains("run `rust-anything bridge` first"), "{msg}");
+    assert!(msg.contains("run `python-anything bridge` first"), "{msg}");
 }
 
 #[test]
@@ -71,8 +71,8 @@ fn a_folder_without_a_manifest_still_names_the_manifest() {
     let err = enable::disable(&dir).unwrap_err();
     let _ = std::fs::remove_dir_all(&dir);
     let msg = format!("{err:#}");
-    assert!(msg.contains("rust-anything.json"), "{msg}");
-    assert!(msg.contains("run `rust-anything bridge` first"), "{msg}");
+    assert!(msg.contains("python-anything.json"), "{msg}");
+    assert!(msg.contains("run `python-anything bridge` first"), "{msg}");
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn enable_partial_without_cases_says_to_record_first() {
         msg.contains(&format!("no cases.jsonl in {}", dir.display())),
         "{msg}"
     );
-    assert!(msg.contains("run `rust-anything record` first"), "{msg}");
+    assert!(msg.contains("run `python-anything record` first"), "{msg}");
 }
 
 #[test]
@@ -173,20 +173,20 @@ fn app_wire_and_lift_name_a_folder_with_no_front_door_once() {
     std::fs::create_dir_all(&dir).unwrap();
     // Recorded, so the front door is the step that comes next: with nothing recorded `app lift`
     // names `app record` first (`a_lift_with_nothing_to_lift_names_the_step_that_comes_first`).
-    let cases = rust_anything::app::cases_dir(&dir);
+    let cases = python_anything::app::cases_dir(&dir);
     std::fs::create_dir_all(&cases).unwrap();
     std::fs::write(
-        cases.join(rust_anything::app::CONFIG_FILE),
-        serde_json::to_vec(&rust_anything::app::Config::new("tool")).unwrap(),
+        cases.join(python_anything::app::CONFIG_FILE),
+        serde_json::to_vec(&python_anything::app::Config::new("tool")).unwrap(),
     )
     .unwrap();
     let path = dir.display().to_string();
     // The commands canonicalize the folder (macOS's temp folder sits behind a symlink).
-    let real = rust_anything::walk::Canonical::canonical(dir.as_path()).unwrap();
+    let real = python_anything::walk::Canonical::canonical(dir.as_path()).unwrap();
     let hint = format!(
-        "no front door in {}: run `rust-anything app front-door {}` first",
-        rust_anything::app::cli_path(real.join("rust/app")),
-        rust_anything::app::cli_path(&real),
+        "no front door in {}: run `python-anything app front-door {}` first",
+        python_anything::app::cli_path(real.join("rust/app")),
+        python_anything::app::cli_path(&real),
     );
     for args in [
         vec!["app", "wire", &path, "some-unit"],
@@ -210,15 +210,15 @@ fn app_wire_and_lift_name_app_record_when_nothing_is_recorded() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.display().to_string();
-    let real = rust_anything::walk::Canonical::canonical(dir.as_path()).unwrap();
+    let real = python_anything::walk::Canonical::canonical(dir.as_path()).unwrap();
     let commands = [
         vec!["app", "wire", &path, "some-unit"],
         vec!["app", "lift", &path],
     ];
     let nothing = format!(
-        "error: no recorded cases in {}: run `rust-anything app record {} -- <command>` first",
+        "error: no recorded cases in {}: run `python-anything app record {} -- <command>` first",
         real.join("rust/app-cases").display(),
-        rust_anything::app::cli_path(&dir),
+        python_anything::app::cli_path(&dir),
     );
     for args in &commands {
         let out = common::cli().args(args).output().unwrap();
@@ -236,9 +236,9 @@ fn app_wire_and_lift_name_app_record_when_nothing_is_recorded() {
     )
     .unwrap();
     let front_door = format!(
-        "error: no front door in {}: run `rust-anything app front-door {}` first",
-        rust_anything::app::cli_path(real.join("rust/app")),
-        rust_anything::app::cli_path(&real),
+        "error: no front door in {}: run `python-anything app front-door {}` first",
+        python_anything::app::cli_path(real.join("rust/app")),
+        python_anything::app::cli_path(&real),
     );
     for args in &commands {
         let out = common::cli().args(args).output().unwrap();
@@ -277,10 +277,10 @@ fn crate_commands_name_a_missing_or_empty_folder_once() {
     std::fs::create_dir_all(&empty_dir).unwrap();
     for (dir, line) in [
         (&missing_dir, "no folder"),
-        (&empty_dir, "no rust-anything.json in"),
+        (&empty_dir, "no python-anything.json in"),
     ] {
         let path = dir.display().to_string();
-        let expected = format!("error: {line} {path} (run `rust-anything bridge` first)");
+        let expected = format!("error: {line} {path} (run `python-anything bridge` first)");
         for command in [
             "diff", "gate", "record", "build", "fuzz", "bench", "report", "shadow", "enable",
             "disable", "refresh", "package",
@@ -299,7 +299,7 @@ fn a_manifest_that_cannot_be_read_keeps_its_os_error() {
     let dir = missing("unreadable-manifest");
     let _ = std::fs::remove_dir_all(&dir);
     // A directory where the file should be: it exists, so it is not "missing".
-    std::fs::create_dir_all(dir.join("rust-anything.json")).unwrap();
+    std::fs::create_dir_all(dir.join("python-anything.json")).unwrap();
     let out = common::cli()
         .args(["gate", &dir.display().to_string()])
         .output()
@@ -308,5 +308,5 @@ fn a_manifest_that_cannot_be_read_keeps_its_os_error() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(out.status.code(), Some(2), "{err}");
     assert!(err.contains("reading"), "{err}");
-    assert!(!err.contains("no rust-anything.json"), "{err}");
+    assert!(!err.contains("no python-anything.json"), "{err}");
 }

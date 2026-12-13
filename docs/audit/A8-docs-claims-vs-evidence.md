@@ -26,7 +26,7 @@ into a scratch file and read from there.
 | `docs/design/whole-app-port.md` | 270 | 1-270 |
 | `CHANGELOG.md` | 1662 | 1-1662, in four reads |
 | `SECURITY.md`, `CONTRIBUTING.md`, `ACCESSIBILITY.md` | 43, 219, 28 | all |
-| `npm/rust-anything/package.json`, `bin/rust-anything.js` | 25, 26 | all |
+| `npm/python-anything/package.json`, `bin/python-anything.js` | 25, 26 | all |
 | `DECISIONS.md` (not on the list, read because it holds "Known limits") | 132 | all |
 | `website/pages/en/**/*.md` (every English page) | 1300 | all, from a concatenated dump |
 | `website/pages/en/{index,about}.*`, `website/lib/messages/en.ts`, `website/components/landing/Home.tsx` | 28+55+12+9, 305, 492 | all |
@@ -83,7 +83,7 @@ into a scratch file and read from there.
   - "Double to text", low
   The Exceptions row says "all ten" languages; there are 11.
 - The 31 listed titles and severities do match the code. I checked every one.
-- Failing scenario: an agent or reader reading `rust-anything analyze` on a Swift repo sees titles the doc says do not exist.
+- Failing scenario: an agent or reader reading `python-anything analyze` on a Swift repo sees titles the doc says do not exist.
 - Fix / verification improvement: add `tests/risks_doc.rs` that parses the table rows and compares title and severity with `Risk::all()`, as `types_doc.rs` does for types. Drop the hard-coded "31".
 
 ### A8-03 [H2/H6] [MEDIUM] [CONFIRMED] "Verified" in STATUS.md is applied against its own definition
@@ -131,7 +131,7 @@ into a scratch file and read from there.
 - Where:
   - `website/pages/en/docs/concepts/bridge.md:137` says "PHP and C# units cannot be bridged yet", and its per-language table lists six languages.
   - `.../languages/php.md`, `.../csharp.md`, `.../overview.md:796-811`: "Preview: `analyze` and whole apps only; units cannot be bridged yet", "Bridge: coming next". csharp.md:728 also says "Kotlin and Swift are not supported yet".
-  - `.../introduction/what-is-rust-anything.md:620-622` lists six languages.
+  - `.../introduction/what-is-python-anything.md:620-622` lists six languages.
   - `.../concepts/batches.md:50` says "Every language except C gets batches"; code and `docs/languages.md:18` say except C, PHP, C#, PowerShell and Swift (`src/bridge.rs:963-975`).
   - `.../languages/c.md:692` says "The C bridge carries scalars and `const char *` only".
   - `.../introduction/doctor.md` and `.../languages/go.md` say "Go 1.21+" (`src/doctor.rs:353` says 1.22+).
@@ -179,9 +179,9 @@ into a scratch file and read from there.
 
 ### A8-11 [H2/H6] [MEDIUM] [CONFIRMED] STATUS rows marked Tested depend on runtimes CI does not require; they can pass CI by skipping
 
-- Where: `.github/workflows/ci.yml:macos` (`RUST_ANYTHING_REQUIRE: node,python3,go,ruby,java,cc,cargo,pwsh`); STATUS lines 20-25, 112-120; README table (Kotlin, Swift "Tested").
-- What happens: `swiftc` is not in `RUST_ANYTHING_REQUIRE`. A macOS image without Xcode would skip `tests/swift.rs` and CI stays green while STATUS and README say "Tested". `php`, `dotnet`, `kotlinc` and the Android device are known not to be installed (STATUS discloses that). The `swiftc` gap is not disclosed beyond "it has been run on macOS arm64 only".
-- Fix / verification improvement: add `swiftc` to the macOS `RUST_ANYTHING_REQUIRE`. Have the STATUS "Where the tests run" section generated from the workflow files, or tested by `tests/` against `ci.yml`.
+- Where: `.github/workflows/ci.yml:macos` (`PYTHON_ANYTHING_REQUIRE: node,python3,go,ruby,java,cc,cargo,pwsh`); STATUS lines 20-25, 112-120; README table (Kotlin, Swift "Tested").
+- What happens: `swiftc` is not in `PYTHON_ANYTHING_REQUIRE`. A macOS image without Xcode would skip `tests/swift.rs` and CI stays green while STATUS and README say "Tested". `php`, `dotnet`, `kotlinc` and the Android device are known not to be installed (STATUS discloses that). The `swiftc` gap is not disclosed beyond "it has been run on macOS arm64 only".
+- Fix / verification improvement: add `swiftc` to the macOS `PYTHON_ANYTHING_REQUIRE`. Have the STATUS "Where the tests run" section generated from the workflow files, or tested by `tests/` against `ci.yml`.
 
 ### A8-12 [H2] [MEDIUM] [CONFIRMED] "gate passes" on Prettier and ESLint measures a thin wrapper, and predates the cheat checks
 
@@ -201,7 +201,7 @@ into a scratch file and read from there.
 - The nine small crates (`go-path-rs` ... `vercel-ms-rs`) do have `cases.jsonl`, and their counts match the docs exactly (1,859; 2,941; 3,414; 2,642; 4,492; 1,838; 2,400; 1,617; 975). json-server's 514 `.toml` cases and 3,399 unit cases are committed and match.
 - Fix / verification improvement: add the commit of the upstream clone and `scripts/verify.sh` output (counts) to a committed `RESULT.json` per big port, and have the claims script compare.
 
-### A8-14 [H2] [LOW] [CONFIRMED] "Everything rust-anything writes lives in `<repo>/rust/`"
+### A8-14 [H2] [LOW] [CONFIRMED] "Everything python-anything writes lives in `<repo>/rust/`"
 
 - Where: `README.md:132`; against `docs/how-it-works.md:105` and `src/enable.rs` (`enable` writes a marked block into each original file), `setup` (agents' config files), `record --from-tests` (source files are temporarily instrumented, `src/from_tests.rs`), `bridge --out` (the docs' own example uses `--out demo/fuzzy-rs`).
 - Fix: "Everything it generates lives in `rust/`; `enable` edits the original's files with one removable block."
@@ -256,7 +256,7 @@ into a scratch file and read from there.
 4. **Retraction registry.** A `docs/retracted.toml` of withdrawn claims (Java 3x, Go 3.3-4.1x) that a test greps for across `docs/`, `website/` and `DECISIONS.md` (A8-06).
 5. **Single source for website language pages.** Include STATUS and `docs/languages.md` rows instead of hand copies; fail the website build when a page says "units cannot be bridged yet" for a language STATUS marks Verified (A8-07).
 6. **CI honesty:**
-   - add `swiftc` to macOS `RUST_ANYTHING_REQUIRE` (A8-11);
+   - add `swiftc` to macOS `PYTHON_ANYTHING_REQUIRE` (A8-11);
    - gate the committed `demo/real-world/*` crates (A8-12);
    - add a `bwrap` job so the Linux sandbox claim has a run (A8-05).
 7. **Mutation self-test for the error path** (A8-01): break a port's error type or message, and assert `diff` fails. If it cannot fail on TS, document it in the FAQ.

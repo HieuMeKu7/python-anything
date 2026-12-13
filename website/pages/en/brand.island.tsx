@@ -54,7 +54,7 @@ export default function Brand() {
       </header>
       <div className="px-5 pt-12 pb-20 sm:px-8">
         <main id="main-content" className="void-md mx-auto max-w-3xl" tabIndex={-1}>
-          <h1>The Rust Anything brand</h1>
+          <h1>The Python Anything brand</h1>
           <p className="lead">
             Logo, color, type, voice and images, as this site uses them on 6 December 2026. Use this page as the one
             reference for social images, videos, slides and anything else people will see.
@@ -70,8 +70,8 @@ export default function Brand() {
               <tr><th>Part</th><th>Rule</th></tr>
             </thead>
             <tbody>
-              <tr><td>Name</td><td>Rust Anything: two words, both capitalized. <code>rust-anything</code> only for commands, packages and the repository.</td></tr>
-              <tr><td>Logo</td><td>The crab, then the words Rust Anything in Mona Sans 600, with Rust in the rust color.</td></tr>
+              <tr><td>Name</td><td>Python Anything: two words, both capitalized. <code>python-anything</code> only for commands, packages and the repository.</td></tr>
+              <tr><td>Logo</td><td>The crab, then the words Python Anything in Mona Sans 600, with Rust in the rust color.</td></tr>
               <tr><td>Color</td><td>Ink on near-white. One accent: rust, <code>#b34a1a</code> on light and <code>#e0763f</code> on dark. Green and red only for match and mismatch.</td></tr>
               <tr><td>Type</td><td>Mona Sans for everything, IBM Plex Mono for commands, code and numbers in data.</td></tr>
               <tr><td>Voice</td><td>Short, plain sentences. Every number measured, with where it came from. No em dashes.</td></tr>
@@ -82,13 +82,13 @@ export default function Brand() {
           <h2 id="logo">Logo</h2>
           <div className="not-prose my-6 grid gap-3 sm:grid-cols-2">
             <div className="flex h-36 items-center justify-center rounded-[14px] border border-line bg-white p-6">
-              <img src={`${F}/wordmark-on-light@2x.png`} width={300} height={62} alt="Rust Anything wordmark for light backgrounds" />
+              <img src={`${F}/wordmark-on-light@2x.png`} width={300} height={62} alt="Python Anything wordmark for light backgrounds" />
             </div>
             <div className="flex h-36 items-center justify-center rounded-[14px] border border-line p-6" style={{ background: '#0d0d0d' }}>
-              <img src={`${F}/wordmark-on-dark@2x.png`} width={300} height={62} alt="Rust Anything wordmark for dark backgrounds" />
+              <img src={`${F}/wordmark-on-dark@2x.png`} width={300} height={62} alt="Python Anything wordmark for dark backgrounds" />
             </div>
           </div>
-          <p>The logo is the crab and the words Rust Anything. The crab carries <code>&lt;/&gt;</code> on its shell.</p>
+          <p>The logo is the crab and the words Python Anything. The crab carries <code>&lt;/&gt;</code> on its shell.</p>
           <ul>
             <li>Words: Mona Sans, weight 600, width 92%, letter-spacing -0.01em.</li>
             <li>Rust in the rust color, Anything in <code>#111111</code> on light or <code>#ededea</code> on dark.</li>
@@ -97,7 +97,7 @@ export default function Brand() {
           </ul>
           <p>
             Don't recolor the crab, put it in a glowing circle, stretch it, or set the words in another font. Don't write
-            RustAnything, Rust-Anything or rust anything in prose.
+            PythonAnything, Python-Anything or rust anything in prose.
           </p>
 
           <h2 id="files">Files</h2>
@@ -145,12 +145,12 @@ export default function Brand() {
             <li>Say what was proven. Runs that didn't help stay in the write-ups, not in headlines.</li>
             <li>No em dashes: use a period, a comma or parentheses. No exclamation marks in docs.</li>
             <li>No hype words: seamless, revolutionary, blazing, effortless, supercharge, unlock, game changer, world-class, cutting-edge.</li>
-            <li>Rust Anything has no translator inside. Your coding agent writes the Rust, and Rust Anything checks it. Say it that way.</li>
-            <li>There is no Rust Anything coin or token.</li>
+            <li>Python Anything has no translator inside. Your coding agent writes the Rust, and Python Anything checks it. Say it that way.</li>
+            <li>There is no Python Anything coin or token.</li>
           </ul>
 
           <h2 id="images">Images</h2>
-          <img src={`${F}/card-dark-1280x640.png`} width={1280} height={640} alt="Rust Anything share card on dark: the crab, the wordmark, a gate run where 10,585 of 10,585 cases match, and four short facts" className="rounded-[14px] border border-line" loading="lazy" />
+          <img src={`${F}/card-dark-1280x640.png`} width={1280} height={640} alt="Python Anything share card on dark: the crab, the wordmark, a gate run where 10,585 of 10,585 cases match, and four short facts" className="rounded-[14px] border border-line" loading="lazy" />
           <ul>
             <li>Rust orange on dark (<code>#0d0d0d</code>) or on near-white. The crab is the mark.</li>
             <li>Show real output: a command, a match count, a time.</li>

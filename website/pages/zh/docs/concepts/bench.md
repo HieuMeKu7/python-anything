@@ -6,7 +6,7 @@ description: bench 在原实现和 Rust 上为录制用例计时（包含桥接�
 # 基准测试
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` 在原实现和构建好的 Rust 模块上为录制用例计时（包含桥接开销），返回各行数据和一个附带建议的结论：上线、把较慢的函数留在源语言中，或者迁移更大的单元。加速比低于 1 表示按调用方的调用方式，移植版更慢。`--min-ms` 设置每个函数每一侧的最短测量时间（默认 200）。

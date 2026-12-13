@@ -1,4 +1,4 @@
-# rust-anything
+# python-anything
 
 @docs/pitfalls.md
 

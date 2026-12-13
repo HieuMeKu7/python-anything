@@ -31,7 +31,7 @@ export default function About() {
             at Kolay Randevu.
           </p>
           <p>
-            I built Rust Anything because moving an app to Rust is a long, complex process, and I wanted to automate
+            I built Python Anything because moving an app to Rust is a long, complex process, and I wanted to automate
             it so developers all around the world can ship apps that use less storage and run faster. It doesn't
             translate code. It records what the original app does and
             checks every piece of the Rust rewrite against that recording before it moves on.

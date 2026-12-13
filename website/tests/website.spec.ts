@@ -58,15 +58,15 @@ test('setup never asks for a key or copies one into a prompt', async ({ page }) 
     await page.locator('main summary').filter({ hasText: name }).click()
     const snippet = await page.locator('details[name=client][open] code').innerText()
     expect(snippet).toContain('https://mcp.rustanything.ai/mcp')
-    expect(snippet).toContain('RUST_ANYTHING_PRO_KEY')
+    expect(snippet).toContain('PYTHON_ANYTHING_PRO_KEY')
     if (name === 'VS Code') {
-      const config = JSON.parse(snippet).mcpServers['rust-anything-pro']
+      const config = JSON.parse(snippet).mcpServers['python-anything-pro']
       expect(config.type).toBe('http')
-      expect(config.headers.Authorization).toBe('Bearer ${RUST_ANYTHING_PRO_KEY}')
+      expect(config.headers.Authorization).toBe('Bearer ${PYTHON_ANYTHING_PRO_KEY}')
     }
     if (name === 'Cursor' || name === 'VS Code') expect(() => JSON.parse(snippet)).not.toThrow()
   }
-  await expect(page.getByText(/Use rust-anything-pro to call crate_lookup/)).toBeVisible()
+  await expect(page.getByText(/Use python-anything-pro to call crate_lookup/)).toBeVisible()
 })
 
 test('seller signup requires a positive acknowledgement and preserves failed submissions', async ({ page }) => {

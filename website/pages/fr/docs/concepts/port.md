@@ -5,7 +5,7 @@ description: Écrire port.rs, le seul fichier que vous ou votre agent écrivez, 
 
 # Port
 
-Vous ou votre agent écrivez le portage dans `src/port.rs`. Tout le reste de la crate est généré. Après avoir changé une signature dans `port.rs`, lancez `rust-anything refresh <crate>`.
+Vous ou votre agent écrivez le portage dans `src/port.rs`. Tout le reste de la crate est généré. Après avoir changé une signature dans `port.rs`, lancez `python-anything refresh <crate>`.
 
 ## Des règles qui épargnent un tour de diff
 
@@ -28,11 +28,11 @@ Le `js.rs` généré contient des helpers qui reproduisent JavaScript là où Ru
 [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo) :
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # écrivez src/port.rs
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Un premier portage qui indexait par `char` Rust passait des tests simples mais échouait au `diff` :
@@ -46,7 +46,7 @@ Un premier portage qui indexait par `char` Rust passait des tests simples mais �
 `demo/*/src/port.rs` utilise les helpers `utf16` générés et passe 2000/2000 cas ainsi que le gate,
 en napi-rs (`demo/fuzzy-napi`) et en wasm-bindgen (`demo/fuzzy-rs`).
 
-Le plan que rust-anything écrit pour tout x18n : [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+Le plan que python-anything écrit pour tout x18n : [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 ## Quelle taille doit-il faire ?
 
 `gate` compare les lignes du portage à celles de l'original et échoue au-delà de 3x (plus 50 lignes pour les imports et les signatures). Au-delà, cela signifie en général qu'on réécrit à la main ce qu'une crate fait déjà, ou qu'on traite les cas un par un. `analyze` liste les crates à utiliser.

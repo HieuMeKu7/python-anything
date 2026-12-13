@@ -6,7 +6,7 @@ description: Her öğe için bir kez çağrılan bir port bir JIT'e yenilir. Bat
 # Batch'ler ve hot path'ler
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # ya da: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # ya da: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch`, `param` değerlerini bir kez alıp Rust'ta tutan bir sınıf üretir: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Her sorguda `run(<other args>)` tüm sonuçları tek bir dizi olarak döndürür, `rank(<other args>, min)` ise öğe indekslerini en iyiden başlayarak döndürür. Tüm çekirdeklerde çalışır ve hatalar orijinalinkilerle aynıdır. C dışındaki her dil batch alır.
@@ -16,9 +16,9 @@ yenilir. Kazandıran, döngüyü taşımaktır: `profile` onu bulur ve `--batch`
 her çağrıda fonksiyonu hepsinin üzerinde, tüm çekirdeklerde, typed array sonuçlarla çalıştıran bir sınıf üretir.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: çalışmanın dörtte biri, `matched` tarafından anahtar başına çağrılıyor: batch'leyin
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

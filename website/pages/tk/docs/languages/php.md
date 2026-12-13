@@ -17,10 +17,10 @@ description: PHP preview ýagdaýynda. analyze PHP programmasyny meýilleşdirý
 PHP CLI-ni ýa-da serwerini ýazga alyp, gaýtadan işledip we Rust front door-yň arkasyna goýup bolýar:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Onuň birliklerini PHP FFI arkaly Rust-a geçirmek indiki ädim ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). Oňa çenli `bridge` PHP birliklerini düşnükli habar bilen ret edýär.

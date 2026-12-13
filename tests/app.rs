@@ -10,11 +10,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::app::{self, RecordOptions, ReplayOptions};
-use rust_anything::drift::{self, DriftOptions};
-use rust_anything::front_door::{self, FrontDoorOptions, WireOptions};
-use rust_anything::lift::{self, LiftOptions};
-use rust_anything::walk::Canonical;
+use python_anything::app::{self, RecordOptions, ReplayOptions};
+use python_anything::drift::{self, DriftOptions};
+use python_anything::front_door::{self, FrontDoorOptions, WireOptions};
+use python_anything::lift::{self, LiftOptions};
+use python_anything::walk::Canonical;
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
@@ -32,7 +32,7 @@ fn fixture(lang: &str) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-app-test-{lang}-{}-{n}",
+        "python-anything-app-test-{lang}-{}-{n}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -270,7 +270,7 @@ fn front_door_then_wire(repo: &Path) {
 
     let stub = wire(&["words".to_string()]);
     assert!(stub.glue_pending);
-    assert_eq!(stub.switch, "RUST_ANYTHING_UNIT_WORDCOUNT");
+    assert_eq!(stub.switch, "PYTHON_ANYTHING_UNIT_WORDCOUNT");
     let failing = stub.replay.unwrap();
     assert!(!failing.failures.is_empty());
     assert!(
@@ -308,7 +308,7 @@ fn front_door_then_wire(repo: &Path) {
         let _ = std::fs::remove_file(&log);
         let mut cmd = Command::new(exe);
         cmd.arg("words")
-            .env(rust_anything::app::FALLBACK_ENV, &log)
+            .env(python_anything::app::FALLBACK_ENV, &log)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped());
         if let Some((name, value)) = switch {
@@ -329,16 +329,16 @@ fn front_door_then_wire(repo: &Path) {
     assert_eq!(run(None, b"one two  three\n"), "", "Rust answered");
     assert_eq!(
         run(
-            Some(("RUST_ANYTHING_UNIT_WORDCOUNT", "original")),
+            Some(("PYTHON_ANYTHING_UNIT_WORDCOUNT", "original")),
             b"one two  three\n"
         ),
         "words\n",
         "the kill switch fell back"
     );
     assert_eq!(
-        run(Some(("RUST_ANYTHING_MODE", "old")), b"one two  three\n"),
+        run(Some(("PYTHON_ANYTHING_MODE", "old")), b"one two  three\n"),
         "words\n",
-        "RUST_ANYTHING_MODE=old ran the original"
+        "PYTHON_ANYTHING_MODE=old ran the original"
     );
     assert_eq!(
         run(None, b"#original two three\n"),
@@ -588,7 +588,7 @@ fn lift_names_the_root_command_front_door_wires() {
     std::fs::remove_dir_all(&repo).unwrap();
     let wire_hint = |repo: &Path| {
         format!(
-            "no unit is wired yet: run `rust-anything app wire {} <unit> --command {}` first",
+            "no unit is wired yet: run `python-anything app wire {} <unit> --command {}` first",
             app::cli_path(repo),
             app::cli_path(&name)
         )
@@ -875,7 +875,7 @@ fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str
     assert!(!blocked.lifted);
     // Issue #1324: the command names the repository, a unit and a command, as front-door does.
     let wire_hint = format!(
-        "no unit is wired yet: run `rust-anything app wire {} <unit> --command <name>` first",
+        "no unit is wired yet: run `python-anything app wire {} <unit> --command <name>` first",
         app::cli_path(repo)
     );
     assert!(
@@ -953,7 +953,7 @@ fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str
             && undecided
                 .blockers
                 .iter()
-                .all(|b| b.contains("rust-anything obligations")),
+                .all(|b| b.contains("python-anything obligations")),
         "{:?}",
         undecided.blockers
     );
@@ -993,7 +993,7 @@ fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str
     let main = std::fs::read_to_string(app_dir.join("src/main.rs")).unwrap();
     assert!(!main.contains("original"), "{main}");
     let units = std::fs::read_to_string(app_dir.join("src/units/mod.rs")).unwrap();
-    assert!(!units.contains("RUST_ANYTHING_UNIT"), "{units}");
+    assert!(!units.contains("PYTHON_ANYTHING_UNIT"), "{units}");
     assert!(app_dir.join("tests/app_cases.rs").is_file());
     for unit in ["wordcount-rs", "textops-rs"] {
         let cargo =
@@ -1043,7 +1043,7 @@ fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str
 
     // Each wire and the one lift that happened are in the audit log; refused lifts and the
     // failed rewire changed nothing and are not.
-    let log = rust_anything::audit::read(repo).unwrap();
+    let log = python_anything::audit::read(repo).unwrap();
     let changes: Vec<&str> = log.entries.iter().map(|e| e.change.as_str()).collect();
     assert_eq!(
         changes,
@@ -1263,14 +1263,14 @@ fn lift_replays_with_the_original_hidden() {
     assert!(replay.detail.contains("original hidden"), "{replay:?}");
     assert!(replay.detail.contains("tcli.py"), "{replay:?}");
     assert!(repo.join("tcli.py").is_file(), "the original is put back");
-    assert!(!repo.join("tcli.py.rust-anything-hidden").exists());
+    assert!(!repo.join("tcli.py.python-anything-hidden").exists());
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
 #[test]
 fn lift_strips_bridge_bindings_in_every_language() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let base = std::env::temp_dir().join(format!("rust-anything-strip-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("python-anything-strip-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let units = [
         ("mini", "packages/a/src/util.ts", "ts"),
@@ -1282,7 +1282,7 @@ fn lift_strips_bridge_bindings_in_every_language() {
     ];
     for (fixture, unit, lang) in units {
         let dir = base.join(lang);
-        rust_anything::bridge::bridge(&rust_anything::bridge::Options {
+        python_anything::bridge::bridge(&python_anything::bridge::Options {
             root: &fixtures.join(fixture),
             unit,
             kind: None,
@@ -1360,7 +1360,7 @@ fn lift_strips_bridge_bindings_in_every_language() {
 
 fn one_off(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-app-test-{name}-{}",
+        "python-anything-app-test-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -1375,7 +1375,7 @@ fn one_off(name: &str, files: &[(&str, &str)]) -> PathBuf {
 fn app_replay_and_drift_on_an_unrecorded_folder_name_it_and_the_command() {
     let repo = one_off("unrecorded", &[]);
     let hint = format!(
-        "run `rust-anything app record {} -- <command>` first",
+        "run `python-anything app record {} -- <command>` first",
         app::cli_path(&repo)
     );
     let replay = app::replay(&ReplayOptions {
@@ -1530,7 +1530,7 @@ fn replay_fails_on_every_planted_difference() {
     let noted = replay("python3 same.py");
     assert!(noted.starts_with("2/2 cases passed"), "{noted}");
     assert!(
-        noted.contains("note: 1 case is not in rust-anything.cases.json"),
+        noted.contains("note: 1 case is not in python-anything.cases.json"),
         "{noted}"
     );
     assert!(noted.contains(": handwritten; its `[..]`"), "{noted}");
@@ -1539,7 +1539,7 @@ fn replay_fails_on_every_planted_difference() {
     }
 
     // A recording from before the case list is read as it always was, with a note.
-    std::fs::remove_file(repo.join("rust/app-cases/rust-anything.cases.json")).unwrap();
+    std::fs::remove_file(repo.join("rust/app-cases/python-anything.cases.json")).unwrap();
     let legacy = replay("python3 garbage.py");
     assert!(legacy.starts_with("1/1 cases passed"), "{legacy}");
     assert!(legacy.contains("legacy recording"), "{legacy}");
@@ -1631,7 +1631,7 @@ fn app_record_matches_the_configured_script_and_fixed_arguments() {
         return;
     };
     let repo = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-script-examples-{}",
+        "python-anything-script-examples-{}",
         std::process::id()
     )));
     std::fs::create_dir_all(repo.0.join("tests")).unwrap();
@@ -1859,9 +1859,9 @@ fn a_library_front_door_names_the_folder_when_no_exports_are_read() {
         .unwrap();
     let repo_name = repo.file_name().unwrap().to_str().unwrap().to_owned();
     let cli_repo = app::cli_path(repo.canonical().unwrap());
-    let suggested_command = format!("rust-anything app record {cli_repo} -- <command>");
+    let suggested_command = format!("python-anything app record {cli_repo} -- <command>");
     // Issue #1458: `--http` is a switch, so the server form must not give it a value.
-    let suggested_server = format!("rust-anything app record {cli_repo} --http -- <command>");
+    let suggested_server = format!("python-anything app record {cli_repo} --http -- <command>");
     std::fs::remove_dir_all(&repo).unwrap();
 
     assert!(!out.status.success(), "{out:?}");
@@ -1933,7 +1933,7 @@ fn a_front_door_with_no_commands_names_the_root_command() {
         .output()
         .unwrap();
     let state: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(repo.join("rust/app/rust-anything.json")).unwrap_or_default(),
+        &std::fs::read_to_string(repo.join("rust/app/python-anything.json")).unwrap_or_default(),
     )
     .unwrap_or_default();
     std::fs::remove_dir_all(&repo).unwrap();
@@ -1977,7 +1977,7 @@ fn app_record_keeps_a_saved_timeout_when_none_is_passed() {
     };
     let saved = || -> serde_json::Value {
         serde_json::from_str(
-            &std::fs::read_to_string(app::cases_dir(&repo).join("rust-anything.json")).unwrap(),
+            &std::fs::read_to_string(app::cases_dir(&repo).join("python-anything.json")).unwrap(),
         )
         .unwrap()
     };
@@ -1994,9 +1994,9 @@ fn app_record_and_replay_cli_reject_zero_timeout_without_touching_cases() {
     let repo = one_off("zero-timeout-cli", &[("cli.py", "print('hi')\n")]);
     let cases_dir = repo.join("rust/app-cases");
     std::fs::create_dir_all(&cases_dir).unwrap();
-    let cfg_path = cases_dir.join("rust-anything.json");
+    let cfg_path = cases_dir.join("python-anything.json");
     let case_path = cases_dir.join("no-args.toml");
-    let original_cfg = "{\"schema\":\"rust-anything/app@1\",\"name\":\"app\",\"run\":[\"python3\",\"cli.py\"],\"timeout_secs\":30,\"recorded\":[\"no-args\"]}\n";
+    let original_cfg = "{\"schema\":\"python-anything/app@1\",\"name\":\"app\",\"run\":[\"python3\",\"cli.py\"],\"timeout_secs\":30,\"recorded\":[\"no-args\"]}\n";
     let original_case = "stdout = \"hi\\n\"\n";
     std::fs::write(&cfg_path, original_cfg).unwrap();
     std::fs::write(&case_path, original_case).unwrap();
@@ -2043,9 +2043,9 @@ fn app_replay_with_a_port_on_a_cli_recording_fails_before_running() {
     let repo = one_off("port-on-cli", &[("cli.py", "print('hi')\n")]);
     let cases_dir = repo.join("rust/app-cases");
     std::fs::create_dir_all(&cases_dir).unwrap();
-    let cfg_path = cases_dir.join("rust-anything.json");
+    let cfg_path = cases_dir.join("python-anything.json");
     let case_path = cases_dir.join("no-args.toml");
-    let original_cfg = "{\"schema\":\"rust-anything/app@1\",\"name\":\"app\",\"run\":[\"python3\",\"cli.py\"],\"timeout_secs\":30,\"recorded\":[\"no-args\"]}\n";
+    let original_cfg = "{\"schema\":\"python-anything/app@1\",\"name\":\"app\",\"run\":[\"python3\",\"cli.py\"],\"timeout_secs\":30,\"recorded\":[\"no-args\"]}\n";
     let original_case = "stdout = \"hi\\n\"\n";
     std::fs::write(&cfg_path, original_cfg).unwrap();
     std::fs::write(&case_path, original_case).unwrap();
@@ -2217,7 +2217,7 @@ fn drift_on_server_without_http_dir_names_repo_and_server_record_without_os_erro
     assert_eq!(json["error"]["code"], "failed", "{json}");
     let msg = json["error"]["message"].as_str().unwrap();
     assert!(
-        msg.contains("run `rust-anything app record . --http` first"),
+        msg.contains("run `python-anything app record . --http` first"),
         "{msg}"
     );
     assert!(!msg.contains("os error"), "{msg}");
@@ -2499,7 +2499,7 @@ fn app_record_takes_a_float_tolerance_above_one_in_a_million_only_when_asked() {
             ("in.jsonl", "{\"name\": \"x\", \"args\": [\"2\"]}\n"),
         ],
     );
-    let config = repo.join("rust/app-cases/rust-anything.json");
+    let config = repo.join("rust/app-cases/python-anything.json");
     let record = |tolerance: &[&str]| {
         common::cli()
             .args(["app", "record", ".", "--inputs", "in.jsonl", "--no-traps"])
@@ -2516,7 +2516,7 @@ fn app_record_takes_a_float_tolerance_above_one_in_a_million_only_when_asked() {
             .map(|v| v["float_tolerance"].clone())
     };
     let call = |arguments: serde_json::Value| {
-        rust_anything::mcp::handle(&serde_json::json!({
+        python_anything::mcp::handle(&serde_json::json!({
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
@@ -2589,8 +2589,8 @@ fn a_line_spanning_normalizer_skips_only_the_cases_it_folded_across_lines() {
     std::fs::create_dir_all(lifted.join("tests")).unwrap();
     std::fs::write(lifted.join("Cargo.toml"), "[package]\nname = \"cli-app\"\n").unwrap();
     std::fs::write(
-        lifted.join("rust-anything.json"),
-        r#"{"schema":"rust-anything/front-door@1","name":"cli","commands":[],"units":[],"lifted":true,"kind":"cli"}"#,
+        lifted.join("python-anything.json"),
+        r#"{"schema":"python-anything/front-door@1","name":"cli","commands":[],"units":[],"lifted":true,"kind":"cli"}"#,
     )
     .unwrap();
     std::fs::write(lifted.join("tests/app_cases.rs"), "#[test]\nfn mine() {}\n").unwrap();
@@ -2646,7 +2646,7 @@ fn a_line_spanning_normalizer_skips_only_the_cases_it_folded_across_lines() {
 #[test]
 fn a_missing_command_is_named_and_leaves_no_lock_folder() {
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-app-missing-command-{}",
+        "python-anything-app-missing-command-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -2654,7 +2654,7 @@ fn a_missing_command_is_named_and_leaves_no_lock_folder() {
     let out = common::cli()
         .args(["app", "record"])
         .arg(&repo)
-        .args(["--", "rust-anything-no-such-command-852"])
+        .args(["--", "python-anything-no-such-command-852"])
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
@@ -2667,7 +2667,7 @@ fn a_missing_command_is_named_and_leaves_no_lock_folder() {
     assert!(!out.status.success());
     assert!(
         stderr.contains(
-            "check the workload command (`rust-anything-no-such-command-852` not found on PATH)"
+            "check the workload command (`python-anything-no-such-command-852` not found on PATH)"
         ),
         "{stderr}"
     );

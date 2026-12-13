@@ -2,16 +2,17 @@
 
 use std::path::{Path, PathBuf};
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::card;
-use rust_anything::enable;
-use rust_anything::harness::{self, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::card;
+use python_anything::enable;
+use python_anything::harness::{self, RecordOptions};
 
 struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         TempDir(dir)
@@ -199,7 +200,7 @@ fn report_on_a_built_crate_writes_markdown_and_svg_and_reflects_enable() {
     assert_eq!(saved["language"], "TypeScript/JavaScript");
     assert_eq!(
         saved["port"],
-        rust_anything::state::port_version(&crate_dir.canonicalize().unwrap())
+        python_anything::state::port_version(&crate_dir.canonicalize().unwrap())
     );
 
     let md_before = std::fs::read_to_string(&card_before.markdown).unwrap();
@@ -304,7 +305,7 @@ fn report_refuses_a_recording_that_cannot_be_trusted() {
     assert!(!crate_dir.join("report").exists(), "no card was written");
     // The original changed after it was recorded.
     let manifest = bridge::Manifest::load(&crate_dir).unwrap();
-    rust_anything::recording::save_fingerprint(&crate_dir, &manifest, None).unwrap();
+    python_anything::recording::save_fingerprint(&crate_dir, &manifest, None).unwrap();
     write_file(
         &root.join("src/math.ts"),
         "export function add(a: number, b: number): number { return a + b + 1; }\n",

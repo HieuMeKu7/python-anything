@@ -6,7 +6,7 @@ const DAY = 86_400_000
 const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 
 async function cratesTotal(): Promise<number> {
-  const res = await fetch('https://crates.io/api/v1/crates/rust-anything', {
+  const res = await fetch('https://crates.io/api/v1/crates/python-anything', {
     headers: { 'User-Agent': 'rustanything.ai downloads badge (https://rustanything.ai)' },
   })
   if (!res.ok) throw new Error(`crates.io ${res.status}`)
@@ -19,7 +19,7 @@ async function npmTotal(): Promise<number> {
   const end = Date.now()
   for (let start = Date.parse(FIRST_DAY); start <= end; start += 500 * DAY) {
     const until = Math.min(start + 499 * DAY, end)
-    const res = await fetch(`https://api.npmjs.org/downloads/point/${day(start)}:${day(until)}/rust-anything`)
+    const res = await fetch(`https://api.npmjs.org/downloads/point/${day(start)}:${day(until)}/python-anything`)
     if (!res.ok) throw new Error(`npm ${res.status}`)
     total += ((await res.json()) as { downloads: number }).downloads
   }

@@ -4,7 +4,7 @@
 #
 #   scripts/prepare.sh <empty folder>
 #
-# Then, from that folder, with TZ=UTC: rust-anything build rust/maskito-rs, diff, gate, and
+# Then, from that folder, with TZ=UTC: python-anything build rust/maskito-rs, diff, gate, and
 # node rust/maskito-rs/bench/bench.mjs . (README.md).
 set -euo pipefail
 
@@ -32,7 +32,7 @@ cp "$here/adapter/curated-inputs.mjs" projects/rust-adapter/curated-inputs.mjs
 npx esbuild projects/rust-adapter/src/maskito.ts --bundle --format=esm --platform=node \
   --tsconfig=tsconfig.json --outfile=projects/rust-adapter/dist/maskito.mjs
 
-(cd "$here" && tar --exclude=target --exclude='*.node' --exclude=.rust-anything -cf - .) |
+(cd "$here" && tar --exclude=target --exclude='*.node' --exclude=.python-anything -cf - .) |
   (cd rust/maskito-rs && tar -xf -)
 # The extra inputs the cases were recorded with (`record --inputs`); the generator is deterministic.
 node projects/rust-adapter/curated-inputs.mjs > rust/maskito-rs/curated-inputs.jsonl
@@ -40,8 +40,8 @@ cd rust/maskito-rs
 # The manifest keeps a placeholder; the repository is two folders up.
 node -e '
 const fs = require("fs")
-const m = JSON.parse(fs.readFileSync("rust-anything.json", "utf8"))
+const m = JSON.parse(fs.readFileSync("python-anything.json", "utf8"))
 m.root = "../.."
-fs.writeFileSync("rust-anything.json", JSON.stringify(m, null, 2) + "\n")'
+fs.writeFileSync("python-anything.json", JSON.stringify(m, null, 2) + "\n")'
 gunzip -kf cases.jsonl.gz
 echo "ready: $dest/rust/maskito-rs"

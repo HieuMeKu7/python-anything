@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rust_anything::obligations::{
+use python_anything::obligations::{
     self, Completeness, Family, FamilyReport, Ledger, surface::Found, surface::Surface,
 };
 
@@ -14,7 +14,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-fail-closed-{}-{tag}",
+            "python-anything-fail-closed-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

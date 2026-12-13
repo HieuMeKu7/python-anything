@@ -8,12 +8,12 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind, Manifest};
-use rust_anything::codegen_php;
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
-use rust_anything::process;
-use rust_anything::shadow;
-use rust_anything::walk::Canonical;
+use python_anything::bridge::{self, Kind, Manifest};
+use python_anything::codegen_php;
+use python_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::process;
+use python_anything::shadow;
+use python_anything::walk::Canonical;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini")
@@ -21,7 +21,7 @@ fn fixture() -> PathBuf {
 
 /// A fresh crate for `util.ts` in a temp folder.
 fn bridged(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &fixture(),
@@ -78,7 +78,7 @@ fn refresh_keeps_the_original_name_for_raw_rust_identifiers() {
 #[test]
 fn napi_bindings_of_raw_rust_identifiers_get_plain_names() {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-napi-raw-identifiers-{}",
+        "python-anything-napi-raw-identifiers-{}",
         std::process::id()
     )));
     std::fs::write(
@@ -124,7 +124,7 @@ fn napi_bindings_of_raw_rust_identifiers_get_plain_names() {
 /// A crate for one source file, bridged in a scratch repository named `name`.
 fn bridged_file(name: &str, file: &str, source: &str) -> (common::Scratch, PathBuf) {
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id())),
     );
     std::fs::write(root.join(file), source).unwrap();
     let dir = root.join("rust/mathx-rs");
@@ -158,7 +158,7 @@ fn add_helper(dir: &Path) {
 
 /// The MCP `refresh` tool's result for a crate.
 fn refresh_tool(dir: &Path) -> serde_json::Value {
-    let response = rust_anything::mcp::handle(&serde_json::json!({
+    let response = python_anything::mcp::handle(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
@@ -324,7 +324,7 @@ fn bridge_writes_a_crate_and_never_overwrites_it() {
     assert!(again.contains("never overwrites"), "{again}");
     assert!(
         again.contains(&format!(
-            "Run `rust-anything refresh {}` to regenerate the bindings, pass --out or --name for a \
+            "Run `python-anything refresh {}` to regenerate the bindings, pass --out or --name for a \
              new crate, or remove the folder to start over",
             dir.display()
         )),
@@ -349,7 +349,7 @@ fn bridge_writes_a_crate_and_never_overwrites_it() {
 
 #[test]
 fn bridge_refuses_a_js_kind_for_a_unit_in_another_language() {
-    let root = std::env::temp_dir().join(format!("rust-anything-kind-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-kind-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -386,7 +386,7 @@ fn bridge_refuses_a_js_kind_for_a_unit_in_another_language() {
 
 #[test]
 fn python_batches_that_name_a_missing_parameter_are_refused() {
-    let root = std::env::temp_dir().join(format!("rust-anything-pybatch-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-pybatch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -413,7 +413,7 @@ fn python_batches_that_name_a_missing_parameter_are_refused() {
     assert!(!root.join("rust").exists(), "nothing is written");
 
     let dir = bridge::bridge(&options(Vec::new())).unwrap().crate_dir;
-    let manifest = dir.join("rust-anything.json");
+    let manifest = dir.join("python-anything.json");
     let lib = dir.join("src/lib.rs");
     let before = std::fs::read_to_string(&manifest).unwrap();
     let lib_before = std::fs::read_to_string(&lib).unwrap();
@@ -455,7 +455,7 @@ fn refresh_says_how_to_drop_a_batch_it_refuses() {
     assert!(
         stderr.contains(
             "`add` returns `Vec<i64>`; drop the batch: leave out `--batch`, or, if the crate \
-             already has it, run `rust-anything refresh <crate> --no-batch add`"
+             already has it, run `python-anything refresh <crate> --no-batch add`"
         ),
         "{stderr}"
     );
@@ -463,9 +463,10 @@ fn refresh_says_how_to_drop_a_batch_it_refuses() {
 
 #[test]
 fn bridge_refusing_a_batch_does_not_send_the_user_to_a_crate_that_does_not_exist() {
-    let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-bridge-hint-{}", std::process::id())),
-    );
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-bridge-hint-{}",
+        std::process::id()
+    )));
     std::fs::write(
         root.join("calc.py"),
         "def tags(a: int) -> list[int]:\n    return [a]\n",
@@ -509,7 +510,7 @@ fn refresh_no_batch_that_fails_says_nothing_about_the_allocator_and_changes_noth
     let (_root, dir) = batch_crate_with_list_result("refresh-no-batch-fails");
     let port = dir.join("src/port.rs");
     std::fs::write(&port, "").unwrap();
-    let manifest = dir.join("rust-anything.json");
+    let manifest = dir.join("python-anything.json");
     let before = std::fs::read_to_string(&manifest).unwrap();
     let out = common::cli()
         .args(["refresh", "--no-batch", "add"])
@@ -574,7 +575,7 @@ fn record_generates_bigint_arguments_that_do_not_throw() {
         return;
     }
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-record-bigint-{}",
+        "python-anything-record-bigint-{}",
         std::process::id()
     )));
     std::fs::write(
@@ -582,7 +583,7 @@ fn record_generates_bigint_arguments_that_do_not_throw() {
         "export function double(x: bigint): bigint { return x * 2n }\n",
     )
     .unwrap();
-    let bin = env!("CARGO_BIN_EXE_rust-anything");
+    let bin = env!("CARGO_BIN_EXE_python-anything");
     let bridged = Command::new(bin)
         .arg("bridge")
         .arg(&*root)
@@ -621,7 +622,7 @@ fn record_points_a_decoded_parameter_at_inputs() {
     if !common::have("node") {
         return;
     }
-    let repo = std::env::temp_dir().join(format!("rust-anything-decoded-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-decoded-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("src")).unwrap();
     std::fs::write(
@@ -655,7 +656,7 @@ fn record_points_a_decoded_parameter_at_inputs() {
         allocator: Default::default(),
     })
     .unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_rust-anything"))
+    let out = Command::new(env!("CARGO_BIN_EXE_python-anything"))
         .arg("record")
         .arg(&dir)
         .args(["--count", "5"])
@@ -727,7 +728,7 @@ fn record_and_diff_catch_a_behavior_change() {
     assert_eq!(buggy.groups[0].label(), "count: return $ (value)");
 
     let mut redacted = diff(&dir);
-    rust_anything::mismatch::redact_diff(&mut redacted);
+    python_anything::mismatch::redact_diff(&mut redacted);
     let text = serde_json::to_string(&redacted).unwrap();
     for m in &buggy.mismatches {
         for arg in m["args"].as_array().unwrap() {
@@ -849,7 +850,7 @@ fn an_error_message_with_a_lone_surrogate_is_recorded_as_a_port_can_give_it() {
         return;
     }
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-lone-surrogate-message-{}",
+        "python-anything-lone-surrogate-message-{}",
         std::process::id()
     )));
     std::fs::write(
@@ -945,7 +946,7 @@ fn printed_text_with_a_lone_surrogate_is_recorded_as_the_program_prints_it() {
         return;
     }
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-lone-surrogate-stdout-{}",
+        "python-anything-lone-surrogate-stdout-{}",
         std::process::id()
     )));
     std::fs::write(
@@ -1019,7 +1020,7 @@ fn printed_text_with_a_lone_surrogate_is_recorded_as_the_program_prints_it() {
 
 /// A port that loops on one recorded input left `diff` waiting for ever, with nothing to say which
 /// case it was on (a maskito port looped inside a regex on one of 16,256 cases). The driver now
-/// reports each case it starts, and a case past `RUST_ANYTHING_CASE_TIMEOUT` stops the run with
+/// reports each case it starts, and a case past `PYTHON_ANYTHING_CASE_TIMEOUT` stops the run with
 /// an error that names it.
 #[test]
 fn diff_stops_a_port_that_loops_on_one_case_and_names_it() {
@@ -1027,14 +1028,14 @@ fn diff_stops_a_port_that_loops_on_one_case_and_names_it() {
         return;
     }
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-diff-loops-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-diff-loops-{}", std::process::id())),
     );
     std::fs::write(
         root.join("twice.ts"),
         "export function twice(n: number): number {\n  return n * 2\n}\n",
     )
     .unwrap();
-    let bin = env!("CARGO_BIN_EXE_rust-anything");
+    let bin = env!("CARGO_BIN_EXE_python-anything");
     let bridged = Command::new(bin)
         .arg("bridge")
         .arg(&*root)
@@ -1067,7 +1068,7 @@ fn diff_stops_a_port_that_loops_on_one_case_and_names_it() {
         let out = Command::new(bin)
             .arg("diff")
             .arg(&dir)
-            .env("RUST_ANYTHING_CASE_TIMEOUT", "1")
+            .env("PYTHON_ANYTHING_CASE_TIMEOUT", "1")
             .output()
             .unwrap();
         (out, started.elapsed())
@@ -1090,7 +1091,7 @@ fn diff_stops_a_port_that_loops_on_one_case_and_names_it() {
     );
     assert!(said.contains("was still running after 1s"), "{said}");
     assert!(said.contains("`twice`") && said.contains("[7]"), "{said}");
-    assert!(said.contains("RUST_ANYTHING_CASE_TIMEOUT"), "{said}");
+    assert!(said.contains("PYTHON_ANYTHING_CASE_TIMEOUT"), "{said}");
     assert!(
         fine.status.success(),
         "{}{}",
@@ -1109,7 +1110,7 @@ fn diff_narrows_to_one_function_and_shows_each_difference() {
         return;
     }
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-diff-fn-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-diff-fn-{}", std::process::id())),
     );
     std::fs::write(
         root.join("unit.ts"),
@@ -1118,7 +1119,7 @@ fn diff_narrows_to_one_function_and_shows_each_difference() {
          export function big(n: number): bigint {\n  return BigInt(n)\n}\n",
     )
     .unwrap();
-    let bin = env!("CARGO_BIN_EXE_rust-anything");
+    let bin = env!("CARGO_BIN_EXE_python-anything");
     let bridged = Command::new(bin)
         .arg("bridge")
         .arg(&*root)
@@ -1160,7 +1161,7 @@ fn diff_narrows_to_one_function_and_shows_each_difference() {
          exports.big = n => ({ $bigint: String(n) })\n",
     )
     .unwrap();
-    let last = dir.join(".rust-anything/last-diff.json");
+    let last = dir.join(".python-anything/last-diff.json");
     let diff = |args: &[&str]| {
         let out = Command::new(bin)
             .arg("diff")
@@ -1411,7 +1412,7 @@ fn shadow_returns_the_original_and_reports_mismatches() {
     let run = |mode: &str| {
         let o = Command::new("node")
             .arg(&script)
-            .env("RUST_ANYTHING_MODE", mode)
+            .env("PYTHON_ANYTHING_MODE", mode)
             .output()
             .unwrap();
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -1435,7 +1436,7 @@ fn mcp_app_record_refuses_a_string_argument_that_is_not_a_string() {
         ("db_reset", serde_json::json!(["sqlite3", "app.db"])),
         ("db_dump", serde_json::json!(true)),
     ] {
-        let response = rust_anything::mcp::handle(&serde_json::json!({
+        let response = python_anything::mcp::handle(&serde_json::json!({
             "jsonrpc": "2.0",
             "id": 11,
             "method": "tools/call",
@@ -1460,7 +1461,7 @@ fn mcp_app_record_refuses_a_string_argument_that_is_not_a_string() {
 fn mcp_app_record_with_no_http_names_ready_in_its_refusal() {
     // Issue #666: the check covers `--ready`, but the message left it out, and the CLI never shows
     // this one (clap refuses the pair first), so the MCP tool is where a caller sees it.
-    let response = rust_anything::mcp::handle(&serde_json::json!({
+    let response = python_anything::mcp::handle(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": 9,
         "method": "tools/call",
@@ -1490,7 +1491,7 @@ fn mcp_app_record_with_no_http_names_ready_in_its_refusal() {
 
 #[test]
 fn mcp_runs_analyze() {
-    let response = rust_anything::mcp::handle(&serde_json::json!({
+    let response = python_anything::mcp::handle(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": 7,
         "method": "tools/call",
@@ -1500,7 +1501,7 @@ fn mcp_runs_analyze() {
     assert_eq!(response["result"]["isError"], false);
     assert_eq!(
         response["result"]["structuredContent"]["schema"],
-        "rust-anything/analyze@1"
+        "python-anything/analyze@1"
     );
 }
 
@@ -1510,7 +1511,7 @@ fn record_follows_bundler_style_imports() {
         return;
     }
     // `fs.ts` imports `./util.js`, a file that only exists as `util.ts`.
-    let dir = std::env::temp_dir().join(format!("rust-anything-resolve-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-resolve-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &fixture(),
@@ -1568,7 +1569,7 @@ fn async_functions_get_async_bindings() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/async");
     for kind in [Kind::Napi, Kind::Wasm] {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-async-{kind:?}-{}",
+            "python-anything-async-{kind:?}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1618,7 +1619,7 @@ fn benchmark_awaits_async_typescript_calls_and_counts_rejections() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-ts-async-bench-{}",
+        "python-anything-ts-async-bench-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -1675,7 +1676,7 @@ fn benchmark_marks_functions_whose_cases_do_not_match() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-ts-bench-failing-{}",
+        "python-anything-ts-bench-failing-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -1738,7 +1739,7 @@ fn benchmark_marks_functions_whose_cases_do_not_match() {
     let rows = result.unwrap();
     let failing: Vec<(&str, bool)> = rows.iter().map(|r| (r.name.as_str(), r.failing)).collect();
     assert_eq!(failing, [("double", false), ("triple", true)], "{rows:?}");
-    let verdict = harness::verdict(&rows, rust_anything::lang::Lang::Ts, &dir);
+    let verdict = harness::verdict(&rows, python_anything::lang::Lang::Ts, &dir);
     assert_eq!(verdict.left_out, ["triple"]);
     assert!(
         (verdict.speedup - rows[0].speedup).abs() < 1e-9,
@@ -1752,7 +1753,7 @@ fn classes_are_bridged_recorded_and_replayed() {
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/classes");
-    let dir = std::env::temp_dir().join(format!("rust-anything-classes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-classes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -1830,7 +1831,7 @@ fn recording_substitutes_typescript_extensions_from_emitted_module_imports() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-ts-extensions-{}",
+        "python-anything-ts-extensions-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -1879,7 +1880,7 @@ fn recording_substitutes_typescript_extensions_from_emitted_module_imports() {
 #[test]
 fn tsconfig_aliases_are_followed() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/aliases");
-    let report = rust_anything::analyze::analyze(&root).unwrap();
+    let report = python_anything::analyze::analyze(&root).unwrap();
     let greet = report
         .units
         .iter()
@@ -1889,7 +1890,7 @@ fn tsconfig_aliases_are_followed() {
     if !common::have("node") {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("rust-anything-alias-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-alias-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &root,
@@ -1924,8 +1925,10 @@ fn record_prefers_an_exact_tsconfig_alias_to_a_matching_wildcard() {
     if !common::have("node") {
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-exact-alias-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-exact-alias-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("package.json"), r#"{"type":"module"}"#).unwrap();
@@ -1978,7 +1981,7 @@ fn record_resolves_workspace_packages_to_source() {
     }
     // `@m/b` imports `@m/a` by name; `@m/a` has no build output (`dist/` does not exist).
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/monorepo");
-    let dir = std::env::temp_dir().join(format!("rust-anything-monorepo-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-monorepo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &root,
@@ -2011,8 +2014,10 @@ fn record_resolves_workspace_packages_to_source() {
 #[test]
 fn python_required_optional_port_local_type_compiles() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/python");
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-python-local-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-python-local-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let _gone = common::Scratch(dir.clone());
     bridge::bridge(&bridge::Options {
@@ -2058,8 +2063,8 @@ fn python_required_optional_port_local_type_compiles() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-fn error_checks(dir: &Path, fails: &str) -> Vec<rust_anything::gate::Check> {
-    let checks = rust_anything::error_paths::checks(dir, &Manifest::load(dir).unwrap());
+fn error_checks(dir: &Path, fails: &str) -> Vec<python_anything::gate::Check> {
+    let checks = python_anything::error_paths::checks(dir, &Manifest::load(dir).unwrap());
     let errors = &checks[0];
     assert_eq!(errors.name, "error cases");
     assert!(errors.passed, "{errors:?}");
@@ -2077,7 +2082,7 @@ fn python_record_and_doctor_use_the_configured_runtime() {
         return;
     };
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-python-selector-{}",
+        "python-anything-python-selector-{}",
         std::process::id()
     )));
     let root_path: &Path = &root;
@@ -2115,7 +2120,7 @@ fn python_record_and_doctor_use_the_configured_runtime() {
     let run = |args: &[&str], selected: &Path| {
         common::cli()
             .args(args)
-            .env("RUST_ANYTHING_PYTHON", selected)
+            .env("PYTHON_ANYTHING_PYTHON", selected)
             .current_dir(root_path)
             .output()
             .unwrap()
@@ -2157,7 +2162,7 @@ fn python_record_and_doctor_use_the_configured_runtime() {
     let invalid = run(&args, &root_path.join("missing-python"));
     let diagnostic = String::from_utf8_lossy(&invalid.stderr);
     assert!(
-        !invalid.status.success() && diagnostic.contains("RUST_ANYTHING_PYTHON"),
+        !invalid.status.success() && diagnostic.contains("PYTHON_ANYTHING_PYTHON"),
         "{diagnostic}"
     );
 }
@@ -2181,7 +2186,7 @@ fn python_gate_uses_the_selected_pyo3_interpreter() {
         std::env::current_dir().unwrap().join(temp_dir)
     };
     let root = common::Scratch::new(base_dir.join(format!(
-        "rust-anything-python-gate-pyo3-{}-{unique}",
+        "python-anything-python-gate-pyo3-{}-{unique}",
         std::process::id()
     )));
     let root_path: &Path = &root;
@@ -2219,7 +2224,7 @@ fn python_gate_uses_the_selected_pyo3_interpreter() {
     let run = |args: &[&str]| {
         common::cli()
             .args(args)
-            .env("RUST_ANYTHING_PYTHON", &selected)
+            .env("PYTHON_ANYTHING_PYTHON", &selected)
             .current_dir(root_path)
             .output()
             .unwrap()
@@ -2289,7 +2294,7 @@ fn python_gate_uses_the_selected_pyo3_interpreter() {
     let gate = common::cli()
         .args(["gate", "port", "--json"])
         .env_remove("PYO3_PYTHON")
-        .env("RUST_ANYTHING_PYTHON", &selected)
+        .env("PYTHON_ANYTHING_PYTHON", &selected)
         .env("PATH", &gate_path)
         .env("CARGO_SHIM_TRACE", &trace_path)
         .env("CARGO_SHIM_REAL", &real_cargo)
@@ -2366,7 +2371,7 @@ fn python_gate_uses_the_selected_pyo3_interpreter() {
 #[test]
 fn python_alias_probe_skips_spawn_errors() {
     let missing = std::env::temp_dir().join(format!(
-        "rust-anything-missing-python-{}",
+        "python-anything-missing-python-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_file(&missing);
@@ -2376,7 +2381,7 @@ fn python_alias_probe_skips_spawn_errors() {
 #[test]
 fn python_required_alias_probe_fails_spawn_errors() {
     let missing = std::env::temp_dir().join(format!(
-        "rust-anything-required-missing-python-{}",
+        "python-anything-required-missing-python-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_file(&missing);
@@ -2387,14 +2392,14 @@ fn python_required_alias_probe_fails_spawn_errors() {
                 "python_same_file_alias_bridges_and_records",
                 "--nocapture",
             ])
-            .env("RUST_ANYTHING_REQUIRE", required)
-            .env("RUST_ANYTHING_PYTHON", &missing)
+            .env("PYTHON_ANYTHING_REQUIRE", required)
+            .env("PYTHON_ANYTHING_PYTHON", &missing)
             .output()
             .unwrap();
         assert!(!output.status.success(), "{required}: {output:?}");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains(&format!("{required} is required (RUST_ANYTHING_REQUIRE)")),
+            stderr.contains(&format!("{required} is required (PYTHON_ANYTHING_REQUIRE)")),
             "{stderr}"
         );
     }
@@ -2423,11 +2428,11 @@ fn python_type_alias_support(python: &std::ffi::OsStr) -> Option<bool> {
 #[test]
 fn python_same_file_alias_bridges_and_records() {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-python-alias-source-{}",
+        "python-anything-python-alias-source-{}",
         std::process::id()
     ));
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-python-alias-crate-{}",
+        "python-anything-python-alias-crate-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -2458,7 +2463,7 @@ fn python_same_file_alias_bridges_and_records() {
         Manifest::load(&dir).unwrap().exports[0].params[0].ts_type,
         "int[]"
     );
-    let python = std::env::var_os("RUST_ANYTHING_PYTHON")
+    let python = std::env::var_os("PYTHON_ANYTHING_PYTHON")
         .or_else(|| common::python().map(std::ffi::OsString::from));
     if let Some(python) = python {
         match python_type_alias_support(&python) {
@@ -2507,7 +2512,7 @@ fn python_same_file_alias_bridges_and_records() {
                 );
             }
             None => {
-                let required = std::env::var("RUST_ANYTHING_REQUIRE")
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE")
                     .ok()
                     .and_then(|list| {
                         list.split(',')
@@ -2520,7 +2525,7 @@ fn python_same_file_alias_bridges_and_records() {
                     });
                 assert!(
                     required.is_none(),
-                    "{} is required (RUST_ANYTHING_REQUIRE) but {} could not start",
+                    "{} is required (PYTHON_ANYTHING_REQUIRE) but {} could not start",
                     required.as_deref().unwrap(),
                     Path::new(&python).display()
                 );
@@ -2534,7 +2539,7 @@ fn python_same_file_alias_bridges_and_records() {
 #[test]
 fn python_modules_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/python");
-    let dir = std::env::temp_dir().join(format!("rust-anything-python-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-python-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -2640,7 +2645,7 @@ fn diff_stops_a_python_port_that_loops_on_one_case_and_names_it() {
         return;
     }
     let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-py-loops-{}", std::process::id())),
+        std::env::temp_dir().join(format!("python-anything-py-loops-{}", std::process::id())),
     );
     std::fs::write(
         root.join("pyproject.toml"),
@@ -2683,7 +2688,7 @@ fn diff_stops_a_python_port_that_loops_on_one_case_and_names_it() {
         let out = common::cli()
             .arg("diff")
             .arg(&dir)
-            .env("RUST_ANYTHING_CASE_TIMEOUT", "1")
+            .env("PYTHON_ANYTHING_CASE_TIMEOUT", "1")
             .output()
             .unwrap();
         (out, started.elapsed())
@@ -2718,7 +2723,7 @@ fn diff_stops_a_python_port_that_loops_on_one_case_and_names_it() {
 #[test]
 fn module_is_refused_for_a_python_crate() {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-module-python-{}",
+        "python-anything-module-python-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -2821,7 +2826,7 @@ fn module_is_refused_for_a_python_crate() {
 
     // Library entry points refuse `--node-arg` before reading cases or running the original.
     let node_args = vec!["--x".to_string()];
-    let err = rust_anything::fuzz::held_out(&rust_anything::fuzz::HeldOutOptions {
+    let err = python_anything::fuzz::held_out(&python_anything::fuzz::HeldOutOptions {
         crate_dir: &crate_dir,
         cases: 2,
         seed: Some(1),
@@ -2833,14 +2838,15 @@ fn module_is_refused_for_a_python_crate() {
         format!("{err:#}").contains("--node-arg is for TS/JS crates"),
         "{err:#}"
     );
-    let err = rust_anything::harness::diff_full_with_counts(&rust_anything::harness::DiffOptions {
-        crate_dir: &crate_dir,
-        module: None,
-        ignore_key_order: false,
-        node_args: &node_args,
-        float_tolerance: None,
-    })
-    .unwrap_err();
+    let err =
+        python_anything::harness::diff_full_with_counts(&python_anything::harness::DiffOptions {
+            crate_dir: &crate_dir,
+            module: None,
+            ignore_key_order: false,
+            node_args: &node_args,
+            float_tolerance: None,
+        })
+        .unwrap_err();
     assert!(
         format!("{err:#}").contains("--node-arg is for TS/JS crates"),
         "{err:#}"
@@ -2850,9 +2856,9 @@ fn module_is_refused_for_a_python_crate() {
     let app_dir = root.join("rust/app");
     std::fs::create_dir_all(&app_dir).unwrap();
     std::fs::write(
-        app_dir.join("rust-anything.json"),
+        app_dir.join("python-anything.json"),
         serde_json::json!({
-            "schema": "rust-anything/front-door@1",
+            "schema": "python-anything/front-door@1",
             "name": "words-app",
             "commands": [],
             "lifted": true,
@@ -2866,7 +2872,7 @@ fn module_is_refused_for_a_python_crate() {
         .to_string(),
     )
     .unwrap();
-    let state = rust_anything::front_door::State::load(&root).unwrap();
+    let state = python_anything::front_door::State::load(&root).unwrap();
     assert!(
         state.lifted && state.units.iter().any(|u| u.crate_name == "words-rs"),
         "{state:?}"
@@ -2884,7 +2890,7 @@ fn module_is_refused_for_a_python_crate() {
         "{stderr}"
     );
     assert!(
-        !crate_dir.join(".rust-anything/last-gate.json").exists(),
+        !crate_dir.join(".python-anything/last-gate.json").exists(),
         "lifted gate ran before refusing --node-arg"
     );
 
@@ -2895,7 +2901,7 @@ fn module_is_refused_for_a_python_crate() {
 
 #[test]
 fn record_refuses_an_input_integer_beyond_64_bits() {
-    let root = std::env::temp_dir().join(format!("rust-anything-big-int-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-big-int-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -2945,7 +2951,7 @@ fn record_refuses_an_input_integer_beyond_64_bits() {
 
 #[test]
 fn c_bridge_string_helper_does_not_collide_with_source_names() {
-    let root = std::env::temp_dir().join(format!("rust-anything-c-names-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-c-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -2962,7 +2968,7 @@ fn c_bridge_string_helper_does_not_collide_with_source_names() {
         name: None,
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::C),
+        lang: Some(python_anything::lang::Lang::C),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),
@@ -2980,7 +2986,7 @@ fn c_bridge_string_helper_does_not_collide_with_source_names() {
 #[test]
 fn c_units_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/c");
-    let dir = std::env::temp_dir().join(format!("rust-anything-c-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-c-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let options = |batch: Vec<String>| bridge::Options {
         root: &root,
@@ -3002,13 +3008,13 @@ fn c_units_bridge_record_and_diff() {
     assert!(!dir.exists());
     let outcome = bridge::bridge(&options(Vec::new())).unwrap();
     assert_eq!(outcome.kind, Kind::CAbi);
-    let before = std::fs::read_to_string(dir.join("rust-anything.json")).unwrap();
+    let before = std::fs::read_to_string(dir.join("python-anything.json")).unwrap();
     let refresh_batch = bridge::add_batches(&dir, &["count_words:s".into()])
         .unwrap_err()
         .to_string();
     assert_eq!(refresh_batch, "`--batch` is not available for C units yet");
     assert_eq!(
-        std::fs::read_to_string(dir.join("rust-anything.json")).unwrap(),
+        std::fs::read_to_string(dir.join("python-anything.json")).unwrap(),
         before
     );
     let manifest = Manifest::load(&dir).unwrap();
@@ -3071,7 +3077,7 @@ fn c_record_runs_the_configured_python() {
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/c");
-    let dir = std::env::temp_dir().join(format!("rust-anything-c-python-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-c-python-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &root,
@@ -3092,14 +3098,14 @@ fn c_record_runs_the_configured_python() {
         .args(["record"])
         .arg(&dir)
         .args(["--count", "1"])
-        .env("RUST_ANYTHING_PYTHON", &missing)
+        .env("PYTHON_ANYTHING_PYTHON", &missing)
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(
         !out.status.success()
-            && err.contains("RUST_ANYTHING_PYTHON")
+            && err.contains("PYTHON_ANYTHING_PYTHON")
             && err.contains("no such file")
             && !err.contains("workload"),
         "{err}"
@@ -3109,7 +3115,7 @@ fn c_record_runs_the_configured_python() {
 #[test]
 fn go_packages_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/go");
-    let dir = std::env::temp_dir().join(format!("rust-anything-go-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-go-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -3196,7 +3202,8 @@ fn go_packages_bridge_record_and_diff() {
 #[test]
 fn go_fixed_size_arrays_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/go");
-    let dir = std::env::temp_dir().join(format!("rust-anything-go-arrays-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-go-arrays-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &root,
@@ -3340,7 +3347,7 @@ fn go_fixed_size_arrays_bridge_record_and_diff() {
 #[test]
 fn ruby_modules_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ruby");
-    let dir = std::env::temp_dir().join(format!("rust-anything-ruby-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-ruby-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -3544,7 +3551,7 @@ end
 fn ruby_extend_self_module_bridges_records_and_diffs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ruby-extend-self");
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-ruby-extend-self-{}",
+        "python-anything-ruby-extend-self-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -3628,7 +3635,7 @@ fn java_record_reads_classpath_for_classes_outside_the_tree() {
         return;
     }
     let tmp = std::env::temp_dir().join(format!(
-        "rust-anything-java-classpath-{}",
+        "python-anything-java-classpath-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&tmp);
@@ -3716,7 +3723,7 @@ fn kotlin_record_reads_classpath_for_classes_outside_the_tree() {
         return;
     }
     let tmp = std::env::temp_dir().join(format!(
-        "rust-anything-kotlin-classpath-{}",
+        "python-anything-kotlin-classpath-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&tmp);
@@ -3799,7 +3806,7 @@ fn kotlin_record_reads_classpath_for_classes_outside_the_tree() {
 #[test]
 fn java_classes_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/java");
-    let dir = std::env::temp_dir().join(format!("rust-anything-java-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-java-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -3823,7 +3830,7 @@ fn java_classes_bridge_record_and_diff() {
     );
     let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
     assert!(
-        lib.contains("fn Java_rustanything_TextRsNative_call"),
+        lib.contains("fn Java_pythonanything_TextRsNative_call"),
         "{lib}"
     );
     assert!(
@@ -3966,7 +3973,7 @@ fn java_classes_bridge_record_and_diff() {
 #[test]
 fn kotlin_functions_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kotlin");
-    let dir = std::env::temp_dir().join(format!("rust-anything-kotlin-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-kotlin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -3990,7 +3997,7 @@ fn kotlin_functions_bridge_record_and_diff() {
     );
     let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
     assert!(
-        lib.contains("fn Java_rustanything_TextRsNative_call"),
+        lib.contains("fn Java_pythonanything_TextRsNative_call"),
         "{lib}"
     );
     // Kotlin type names must become Java ones, or javac rejects the wrapper.
@@ -4044,7 +4051,7 @@ fn kotlin_functions_bridge_record_and_diff() {
 /// Skips when there is no NDK or the Rust target is missing, as CI usually has neither.
 #[test]
 fn android_build_installs_a_jni_library() {
-    let Ok(ndk) = rust_anything::android::ndk_root(None) else {
+    let Ok(ndk) = python_anything::android::ndk_root(None) else {
         return;
     };
     let installed = Command::new("rustup")
@@ -4054,7 +4061,7 @@ fn android_build_installs_a_jni_library() {
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    let Some(abi) = rust_anything::android::DEFAULT_ABIS
+    let Some(abi) = python_anything::android::DEFAULT_ABIS
         .iter()
         .find(|abi| installed.lines().any(|l| l.trim() == abi.triple()))
     else {
@@ -4062,7 +4069,7 @@ fn android_build_installs_a_jni_library() {
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kotlin");
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-android-{}-{}",
+        "python-anything-android-{}-{}",
         std::process::id(),
         abi.name()
     ));
@@ -4085,9 +4092,9 @@ fn android_build_installs_a_jni_library() {
     let jni_libs = dir.join("libs");
     let report = harness::build_android(
         &dir,
-        &rust_anything::android::Options {
+        &python_anything::android::Options {
             abis: vec![abi.name().into(), abi.name().into()], // duplicate ABIs build once
-            api: rust_anything::android::DEFAULT_API,
+            api: python_anything::android::DEFAULT_API,
             ndk: None,
             out: Some(jni_libs),
         },
@@ -4113,7 +4120,7 @@ fn android_build_installs_a_jni_library() {
 fn bridge_kind_advice_follows_the_goal() {
     let napi = bridge::kind_advice(
         Kind::Napi,
-        rust_anything::analyze::Bridge::WasmBindgen,
+        python_anything::analyze::Bridge::WasmBindgen,
         "m-rs",
     )
     .unwrap();
@@ -4123,10 +4130,11 @@ fn bridge_kind_advice_follows_the_goal() {
     );
     assert!(napi.contains("--kind wasm --name m-rs-wasm"), "{napi}");
     assert_eq!(
-        bridge::kind_advice(Kind::Napi, rust_anything::analyze::Bridge::NapiRs, "m-rs"),
+        bridge::kind_advice(Kind::Napi, python_anything::analyze::Bridge::NapiRs, "m-rs"),
         None
     );
-    let dir = std::env::temp_dir().join(format!("rust-anything-kind-wasm-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-kind-wasm-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &fixture(),
@@ -4262,8 +4270,10 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
     if !common::have("node") {
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-batch-check-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-batch-check-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
@@ -4345,11 +4355,11 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
         "default index must not be checked twice: {:?}",
         default_diff.batches
     );
-    assert!(!dir.join(rust_anything::batch_check::TEST_FILE).exists());
-    let default_gate = rust_anything::gate::gate_with(
+    assert!(!dir.join(python_anything::batch_check::TEST_FILE).exists());
+    let default_gate = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4391,10 +4401,10 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
         "diff must report batch check on its own line:\n{cli_out}"
     );
 
-    let gate_wrong_run = rust_anything::gate::gate_with(
+    let gate_wrong_run = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4428,10 +4438,10 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
     );
     assert!(!gate_wrong_run.passed, "{:?}", gate_wrong_run.checks);
     assert!(gate_wrong_run.failed.contains(&"batch"));
-    assert!(!dir.join(rust_anything::batch_check::TEST_FILE).exists());
+    assert!(!dir.join(python_anything::batch_check::TEST_FILE).exists());
 
     // MCP `diff` must mark a batch-only failure as `isError: true` / `verdict: "fail"`.
-    let mcp_diff = rust_anything::mcp::handle(&serde_json::json!({
+    let mcp_diff = python_anything::mcp::handle(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
@@ -4477,10 +4487,10 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
         "{:?}",
         diff_wrong_rank.batches
     );
-    let gate_wrong_rank = rust_anything::gate::gate_with(
+    let gate_wrong_rank = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4539,10 +4549,10 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
         good_diff.batches[1]
     );
 
-    let good_gate = rust_anything::gate::gate_with(
+    let good_gate = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4562,17 +4572,17 @@ fn custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_che
     std::fs::write(dir.join("src/port.rs"), base_port).unwrap();
     bridge::refresh(&dir).unwrap();
     harness::build(&dir).unwrap();
-    let cleaned_gate = rust_anything::gate::gate_with(
+    let cleaned_gate = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
     )
     .unwrap();
     assert!(cleaned_gate.passed, "{:?}", cleaned_gate.checks);
-    assert!(!dir.join(rust_anything::batch_check::TEST_FILE).exists());
+    assert!(!dir.join(python_anything::batch_check::TEST_FILE).exists());
     assert!(!cleaned_gate.checks.iter().any(|c| c.name == "batch"));
 
     let _ = std::fs::remove_dir_all(&root);
@@ -4584,7 +4594,7 @@ fn custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_ran
         return;
     }
     let root =
-        std::env::temp_dir().join(format!("rust-anything-batch-edge-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-batch-edge-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
@@ -4663,18 +4673,18 @@ fn custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_ran
     bridge::refresh(&dir).unwrap();
     harness::build(&dir).unwrap();
 
-    // 1. A handwritten `tests/rust_anything_batch.rs` is preserved (never overwritten/deleted),
+    // 1. A handwritten `tests/python_anything_batch.rs` is preserved (never overwritten/deleted),
     // `behavior` and `cargo test` stay green, `batch` fails with a collision error, and
     // `enable::select_matching` refuses to switch on the unverified custom batch export.
-    let handwritten_path = dir.join(rust_anything::batch_check::TEST_FILE);
+    let handwritten_path = dir.join(python_anything::batch_check::TEST_FILE);
     std::fs::create_dir_all(handwritten_path.parent().unwrap()).unwrap();
     let handwritten = "// handwritten integration test\n#[test]\nfn user_keeps_this() {}\n";
     std::fs::write(&handwritten_path, handwritten).unwrap();
 
-    let gate_collision = rust_anything::gate::gate_with(
+    let gate_collision = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4714,12 +4724,12 @@ fn custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_ran
     assert!(
         batch_collision
             .detail
-            .contains("not generated by rust-anything"),
+            .contains("not generated by python-anything"),
         "{batch_collision:?}"
     );
     assert!(
         batch_collision.fix.as_deref().is_some_and(|f| {
-            !f.contains("src/port.rs") && f.contains(rust_anything::batch_check::TEST_FILE)
+            !f.contains("src/port.rs") && f.contains(python_anything::batch_check::TEST_FILE)
         }),
         "collision fix must explain how to clear the collision instead of pointing to src/port.rs: {batch_collision:?}"
     );
@@ -4732,22 +4742,22 @@ fn custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_ran
         node_args: &[],
     })
     .unwrap();
-    let err = rust_anything::enable::select_matching(&manifest, &diff_col, &counts_col, &[])
+    let err = python_anything::enable::select_matching(&manifest, &diff_col, &counts_col, &[])
         .unwrap_err()
         .to_string();
     assert!(
-        err.contains("not generated by rust-anything"),
+        err.contains("not generated by python-anything"),
         "unverified batch must block enable: {err}"
     );
     std::fs::remove_file(&handwritten_path).unwrap();
 
     // 2. Malformed `known-diffs.jsonl` must not abort `gate` before independent checks run.
-    let known_path = dir.join(rust_anything::recording::KNOWN_DIFFS);
+    let known_path = dir.join(python_anything::recording::KNOWN_DIFFS);
     std::fs::write(&known_path, "{not valid json\n").unwrap();
-    let gate_bad_known = rust_anything::gate::gate_with(
+    let gate_bad_known = python_anything::gate::gate_with(
         &dir,
         &[],
-        &rust_anything::gate::GateOptions {
+        &python_anything::gate::GateOptions {
             held_out_cases: 0,
             ..Default::default()
         },
@@ -4947,7 +4957,7 @@ fn custom_batch_index_checks_typed_errors_singleton_rank_and_partial_abort() {
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-batch-typed-errors-rank-partial-{}",
+        "python-anything-batch-typed-errors-rank-partial-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -5107,7 +5117,7 @@ fn custom_batch_index_checks_typed_errors_singleton_rank_and_partial_abort() {
         sandbox: false,
     })
     .unwrap();
-    let known_path = dir.join(rust_anything::recording::KNOWN_DIFFS);
+    let known_path = dir.join(python_anything::recording::KNOWN_DIFFS);
     std::fs::write(
         &known_path,
         "{\"fn\":\"alpha\",\"args\":[\"ok\"],\"actual\":{\"error\":\"RangeError: intentional\",\"error_type\":\"RangeError\"},\"reason\":\"singleton test\"}\n",
@@ -5206,7 +5216,7 @@ fn custom_batch_index_checks_typed_errors_singleton_rank_and_partial_abort() {
         impl BetaIndex {\n    \
             pub fn new(items: Vec<String>) -> Self { Self(items) }\n    \
             pub fn run(&self) -> Result<Vec<f64>, String> {\n        \
-                if let Some(dir) = std::env::var_os(\"RUST_ANYTHING_BATCH_OUT_DIR\") {\n            \
+                if let Some(dir) = std::env::var_os(\"PYTHON_ANYTHING_BATCH_OUT_DIR\") {\n            \
                     let alpha_report = std::path::PathBuf::from(dir).join(\"0_alpha.json\");\n            \
                     for _ in 0..200 {\n                \
                         if alpha_report.is_file() { break; }\n                \
@@ -5247,7 +5257,7 @@ fn custom_batch_index_checks_typed_errors_singleton_rank_and_partial_abort() {
         "aborted beta index must carry an execution error: {beta_res:?}"
     );
     let (selected, skipped) =
-        rust_anything::enable::select_matching(&manifest, &partial_diff, &partial_counts, &[])
+        python_anything::enable::select_matching(&manifest, &partial_diff, &partial_counts, &[])
             .unwrap();
     assert_eq!(selected, vec!["alpha"]);
     assert!(
@@ -5292,7 +5302,7 @@ fn diff_compares_own_proto_named_properties_in_arguments_and_results() {
 
 /// A crate for `util.ts` with a `count:text` batch, bridged as `kind` with `allocator`.
 fn batch_crate(name: &str, kind: Kind, allocator: bridge::Allocator) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rust-anything-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     bridge::bridge(&bridge::Options {
         root: &fixture(),
@@ -5336,7 +5346,7 @@ fn batches_use_the_chosen_allocator() {
     assert!(read(&dir, "src/lib.rs").contains("static GLOBAL: mimalloc::MiMalloc"));
     let cargo = read(&dir, "Cargo.toml");
     assert!(cargo.contains(mimalloc) && cargo.contains(&v2), "{cargo}");
-    assert!(!read(&dir, "rust-anything.json").contains("allocator"));
+    assert!(!read(&dir, "python-anything.json").contains("allocator"));
     // A crate bridged before has `mimalloc = "0.1"` and no Apple table; `refresh` gives it both,
     // and keeps the version and features it was given.
     std::fs::write(
@@ -5393,7 +5403,7 @@ fn batches_use_the_chosen_allocator() {
         let cargo = read(&dir, "Cargo.toml");
         assert!(cargo.contains("rusty_alloc-api = \"2.6\""), "{cargo}");
         assert!(!cargo.contains("mimalloc"), "{cargo}");
-        assert!(read(&dir, "rust-anything.json").contains("\"allocator\": \"rusty_alloc\""));
+        assert!(read(&dir, "python-anything.json").contains("\"allocator\": \"rusty_alloc\""));
         assert_eq!(
             Manifest::load(&dir).unwrap().allocator,
             bridge::Allocator::RustyAlloc
@@ -5412,7 +5422,8 @@ fn batches_use_the_chosen_allocator() {
     assert!(read(&dir, "Cargo.toml").contains("rusty_alloc-api"));
     std::fs::remove_dir_all(&dir).unwrap();
 
-    let dir = std::env::temp_dir().join(format!("rust-anything-alloc-none-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-alloc-none-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bridged = |allocator| {
         let _ = std::fs::remove_dir_all(&dir);
@@ -5473,7 +5484,7 @@ fn batches_use_the_chosen_allocator() {
 #[test]
 fn php_functions_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/php-functions");
-    let dir = std::env::temp_dir().join(format!("rust-anything-php-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-php-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let options = |batch: Vec<String>| bridge::Options {
         root: &root,
@@ -5494,7 +5505,7 @@ fn php_functions_bridge_record_and_diff() {
     assert_eq!(batch, "`--batch` is not available for PHP units yet");
     let outcome = bridge::bridge(&options(Vec::new())).unwrap();
     assert_eq!(outcome.kind, Kind::Ffi);
-    let before = std::fs::read_to_string(dir.join("rust-anything.json")).unwrap();
+    let before = std::fs::read_to_string(dir.join("python-anything.json")).unwrap();
     let refresh_batch = bridge::add_batches(&dir, &["slugify:text".into()])
         .unwrap_err()
         .to_string();
@@ -5503,7 +5514,7 @@ fn php_functions_bridge_record_and_diff() {
         "`--batch` is not available for PHP units yet"
     );
     assert_eq!(
-        std::fs::read_to_string(dir.join("rust-anything.json")).unwrap(),
+        std::fs::read_to_string(dir.join("python-anything.json")).unwrap(),
         before
     );
     let manifest = Manifest::load(&dir).unwrap();
@@ -5533,7 +5544,7 @@ fn php_functions_bridge_record_and_diff() {
     assert!(
         wrapper.contains(
             "function slugify(string $text, string $sep = '-', ?int $max = null)\n    {\n        \
-             return \\RustAnything\\NativeTextfnsRs::call('slugify', [$text, $sep, $max]);"
+             return \\PythonAnything\\NativeTextfnsRs::call('slugify', [$text, $sep, $max]);"
         ),
         "{wrapper}"
     );
@@ -5709,9 +5720,10 @@ fn php_required_nullable_parameter_is_recorded_with_null() {
     if !common::have("php") {
         return;
     }
-    let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-php-nullable-{}", std::process::id())),
-    );
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-php-nullable-{}",
+        std::process::id()
+    )));
     std::fs::write(
         root.join("pick.php"),
         "<?php\nfunction orZero(?int $x, int $add = 0): int\n{\n    return ($x ?? 0) + $add;\n}\n",
@@ -5779,7 +5791,8 @@ fn php_static_methods_bridge_record_and_diff() {
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/php-static");
-    let dir = std::env::temp_dir().join(format!("rust-anything-php-static-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-php-static-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let outcome = bridge::bridge(&bridge::Options {
         root: &root,
@@ -5864,7 +5877,7 @@ fn php_static_methods_bridge_record_and_diff() {
         "final class Words",
         "public static function count(string $text)",
         "public static function clamp(int $value, int $lo = 0, int $hi = 10)",
-        "\\RustAnything\\NativeStaticTextRs::call('count', [$text]);",
+        "\\PythonAnything\\NativeStaticTextRs::call('count', [$text]);",
     ] {
         assert!(wrapper.contains(expected), "{expected}\n{wrapper}");
     }
@@ -5962,7 +5975,7 @@ fn php_static_methods_with_same_name_bridge_record_and_diff() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/php-static-clash");
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-php-static-clash-{}",
+        "python-anything-php-static-clash-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -6064,7 +6077,7 @@ fn php_static_methods_with_same_name_bridge_record_and_diff() {
 #[test]
 fn csharp_static_methods_bridge_record_and_diff() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/csharp-units");
-    let dir = std::env::temp_dir().join(format!("rust-anything-csharp-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-csharp-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let options = |batch: Vec<String>| bridge::Options {
         root: &root,
@@ -6088,13 +6101,13 @@ fn csharp_static_methods_bridge_record_and_diff() {
     );
     let outcome = bridge::bridge(&options(Vec::new())).unwrap();
     assert_eq!(outcome.kind, Kind::Ffi);
-    let before = std::fs::read_to_string(dir.join("rust-anything.json")).unwrap();
+    let before = std::fs::read_to_string(dir.join("python-anything.json")).unwrap();
     let refresh_batch = bridge::add_batches(&dir, &["Mean:xs".into()])
         .unwrap_err()
         .to_string();
     assert_eq!(refresh_batch, "`--batch` is not available for C# units yet");
     assert_eq!(
-        std::fs::read_to_string(dir.join("rust-anything.json")).unwrap(),
+        std::fs::read_to_string(dir.join("python-anything.json")).unwrap(),
         before
     );
     let manifest = Manifest::load(&dir).unwrap();
@@ -6129,7 +6142,7 @@ fn csharp_static_methods_bridge_record_and_diff() {
     for expected in [
         "namespace Acme.Geo.Rust\n{\n    public static class Geometry",
         "public static int Clamp(int value, int lo = 0, int hi = 100) =>\n            \
-         global::RustAnything.GeoRsNative.Call<int>(\"Clamp\", new object?[] { value, lo, hi });",
+         global::PythonAnything.GeoRsNative.Call<int>(\"Clamp\", new object?[] { value, lo, hi });",
         "public static Point Midpoint(Point a, Point b) =>",
         "using System.Collections.Generic;",
     ] {
@@ -6305,7 +6318,7 @@ fn csharp_nullable_list_items_are_recorded_with_null() {
         return;
     }
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-csharp-nullable-items-{}",
+        "python-anything-csharp-nullable-items-{}",
         std::process::id()
     )));
     std::fs::write(
@@ -6373,7 +6386,7 @@ fn python_float_subclass_records_as_its_float_value() {
     let Some(_) = common::python() else {
         return;
     };
-    let root = std::env::temp_dir().join(format!("rust-anything-pyfloat-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-pyfloat-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src/floatkit")).unwrap();
     std::fs::write(
@@ -6496,7 +6509,7 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
         )
     };
     std::fs::write(dir.join("src/port.rs"), port("")).unwrap();
-    let check = rust_anything::gate::literals_check(&dir, &manifest).unwrap();
+    let check = python_anything::gate::literals_check(&dir, &manifest).unwrap();
     assert!(!check.passed, "{check:?}");
     assert!(
         check.detail.starts_with("3 recorded values"),
@@ -6510,7 +6523,7 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
         port(" // recorded-literal: a fixed table in the original's library"),
     )
     .unwrap();
-    let check = rust_anything::gate::literals_check(&dir, &manifest).unwrap();
+    let check = python_anything::gate::literals_check(&dir, &manifest).unwrap();
     assert!(!check.passed, "{check:?}");
     assert!(
         check.detail.contains("a marker excuses a constant"),
@@ -6532,20 +6545,20 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
         })
         .collect();
     std::fs::write(dir.join("src/port.rs"), two_marked).unwrap();
-    let check = rust_anything::gate::literals_check(&dir, &manifest).unwrap();
+    let check = python_anything::gate::literals_check(&dir, &manifest).unwrap();
     assert!(check.passed, "{check:?}");
 
-    assert_eq!(rust_anything::recording::cases_tampered(&dir), None);
+    assert_eq!(python_anything::recording::cases_tampered(&dir), None);
     let first = cases.lines().next().unwrap();
     std::fs::write(
         dir.join(harness::CASES),
         cases.strip_prefix(&format!("{first}\n")).unwrap(),
     )
     .unwrap();
-    let why = rust_anything::recording::cases_tampered(&dir).expect("a removed case");
+    let why = python_anything::recording::cases_tampered(&dir).expect("a removed case");
     assert!(why.contains("cases.jsonl changed"), "{why}");
     std::fs::write(dir.join(harness::CASES), format!("{cases}{first}\n")).unwrap();
-    assert_eq!(rust_anything::recording::cases_tampered(&dir), None);
+    assert_eq!(python_anything::recording::cases_tampered(&dir), None);
 
     let tested = |asserts: &str| {
         std::fs::write(
@@ -6555,7 +6568,7 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
             ),
         )
         .unwrap();
-        rust_anything::gate::tests_check(&dir)
+        python_anything::gate::tests_check(&dir)
     };
     let both = "        assert_eq!(super::two(), 2);\n        assert!(super::two() > 1);\n";
     let first_run = tested(both);
@@ -6564,7 +6577,7 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
         first_run.detail.contains("baseline once gate passes"),
         "{first_run:?}"
     );
-    rust_anything::gate::save_tests_baseline(&dir).unwrap();
+    python_anything::gate::save_tests_baseline(&dir).unwrap();
     assert!(tested(both).passed);
     let weaker = tested("        assert_eq!(super::two(), 2);\n");
     assert!(!weaker.passed, "{weaker:?}");
@@ -6581,7 +6594,8 @@ fn go_lets_its_agent_run_diff_while_it_holds_the_recording() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo = std::env::temp_dir().join(format!("rust-anything-go-agent-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-go-agent-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(
@@ -6619,7 +6633,7 @@ fn go_lets_its_agent_run_diff_while_it_holds_the_recording() {
     .unwrap();
     let out = common::cli()
         .current_dir(&repo)
-        .env("RA_TEST_BIN", env!("CARGO_BIN_EXE_rust-anything"))
+        .env("RA_TEST_BIN", env!("CARGO_BIN_EXE_python-anything"))
         .args(["go", "--root", ".", "--json", "--agent"])
         .arg(format!("sh {}", agent.display()))
         .args(["--", python, "main.py"])
@@ -6643,8 +6657,10 @@ fn go_lets_its_agent_run_diff_while_it_holds_the_recording() {
 #[test]
 fn csharp_value_tuples_bridge_record_and_diff() {
     // Issue #1048: a value tuple crosses as a JSON array, not as `{"Item1": …}`.
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-csharp-tuple-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-csharp-tuple-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -6784,8 +6800,10 @@ fn a_batch_index_that_returns_code_units_is_checked_on_every_recorded_result() {
     if !common::have("node") {
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-batch-units-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-batch-units-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
@@ -6897,7 +6915,7 @@ fn bench_counts_the_originals_runtime_calls_and_times_a_baseline_before_the_port
         return;
     }
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-ts-bench-counts-{}",
+        "python-anything-ts-bench-counts-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -6965,7 +6983,7 @@ fn bench_counts_the_originals_runtime_calls_and_times_a_baseline_before_the_port
 #[test]
 fn refresh_no_batch_removes_the_java_batch_class_and_only_that() {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-no-batch-java-{}",
+        "python-anything-no-batch-java-{}",
         std::process::id()
     )));
     let unit = "com/example/Textkit.java";
@@ -7010,7 +7028,7 @@ fn refresh_no_batch_removes_the_java_batch_class_and_only_that() {
 #[test]
 fn refresh_no_batch_does_not_remove_a_file_outside_the_java_folder() {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-no-batch-escape-{}",
+        "python-anything-no-batch-escape-{}",
         std::process::id()
     )));
     let unit = "com/example/Textkit.java";
@@ -7056,7 +7074,7 @@ fn refresh_no_batch_does_not_remove_a_file_outside_the_java_folder() {
 fn a_crate_under_a_cargo_workspace_is_a_workspace_of_its_own() {
     for (members, own_table) in [("[]", true), (r#"["rust/*"]"#, false)] {
         let root = std::env::temp_dir().join(format!(
-            "rust-anything-workspace-{own_table}-{}",
+            "python-anything-workspace-{own_table}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -7079,7 +7097,7 @@ fn a_crate_under_a_cargo_workspace_is_a_workspace_of_its_own() {
             name: Some("util-rs".into()),
             force: false,
             keep: Vec::new(),
-            lang: Some(rust_anything::lang::Lang::Ts),
+            lang: Some(python_anything::lang::Lang::Ts),
             batch: Vec::new(),
             as_json: Vec::new(),
             allocator: Default::default(),

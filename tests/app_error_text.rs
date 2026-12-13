@@ -11,7 +11,7 @@ use common::{Scratch, cli};
 
 fn scratch(name: &str) -> Scratch {
     Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-error-text-{name}-{}",
+        "python-anything-error-text-{name}-{}",
         std::process::id()
     )))
 }
@@ -20,7 +20,7 @@ fn write(repo: &Path, name: &str, text: &str) {
     std::fs::write(repo.join(name), text).unwrap();
 }
 
-/// `rust-anything <args>` run in `repo`: whether it succeeded, and what it printed.
+/// `python-anything <args>` run in `repo`: whether it succeeded, and what it printed.
 fn run(repo: &Path, args: &[&str]) -> (bool, String) {
     let out = cli().args(args).current_dir(repo).output().unwrap();
     (
@@ -106,7 +106,7 @@ fn a_cli_that_fails_only_on_its_error_text_says_so_and_status_only_is_saved() {
         out.contains("Saved: when a case fails with the original's exit code"),
         "{out}"
     );
-    let config = std::fs::read_to_string(repo.join("rust/app-cases/rust-anything.json")).unwrap();
+    let config = std::fs::read_to_string(repo.join("rust/app-cases/python-anything.json")).unwrap();
     assert!(config.contains("\"stderr\": \"status-only\""), "{config}");
     record(&[]);
     let (ok, out) = run(&repo, &["app", "replay", ".", "--build", "sh port.sh"]);
@@ -125,7 +125,7 @@ fn a_cli_that_fails_only_on_its_error_text_says_so_and_status_only_is_saved() {
 
     // `--stderr exact` goes back to byte for byte.
     record(&["--stderr", "exact"]);
-    let config = std::fs::read_to_string(repo.join("rust/app-cases/rust-anything.json")).unwrap();
+    let config = std::fs::read_to_string(repo.join("rust/app-cases/python-anything.json")).unwrap();
     assert!(!config.contains("\"stderr\""), "{config}");
     let (ok, out) = run(&repo, &["app", "replay", ".", "--build", "sh port.sh"]);
     assert!(!ok, "{out}");
@@ -215,7 +215,7 @@ fn line_endings_json_formatting_and_the_repository_path_are_named_or_kept_out() 
 
     // `--normalize json` is `key-order` under another name.
     record(&["--normalize", "json"]);
-    let config = std::fs::read_to_string(cases.join("rust-anything.json")).unwrap();
+    let config = std::fs::read_to_string(cases.join("python-anything.json")).unwrap();
     assert!(config.contains("\"key-order\""), "{config}");
     let (_, out) = run(&repo, &["app", "replay", ".", "--build", "sh port.sh"]);
     assert!(!out.contains("- json:"), "{out}");

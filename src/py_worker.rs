@@ -312,8 +312,8 @@ fn tests_py(m: &Manifest) -> String {
 fn readme(m: &Manifest) -> String {
     format!(
         "# {name}\n\nPython port of `{unit}`, checked against the original by recording it and \
-         diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `rust-anything record .` once, then `rust-anything \
-         build .` and `rust-anything diff .` after each change.\n\n`index.cjs` keeps the original \
+         diffing.\n\n1. Fill in `{pkg}/port.py`.\n2. `python-anything record .` once, then `python-anything \
+         build .` and `python-anything diff .` after each change.\n\n`index.cjs` keeps the original \
          API in JS and runs the port in a Python worker (`bridge/worker.py`). Both are generated: \
          `refresh` rewrites them.\n",
         name = m.crate_name,
@@ -336,7 +336,7 @@ pub fn files(m: &Manifest, on_disk: &Manifest) -> Result<Vec<(String, String)>> 
         ("tests/test_port.py".into(), tests_py(m)),
         (
             ".gitignore".into(),
-            "__pycache__/\n.rust-anything/\n.venv/\n".into(),
+            "__pycache__/\n.python-anything/\n.venv/\n".into(),
         ),
         ("README.md".into(), readme(m)),
         (
@@ -395,7 +395,7 @@ pub fn bridge(
     }
     let pkg = package(manifest);
     let mut notes = vec![format!(
-        "Port each function in {pkg}/port.py, then: rust-anything record {0} && rust-anything build {0} && rust-anything diff {0}",
+        "Port each function in {pkg}/port.py, then: python-anything record {0} && python-anything build {0} && python-anything diff {0}",
         crate::app::cli_path(dir)
     )];
     for j in kept {
@@ -469,7 +469,7 @@ pub fn ensure_built(dir: &Path, manifest: &Manifest) -> Result<()> {
     ] {
         if !dir.join(&path).exists() {
             bail!(
-                "{} has no {path} (run `rust-anything refresh {}` to regenerate it)",
+                "{} has no {path} (run `python-anything refresh {}` to regenerate it)",
                 dir.display(),
                 crate::app::cli_path(dir)
             );

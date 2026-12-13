@@ -179,8 +179,10 @@ mod tests {
     use super::*;
 
     fn repo(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-source-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-source-{tag}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for (path, text) in files {

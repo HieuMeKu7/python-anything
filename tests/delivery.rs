@@ -42,7 +42,7 @@ fn cli(home: &Path) -> Command {
     cmd.env("HOME", home)
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("LOCALAPPDATA", home.join("cache"))
-        .env("RUST_ANYTHING_RESULT_BUDGET_BYTES", BUDGET.to_string());
+        .env("PYTHON_ANYTHING_RESULT_BUDGET_BYTES", BUDGET.to_string());
     cmd
 }
 
@@ -107,13 +107,13 @@ fn an_oversized_mcp_result_is_summarized_and_paged_back_exactly() {
     let complete = &answers[1]["result"]["structuredContent"];
     assert_eq!(summary["isError"], false, "{summary}");
     let s = &summary["structuredContent"];
-    assert_eq!(s["schema"], "rust-anything/analyze-summary@1");
+    assert_eq!(s["schema"], "python-anything/analyze-summary@1");
     // The budget holds for what the model reads: the text block is the compact JSON.
     let text = summary["content"][0]["text"].as_str().unwrap();
     assert_eq!(text, serde_json::to_string(s).unwrap());
     assert!(text.len() <= BUDGET, "{} bytes", text.len());
     assert!(compact(complete) > BUDGET);
-    assert_eq!(complete["schema"], "rust-anything/analyze@1");
+    assert_eq!(complete["schema"], "python-anything/analyze@1");
     let delivery = &s["delivery"];
     assert_eq!(delivery["complete_bytes"], compact(complete));
     assert_eq!(delivery["budget_bytes"], BUDGET);
@@ -157,14 +157,14 @@ fn the_cli_keeps_complete_by_default_and_follows_the_budget_on_auto() {
     let home = root.join("home");
     // Scripts reading `--json` see the complete report, as before.
     let complete = json_of(cli(&home).args(["analyze", "--json"]).arg(&root));
-    assert_eq!(complete["schema"], "rust-anything/analyze@1");
+    assert_eq!(complete["schema"], "python-anything/analyze@1");
     assert!(compact(&complete) > BUDGET);
     let auto = json_of(
         cli(&home)
             .args(["analyze", "--json", "--detail", "auto"])
             .arg(&root),
     );
-    assert_eq!(auto["schema"], "rust-anything/analyze-summary@1");
+    assert_eq!(auto["schema"], "python-anything/analyze-summary@1");
     assert!(compact(&auto) <= BUDGET, "{} bytes", compact(&auto));
     let id = auto["delivery"]["result_id"].as_str().unwrap();
     // The CLI's `result` reads what the summary kept, filtered by a field.
@@ -199,7 +199,7 @@ fn obligations_summaries_list_each_family_and_result_filters_one() {
             .args(["obligations", "--json", "--detail", "summary"])
             .arg(&root),
     );
-    assert_eq!(summary["schema"], "rust-anything/obligations-summary@1");
+    assert_eq!(summary["schema"], "python-anything/obligations-summary@1");
     // The families and their counts survive whole.
     assert_eq!(summary["families"].as_array().unwrap().len(), 6);
     let id = summary["delivery"]["result_id"].as_str().unwrap();
@@ -236,16 +236,16 @@ fn result_pages_a_long_numeric_list_within_the_default_budget() {
     } else {
         home.join("cache")
     };
-    let results = cache.join("rust-anything").join("results");
+    let results = cache.join("python-anything").join("results");
     std::fs::create_dir_all(&results).unwrap();
     std::fs::write(results.join(format!("{id}.json")), text).unwrap();
-    let budget = rust_anything::delivery::DEFAULT_BUDGET_BYTES;
+    let budget = python_anything::delivery::DEFAULT_BUDGET_BYTES;
     let mut values = Vec::new();
     let mut offset = 0_u64;
     for _ in 0..10 {
         let page = json_of(
             cli(&home)
-                .env_remove("RUST_ANYTHING_RESULT_BUDGET_BYTES")
+                .env_remove("PYTHON_ANYTHING_RESULT_BUDGET_BYTES")
                 .args([
                     "result",
                     &id,
@@ -285,7 +285,7 @@ fn result_uses_actual_budget_before_outlining_the_first_list_item() {
     } else {
         home.join("cache")
     };
-    let results = cache.join("rust-anything").join("results");
+    let results = cache.join("python-anything").join("results");
     std::fs::create_dir_all(&results).unwrap();
 
     let first = Value::Object((0..100).map(|i| (format!("k{i}"), json!(0))).collect());
@@ -301,7 +301,7 @@ fn result_uses_actual_budget_before_outlining_the_first_list_item() {
     let page = |budget: usize, offset: &str| {
         json_of(
             cli(&home)
-                .env("RUST_ANYTHING_RESULT_BUDGET_BYTES", budget.to_string())
+                .env("PYTHON_ANYTHING_RESULT_BUDGET_BYTES", budget.to_string())
                 .args(["result", &id, "--pointer", "/values", "--offset", offset]),
         )
     };

@@ -63,19 +63,19 @@ function structuredData(path: string, title: string, description: string): strin
       '@graph': [
         {
           '@type': 'SoftwareApplication',
-          name: 'Rust Anything',
+          name: 'Python Anything',
           applicationCategory: 'DeveloperApplication',
           operatingSystem: 'macOS, Linux, Windows',
           description,
           url: SITE_ORIGIN,
-          downloadUrl: 'https://crates.io/crates/rust-anything',
+          downloadUrl: 'https://crates.io/crates/python-anything',
           softwareHelp: `${SITE_ORIGIN}/docs/introduction/quick-start`,
           codeRepository: REPO_URL,
           license: 'https://opensource.org/licenses/MIT',
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           author: AUTHOR,
         },
-        { '@type': 'WebSite', name: 'Rust Anything', url: SITE_ORIGIN },
+        { '@type': 'WebSite', name: 'Python Anything', url: SITE_ORIGIN },
       ],
     })
   }
@@ -89,13 +89,13 @@ function structuredData(path: string, title: string, description: string): strin
           description,
           url,
           author: AUTHOR,
-          publisher: { '@type': 'Organization', name: 'Rust Anything', url: SITE_ORIGIN },
+          publisher: { '@type': 'Organization', name: 'Python Anything', url: SITE_ORIGIN },
         },
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Rust Anything', item: `${SITE_ORIGIN}${withLocale('/', localeOf(path))}` },
-            { '@type': 'ListItem', position: 2, name: 'Docs', item: `${SITE_ORIGIN}${withLocale('/docs/introduction/what-is-rust-anything', localeOf(path))}` },
+            { '@type': 'ListItem', position: 1, name: 'Python Anything', item: `${SITE_ORIGIN}${withLocale('/', localeOf(path))}` },
+            { '@type': 'ListItem', position: 2, name: 'Docs', item: `${SITE_ORIGIN}${withLocale('/docs/introduction/what-is-python-anything', localeOf(path))}` },
             { '@type': 'ListItem', position: 3, name: title, item: url },
           ],
         },
@@ -159,12 +159,12 @@ export default defineMiddleware(async (c, next) => {
   if (headEnd === -1) return rebuild(html)
   const head = html.slice(0, headEnd)
   const title =
-    decode(head.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+·\s+Rust Anything\s*$/, '') ||
-    'Rust Anything'
+    decode(head.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+·\s+Python Anything\s*$/, '') ||
+    'Python Anything'
   const descMatch = head.match(/<meta[^>]*name="description"[^>]*content="([^"]*)"/i)
   const description = descMatch ? decode(descMatch[1]) : DESCRIPTION
   const found = res.status < 400
-  const socialTitle = path === '/pro' ? 'Rust Anything Pro' : title
+  const socialTitle = path === '/pro' ? 'Python Anything Pro' : title
   const tags = [
     descMatch ? '' : `<meta name="description" content="${escapeAttr(description)}">`,
     `<meta property="og:title" content="${escapeAttr(socialTitle)}">`,

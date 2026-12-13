@@ -2,7 +2,7 @@ mod common;
 
 use std::{path::Path, process::Command};
 
-use rust_anything::{
+use python_anything::{
     bridge,
     codegen_java::{DRIVER_JAVA, ERROR_JAVA, JSON_JAVA, WIRE_JAVA},
     harness::DiffOutcome,
@@ -14,7 +14,8 @@ fn java_replay_distinguishes_null_from_a_rejected_argument() {
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-java-null-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-java-null-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let result = replay(&root);
     std::fs::remove_dir_all(root).unwrap();
@@ -31,7 +32,7 @@ fn java_replay_and_wrapper_handle_extends_wildcard_parameters() {
     }
 
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-java-wildcard-{}",
+        "python-anything-java-wildcard-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -87,7 +88,7 @@ public class Wildcards {
         name: Some("wildcards-rs".into()),
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Java),
+        lang: Some(python_anything::lang::Lang::Java),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),
@@ -99,10 +100,10 @@ public class Wildcards {
     let mut javac = Command::new("javac");
     javac.args(["-d", compile_dir.to_str().unwrap()]);
     for rel in [
-        "rustanything/RustAnythingJson.java",
-        "rustanything/RustAnythingWire.java",
-        "rustanything/RustAnythingError.java",
-        "rustanything/WildcardsRsNative.java",
+        "pythonanything/PythonAnythingJson.java",
+        "pythonanything/PythonAnythingWire.java",
+        "pythonanything/PythonAnythingError.java",
+        "pythonanything/WildcardsRsNative.java",
         "acme/Wildcards.java",
     ] {
         javac.arg(java_dir.join(rel));
@@ -112,10 +113,10 @@ public class Wildcards {
     // Compile the original class with the driver and run diff across valid and invalid inputs.
     let run_dir = root.join("driver-run");
     std::fs::create_dir_all(run_dir.join("acme"))?;
-    std::fs::write(run_dir.join("RustAnythingDriver.java"), DRIVER_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingJson.java"), JSON_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingWire.java"), WIRE_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingError.java"), ERROR_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingDriver.java"), DRIVER_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingJson.java"), JSON_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingWire.java"), WIRE_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingError.java"), ERROR_JAVA)?;
     std::fs::write(run_dir.join("acme/Wildcards.java"), src)?;
     std::fs::write(
         run_dir.join("targets.json"),
@@ -146,16 +147,16 @@ public class Wildcards {
     run(Command::new("javac").current_dir(&run_dir).args([
         "-d",
         ".",
-        "RustAnythingDriver.java",
-        "RustAnythingJson.java",
-        "RustAnythingWire.java",
-        "RustAnythingError.java",
+        "PythonAnythingDriver.java",
+        "PythonAnythingJson.java",
+        "PythonAnythingWire.java",
+        "PythonAnythingError.java",
         "acme/Wildcards.java",
     ]))?;
     run(Command::new("java").current_dir(&run_dir).args([
         "-cp",
         ".",
-        "rustanything.RustAnythingDriver",
+        "pythonanything.PythonAnythingDriver",
         "diff",
         "targets.json",
         "cases.jsonl",
@@ -173,7 +174,8 @@ fn java_replay_and_wrapper_handle_ordered_sets() {
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-java-sets-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-java-sets-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let result = replay_ordered_sets(&root);
@@ -221,7 +223,7 @@ public class OrderedSets {
         name: Some("ordered-sets-rs".into()),
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Java),
+        lang: Some(python_anything::lang::Lang::Java),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),
@@ -233,10 +235,10 @@ public class OrderedSets {
     let mut javac = Command::new("javac");
     javac.args(["-d", compile_dir.to_str().unwrap()]);
     for rel in [
-        "rustanything/RustAnythingJson.java",
-        "rustanything/RustAnythingWire.java",
-        "rustanything/RustAnythingError.java",
-        "rustanything/OrderedSetsRsNative.java",
+        "pythonanything/PythonAnythingJson.java",
+        "pythonanything/PythonAnythingWire.java",
+        "pythonanything/PythonAnythingError.java",
+        "pythonanything/OrderedSetsRsNative.java",
         "acme/OrderedSets.java",
     ] {
         javac.arg(java_dir.join(rel));
@@ -245,10 +247,10 @@ public class OrderedSets {
 
     let run_dir = root.join("driver-run");
     std::fs::create_dir_all(run_dir.join("acme"))?;
-    std::fs::write(run_dir.join("RustAnythingDriver.java"), DRIVER_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingJson.java"), JSON_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingWire.java"), WIRE_JAVA)?;
-    std::fs::write(run_dir.join("RustAnythingError.java"), ERROR_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingDriver.java"), DRIVER_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingJson.java"), JSON_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingWire.java"), WIRE_JAVA)?;
+    std::fs::write(run_dir.join("PythonAnythingError.java"), ERROR_JAVA)?;
     std::fs::write(run_dir.join("acme/OrderedSets.java"), src)?;
     std::fs::write(
         run_dir.join("targets.json"),
@@ -278,21 +280,21 @@ public class OrderedSets {
 
     std::fs::write(
         run_dir.join("CheckTreeSetWire.java"),
-        r#"import rustanything.RustAnythingWire;
+        r#"import pythonanything.PythonAnythingWire;
 import java.util.TreeSet;
 public class CheckTreeSetWire {
     public static void main(String[] args) {
-        RustAnythingWire.Writer ok = new RustAnythingWire.Writer();
+        PythonAnythingWire.Writer ok = new PythonAnythingWire.Writer();
         ok.tag(1); ok.len(2); ok.str("a"); ok.str("b");
-        RustAnythingWire.Reader okReader = new RustAnythingWire.Reader(ok.bytes());
+        PythonAnythingWire.Reader okReader = new PythonAnythingWire.Reader(ok.bytes());
         TreeSet<String> parsed = okReader.treeSet(okReader::str);
         if (!parsed.toString().equals("[a, b]")) {
             throw new AssertionError("unexpected sorted set: " + parsed);
         }
-        RustAnythingWire.Writer dup = new RustAnythingWire.Writer();
+        PythonAnythingWire.Writer dup = new PythonAnythingWire.Writer();
         dup.tag(1); dup.len(2); dup.str("a"); dup.str("a");
         try {
-            RustAnythingWire.Reader dupReader = new RustAnythingWire.Reader(dup.bytes());
+            PythonAnythingWire.Reader dupReader = new PythonAnythingWire.Reader(dup.bytes());
             dupReader.linkedHashSet(dupReader::str);
             throw new AssertionError("expected a repeated element to be rejected");
         } catch (IllegalArgumentException expected) {
@@ -300,10 +302,10 @@ public class CheckTreeSetWire {
                 throw new AssertionError("unexpected error: " + expected);
             }
         }
-        RustAnythingWire.Writer rev = new RustAnythingWire.Writer();
+        PythonAnythingWire.Writer rev = new PythonAnythingWire.Writer();
         rev.tag(1); rev.len(2); rev.str("b"); rev.str("a");
         try {
-            RustAnythingWire.Reader revReader = new RustAnythingWire.Reader(rev.bytes());
+            PythonAnythingWire.Reader revReader = new PythonAnythingWire.Reader(rev.bytes());
             revReader.treeSet(revReader::str);
             throw new AssertionError("expected non-natural order to be rejected");
         } catch (IllegalArgumentException expected) {
@@ -319,10 +321,10 @@ public class CheckTreeSetWire {
     run(Command::new("javac").current_dir(&run_dir).args([
         "-d",
         ".",
-        "RustAnythingDriver.java",
-        "RustAnythingJson.java",
-        "RustAnythingWire.java",
-        "RustAnythingError.java",
+        "PythonAnythingDriver.java",
+        "PythonAnythingJson.java",
+        "PythonAnythingWire.java",
+        "PythonAnythingError.java",
         "CheckTreeSetWire.java",
         "acme/OrderedSets.java",
     ]))?;
@@ -332,7 +334,7 @@ public class CheckTreeSetWire {
     run(Command::new("java").current_dir(&run_dir).args([
         "-cp",
         ".",
-        "rustanything.RustAnythingDriver",
+        "pythonanything.PythonAnythingDriver",
         "diff",
         "targets.json",
         "cases.jsonl",
@@ -355,7 +357,8 @@ fn java_error_lookup_matches_across_json_typed_and_wire_paths() {
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-java-err-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-java-err-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let result = check_error_lookup(&root);
     std::fs::remove_dir_all(root).unwrap();
@@ -363,7 +366,7 @@ fn java_error_lookup_matches_across_json_typed_and_wire_paths() {
 }
 
 fn check_error_lookup(root: &Path) -> anyhow::Result<()> {
-    std::fs::write(root.join("RustAnythingError.java"), ERROR_JAVA)?;
+    std::fs::write(root.join("PythonAnythingError.java"), ERROR_JAVA)?;
     std::fs::create_dir_all(root.join("com/example"))?;
     std::fs::write(
         root.join("com/example/TestException.java"),
@@ -390,18 +393,18 @@ fn check_error_lookup(root: &Path) -> anyhow::Result<()> {
     )?;
     std::fs::write(
         root.join("CheckErrors.java"),
-        r#"import rustanything.RustAnythingError;
+        r#"import pythonanything.PythonAnythingError;
 
 public class CheckErrors {
     private static void checkBoth(String type, String msg, Class<?> expected) {
-        RuntimeException fromJson = RustAnythingError.from(type + ": " + msg);
-        RuntimeException fromReal = new RustAnythingError(type, msg).real();
+        RuntimeException fromJson = PythonAnythingError.from(type + ": " + msg);
+        RuntimeException fromReal = new PythonAnythingError(type, msg).real();
         RuntimeException fromSlot;
         try {
-            String[] slot = RustAnythingError.slot();
+            String[] slot = PythonAnythingError.slot();
             slot[0] = type;
             slot[1] = msg;
-            RustAnythingError.check(slot);
+            PythonAnythingError.check(slot);
             throw new AssertionError("expected exception for " + type);
         } catch (RuntimeException e) {
             fromSlot = e;
@@ -434,7 +437,7 @@ public class CheckErrors {
         checkBoth("com.example.NoMsgException", "no string ctor", com.example.NoMsgException.class);
         checkBoth("UncheckedIOException", "disk", java.io.UncheckedIOException.class);
         // A checked exception is raised as itself.
-        Throwable checked = RustAnythingError.of("java.io.IOException: checked");
+        Throwable checked = PythonAnythingError.of("java.io.IOException: checked");
         if (checked.getClass() != java.io.IOException.class || !"checked".equals(checked.getMessage())) {
             throw new AssertionError("unexpected checked error: " + checked);
         }
@@ -447,7 +450,7 @@ public class CheckErrors {
 
         // No ": " separator.
         for (String raw : new String[] { "plain error", "IllegalArgumentException:bad", "bad input: 42" }) {
-            RuntimeException plain = RustAnythingError.from(raw);
+            RuntimeException plain = PythonAnythingError.from(raw);
             if (plain.getClass() != RuntimeException.class || !raw.equals(plain.getMessage())) {
                 throw new AssertionError("unexpected plain error for " + raw + ": " + plain);
             }
@@ -460,7 +463,7 @@ public class CheckErrors {
     run(Command::new("javac").current_dir(root).args([
         "-d",
         ".",
-        "RustAnythingError.java",
+        "PythonAnythingError.java",
         "com/example/TestException.java",
         "com/example/Outer.java",
         "com/example/NoMsgException.java",
@@ -473,8 +476,8 @@ public class CheckErrors {
 }
 
 fn replay(root: &Path) -> anyhow::Result<DiffOutcome> {
-    std::fs::write(root.join("RustAnythingDriver.java"), DRIVER_JAVA)?;
-    std::fs::write(root.join("RustAnythingJson.java"), JSON_JAVA)?;
+    std::fs::write(root.join("PythonAnythingDriver.java"), DRIVER_JAVA)?;
+    std::fs::write(root.join("PythonAnythingJson.java"), JSON_JAVA)?;
     std::fs::write(
         root.join("Port.java"),
         "public class Port { public static String value(int input) { return null; } }",
@@ -490,14 +493,14 @@ fn replay(root: &Path) -> anyhow::Result<DiffOutcome> {
     run(Command::new("javac").current_dir(root).args([
         "-d",
         ".",
-        "RustAnythingDriver.java",
-        "RustAnythingJson.java",
+        "PythonAnythingDriver.java",
+        "PythonAnythingJson.java",
         "Port.java",
     ]))?;
     run(Command::new("java").current_dir(root).args([
         "-cp",
         ".",
-        "rustanything.RustAnythingDriver",
+        "pythonanything.PythonAnythingDriver",
         "diff",
         "targets.json",
         "cases.jsonl",
@@ -515,7 +518,7 @@ fn java_wrapper_reads_a_packaged_optional_as_the_jdk_type() {
     }
 
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-java-packaged-optional-{}",
+        "python-anything-java-packaged-optional-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -543,7 +546,7 @@ public class Finder {
         name: Some("finder-rs".into()),
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Java),
+        lang: Some(python_anything::lang::Lang::Java),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),
@@ -552,7 +555,7 @@ public class Finder {
 
     let java_dir = out.join("java");
     let native =
-        std::fs::read_to_string(java_dir.join("rustanything/FinderRsNative.java")).unwrap();
+        std::fs::read_to_string(java_dir.join("pythonanything/FinderRsNative.java")).unwrap();
     assert!(
         native.contains("java.util.Optional.of(r.str())"),
         "the packaged Optional is decoded as the JDK optional: {native}"
@@ -567,10 +570,10 @@ public class Finder {
     let mut javac = Command::new("javac");
     javac.args(["-d", classes.to_str().unwrap()]);
     for rel in [
-        "rustanything/RustAnythingJson.java",
-        "rustanything/RustAnythingWire.java",
-        "rustanything/RustAnythingError.java",
-        "rustanything/FinderRsNative.java",
+        "pythonanything/PythonAnythingJson.java",
+        "pythonanything/PythonAnythingWire.java",
+        "pythonanything/PythonAnythingError.java",
+        "pythonanything/FinderRsNative.java",
         "acme/Finder.java",
     ] {
         javac.arg(java_dir.join(rel));

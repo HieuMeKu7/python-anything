@@ -17,8 +17,8 @@
     "closeMenu": "Chiudi il menu",
     "menu": "Menu",
     "language": "Lingua",
-    "home": "Home di Rust Anything",
-    "github": "Rust Anything su GitHub",
+    "home": "Home di Python Anything",
+    "github": "Python Anything su GitHub",
     "onThisPage": "In questa pagina",
     "editPage": "Modifica questa pagina su GitHub",
     "previous": "Precedente",
@@ -55,7 +55,7 @@
       "project": "Progetto"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "Cos'è rust-anything",
+      "/docs/introduction/what-is-python-anything": "Cos'è python-anything",
       "/docs/introduction/quick-start": "Avvio rapido",
       "/docs/introduction/install": "Installazione",
       "/docs/introduction/agents": "Configurare un agente",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Riscrivi la tua app in Rust.",
     "title2": "Dimostra che si comporta allo stesso modo.",
-    "sub": "Rust Anything registra ciò che fa il tuo codice, poi ripete ogni caso registrato sul port in Rust. Il Rust lo scrive il tuo agente. Nulla viene rilasciato finché gli output non coincidono.",
+    "sub": "Python Anything registra ciò che fa il tuo codice, poi ripete ogni caso registrato sul port in Rust. Il Rust lo scrive il tuo agente. Nulla viene rilasciato finché gli output non coincidono.",
     "cta": "Leggi l'avvio rapido",
     "source": "Sorgente su GitHub",
     "sourceLanguage": "Linguaggio di origine",
@@ -139,10 +139,10 @@
     "installTitle": "Installazione",
     "installDesc": "Installa la CLI, poi registra il server MCP e la skill di flusso di lavoro in Claude Code, Codex, Cursor, Gemini CLI e OpenCode.",
     "installNote": "I binari precompilati per macOS, Linux e Windows sono allegati a ogni [release su GitHub]({releases}).",
-    "agentPrompt": "Installa Rust Anything: esegui `cargo install rust-anything`, poi `rust-anything setup`.",
+    "agentPrompt": "Installa Python Anything: esegui `cargo install python-anything`, poi `python-anything setup`.",
     "agentRestart": "Dimmi quando devo riavviarti.",
     "loopTitle": "Come nasce un port",
-    "loopDesc": "L'originale resta la fonte di verità. Rust Anything non traduce il codice: fornisce ciò che un agente non può indovinare e un gate che dice quando un port è finito.",
+    "loopDesc": "L'originale resta la fonte di verità. Python Anything non traduce il codice: fornisce ciò che un agente non può indovinare e un gate che dice quando un port è finito.",
     "steps": [
       {
         "title": "Registra",
@@ -271,7 +271,7 @@
       "java": "JNI e un wire binario. facciata del JDK: 4,492/4,492"
     },
     "sponsorsTitle": "Sponsor",
-    "sponsorsDesc": "Rust Anything è gratuito e open source. Se ti aiuta nel lavoro, considera di sostenerlo. Il tuo contributo mantiene vivo lo sviluppo.",
+    "sponsorsDesc": "Python Anything è gratuito e open source. Se ti aiuta nel lavoro, considera di sostenerlo. Il tuo contributo mantiene vivo lo sviluppo.",
     "companySponsor": "Sponsor aziendale",
     "partner": "Partner",
     "domainSponsor": "Sponsor del dominio",

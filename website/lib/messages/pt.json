@@ -17,8 +17,8 @@
     "closeMenu": "Fechar menu",
     "menu": "Menu",
     "language": "Idioma",
-    "home": "Página inicial do Rust Anything",
-    "github": "Rust Anything no GitHub",
+    "home": "Página inicial do Python Anything",
+    "github": "Python Anything no GitHub",
     "onThisPage": "Nesta página",
     "editPage": "Editar esta página no GitHub",
     "previous": "Anterior",
@@ -55,7 +55,7 @@
       "project": "Projeto"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "O que é o Rust Anything",
+      "/docs/introduction/what-is-python-anything": "O que é o Python Anything",
       "/docs/introduction/quick-start": "Início rápido",
       "/docs/introduction/install": "Instalação",
       "/docs/introduction/agents": "Configurar o seu agente",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Reescreva a sua aplicação em Rust.",
     "title2": "Comprove que se comporta da mesma forma.",
-    "sub": "O Rust Anything regista o que o seu código faz e depois reproduz cada caso registado contra a migração em Rust. O seu agente escreve o Rust. Nada é publicado até as saídas coincidirem.",
+    "sub": "O Python Anything regista o que o seu código faz e depois reproduz cada caso registado contra a migração em Rust. O seu agente escreve o Rust. Nada é publicado até as saídas coincidirem.",
     "cta": "Ler o início rápido",
     "source": "Código-fonte no GitHub",
     "sourceLanguage": "Linguagem de origem",
@@ -139,10 +139,10 @@
     "installTitle": "Instalação",
     "installDesc": "Instale a CLI e depois registe o servidor MCP e a skill do fluxo de trabalho no Claude Code, Codex, Cursor, Gemini CLI e OpenCode.",
     "installNote": "Os binários pré-compilados para macOS, Linux e Windows estão disponíveis em cada [lançamento no GitHub]({releases}).",
-    "agentPrompt": "Install Rust Anything: run `cargo install rust-anything`, then `rust-anything setup`.",
+    "agentPrompt": "Install Python Anything: run `cargo install python-anything`, then `python-anything setup`.",
     "agentRestart": "Tell me when to restart you.",
     "loopTitle": "Como se faz uma migração",
-    "loopDesc": "O original continua a ser a fonte de verdade. O Rust Anything não traduz código: fornece aquilo que um agente não consegue adivinhar, e um gate que diz quando uma migração está concluída.",
+    "loopDesc": "O original continua a ser a fonte de verdade. O Python Anything não traduz código: fornece aquilo que um agente não consegue adivinhar, e um gate que diz quando uma migração está concluída.",
     "steps": [
       {
         "title": "Registar",
@@ -271,7 +271,7 @@
       "java": "JNI e um formato binário. fachada do JDK: 4,492/4,492"
     },
     "sponsorsTitle": "Patrocinadores",
-    "sponsorsDesc": "O Rust Anything é gratuito e open source. Se o ajuda no seu trabalho, considere patrociná-lo. O seu apoio mantém o desenvolvimento em curso.",
+    "sponsorsDesc": "O Python Anything é gratuito e open source. Se o ajuda no seu trabalho, considere patrociná-lo. O seu apoio mantém o desenvolvimento em curso.",
     "companySponsor": "Patrocinador empresarial",
     "partner": "Parceiro",
     "domainSponsor": "Patrocinador do domínio",

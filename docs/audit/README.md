@@ -1,4 +1,4 @@
-# Audit: where rust-anything can say something false, and how to verify it better
+# Audit: where python-anything can say something false, and how to verify it better
 
 Date: 2026-11-28. Method: 16 independent read-only auditors, each with a disjoint set of files,
 each told to read every line of its files, trace every suspicion through the code and mark it
@@ -90,7 +90,7 @@ Each theme lists the report IDs that found it. Start with the theme, then open t
   previous green run (A1-01).
 - The fingerprint covers only the unit's own file, not imported helpers (A1-04); nothing stores the
   original's runtime version at record time (A5b-08).
-- `"lifted": true` in the editable `rust/app/rust-anything.json` makes `gate` skip literals, tests,
+- `"lifted": true` in the editable `rust/app/python-anything.json` makes `gate` skip literals, tests,
   recording, size and behavior, and still print "checked by app replay" (A9a-02).
 
 ### T2. Escape hatches that loosen the verdict silently (H1, H4, H2)
@@ -230,7 +230,7 @@ Each is small and mechanical. The first four close most of the false-pass paths 
    say so in `bridge`. (T4)
 4. **Add a held-out check to `gate`:** a fresh-seed `fuzz` plus perturbed recorded arguments, on by
    default (A2's top recommendation). This beats most individual bypass tricks.
-5. **Ship a verifier self-test.** `rust-anything selftest` (and a CI job) builds small deliberately
+5. **Ship a verifier self-test.** `python-anything selftest` (and a CI job) builds small deliberately
    wrong ports per language (no-op, always-throw, hard-coded table, `exit(0)`, wrong exception type,
    missing mutation, extra output) and asserts that `diff` and `gate` fail on each. Today `gate` has
    only one failing-through-`gate()` test (the `behavior` check) (A9a-04, A9b-01).

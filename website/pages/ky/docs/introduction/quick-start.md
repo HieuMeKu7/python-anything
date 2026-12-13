@@ -1,6 +1,6 @@
 ---
 title: Тез баштоо
-description: rust-anything'ти орнотуп, коддоо агентиңиз менен каттаңыз жана биринчи бирдикте циклди иштетиңиз.
+description: python-anything'ти орнотуп, коддоо агентиңиз менен каттаңыз жана биринчи бирдикте циклди иштетиңиз.
 ---
 
 # Тез баштоо
@@ -10,7 +10,7 @@ description: rust-anything'ти орнотуп, коддоо агентиңиз 
 Муну Claude Code, Codex, Cursor же Gemini CLI ичине чаптаңыз:
 
 ```text
-Install rust-anything: run `cargo install rust-anything`, then `rust-anything setup`.
+Install python-anything: run `cargo install python-anything`, then `python-anything setup`.
 Tell me when to restart you.
 ```
 
@@ -19,13 +19,13 @@ Tell me when to restart you.
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything   # from crates.io
-rust-anything setup           # registers it with Claude Code, Codex, Cursor and Gemini CLI
+cargo install python-anything   # from crates.io
+python-anything setup           # registers it with Claude Code, Codex, Cursor and Gemini CLI
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -35,9 +35,9 @@ Rust toolchain азырынча жокпу? macOS, Linux жана Windows үчү
 
 ## Агентиңизден сураңыз
 
-- *"Бул CLI'ды rust-anything менен башынан аягына чейин Rust тилинде кайра жаз жана анын так ошондой иштээрин далилде."*
-- *"Бул издөө жай иштеп жаткандай. Аны rust-anything менен профилде жана hot loop'ту Rust'ка көчүр."*
-- *"rust-anything менен `src/parser/` папкасын Rust'ка көчүрүү планын түз; биринчи бирдикти порттоп, далилде."*
+- *"Бул CLI'ды python-anything менен башынан аягына чейин Rust тилинде кайра жаз жана анын так ошондой иштээрин далилде."*
+- *"Бул издөө жай иштеп жаткандай. Аны python-anything менен профилде жана hot loop'ту Rust'ка көчүр."*
+- *"python-anything менен `src/parser/` папкасын Rust'ка көчүрүү планын түз; биринчи бирдикти порттоп, далилде."*
 - *"`rust/text-rs` ичиндеги Rust портун түп нуска менен бенчмарк аркылуу салыштыр да, аны чыгаруу керекпи, айт."*
 
 ## Же кадамдарды өзүңүз аткарыңыз
@@ -45,17 +45,17 @@ Rust toolchain азырынча жокпу? macOS, Linux жана Windows үчү
 x18n'дин `fuzzyScore` функциясындагы кадамдар: `profile` hot loop'ту табат, `bridge --batch` crate'ти генерациялайт, `gate` өтөт, ал эми бенчмарк аны TypeScript менен салыштырат.
 
 ```sh
-rust-anything profile . -- node bench.mjs              # what is hot, and who calls it
-rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
+python-anything profile . -- node bench.mjs              # what is hot, and who calls it
+python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
 # write src/port.rs (or let your agent), then:
-rust-anything record rust/fuzzy-rs && rust-anything build rust/fuzzy-rs
-rust-anything diff rust/fuzzy-rs                       # every recorded case must match
-rust-anything bench rust/fuzzy-rs                      # faster? the verdict says
-rust-anything gate rust/fuzzy-rs                       # done means this passes
+python-anything record rust/fuzzy-rs && python-anything build rust/fuzzy-rs
+python-anything diff rust/fuzzy-rs                       # every recorded case must match
+python-anything bench rust/fuzzy-rs                      # faster? the verdict says
+python-anything gate rust/fuzzy-rs                       # done means this passes
 ```
 
 Ар бир кадам [Цикл](/docs/concepts/the-loop) барагында түшүндүрүлөт.
 
 ::: tip Бир нерсе жетишпесе
-Runtime, агенттин жөндөөлөрү же MCP сервер жок же эскирип калгандыктан кайсы бир кадам ишке ашпай калса, [`rust-anything doctor`](/docs/introduction/doctor) буйругун иштетиңиз.
+Runtime, агенттин жөндөөлөрү же MCP сервер жок же эскирип калгандыктан кайсы бир кадам ишке ашпай калса, [`python-anything doctor`](/docs/introduction/doctor) буйругун иштетиңиз.
 :::

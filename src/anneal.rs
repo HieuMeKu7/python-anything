@@ -11,9 +11,9 @@ use serde_json::Value;
 use crate::gate::Check;
 
 pub const NAME: &str = "anneal";
-pub const PROGRAM_ENV: &str = "RUST_ANYTHING_ANNEAL";
+pub const PROGRAM_ENV: &str = "PYTHON_ANYTHING_ANNEAL";
 pub const REQUEST: &str = "anneal/request.json";
-pub const RECEIPT: &str = ".rust-anything/anneal-receipt.json";
+pub const RECEIPT: &str = ".python-anything/anneal-receipt.json";
 const PLATFORM: bool = cfg!(all(
     target_os = "linux",
     target_arch = "x86_64",

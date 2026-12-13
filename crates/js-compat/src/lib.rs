@@ -11,7 +11,7 @@
 //! | [`date`] | `Date` as its time value: `MakeDay`, `MakeTime`, `TimeClip`, local time through [`tz`], `toISOString` |
 //! | [`tz`] | the local time zone as V8 sees it through ICU, with ICU's zone data (tz 2026e) |
 //! | [`error`] | JS error kinds (`TypeError`, `RangeError`, `SyntaxError`) and their `Kind: message` text |
-//! | [`json`] | the `src/js.rs` that `rust-anything bridge` writes: the JSON markers of the bindings, `Array.prototype.sort`, `Math.round` and the shortest number printing |
+//! | [`json`] | the `src/js.rs` that `python-anything bridge` writes: the JSON markers of the bindings, `Array.prototype.sort`, `Math.round` and the shortest number printing |
 //!
 //! ```
 //! use js_compat::{jsre::RegExp, number, string, w};

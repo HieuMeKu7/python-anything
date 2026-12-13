@@ -6,7 +6,7 @@ description: Һәр элемент өчен бер тапкыр чакырылг
 # Batch'лар һәм кайнар юллар
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # яки: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # яки: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` `param` кыйммәтләрен бер тапкыр алып, аларны Rust'та тотучы класс ясый: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Һәр сорауга `run(<other args>)` һәр нәтиҗәне бер массив итеп кайтара, ә `rank(<other args>, min)` элемент индексларын, иң яхшысыннан башлап, кайтара. Ул барлык ядроларда эшли, һәм хаталар оригиналныкы. C'тан кала һәр тел batch'лар ала.
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # яки: rust-anything r
 һәр чакыруда функцияне аларның барысына барлык ядроларда җибәрүче һәм typed array нәтиҗәләре кайтаручы класс ясый.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: җибәрүнең чиреге, `matched` аны һәр ачкыч өчен чакыра: batch итегез
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

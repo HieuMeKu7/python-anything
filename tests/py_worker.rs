@@ -5,15 +5,15 @@ mod common;
 
 use std::path::Path;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
 
 const TEXT_TS: &str = "export function shout(text: string): string {\n  return text.toUpperCase() + \"!\";\n}\n\n\
 export function checked(n: number): number {\n  if (n < 0) throw new RangeError(\"negative: \" + n);\n  return n * 2;\n}\n";
 
 fn project(name: &str) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-py-worker-{name}-{}",
+        "python-anything-py-worker-{name}-{}",
         std::process::id()
     )));
     for (path, text) in [

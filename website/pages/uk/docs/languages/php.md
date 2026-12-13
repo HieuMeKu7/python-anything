@@ -17,10 +17,10 @@ description: PHP у стадії попереднього перегляду. an
 CLI чи сервер на PHP можна записати, відтворити і поставити за front door на Rust:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Портування його модулів у Rust через FFI у PHP буде наступним кроком ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). Доти `bridge` відхиляє модулі PHP із зрозумілим повідомленням.

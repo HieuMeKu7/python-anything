@@ -37,7 +37,7 @@ Real code-ல record ஆன cases மூலமா கண்டுபிடிக
 
 ஒரு call-க்கு, port ஒவ்வொரு முறையும் bridge-க்கான விலையைக் கொடுக்கும், மேலும் V8 சின்ன functions-ஐ nanoseconds-ல run பண்ணும். Record ஆன cases மேல vercel/ms ஒரு call-க்கு 0.56x வேகத்துல run ஆச்சு; x18n-ஓட core ports JS-ல இருந்து call பண்ணும்போது TS-ஐ விட மெதுவா இருக்கு. Batches-ஆ மாற்றும்போது, loop Rust-க்கு நகரும்:
 
-| Workload | Original | rust-anything கூட |
+| Workload | Original | python-anything கூட |
 | --- | ---: | ---: |
 | Node-ல x18n-ஓட sidebar search, 50,000 keys | query-க்கு 10 ms | 0.5 ms: 20x வேகம் |
 | Browser-ல அதே search (wasm, ஒரு thread) | 10 ms | 0.95 ms: 11.5x |

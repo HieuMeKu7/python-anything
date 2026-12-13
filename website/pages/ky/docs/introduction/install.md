@@ -1,6 +1,6 @@
 ---
 title: Орнотуу
-description: rust-anything'ти crates.io, npm же release бинардык файлынан орнотуу жана ар бир тилге керектүү runtime'дар.
+description: python-anything'ти crates.io, npm же release бинардык файлынан орнотуу жана ар бир тилге керектүү runtime'дар.
 ---
 
 # Орнотуу
@@ -10,13 +10,13 @@ description: rust-anything'ти crates.io, npm же release бинардык ф�
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS, Linux жана Windows үчүн даяр бинардык файлдар 
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Баштапкы коддон
@@ -47,7 +47,7 @@ Windows'тогу нативдик CI `x86_64-pc-windows-msvc` Rust target'ин �
 toolchain'ин жана **Desktop development with C++** workload'у менен Visual Studio Build Tools'ту орнотуңуз;
 C компилятору жана linker C bridge'дери жана нативдик Rust кеңейтүүлөрү үчүн милдеттүү. Көчүрүп жаткан
 баштапкы тилиңиздин runtime'ын орнотуңуз. Python `python3` же
-`python` катары жеткиликтүү болушу мүмкүн; rust-anything экөөн тең табат. Windows'тун GNU target'и CI'да текшерилбейт.
+`python` катары жеткиликтүү болушу мүмкүн; python-anything экөөн тең табат. Windows'тун GNU target'и CI'да текшерилбейт.
 
 Нативдик bridge интеграция тесттерин Developer PowerShell терезесинен иштетиңиз:
 
@@ -66,11 +66,11 @@ PowerShell'ден иштетип, `where.exe link` MSVC linker'ин тапкан
 анын ичинде боштуктары жана Unicode символдору бар жолду колдонот жана ийгиликтүү иштетүүдөн кийин
 генерацияланган артефакттарды өчүрөт.
 
-Агенттер үчүн `rust-anything setup` баарын каттайт (Тез баштоо барагын караңыз). Анын ордуна MCP серверди
+Агенттер үчүн `python-anything setup` баарын каттайт (Тез баштоо барагын караңыз). Анын ордуна MCP серверди
 бир долбоорго кол менен кошуу үчүн (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Ар бир курал, анын параметрлери жана ал эмнеге тие алары: [docs/tools.md](/docs/reference/mcp-tools). Сервер ошондой эле
@@ -78,12 +78,12 @@ skill'ден курулган эки prompt сунуштайт: `port_unit` жа
 ## Жаңыртуу же өчүрүү
 
 ```sh
-cargo install rust-anything                                    # update (Cargo)
-npm install -g rust-anything@latest                            # update (npm)
-rust-anything setup                                            # refresh agent settings
-rust-anything setup --remove && cargo uninstall rust-anything  # remove (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # remove (npm)
+cargo install python-anything                                    # update (Cargo)
+npm install -g python-anything@latest                            # update (npm)
+python-anything setup                                            # refresh agent settings
+python-anything setup --remove && cargo uninstall python-anything  # remove (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # remove (npm)
 ```
 
-`setup --remove` rust-anything'тин жазууларын гана алып салат; ал сактаган көчүрмөлөр
-(`<file>.rust-anything.bak`) сиз өчүрмөйүнчө калат.
+`setup --remove` python-anything'тин жазууларын гана алып салат; ал сактаган көчүрмөлөр
+(`<file>.python-anything.bak`) сиз өчүрмөйүнчө калат.

@@ -19,7 +19,7 @@ printf '%s\n' "$entries" | while IFS= read -r entry; do
   {
     gh api "repos/$repo/compare/$seen...$head" >"$body.json"
     total=$(jq .total_commits "$body.json")
-    echo "[$repo](https://github.com/$repo) has $total commits after \`$seen\`, the commit rust-anything read for $ported."
+    echo "[$repo](https://github.com/$repo) has $total commits after \`$seen\`, the commit python-anything read for $ported."
     echo
     jq -r --argjson shown "${UPSTREAM_SHOWN:-60}" '
       def title: .commit.message | split("\n")[0];

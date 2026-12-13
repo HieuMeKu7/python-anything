@@ -634,8 +634,10 @@ mod tests {
     /// root or beside a `package.json`, and is a folder of code anywhere else.
     #[test]
     fn the_first_skipped_folder_of_a_path_is_found() {
-        let root =
-            std::env::temp_dir().join(format!("rust-anything-gaps-skipped-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "python-anything-gaps-skipped-{}",
+            std::process::id()
+        ));
         let package = root.join("packages/x");
         std::fs::create_dir_all(&package).unwrap();
         std::fs::write(package.join("package.json"), "{}\n").unwrap();

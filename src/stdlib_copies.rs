@@ -337,7 +337,7 @@ mod tests {
 
     fn hits(original: &str, port: &str) -> Vec<&'static str> {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-stdlib-copies-{}-{}",
+            "python-anything-stdlib-copies-{}-{}",
             std::process::id(),
             std::thread::current()
                 .name()
@@ -576,8 +576,10 @@ mod tests {
 
     #[test]
     fn findings_are_notes_unless_the_crate_blocks_them() {
-        let root =
-            std::env::temp_dir().join(format!("rust-anything-stdlib-gate-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "python-anything-stdlib-gate-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(

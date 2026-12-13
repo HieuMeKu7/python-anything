@@ -5233,7 +5233,7 @@ def mixed(x: Early) -> Later: return x
     #[test]
     fn reads_install_requires_from_setup_cfg() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-python-setup-cfg-{}",
+            "python-anything-python-setup-cfg-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -5276,7 +5276,7 @@ def mixed(x: Early) -> Later: return x
     #[test]
     fn reads_install_requires_from_setup_py() {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-python-setup-py-{}",
+            "python-anything-python-setup-py-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

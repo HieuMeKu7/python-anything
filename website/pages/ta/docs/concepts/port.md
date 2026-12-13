@@ -5,7 +5,7 @@ description: "நீங்களோ உங்க agent-ஓ எழுதுற �
 
 # Port
 
-நீங்களோ உங்க agent-ஓ `src/port.rs`-ல port-ஐ எழுதுவீங்க. Crate-ல இருக்கிற மத்த எல்லாமே generate ஆகுறவை. `port.rs`-ல ஒரு signature மாத்துன பிறகு `rust-anything refresh <crate>` run பண்ணுங்க.
+நீங்களோ உங்க agent-ஓ `src/port.rs`-ல port-ஐ எழுதுவீங்க. Crate-ல இருக்கிற மத்த எல்லாமே generate ஆகுறவை. `port.rs`-ல ஒரு signature மாத்துன பிறகு `python-anything refresh <crate>` run பண்ணுங்க.
 
 ## ஒரு round diff-ஐ மிச்சப்படுத்துற rules
 
@@ -27,11 +27,11 @@ Generate ஆன `js.rs` Rust மாறுபடுற இடங்கள்ல J
 [x18n](https://github.com/x18n-dev/x18n)-ல இருந்து `packages/core/src/fuzzy.ts`, [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo)-ல ரெண்டு வழியிலயும் port பண்ணப்பட்டிருக்கு:
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core browsers-ல ஓடும்)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core browsers-ல ஓடும்)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # src/port.rs எழுதுங்க
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Rust `char` வச்சு index பண்ணின முதல் port சாதாரண tests-ல pass ஆச்சு, ஆனா `diff`-ல fail ஆயிடுச்சு:
@@ -43,7 +43,7 @@ Rust `char` வச்சு index பண்ணின முதல் port சா
 
 JS `indexOf` UTF-16 code units-ஐ எண்ணும், அதனால ஒரு emoji ரெண்டு positions எடுக்கும். `demo/*/src/port.rs`-ல இருக்கிற port generate ஆன `utf16` helpers-ஐ use பண்ணி 2000/2000 cases-லயும் gate-லயும் pass ஆகுது — napi-rs (`demo/fuzzy-napi`) ஆகவும் wasm-bindgen (`demo/fuzzy-rs`) ஆகவும்.
 
-முழு x18n-க்காக rust-anything எழுதுற plan: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+முழு x18n-க்காக python-anything எழுதுற plan: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 
 ## இது எவ்வளவு பெருசா இருக்கலாம்?
 

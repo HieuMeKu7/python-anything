@@ -396,7 +396,7 @@ impl Sinks {
             // CONNECT, which is recorded and refused, instead of reaching the real host. An
             // inherited NO_PROXY would send the hosts it names straight there.
             for var in [
-                "RUST_ANYTHING_HTTP_SINK",
+                "PYTHON_ANYTHING_HTTP_SINK",
                 "HTTP_PROXY",
                 "http_proxy",
                 "HTTPS_PROXY",
@@ -414,7 +414,7 @@ impl Sinks {
             out.push(("SMTP_HOST".into(), "127.0.0.1".into()));
             out.push(("SMTP_PORT".into(), s.port.to_string()));
             out.push((
-                "RUST_ANYTHING_SMTP_SINK".into(),
+                "PYTHON_ANYTHING_SMTP_SINK".into(),
                 format!("smtp://127.0.0.1:{}", s.port),
             ));
         }
@@ -1047,7 +1047,7 @@ fn serve_smtp_mode(stream: TcpStream, events: &Mutex<Vec<String>>, raw: bool) {
     };
     let mut reader = BufReader::new(stream);
     let mut say = |line: &str| out.write_all(format!("{line}\r\n").as_bytes()).is_ok();
-    if !say("220 rust-anything ESMTP") {
+    if !say("220 python-anything ESMTP") {
         return;
     }
     let (mut from, mut to) = (String::new(), Vec::<String>::new());
@@ -1059,9 +1059,9 @@ fn serve_smtp_mode(stream: TcpStream, events: &Mutex<Vec<String>>, raw: bool) {
         let cmd = line.trim_end();
         let upper = cmd.to_ascii_uppercase();
         let ok = if upper.starts_with("EHLO") {
-            say("250-rust-anything") && say("250 AUTH PLAIN LOGIN")
+            say("250-python-anything") && say("250 AUTH PLAIN LOGIN")
         } else if upper.starts_with("HELO") {
-            say("250 rust-anything")
+            say("250 python-anything")
         } else if upper.starts_with("MAIL FROM:") {
             from = cmd[10..].trim().to_string();
             say("250 OK")
@@ -1509,7 +1509,7 @@ mod tests {
     #[test]
     fn http_effect_responses_match_method_wildcards_fixtures_and_fallback() {
         let dir =
-            std::env::temp_dir().join(format!("rust-anything-http-resp-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-http-resp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("fixtures")).unwrap();
         std::fs::write(
@@ -1535,7 +1535,7 @@ mod tests {
         .unwrap();
         assert!(config.http);
         assert_eq!(config.http_responses.len(), 4);
-        // Round-trip through JSON (as saved in rust-anything.json for replay).
+        // Round-trip through JSON (as saved in python-anything.json for replay).
         let saved: EffectsConfig =
             serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
         assert_eq!(saved, config);

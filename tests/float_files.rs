@@ -13,7 +13,7 @@ fn float_files_match_within_the_tolerance_and_report_real_differences() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo = std::env::temp_dir().join(format!("rust-anything-floats-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-floats-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("wave.py"), WAVE).unwrap();
@@ -64,7 +64,7 @@ fn float_files_match_within_the_tolerance_and_report_real_differences() {
 #[test]
 fn negative_float_tolerance_after_a_space_gets_the_range_message() {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-negative-tolerance-{}",
+        "python-anything-negative-tolerance-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);

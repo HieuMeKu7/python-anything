@@ -6,7 +6,7 @@ description: 每個項目呼叫一次的移植版本會輸給 JIT。批次會把
 # 批次與熱路徑
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # 或：rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # 或：python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` 會產生一個類別，一次接收 `param` 的值並將它們保留在 Rust 中：`new FnBatch(items)`（TS、Java）、`FnBatch(items)`（Python、Kotlin）、`Mod::FnBatch.new(items)`（Ruby）、`NewFnBatch(items)`（Go）。每次查詢時，`run(<other args>)` 會以一個陣列回傳所有結果，而 `rank(<other args>, min)` 會回傳項目索引，最好的排在前面。它使用所有核心執行，錯誤則與原始版本相同。除了 C 以外，每種語言都支援批次。
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # 或：rust-anything ref
 並在每次呼叫時對所有項目執行該函式，使用所有核心，以 typed array 回傳結果。
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore：佔執行時間的四分之一，由 `matched` 對每個 key 呼叫：做批次處理
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

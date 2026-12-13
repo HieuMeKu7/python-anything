@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rust_anything::obligations::{self, Completeness, Family, Ledger};
+use python_anything::obligations::{self, Completeness, Family, Ledger};
 
 /// A throwaway repository containing `files`, removed at the end of the test.
 struct Repo(PathBuf);
@@ -12,7 +12,7 @@ struct Repo(PathBuf);
 impl Repo {
     fn new(tag: &str, files: &[(&str, &str)]) -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-surface-{}-{tag}",
+            "python-anything-surface-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

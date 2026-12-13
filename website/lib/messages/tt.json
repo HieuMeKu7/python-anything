@@ -17,8 +17,8 @@
     "closeMenu": "Менюны ябу",
     "menu": "Меню",
     "language": "Тел",
-    "home": "Rust Anything баш бите",
-    "github": "GitHub'та Rust Anything",
+    "home": "Python Anything баш бите",
+    "github": "GitHub'та Python Anything",
     "onThisPage": "Бу биттә",
     "editPage": "Бу битне GitHub'та төзәтү",
     "previous": "Алдагы",
@@ -55,7 +55,7 @@
       "project": "Проект"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything нәрсә ул",
+      "/docs/introduction/what-is-python-anything": "python-anything нәрсә ул",
       "/docs/introduction/quick-start": "Тиз башлау",
       "/docs/introduction/install": "Урнаштыру",
       "/docs/introduction/agents": "Агентны көйләү",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Кушымтагызны Rust телендә яңадан языгыз.",
     "title2": "Аның шулай ук эшләвен исбатлагыз.",
-    "sub": "Rust Anything кодыгыз нәрсә эшләгәнен язып ала, аннары язып алынган һәр очракны Rust портында кабат уйната. Rust кодын агентыгыз яза. Чыгышлар туры килмичә, бернәрсә дә чыгарылмый.",
+    "sub": "Python Anything кодыгыз нәрсә эшләгәнен язып ала, аннары язып алынган һәр очракны Rust портында кабат уйната. Rust кодын агентыгыз яза. Чыгышлар туры килмичә, бернәрсә дә чыгарылмый.",
     "cta": "Тиз башлауны уку",
     "source": "GitHub'тагы чыганак код",
     "sourceLanguage": "Чыганак тел",
@@ -139,10 +139,10 @@
     "installTitle": "Урнаштыру",
     "installDesc": "CLI'ны урнаштырыгыз, аннары MCP серверны һәм workflow skill'ны Claude Code, Codex, Cursor, Gemini CLI һәм OpenCode'да теркәгез.",
     "installNote": "macOS, Linux һәм Windows өчен әзер бинар файллар һәр [GitHub релизында]({releases}).",
-    "agentPrompt": "Rust Anything урнаштыр: `cargo install rust-anything` җибәр, аннары `rust-anything setup`.",
+    "agentPrompt": "Python Anything урнаштыр: `cargo install python-anything` җибәр, аннары `python-anything setup`.",
     "agentRestart": "Сине кайчан яңадан җибәрергә кирәклеген әйт.",
     "loopTitle": "Порт ничек эшләнә",
-    "loopDesc": "Оригинал дөреслек чыганагы булып кала. Rust Anything кодны тәрҗемә итми: ул агент чамалый алмаган нәрсәләрне һәм порт кайчан әзер икәнен әйтүче gate бирә.",
+    "loopDesc": "Оригинал дөреслек чыганагы булып кала. Python Anything кодны тәрҗемә итми: ул агент чамалый алмаган нәрсәләрне һәм порт кайчан әзер икәнен әйтүче gate бирә.",
     "steps": [
       {
         "title": "Язып алу",
@@ -271,7 +271,7 @@
       "java": "JNI һәм бинар wire. JDK фасады: 4,492/4,492"
     },
     "sponsorsTitle": "Спонсорлар",
-    "sponsorsDesc": "Rust Anything бушлай һәм ачык чыганаклы. Әгәр ул эшегездә ярдәм итсә, зинһар, аңа спонсорлык итүне уйлап карагыз. Сезнең ярдәм эшләнмәне дәвам итәргә мөмкинлек бирә.",
+    "sponsorsDesc": "Python Anything бушлай һәм ачык чыганаклы. Әгәр ул эшегездә ярдәм итсә, зинһар, аңа спонсорлык итүне уйлап карагыз. Сезнең ярдәм эшләнмәне дәвам итәргә мөмкинлек бирә.",
     "companySponsor": "Компания спонсоры",
     "partner": "Партнер",
     "domainSponsor": "Домен спонсоры",

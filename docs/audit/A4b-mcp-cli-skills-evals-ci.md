@@ -11,8 +11,8 @@ Read in full with the Read tool (every line), unless marked otherwise:
 | `src/main.rs` | 2511 | 1-2511 (last 6 lines via shell) |
 | `src/setup.rs` | 1139 | 1-1139 |
 | `src/doctor.rs` | 1611 | 1-1611 |
-| `skills/rust-anything/SKILL.md`, `whole-app.md` | 242 / 266 | all |
-| `skills/rust-anything/languages/*.md` (11 files) | 480 | all |
+| `skills/python-anything/SKILL.md`, `whole-app.md` | 242 / 266 | all |
+| `skills/python-anything/languages/*.md` (11 files) | 480 | all |
 | `plugin/` (`plugin.json` x2, `.mcp.json`, `skills/**`) | | all text; `skills/**` byte-identical to `skills/` (`diff -r`); `icon.png` is binary, not read |
 | `evals/score.py`, `evals/probes/{ts.mjs,py.py,go/main.go}` | 353 / 100 / 102 / 73 | all |
 | `evals/<case>/{case.yaml,prompt.md,scaffold.sh,graders/*,original/**}` (3 cases) | | all |
@@ -45,7 +45,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
 - **A4b-04 MEDIUM**: MCP `diff` never reports a stale recording, which the CLI `diff` does (exit 1). Run: 130/130, no warning.
 - **A4b-05 MEDIUM**: `languages/c.md` tells the agent to delete a case from `cases.jsonl` by hand; `gate` then fails
   ("edited or removed"). Run.
-- **A4b-06 MEDIUM** (CI): PHP, C#, Swift and Kotlin suites are never in a `RUST_ANYTHING_REQUIRE` list and have no demo
+- **A4b-06 MEDIUM** (CI): PHP, C#, Swift and Kotlin suites are never in a `PYTHON_ANYTHING_REQUIRE` list and have no demo
   gate in CI, so they can silently stop running; `release.yml` publishes on a tag with no test job.
 - Evals: the probes prove "a Rust function was entered", not "Rust did the work" (documented in `docs/evals.md`); the harness
   graders are presence checks. The held-out set is well designed (no overlap with `examples.jsonl`, hard cases) but public.
@@ -54,7 +54,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
 
 ### A4b-01 [H1][H4] [HIGH] [CONFIRMED] `enable` does not check stale recording, edited recording or the cheat guard
 - Where: `src/main.rs:1518-1590` (CLI `enable`), `src/mcp.rs:1243-1292` (MCP `enable`), `src/enable.rs` (no mention of
-  gate, stale or tamper), `docs/how-it-works.md:43` ("Turns a gated ... port on"), `skills/rust-anything/SKILL.md:215`
+  gate, stale or tamper), `docs/how-it-works.md:43` ("Turns a gated ... port on"), `skills/python-anything/SKILL.md:215`
   ("switches a gated unit on").
 - What happens: `enable` builds, runs `harness::diff`, and if `failed == 0 && missing.is_empty()` rewrites the original
   source files to call the Rust module. `harness::diff` has no stale or tamper check (`recording::stale` and
@@ -111,14 +111,14 @@ a deleted case, and a missing crate. They are cited as "run" below.
 - Failing scenario (run): after the original changed, CLI `diff` -> "Stale recording: ..." plus exit 1; MCP `diff` -> `total 130, passed 130,
   failed 0`, no warning. `report` would print a green "130 / 130" card for it. Agents mostly use MCP, so the documented safeguard
   does not reach them until `gate`.
-- Related (LOW, run): MCP `diff` on a crate that does not exist says "no cases.jsonl in ... (run `rust-anything record` first)" with
+- Related (LOW, run): MCP `diff` on a crate that does not exist says "no cases.jsonl in ... (run `python-anything record` first)" with
   `code:"failed"`, `next:null`; the CLI has a `bridge first` pre-check for exactly this (`main.rs:1236-1245`) and the MCP classifier's
   `no_recording` rule only matches "no recorded cases", so the hint is wrong and the code is not set.
 - Fix / verification: move the stale/tamper lookup into `harness::diff_full` (so `diff`, `enable`, `report`, `bench`, MCP and CLI share it)
   and add `stale: Option<String>` to `DiffOutcome`. Test: record, edit the original, assert MCP `diff` has `stale` set.
 
 ### A4b-05 [H3][H4] [MEDIUM] [CONFIRMED by run] `languages/c.md` instructs hand-editing `cases.jsonl`, which `gate` refuses
-- Where: `skills/rust-anything/languages/c.md:10-12` ("remove that case from `cases.jsonl` by hand and tell the user"), against
+- Where: `skills/python-anything/languages/c.md:10-12` ("remove that case from `cases.jsonl` by hand and tell the user"), against
   `SKILL.md:234-235` ("never weaken a test or the recording") and `src/recording.rs:316-330`.
 - Failing scenario (run): deleting the first line of `cases.jsonl` gives gate `FAIL recording ... its 130 recorded lines were edited or
   removed (appending cases is fine); record again instead of editing the recording`. An agent that follows the C file gets a failed gate
@@ -128,16 +128,16 @@ a deleted case, and a missing crate. They are cited as "run" below.
   and prints). Add a `tests/skill.rs` lint that fails when a skill file tells the agent to edit `cases.jsonl` or `recorded-from.json`.
 
 ### A4b-06 [H6] [MEDIUM] [CONFIRMED] CI can pass with whole language suites skipped; release publishes with no tests
-- Where: `.github/workflows/ci.yml:54,75,115,151` (`RUST_ANYTHING_REQUIRE` lists), `tests/common/mod.rs:13-40` (missing runtime => skip with
+- Where: `.github/workflows/ci.yml:54,75,115,151` (`PYTHON_ANYTHING_REQUIRE` lists), `tests/common/mod.rs:13-40` (missing runtime => skip with
   a note and pass), `tests/app.rs:396,430,892,923`, `tests/loop.rs:1881,2456`, `tests/swift.rs:169`, `tests/error_resolution.rs:13,142`;
   `ci.yml:106-110` (macOS demo gate loop); `release.yml:11-125`.
-- What happens: `php`, `dotnet`, `swiftc`, `kotlinc` appear in no `RUST_ANYTHING_REQUIRE`. The workflows install none of them; coverage
+- What happens: `php`, `dotnet`, `swiftc`, `kotlinc` appear in no `PYTHON_ANYTHING_REQUIRE`. The workflows install none of them; coverage
   depends on what the runner image happens to hold, and a missing tool is a passing skip. The demo gate in CI covers only
   `async-rs, classes-rs` (TS), `c-*`, `go-strkit`, `java-text`, `python-textkit`, `ruby-textkit`: no PHP, C#, Kotlin, PowerShell or Swift fixture.
   `STATUS.md` lists those languages as tested. `release.yml` triggers on `v*`, checks only that the tag equals the `Cargo.toml` version, runs
   `cargo build --release`, then publishes to npm and crates.io (`needs: build`); there is no `cargo test`, no `needs:` on the CI run, and
   no check that `server.json`, `plugin.json` and `package` versions match.
-- Fix / verification: list every language CI claims in `RUST_ANYTHING_REQUIRE` and install it (or move it to a job that does); add a
+- Fix / verification: list every language CI claims in `PYTHON_ANYTHING_REQUIRE` and install it (or move it to a job that does); add a
   final step that prints how many tests skipped for a missing runtime and fails over zero; make the release `needs` a test job (or
   verify the tag's commit has a green CI run); add a version-consistency test for `server.json`.
 - Minor (same area): `ci.yml:25-31` skips the macOS job, the only job that gates demo ports and runs Go/Java/Ruby, for changes outside
@@ -158,7 +158,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
 ### A4b-08 [H6][H1] [MEDIUM] [CONFIRMED by reading] GitHub Action: empty `crates` passes; unpinned; no toolchain
 - Where: `action.yml:11-14, 23-37`.
 - What happens: `for crate in $CRATES; do ... done; exit $status` with an empty `crates` (an empty expression output, `crates: ''`) iterates
-  zero times and exits 0: a green "Rust Anything gate" that gated nothing. `$CRATES` is unquoted (globs expand; a path with a space splits).
+  zero times and exits 0: a green "Python Anything gate" that gated nothing. `$CRATES` is unquoted (globs expand; a path with a space splits).
   `version` defaults to `latest`, so the checker changes under a pinned port. The action installs no Rust toolchain, Node, Python or Go; gate
   needs them (gate fails rather than skips, good, but the failure is about the runner, not the port). The gate-failure path itself is right:
   `|| status=1` then `exit $status`; STATUS.md's own run (607/900, exit 1) matches what I saw.
@@ -178,7 +178,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
   `runs_in_rust` requires it to be ~0. Add an exec trace (`strace -f -e execve`, or `RLIMIT_NPROC`) around the driver run and fail on any child
   `node`/`python3`/`go`. Test with a hand-made no-op-ping workspace for each case, expected `runs_in_rust: false`.
 - Harness graders (`evals/*/graders/*.md`): `rust-crate` is "any `Cargo.toml` exists", `gate-run` is a regex over the Bash input
-  (`rust-anything[^"]*\bgate\b`: matches `echo rust-anything gate` or `gate --help`, not a pass), `skill-loaded` is a tool use. `docs/evals.md` calls the
+  (`python-anything[^"]*\bgate\b`: matches `echo python-anything gate` or `gate --help`, not a pass), `skill-loaded` is a tool use. `docs/evals.md` calls the
   last two "an indicator, not part of the score", so this is consistent; just do not read them as outcomes. `score.py` is manual, not in CI;
   STATUS.md says "no agent has run the current prompts", which matches.
 - Held-out set: sound design (zero overlap with `examples.jsonl`, 36-45 hard calls per case; I checked all three), never copied into the workspace
@@ -198,7 +198,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
 - `cc` is optional, but on Linux and macOS `cargo build` of any bridge links through `cc`; without it doctor says "Everything required is in
   place" and the first `build` fails. A runtime whose banner has no version is graded `ok` even with a minimum. The MCP check proves
   `initialize` and `tools/list` answer, not a tool call. Claude Code is judged only by `~/.claude.json` top-level `mcpServers` and
-  `~/.claude/skills/rust-anything`: a plugin install (`plugin/.mcp.json`, skill in the plugin cache) or a project-scoped server reads
+  `~/.claude/skills/python-anything`: a plugin install (`plugin/.mcp.json`, skill in the plugin cache) or a project-scoped server reads
   "missing", `required: true`, exit 1, though it works. No check for the target runtime of the *ported* app beyond the banner.
 - Fix: make `cc` required where Rust links through it; report `unknown` (not `ok`) when the version cannot be parsed; accept
   `claude plugin list`/project `.mcp.json` entries.
@@ -223,7 +223,7 @@ a deleted case, and a missing crate. They are cited as "run" below.
 ### A4b-14 [H5] [LOW] [WEAK] Unpinned tooling and environment-dependent defaults
 `mise.toml` has `go = "latest"`, `pkl = "latest"`; the action `version: latest`; CI `rust-toolchain@stable`, `setup-go: stable`, `msrv` job 1.97
 while `doctor` requires cargo 1.97.0 (consistent). `check-secrets.sh` word-splits file names (`for f in $files`) and only runs where hooks are installed
-(CI runs `--all`, good). `setup.rs` says "Set up rust-anything" in the text even when every row is `unchanged`.
+(CI runs `--all`, good). `setup.rs` says "Set up python-anything" in the text even when every row is `unchanged`.
 
 ## Verification improvements for this area (ranked)
 
@@ -234,7 +234,7 @@ while `doctor` requires cargo 1.97.0 (consistent). `check-secrets.sh` word-split
 3. MCP verdict field (`verdict`, `ok`) plus a per-tool failing-fixture test; progress text from the verdict (A4b-03).
 4. Skill lints in `tests/skill.rs`: no instruction to edit `cases.jsonl`/`recorded-from.json`; every `--flag` exists; each tool name in SKILL.md exists in `tools/list`
    and vice versa; every language file has the section list the others do (A4b-05, A4b-12).
-5. CI: `RUST_ANYTHING_REQUIRE` for every language claimed + install steps; fail when any test skipped for a missing runtime; release `needs` tests (A4b-06).
+5. CI: `PYTHON_ANYTHING_REQUIRE` for every language claimed + install steps; fail when any test skipped for a missing runtime; release `needs` tests (A4b-06).
 6. Probe poisoning and exec tracing in `evals/score.py`; a no-op-ping workspace per case as a negative control; generate held-out calls from a seed (A4b-09).
 7. Action: fail on zero crates gated; pin version (A4b-08). Destructive annotations (A4b-07).
 

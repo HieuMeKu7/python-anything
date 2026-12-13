@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="Краб rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="Краб python-anything">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -38,10 +38,10 @@
 ## Спонсоры
 
 <p align="center">Сделано в Türkiye 🇹🇷, автор <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything бесплатный и с открытым исходным кодом. Если он помогает в работе, ваша поддержка помогает ему развиваться.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything бесплатный и с открытым исходным кодом. Если он помогает в работе, ваша поддержка помогает ему развиваться.</p>
 
-<p align="center"><sub><b>У Rust Anything нет никакой монеты или токена.</b> Любой, кто предлагает или продаёт такую, не связан с этим проектом, поэтому не доверяйте ничему сомнительному под этим именем.</sub></p>
+<p align="center"><sub><b>У Python Anything нет никакой монеты или токена.</b> Любой, кто предлагает или продаёт такую, не связан с этим проектом, поэтому не доверяйте ничему сомнительному под этим именем.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -93,24 +93,24 @@ Rust Anything бесплатный и с открытым исходным ко�
 Вставьте это в своего агента для кода:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 Или установите сами:
 
 ```sh
-cargo install rust-anything   # или: npm install -g rust-anything
-rust-anything setup           # добавляет его в Claude Code, Codex, Cursor, Gemini CLI и OpenCode
-rust-anything doctor          # проверяет среды выполнения, нужные вашему оригиналу, и для каждой даёт исправление
+cargo install python-anything   # или: npm install -g python-anything
+python-anything setup           # добавляет его в Claude Code, Codex, Cursor, Gemini CLI и OpenCode
+python-anything doctor          # проверяет среды выполнения, нужные вашему оригиналу, и для каждой даёт исправление
 ```
 
 Или через пакетный менеджер (`.deb` приложен к каждому [релизу](https://github.com/erkamyaman/rust-anything/releases/latest); подробнее см. [установку](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -126,15 +126,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/ru-dark.svg">
-    <img src="assets/how-it-works/ru-light.svg" width="880" alt="analyze планирует, что портировать; rust-anything go строит мост, записывает, отдаёт порт вашему агенту и прогоняет через gate, повторяя, пока каждый записанный случай не совпадёт; затем enable переключает вызовы на Rust">
+    <img src="assets/how-it-works/ru-light.svg" width="880" alt="analyze планирует, что портировать; python-anything go строит мост, записывает, отдаёт порт вашему агенту и прогоняет через gate, повторяя, пока каждый записанный случай не совпадёт; затем enable переключает вызовы на Rust">
   </picture>
 </p>
 
 **Что считается готовым.** Поведение, а не ваши тесты. `record` запускает оригинал на сгенерированных и заданных входных данных и сохраняет, что каждый вызов возвращает, выбрасывает и печатает. Порт готов, когда проходит `gate`: каждый записанный случай совпадает (включая типы ошибок), а fmt, clippy, `cargo test`, проверка `unsafe`, проверка заглушек и проверка на записанные ответы, вставленные в порт, тоже проходят. Сообщения об ошибках по умолчанию игнорируются. `record --messages` сравнивает их во всех последующих `diff` и `gate`. Go и Swift сравнивают сообщения с `--messages` и без него, кроме ловушек (traps) Swift. Ваши собственные тесты тоже запускаются.
 
-**Это не доказательство.** Rust Anything проверяет, что port совпадает с исходной программой на тех случаях, которые он запускал. [Anneal](https://github.com/google/anneal) доказывает код на Rust относительно спецификации, например что в `unsafe`-коде нет неопределённого поведения. Port, в котором остаётся `unsafe`, может получить и то и другое: если Anneal установлен, `gate` запускает его и выводит строку `anneal`.
+**Это не доказательство.** Python Anything проверяет, что port совпадает с исходной программой на тех случаях, которые он запускал. [Anneal](https://github.com/google/anneal) доказывает код на Rust относительно спецификации, например что в `unsafe`-коде нет неопределённого поведения. Port, в котором остаётся `unsafe`, может получить и то и другое: если Anneal установлен, `gate` запускает его и выводит строку `anneal`.
 
-**Выбор интерпретатора Python.** Укажите в `RUST_ANYTHING_PYTHON` исполняемый файл Python из вашего виртуального окружения. Запись, сравнение, `gate`, сборка и включение для Python используют этот интерпретатор. `doctor` показывает выбранный исполняемый файл. В `record --from-tests` команда тестов, переданная после `--`, запускается как есть.
+**Выбор интерпретатора Python.** Укажите в `PYTHON_ANYTHING_PYTHON` исполняемый файл Python из вашего виртуального окружения. Запись, сравнение, `gate`, сборка и включение для Python используют этот интерпретатор. `doctor` показывает выбранный исполняемый файл. В `record --from-tests` команда тестов, переданная после `--`, запускается как есть.
 
 **Ваши тесты становятся случаями.** `record --from-tests -- npx jest` (или `pytest`) запускает собственный набор тестов оригинала и записывает каждый вызов, который он делает к модулю. `--pin-clock` фиксирует часы и случайные числа на обеих сторонах, так что код, зависящий от даты, тоже может совпасть.
 
@@ -149,19 +149,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **Побочные эффекты тоже считаются.** Порт, который забывает отправить вебхук или письмо, должен провалиться. `app record --effects http,smtp` (или `--effect-env WEBHOOK_URL=http-url`) направляет приложение на локальные подставные сервисы, которые записывают каждый исходящий вызов и письмо, а `--db-dump "sqlite3 app.db .dump"` записывает базу данных после каждого запроса; replay проверяет, что порт делает то же самое.
 
-**Чего ждёт `app lift`.** `rust-anything obligations <repo>` перечисляет, что предлагает оригинал (экспорты, команды, флаги, маршруты, переменные окружения, места, где он намеренно завершается ошибкой), а `--evidence` связывает каждый пункт с записанными случаями, которые его проверяют. `obligations --check` показывает, что ещё блокирует `app lift`: пункт, который не проверяет ни один случай, семейство, которое никто не подтвердил, ожидаемый файл со строкой `...`, fallback через front door, который не объясняет ни один случай. Полностью перечислить можно только экспорты; остальное составляет то, что распознают детекторы, и человек это подтверждает (`obligations attest`) или снимает пункт с указанием причины (`obligations waive`); каждое решение записывает ADR. MCP-сервер предлагает `obligations`, `obligations_check` и `obligations_fallbacks`; первые два только читают, третий пишет, только если получает `write` или `inputs`, и ни один из них не снимает пункты, не подтверждает их и не привязывает случай к обязательству: решать вам. Порт, сделанный более ранней версией, останавливается на следующем `app lift`, пока `obligations <repo> --check` выводит хоть что-то.
+**Чего ждёт `app lift`.** `python-anything obligations <repo>` перечисляет, что предлагает оригинал (экспорты, команды, флаги, маршруты, переменные окружения, места, где он намеренно завершается ошибкой), а `--evidence` связывает каждый пункт с записанными случаями, которые его проверяют. `obligations --check` показывает, что ещё блокирует `app lift`: пункт, который не проверяет ни один случай, семейство, которое никто не подтвердил, ожидаемый файл со строкой `...`, fallback через front door, который не объясняет ни один случай. Полностью перечислить можно только экспорты; остальное составляет то, что распознают детекторы, и человек это подтверждает (`obligations attest`) или снимает пункт с указанием причины (`obligations waive`); каждое решение записывает ADR. MCP-сервер предлагает `obligations`, `obligations_check` и `obligations_fallbacks`; первые два только читают, третий пишет, только если получает `write` или `inputs`, и ни один из них не снимает пункты, не подтверждает их и не привязывает случай к обязательству: решать вам. Порт, сделанный более ранней версией, останавливается на следующем `app lift`, пока `obligations <repo> --check` выводит хоть что-то.
 
 **Оригинал продолжает меняться?** `app drift` прогоняет оригинал против его записи и перечисляет, что теперь отвечает иначе, а [GitHub Action](install.md#in-ci) запускает `gate` при каждом push.
 
-**Решаете вы.** Когда вы исправляете поведение порта, `rules --add "<rule>"` сохраняет это, и каждый следующий промпт агента это включает. Всё, что пишет rust-anything, лежит в `<repo>/rust/`.
+**Решаете вы.** Когда вы исправляете поведение порта, `rules --add "<rule>"` сохраняет это, и каждый следующий промпт агента это включает. Всё, что пишет python-anything, лежит в `<repo>/rust/`.
 
 **Отчёт или миграция, выбирать вам.** `analyze` и `profile` только сообщают: ранжированный план того, что портировать, и что горячее всего под реальной нагрузкой. Это обычные команды, поэтому отчёт не тратит токенов. `go` переносит один модуль: строит мост к самой горячей функции, записывает её, передаёт порт вашему агенту, затем собирает, сравнивает и прогоняет через `gate`, и включает его, только когда всё совпадает. Для `go` нужен `profile`, поэтому он работает для TS/JS, Python, Go, Ruby и Java; для TS/JS и Python он включает модуль на месте (`disable` выключает обратно), а для остальных останавливается после `gate` и `bench`. Модули PowerShell проходят `bridge`, `record`, `diff`, `gate` и `enable` вручную: `profile` не запускает PowerShell.
 
 **Сколько длится запуск.** Один запуск `go` портирует один модуль, максимум за `--rounds` ходов агента (по умолчанию 3): один на порт, затем по одному на каждый непройденный diff или gate. Целое приложение переносится по одному запуску на модуль, так что можно остановиться после любого из них.
 
-**Дешёвая модель для плана, сильная для порта.** Плану модель не нужна. Для порта передайте любую команду агента: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**Дешёвая модель для плана, сильная для порта.** Плану модель не нужна. Для порта передайте любую команду агента: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Агенты.** `rust-anything setup` добавляет его в Claude Code, Codex, Cursor, Gemini CLI и OpenCode. Любой другой MCP-клиент может запустить `rust-anything mcp`, а навык также ставится отдельно через `npx skills add erkamyaman/rust-anything` (см. [установку](install.md)).
+**Агенты.** `python-anything setup` добавляет его в Claude Code, Codex, Cursor, Gemini CLI и OpenCode. Любой другой MCP-клиент может запустить `python-anything mcp`, а навык также ставится отдельно через `npx skills add erkamyaman/rust-anything` (см. [установку](install.md)).
 
 ## Как это сделала Shopify
 
@@ -172,7 +172,7 @@ Shopify переписала свой Storefront Renderer с Ruby на Rust пр
 - вдвое меньше CPU и вдвое меньше медианное время ответа, чем у Ruby; медианное время ответа сервера снизилось на 48%;
 - около 350 миллиардов запросов за пять дней Black Friday и Cyber Monday без единого инцидента.
 
-Shopify не использовала Rust Anything. Это тот же подход, упакованный для вашего приложения: записанные case и есть specs, `diff`, `gate` и `app replay` проверяют каждое изменение локально, `fuzz --keep`, `shadow` и `app shadow --keep` находят case, которые никто не написал, а front door переносит по одному модулю за раз, с kill switch. Чему учит их статья и какая команда делает каждую часть: [руководство по портированию](porting-guide.md) и [rollout](rollout.md).
+Shopify не использовала Python Anything. Это тот же подход, упакованный для вашего приложения: записанные case и есть specs, `diff`, `gate` и `app replay` проверяют каждое изменение локально, `fuzz --keep`, `shadow` и `app shadow --keep` находят case, которые никто не написал, а front door переносит по одному модулю за раз, с kill switch. Чему учит их статья и какая команда делает каждую часть: [руководство по портированию](porting-guide.md) и [rollout](rollout.md).
 
 ## Языки
 
@@ -196,27 +196,27 @@ Shopify не использовала Rust Anything. Это тот же подх
 
 | Команда | Что делает |
 | --- | --- |
-| `rust-anything go -- <workload>` | Профилирует, строит мост к самой горячей функции, записывает её, передаёт порт вашему агенту, прогоняет через gate, включает |
-| `rust-anything analyze <repo>` | Ранжированный план миграции: модули, готовность, риски, зависимости |
-| `rust-anything profile <repo> -- <workload>` | Что горячее всего под реальной нагрузкой, и что портировать или объединять в пакеты |
-| `rust-anything bridge <repo> <unit>` | Rust-крейт с привязками для одного модуля, заглушки в `src/port.rs` |
-| `rust-anything record <crate>` | Записывает, что оригинал возвращает, выбрасывает и печатает (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Каждое состояние, которого достигает класс, каждое по кратчайшей последовательности вызовов (`--dot` рисует граф) |
-| `rust-anything diff <crate>` | Прогоняет каждый записанный случай против модуля на Rust |
-| `rust-anything bench <crate>` | Замеряет время оригинала и Rust на записанных случаях, включая мост |
-| `rust-anything fuzz <crate>` | Свежие входные данные через обе стороны: то, чего не покрыла запись |
-| `rust-anything gate <crate>` | Определение готовности |
-| `rust-anything selftest` | Подкладывает неверные порты во временную папку и проверяет, что `diff` и `gate` отклоняют каждый |
-| `rust-anything enable` / `disable <crate>` | Переключает вызывающий код на Rust или обратно |
-| `rust-anything report <crate>` | `REPORT.md` и карточка для pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Портирует целый CLI или сервер |
-| `rust-anything obligations <repo>` | Что предлагает оригинал, а с `--check` что ещё блокирует `app lift` |
-| `rust-anything result <id>` | Читает часть результата, слишком большого, чтобы выдать его целиком (`--detail summary` или `auto` сохраняет его), по JSON pointer, `--match` и страницам |
-| `rust-anything rules <repo> --add "<rule>"` | Исправленное вами поведение, которое сохраняет каждый следующий порт |
-| `rust-anything map <repo>` | Каждый модуль, его крейт, случаи и последний diff |
-| `rust-anything cases <crate>` | По каждой функции: случаи, доля с исключением, частые ошибки; `--stats` добавляет типы значений по аргументам и результатам; `--minimize` перечисляет случаи, которые не добавляют ничего нового |
-| `rust-anything log <repo>` | Каждое включение или выключение, каждый результат wire, lift и gate, из `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Установка для агентов, проверка сред выполнения, MCP-сервер |
+| `python-anything go -- <workload>` | Профилирует, строит мост к самой горячей функции, записывает её, передаёт порт вашему агенту, прогоняет через gate, включает |
+| `python-anything analyze <repo>` | Ранжированный план миграции: модули, готовность, риски, зависимости |
+| `python-anything profile <repo> -- <workload>` | Что горячее всего под реальной нагрузкой, и что портировать или объединять в пакеты |
+| `python-anything bridge <repo> <unit>` | Rust-крейт с привязками для одного модуля, заглушки в `src/port.rs` |
+| `python-anything record <crate>` | Записывает, что оригинал возвращает, выбрасывает и печатает (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Каждое состояние, которого достигает класс, каждое по кратчайшей последовательности вызовов (`--dot` рисует граф) |
+| `python-anything diff <crate>` | Прогоняет каждый записанный случай против модуля на Rust |
+| `python-anything bench <crate>` | Замеряет время оригинала и Rust на записанных случаях, включая мост |
+| `python-anything fuzz <crate>` | Свежие входные данные через обе стороны: то, чего не покрыла запись |
+| `python-anything gate <crate>` | Определение готовности |
+| `python-anything selftest` | Подкладывает неверные порты во временную папку и проверяет, что `diff` и `gate` отклоняют каждый |
+| `python-anything enable` / `disable <crate>` | Переключает вызывающий код на Rust или обратно |
+| `python-anything report <crate>` | `REPORT.md` и карточка для pull request |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Портирует целый CLI или сервер |
+| `python-anything obligations <repo>` | Что предлагает оригинал, а с `--check` что ещё блокирует `app lift` |
+| `python-anything result <id>` | Читает часть результата, слишком большого, чтобы выдать его целиком (`--detail summary` или `auto` сохраняет его), по JSON pointer, `--match` и страницам |
+| `python-anything rules <repo> --add "<rule>"` | Исправленное вами поведение, которое сохраняет каждый следующий порт |
+| `python-anything map <repo>` | Каждый модуль, его крейт, случаи и последний diff |
+| `python-anything cases <crate>` | По каждой функции: случаи, доля с исключением, частые ошибки; `--stats` добавляет типы значений по аргументам и результатам; `--minimize` перечисляет случаи, которые не добавляют ничего нового |
+| `python-anything log <repo>` | Каждое включение или выключение, каждый результат wire, lift и gate, из `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | Установка для агентов, проверка сред выполнения, MCP-сервер |
 
 ## Лицензия
 

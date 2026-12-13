@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the integration suites of one area of rust-anything, in one cargo invocation.
+# Runs the integration suites of one area of python-anything, in one cargo invocation.
 #   scripts/test-area.sh                 lists the areas
 #   scripts/test-area.sh gate            runs held_out, selftest, end_state and known_failures
 #   scripts/test-area.sh bridge python   passes what follows the area to cargo test as a filter

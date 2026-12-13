@@ -6,14 +6,14 @@ description: bench times the recorded cases on the original and on the Rust, bri
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` times the recorded cases on the original and on the built Rust module, bridge included, and returns the rows and a verdict with advice: ship, keep the slower functions in the source language, or port a bigger unit. When the port is slower, `bench` prints it as "N.Nx slower" (the speedup turned round), in each row and in the overall line, never as a number below 1; `--json` gives the raw ratio in `speedup`, below 1 when the port is slower. `--min-ms` sets the minimum measured time per function and side (default 200).
 
 Follow the verdict. Do not ship a port that makes callers slower without saying so.
 
-`bench` saves its rows in `.rust-anything/last-bench.json`, stamped with the port version. A budget in the crate's `gate-settings.json` (`{"budgets": {"slugify": {"max_times_original": 1.5}}}`) then makes `gate` fail when the port is slower than allowed. See [Gate](/docs/concepts/gate#budgets).
+`bench` saves its rows in `.python-anything/last-bench.json`, stamped with the port version. A budget in the crate's `gate-settings.json` (`{"budgets": {"slugify": {"max_times_original": 1.5}}}`) then makes `gate` fail when the port is slower than allowed. See [Gate](/docs/concepts/gate#budgets).
 
 ## Why a port can be slower
 

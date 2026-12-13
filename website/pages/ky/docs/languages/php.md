@@ -17,10 +17,10 @@ description: PHP preview абалында. analyze PHP колдонмосун п
 PHP CLI же серверин жазып алууга, кайра ойнотууга жана Rust front door'дун артына коюуга болот:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Анын бирдиктерин PHP FFI аркылуу Rust'ка порттоо кийинки кадам ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). Ага чейин `bridge` PHP бирдиктерин түшүнүктүү билдирүү менен четке кагат.

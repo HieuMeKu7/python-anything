@@ -2,28 +2,29 @@
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate,
 > switch over) but writes each port in pure Python. Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
-> Everything below is the upstream README and still describes rust-anything until the rename (M2).
+> Everything below is the upstream README with the names changed; its feature list still describes
+> Rust ports until the docs are rewritten (M6).
 
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="docs/assets/logo.png" width="140" height="140" alt="The Rust Anything crab">
+    <img src="docs/assets/logo.png" width="140" height="140" alt="The Python Anything crab">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center"><b>Check a Rust port against the program it replaces.</b></p>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
 <a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
 </p>
 
-Your coding agent writes Rust. Rust Anything records how the original behaves, replays the same inputs against the port and shows you where the two differ. It runs locally, with no account or telemetry.
+Your coding agent writes Rust. Python Anything records how the original behaves, replays the same inputs against the port and shows you where the two differ. It runs locally, with no account or telemetry.
 
 **What a pass means.** `diff` compares the port with the recording under the selected rules. A passing `gate` means the port cleared the configured checks for behavior, build quality and tests. Where supported, `gate` also tries new inputs. Check the report for [accepted differences, known failures and skipped inputs](docs/how-it-works.md#what-loosens-a-verdict). Untested inputs can still behave differently.
 
@@ -32,9 +33,9 @@ Your coding agent writes Rust. Rust Anything records how the original behaves, r
 With Cargo installed, run these commands one at a time in a project you trust.
 
 ```sh
-cargo install rust-anything
-rust-anything doctor
-rust-anything analyze .
+cargo install python-anything
+python-anything doctor
+python-anything analyze .
 ```
 
 `doctor` checks your tools. If it reports only missing agent setup, you can still run `analyze` and try the example below. `analyze` ranks what to port and flags risks without using a model or changing your code.
@@ -68,7 +69,7 @@ Gate passed.
 
 [Run the example from scratch](docs/examples/first-port.md) without an agent. The excerpts above show the two recorded calls and the 100 additional comparisons from one gate run.
 
-For your own project, `rust-anything setup` connects your agent. If you benchmark with `node bench.mjs`, for example, `rust-anything go -- node bench.mjs` profiles that workload and prepares a porting task. Add `--agent codex` before `--` to [run the full workflow](docs/how-it-works.md#the-loop), which can switch callers to Rust on supported projects.
+For your own project, `python-anything setup` connects your agent. If you benchmark with `node bench.mjs`, for example, `python-anything go -- node bench.mjs` profiles that workload and prepares a porting task. Add `--agent codex` before `--` to [run the full workflow](docs/how-it-works.md#the-loop), which can switch callers to Rust on supported projects.
 
 [Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [Consulting](#consulting) · [Sponsors](#sponsors) · [License](#license) · [Community](#community)
 
@@ -136,7 +137,7 @@ For a single unit, `bridge` creates the Rust crate and its bindings. Run `record
 
 For a CLI or server, `app record` captures real interactions. Include the side effects you care about, such as [webhooks, mail or database changes](docs/whole-apps.md#side-effects-email-webhooks-and-databases). `app front-door` lets Rust handle some requests and forward the rest. Use `app replay` to track both matches and fallbacks as you migrate each route.
 
-Run `rust-anything obligations . --check` to find gaps and review any proposed waivers. Once replay passes with zero fallbacks and each unit passes its gate, `app lift` can produce a standalone Rust app. [Whole-app guide](docs/whole-apps.md) · [Rollout and rollback](docs/rollout.md) · [Limits of verification](docs/how-it-works.md#what-it-cant-catch)
+Run `python-anything obligations . --check` to find gaps and review any proposed waivers. Once replay passes with zero fallbacks and each unit passes its gate, `app lift` can produce a standalone Rust app. [Whole-app guide](docs/whole-apps.md) · [Rollout and rollback](docs/rollout.md) · [Limits of verification](docs/how-it-works.md#what-it-cant-catch)
 
 ## How Shopify did it
 
@@ -147,7 +148,7 @@ Shopify rewrote its Storefront Renderer from Ruby to Rust in about 90 days, in t
 - half the CPU and half the median response time of Ruby, with median server response time down 48%;
 - about 350 billion requests over the five days of Black Friday and Cyber Monday, without a single incident.
 
-Shopify did not use Rust Anything. It is the same approach, packaged for your app: recorded cases are the specs, `diff`, `gate` and `app replay` judge every change locally, `fuzz --keep`, `shadow` and `app shadow --keep` find the cases nobody wrote, and the front door moves one unit at a time with a kill switch. What their write-up teaches, and which command does each part: [porting guide](docs/porting-guide.md) and [rollout](docs/rollout.md).
+Shopify did not use Python Anything. It is the same approach, packaged for your app: recorded cases are the specs, `diff`, `gate` and `app replay` judge every change locally, `fuzz --keep`, `shadow` and `app shadow --keep` find the cases nobody wrote, and the front door moves one unit at a time with a kill switch. What their write-up teaches, and which command does each part: [porting guide](docs/porting-guide.md) and [rollout](docs/rollout.md).
 
 ## Languages
 
@@ -174,27 +175,27 @@ Shopify did not use Rust Anything. It is the same approach, packaged for your ap
 
 | Command | What it does |
 | --- | --- |
-| `rust-anything go -- <workload>` | Profile a workload and prepare a port. Add `--agent` to run an agent through verification and benchmarking. |
-| `rust-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
-| `rust-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
-| `rust-anything bridge <repo> <unit>` | Rust crate with bindings for one unit, stubs in `src/port.rs` |
-| `rust-anything record <crate>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Every state a class reaches, each by its shortest call sequence (`--dot` draws the graph) |
-| `rust-anything diff <crate>` | Compare the port with the recording and show differences |
-| `rust-anything bench <crate>` | Time the original and Rust on the recorded cases, bridge included; names the load average and Node version and warns when either is off |
-| `rust-anything fuzz <crate>` | Fresh inputs through both sides: what the recording did not cover |
-| `rust-anything gate <crate>` | Check the recording, behavior, build, tests and review decisions |
-| `rust-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
-| `rust-anything enable` / `disable <crate>` | Switch callers to Rust, or back |
-| `rust-anything report <crate>` | `REPORT.md` and a card for a pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
-| `rust-anything obligations <repo>` | What the original offers, and with `--check` what still blocks `app lift` |
-| `rust-anything result <id>` | Read part of a result too large to give whole (`--detail summary` or `auto` keeps it), by JSON pointer, `--match` and pages |
-| `rust-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
-| `rust-anything map <repo>` | Every unit, its crate, cases and last diff |
-| `rust-anything cases <crate>` | Per function: cases, share that threw, top errors; `--stats` adds value kinds per argument and result; `--minimize` lists cases that add nothing new |
-| `rust-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Install for agents, check runtimes, MCP server |
+| `python-anything go -- <workload>` | Profile a workload and prepare a port. Add `--agent` to run an agent through verification and benchmarking. |
+| `python-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
+| `python-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
+| `python-anything bridge <repo> <unit>` | Rust crate with bindings for one unit, stubs in `src/port.rs` |
+| `python-anything record <crate>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Every state a class reaches, each by its shortest call sequence (`--dot` draws the graph) |
+| `python-anything diff <crate>` | Compare the port with the recording and show differences |
+| `python-anything bench <crate>` | Time the original and Rust on the recorded cases, bridge included; names the load average and Node version and warns when either is off |
+| `python-anything fuzz <crate>` | Fresh inputs through both sides: what the recording did not cover |
+| `python-anything gate <crate>` | Check the recording, behavior, build, tests and review decisions |
+| `python-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
+| `python-anything enable` / `disable <crate>` | Switch callers to Rust, or back |
+| `python-anything report <crate>` | `REPORT.md` and a card for a pull request |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
+| `python-anything obligations <repo>` | What the original offers, and with `--check` what still blocks `app lift` |
+| `python-anything result <id>` | Read part of a result too large to give whole (`--detail summary` or `auto` keeps it), by JSON pointer, `--match` and pages |
+| `python-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
+| `python-anything map <repo>` | Every unit, its crate, cases and last diff |
+| `python-anything cases <crate>` | Per function: cases, share that threw, top errors; `--stats` adds value kinds per argument and result; `--minimize` lists cases that add nothing new |
+| `python-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | Install for agents, check runtimes, MCP server |
 
 </details>
 
@@ -205,7 +206,7 @@ Recording runs the original's real code. Work on a copy, and point a server at a
 and a CPU limit (sandbox-exec on macOS, bubblewrap on Linux; `doctor` checks for it). There is no
 memory limit on macOS, and the Linux path has not been run yet (see [STATUS](docs/STATUS.md)).
 
-rust-anything runs on your machine. The CLI, its local MCP server and the bundled skill send none of your code, recordings or results anywhere, collect no telemetry, and need no account. What reaches the network is what you or your agent run: Cargo, the package managers your original needs, and the RustSec database when `gate` runs `cargo deny` or `cargo audit`. Details: [Privacy](docs/privacy.md).
+python-anything runs on your machine. The CLI, its local MCP server and the bundled skill send none of your code, recordings or results anywhere, collect no telemetry, and need no account. What reaches the network is what you or your agent run: Cargo, the package managers your original needs, and the RustSec database when `gate` runs `cargo deny` or `cargo audit`. Details: [Privacy](docs/privacy.md).
 
 ## Consulting
 
@@ -215,13 +216,13 @@ Moving a codebase to Rust? I offer consulting for Rust migrations: [hello@rustan
 
 <p align="center">
   Made in Türkiye 🇹🇷 by <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-  Rust Anything is free and open source. If it helps your work, sponsoring keeps it going.
+  X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Python Anything is free and open source. If it helps your work, sponsoring keeps it going.
 </p>
 
 <p align="center"><sub>Your safety comes first: sponsors get a logo and a link here, and a shout-out on social media. No paid recommendations and no setup guides for third-party AI API resellers, so nothing here steers your code, keys or data somewhere you didn't choose.</sub></p>
 
-<p align="center"><sub><b>There is no Rust Anything coin or token.</b> Anyone offering or selling one is not affiliated with this project or with me, so don't trust anything shady or dodgy that uses these names.</sub></p>
+<p align="center"><sub><b>There is no Python Anything coin or token.</b> Anyone offering or selling one is not affiliated with this project or with me, so don't trust anything shady or dodgy that uses these names.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -270,7 +271,7 @@ Moving a codebase to Rust? I offer consulting for Rust migrations: [hello@rustan
 
 Licensed under [MIT](./LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Ports and generated code in your repository are yours.
 
-Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in rust-anything is licensed under MIT, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in python-anything is licensed under MIT, without any additional terms or conditions.
 
 ## Community
 

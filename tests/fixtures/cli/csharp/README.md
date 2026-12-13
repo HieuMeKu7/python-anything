@@ -1,6 +1,6 @@
 # tcli
 
-A small C# CLI used to test `rust-anything app record` and `app replay`.
+A small C# CLI used to test `python-anything app record` and `app replay`.
 
 ```console
 $ tcli upper hello world

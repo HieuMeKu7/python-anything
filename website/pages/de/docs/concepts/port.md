@@ -5,7 +5,7 @@ description: port.rs schreiben, die eine Datei, die du oder dein Agent schreibt,
 
 # Port
 
-Du oder dein Agent schreibt die Portierung in `src/port.rs`. Alles andere im Crate wird generiert. Führe nach dem Ändern einer Signatur in `port.rs` `rust-anything refresh <crate>` aus.
+Du oder dein Agent schreibt die Portierung in `src/port.rs`. Alles andere im Crate wird generiert. Führe nach dem Ändern einer Signatur in `port.rs` `python-anything refresh <crate>` aus.
 
 ## Regeln, die eine Runde diff sparen
 
@@ -28,11 +28,11 @@ Die generierte `js.rs` enthält Helfer, die JavaScript nachbilden, wo Rust abwei
 [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo):
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: bereit, wasm-bindgen (core läuft im Browser)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: bereit, wasm-bindgen (core läuft im Browser)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # src/port.rs schreiben
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Eine erste Portierung, die über Rust-`char` indizierte, bestand einfache Tests, scheiterte aber an `diff`:
@@ -46,7 +46,7 @@ JS `indexOf` zählt UTF-16-Codeeinheiten, also belegt ein Emoji zwei Positionen.
 `demo/*/src/port.rs` nutzt die generierten `utf16`-Helfer und besteht 2000/2000 Fälle und das Gate,
 als napi-rs (`demo/fuzzy-napi`) und als wasm-bindgen (`demo/fuzzy-rs`).
 
-Der Plan, den rust-anything für ganz x18n schreibt: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+Der Plan, den python-anything für ganz x18n schreibt: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 ## Wie groß sollte sie sein?
 
 `gate` vergleicht die Zeilen der Portierung mit denen des Originals und schlägt oberhalb von 3x fehl (plus 50 Zeilen für Imports und Signaturen). Darüber bedeutet es meist, dass von Hand geschrieben wird, was ein Crate bereits tut, oder dass Fälle einzeln behandelt werden. `analyze` listet die zu verwendenden Crates.

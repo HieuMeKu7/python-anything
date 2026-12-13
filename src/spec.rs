@@ -13,7 +13,7 @@ pub const CASES: &str = "spec/cases";
 pub const SPEC: &str = "spec/SPEC.md";
 pub const RULES: &str = "spec/RULES.md";
 pub const APPROVED: &str = "spec/approved.json";
-const HISTORY: &str = "target/rust-anything/spec-history.jsonl";
+const HISTORY: &str = "target/python-anything/spec-history.jsonl";
 const CASE_FILES: [&str; 6] = ["toml", "stdin", "stdout", "stderr", "removed", "effects"];
 
 pub fn is_new_app(root: &Path) -> bool {
@@ -24,7 +24,7 @@ fn ensure_new_app(dir: &Path) -> Result<PathBuf> {
     let dir = crate::walk::resolve_root(dir)?;
     ensure!(
         is_new_app(&dir),
-        "{} has no {CASES}/{}: start the app with `rust-anything new`",
+        "{} has no {CASES}/{}: start the app with `python-anything new`",
         dir.display(),
         app::CONFIG_FILE
     );
@@ -81,7 +81,7 @@ pub fn new_app(dir: &Path, name: Option<&str>) -> Result<NewOutcome> {
             .is_some();
         ensure!(
             !has_files,
-            "{} has files; `rust-anything new` only starts an app in an empty or new folder",
+            "{} has files; `python-anything new` only starts an app in an empty or new folder",
             dir.display()
         );
     }
@@ -111,7 +111,7 @@ pub fn new_app(dir: &Path, name: Option<&str>) -> Result<NewOutcome> {
         (
             RULES.into(),
             "# Rules\n\nBehavior the app must keep, learned from corrections. Add one with \
-             `rust-anything rules --add`.\n\n"
+             `python-anything rules --add`.\n\n"
                 .into(),
         ),
         (format!("{CASES}/{}", app::CONFIG_FILE), config),
@@ -152,7 +152,7 @@ fn spec_template(name: &str) -> String {
          What it does not do.\n\n\
          ## Open questions\n\n\
          One line per question the spec does not answer yet, as `- [ ] the question`. Once the user \
-         answers, write it as `- [x] the question: the answer`. `rust-anything spec check` does not \
+         answers, write it as `- [x] the question: the answer`. `python-anything spec check` does not \
          call the app done while a question is open.\n"
     )
 }
@@ -773,7 +773,7 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
                 .any(|c| c.name == f.case && c.standing == Standing::Approved)
         })
         .collect();
-    let approve_cmd = format!("rust-anything spec approve {}", app::shell_quote(&shown));
+    let approve_cmd = format!("python-anything spec approve {}", app::shell_quote(&shown));
     let next = if !built {
         Some(build_fix.unwrap_or_else(|| "fix the build (see `build`)".to_string()))
     } else if !removed.is_empty() && names.is_empty() {
@@ -866,7 +866,7 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
         })
     } else if case.is_some() {
         Some(format!(
-            "run `rust-anything spec check {}` without --case for the verdict",
+            "run `python-anything spec check {}` without --case for the verdict",
             app::shell_quote(&shown)
         ))
     } else {
@@ -1244,7 +1244,7 @@ fn real() {
             .err()
             .map(|e| format!("{e:#}"))
             .unwrap_or_else(|| "a hash came back for a config that cannot be read".to_string());
-        assert!(err.contains("rust-anything.json"), "{err}");
+        assert!(err.contains("python-anything.json"), "{err}");
     }
 
     /// `spec approve` on a config it cannot read saved the hash of an empty config over the
@@ -1274,7 +1274,7 @@ fn real() {
             .err()
             .map(|e| format!("{e:#}"))
             .unwrap_or_else(|| "approve recorded a hash it could not read".to_string());
-        assert!(err.contains("rust-anything.json"), "{err}");
+        assert!(err.contains("python-anything.json"), "{err}");
         assert_eq!(after, before, "approve wrote over the approval it had");
     }
 

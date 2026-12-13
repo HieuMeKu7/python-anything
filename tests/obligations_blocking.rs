@@ -11,13 +11,13 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use rust_anything::obligations::standing::{
+use python_anything::obligations::standing::{
     ADR_FILE, DECISIONS_FILE, Standing, attest, check, standing, standing_text, waive,
 };
-use rust_anything::obligations::{Completeness, Family};
+use python_anything::obligations::{Completeness, Family};
 use serde_json::Value;
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -40,7 +40,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-blocking-it-{}-{tag}",
+        "python-anything-blocking-it-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -91,7 +91,7 @@ fn waived(s: &Standing, id: &str) -> bool {
 fn family(
     s: &Standing,
     which: Family,
-) -> Option<&rust_anything::obligations::standing::UnattestedFamily> {
+) -> Option<&python_anything::obligations::standing::UnattestedFamily> {
     s.blocking.families.iter().find(|f| f.family == which)
 }
 
@@ -526,7 +526,7 @@ fn after_a_wait<T: Send + 'static>(
     root: &Path,
     decide: impl FnOnce(&Path) -> T + Send + 'static,
 ) -> T {
-    let path = root.join("rust/.rust-anything/obligations.lock");
+    let path = root.join("rust/.python-anything/obligations.lock");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let held = std::fs::OpenOptions::new()
         .create(true)
@@ -642,7 +642,7 @@ fn a_folder_with_no_source_cannot_be_attested_waived_or_checked() {
     let refused = |verb: &str, err: &str| {
         assert!(
             err.contains(&format!("nothing to {verb} under `"))
-                && err.contains(rust_anything::analyze::NO_SOURCE)
+                && err.contains(python_anything::analyze::NO_SOURCE)
                 && err.contains("nothing recorded: no case, no stored fallback"),
             "{verb}: {err}"
         );
@@ -678,7 +678,7 @@ fn a_folder_with_no_source_cannot_be_attested_waived_or_checked() {
     assert_eq!(o.status.code(), Some(2), "{}", out(&o));
     refused("attest", &out(&o));
     // The MCP `obligations_check` refuses it the same way.
-    let answer = rust_anything::mcp::handle(&serde_json::json!({ "jsonrpc": "2.0", "id": 1,
+    let answer = python_anything::mcp::handle(&serde_json::json!({ "jsonrpc": "2.0", "id": 1,
         "method": "tools/call",
         "params": { "name": "obligations_check", "arguments": { "repo": root } } }))
     .unwrap()["result"]
@@ -689,7 +689,7 @@ fn a_folder_with_no_source_cannot_be_attested_waived_or_checked() {
 
     // A lock folder an earlier run left: the refusal holds under the lock too, and the empty lock
     // file is all that is left.
-    let lock_dir = root.join("rust/.rust-anything");
+    let lock_dir = root.join("rust/.python-anything");
     std::fs::create_dir_all(&lock_dir).unwrap();
     let err = attest(&root, &[Family::Env], "x").unwrap_err();
     refused("attest", &format!("{err:#}"));
@@ -701,13 +701,13 @@ fn a_folder_with_no_source_cannot_be_attested_waived_or_checked() {
         .map(|e| e.unwrap().file_name())
         .collect();
     assert_eq!(left, ["obligations.lock"], "{left:?}");
-    assert_eq!(get(&root, "rust/.rust-anything/obligations.lock"), "");
+    assert_eq!(get(&root, "rust/.python-anything/obligations.lock"), "");
     let mut rust: Vec<_> = std::fs::read_dir(root.join("rust"))
         .unwrap()
         .map(|e| e.unwrap().file_name())
         .collect();
     rust.sort();
-    assert_eq!(rust, [".rust-anything"], "{rust:?}");
+    assert_eq!(rust, [".python-anything"], "{rust:?}");
 
     // The language declared: `analyze` does not call the folder source-less, so a person may
     // still attest what they know, and `--check` lists the families.
@@ -768,7 +768,7 @@ fn a_folder_with_no_source_cannot_be_attested_waived_or_checked() {
     put(&bad, DECISIONS_FILE, "nonsense = [\n");
     let err = format!("{:#}", attest(&bad, &[Family::Env], "x").unwrap_err());
     assert!(err.contains(&format!("invalid {DECISIONS_FILE}")), "{err}");
-    assert!(!bad.join("rust/.rust-anything").exists());
+    assert!(!bad.join("rust/.python-anything").exists());
 }
 
 #[test]
@@ -816,15 +816,15 @@ fn a_dots_line_in_an_expected_file_blocks_until_it_is_waived_by_id() {
 
 #[test]
 fn a_dots_line_the_original_printed_in_a_recorded_case_does_not_block() {
-    // A case that `app record` wrote has an entry in `rust-anything.cases.json`: `replay` reads
+    // A case that `app record` wrote has an entry in `python-anything.cases.json`: `replay` reads
     // `...` there as a wildcard only in the fields of `wild`. Elsewhere the line is text of the
     // original, compared as written, and there is nothing to waive.
     let root = wildcard_repo("wildcard-recorded");
-    let entries = "rust/app-cases/rust-anything.cases.json";
+    let entries = "rust/app-cases/python-anything.cases.json";
     put(
         &root,
         entries,
-        r#"{"schema":"rust-anything-cases/1","cases":{"c1":{"digest":"0","wild":["stderr"]}}}"#,
+        r#"{"schema":"python-anything-cases/1","cases":{"c1":{"digest":"0","wild":["stderr"]}}}"#,
     );
     let s = standing(&root).unwrap();
     assert!(s.blocking.wildcards.is_empty(), "{s:#?}");
@@ -833,7 +833,7 @@ fn a_dots_line_the_original_printed_in_a_recorded_case_does_not_block() {
     put(
         &root,
         entries,
-        r#"{"schema":"rust-anything-cases/1","cases":{"c1":{"digest":"0","wild":["stdout"]}}}"#,
+        r#"{"schema":"python-anything-cases/1","cases":{"c1":{"digest":"0","wild":["stdout"]}}}"#,
     );
     let ids = wildcard_ids(&standing(&root).unwrap());
     assert_eq!(ids.len(), 1, "{ids:?}");
@@ -843,7 +843,7 @@ fn a_dots_line_the_original_printed_in_a_recorded_case_does_not_block() {
     put(
         &root,
         entries,
-        r#"{"schema":"rust-anything-cases/1","cases":{"other":{"digest":"0","wild":[]}}}"#,
+        r#"{"schema":"python-anything-cases/1","cases":{"other":{"digest":"0","wild":[]}}}"#,
     );
     assert_eq!(wildcard_ids(&standing(&root).unwrap()).len(), 1);
 }
@@ -857,7 +857,7 @@ fn cases_that_replay_reads_from_spec_cases_stop_the_standing() {
     assert_eq!(wildcard_ids(&standing(&root).unwrap()).len(), 1);
     std::fs::create_dir_all(root.join("spec")).unwrap();
     std::fs::rename(root.join("rust/app-cases"), root.join("spec/cases")).unwrap();
-    put(&root, "spec/cases/rust-anything.json", "{}");
+    put(&root, "spec/cases/python-anything.json", "{}");
     let err = format!("{:#}", standing(&root).unwrap_err());
     assert!(err.contains("spec/cases"), "{err}");
 }
@@ -1272,8 +1272,11 @@ fn check_fails_while_something_blocks_and_passes_once_it_is_decided() {
     assert_eq!(first.status.code(), Some(1), "{}", out(&first));
     let text = out(&first);
     assert!(text.contains(BUILD), "{text}");
-    assert!(text.contains("rust-anything obligations waive"), "{text}");
-    assert!(text.contains("rust-anything obligations attest"), "{text}");
+    assert!(text.contains("python-anything obligations waive"), "{text}");
+    assert!(
+        text.contains("python-anything obligations attest"),
+        "{text}"
+    );
 
     // Waive and attest through the command line.
     let ids: Vec<String> = standing(&root)
@@ -1322,7 +1325,7 @@ fn check_json_has_a_schema_and_the_blocking_items() {
     let o = run(&["obligations", root.to_str().unwrap(), "--check", "--json"]);
     assert_eq!(o.status.code(), Some(1));
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!(v["schema"], "rust-anything/standing@1");
+    assert_eq!(v["schema"], "python-anything/standing@1");
     assert!(
         v["blocking"]["uncovered"]
             .as_array()
@@ -1395,7 +1398,7 @@ fn the_cli_refuses_what_the_library_refuses() {
 
 #[test]
 fn the_lift_lines_say_which_command_unblocks_and_are_one_per_group() {
-    use rust_anything::obligations::standing::lift_blockers;
+    use python_anything::obligations::standing::lift_blockers;
     let root = repo("ts-cli", "lift-lines");
     cli_case(&root, "c1", &["build"]);
     put(&root, "rust/app-cases/c1.stdout", "a\n...\nb\n");
@@ -1412,19 +1415,19 @@ fn the_lift_lines_say_which_command_unblocks_and_are_one_per_group() {
         lines[0]
     );
     assert!(
-        lines[0].contains("rust-anything obligations waive <id>... --reason"),
+        lines[0].contains("python-anything obligations waive <id>... --reason"),
         "{}",
         lines[0]
     );
     assert!(
-        lines[1].contains("rust-anything obligations attest"),
+        lines[1].contains("python-anything obligations attest"),
         "{}",
         lines[1]
     );
     assert!(lines[2].contains("`...` line"), "{}", lines[2]);
     for line in &lines {
         assert!(
-            line.ends_with("`rust-anything obligations my-repo --check` lists them all"),
+            line.ends_with("`python-anything obligations my-repo --check` lists them all"),
             "{line}"
         );
         assert!(
@@ -1466,7 +1469,7 @@ fn the_lift_lines_say_which_command_unblocks_and_are_one_per_group() {
 
 #[test]
 fn a_stale_attestation_is_named_in_the_lift_line() {
-    use rust_anything::obligations::standing::lift_blockers;
+    use python_anything::obligations::standing::lift_blockers;
     let root = repo("ts-cli", "lift-stale");
     decide(&root);
     let path = root.join("src/cli.ts");
@@ -1550,7 +1553,7 @@ fn write_does_not_follow_a_ledger_link_out_of_the_repository() {
     std::fs::write(&outside, "keep").unwrap();
     std::fs::create_dir_all(root.join("rust")).unwrap();
     std::os::unix::fs::symlink(&outside, root.join("rust/OBLIGATIONS.json")).unwrap();
-    let ledger = rust_anything::obligations::ledger(&root, None).unwrap();
-    assert!(rust_anything::obligations::write(&root, &ledger).is_err());
+    let ledger = python_anything::obligations::ledger(&root, None).unwrap();
+    assert!(python_anything::obligations::write(&root, &ledger).is_err());
     assert_eq!(std::fs::read_to_string(&outside).unwrap(), "keep");
 }

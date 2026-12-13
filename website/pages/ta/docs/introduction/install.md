@@ -1,6 +1,6 @@
 ---
 title: "Install"
-description: "crates.io, npm அல்லது release binary-ல இருந்து rust-anything-ஐயும், ஒவ்வொரு மொழிக்கும் தேவையான runtimes-ஐயும் install பண்ணுங்க."
+description: "crates.io, npm அல்லது release binary-ல இருந்து python-anything-ஐயும், ஒவ்வொரு மொழிக்கும் தேவையான runtimes-ஐயும் install பண்ணுங்க."
 ---
 
 # Install
@@ -10,13 +10,13 @@ description: "crates.io, npm அல்லது release binary-ல இருந�
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS, Linux மற்றும் Windows-க்கான prebuilt binaries ஒ
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Source-ல இருந்து
@@ -39,7 +39,7 @@ cargo install --path .
 
 ## Windows
 
-Native Windows CI `x86_64-pc-windows-msvc` Rust target-ஐப் பயன்படுத்துது. Stable MSVC toolchain மற்றும் **Desktop development with C++** workload கூட Visual Studio Build Tools-ஐ install பண்ணுங்க; C bridges மற்றும் native Rust extensions-க்கு C compiler மற்றும் linker கட்டாயம் தேவை. நீங்க migrate பண்ற source language-க்கான runtime-ஐ install பண்ணுங்க. Python `python3` இல்லன்னா `python`-ஆ இருக்கலாம்; rust-anything ரெண்டையுமே detect பண்ணும். GNU Windows target-ஐ CI test பண்றதில்ல.
+Native Windows CI `x86_64-pc-windows-msvc` Rust target-ஐப் பயன்படுத்துது. Stable MSVC toolchain மற்றும் **Desktop development with C++** workload கூட Visual Studio Build Tools-ஐ install பண்ணுங்க; C bridges மற்றும் native Rust extensions-க்கு C compiler மற்றும் linker கட்டாயம் தேவை. நீங்க migrate பண்ற source language-க்கான runtime-ஐ install பண்ணுங்க. Python `python3` இல்லன்னா `python`-ஆ இருக்கலாம்; python-anything ரெண்டையுமே detect பண்ணும். GNU Windows target-ஐ CI test பண்றதில்ல.
 
 Developer PowerShell prompt-ல இருந்து native bridge integration suite-ஐ run பண்ணுங்க:
 
@@ -53,11 +53,11 @@ cargo test --locked --test native -- --nocapture
 ## Update அல்லது remove பண்ணுங்க
 
 ```sh
-cargo install rust-anything                                    # update (Cargo)
-npm install -g rust-anything@latest                            # update (npm)
-rust-anything setup                                            # agent settings-ஐ refresh பண்ணும்
-rust-anything setup --remove && cargo uninstall rust-anything  # remove (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # remove (npm)
+cargo install python-anything                                    # update (Cargo)
+npm install -g python-anything@latest                            # update (npm)
+python-anything setup                                            # agent settings-ஐ refresh பண்ணும்
+python-anything setup --remove && cargo uninstall python-anything  # remove (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # remove (npm)
 ```
 
-`setup --remove` rust-anything சேர்த்த entries-ஐ மட்டும் தான் நீக்கும்; அது save பண்ணி வச்ச copies (`<file>.rust-anything.bak`) நீங்க delete பண்ற வரை அங்கயே இருக்கும்.
+`setup --remove` python-anything சேர்த்த entries-ஐ மட்டும் தான் நீக்கும்; அது save பண்ணி வச்ச copies (`<file>.python-anything.bak`) நீங்க delete பண்ற வரை அங்கயே இருக்கும்.

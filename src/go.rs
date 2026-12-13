@@ -61,7 +61,7 @@ pub enum Stage {
     /// Every case matches but a gate check fails.
     GateFailed,
     /// Too few recorded cases that did not throw to trust a port against: record more inputs
-    /// (`rust-anything record --inputs`, `--count`) and run `go` again.
+    /// (`python-anything record --inputs`, `--count`) and run `go` again.
     Thin,
     /// Everything passed and the unit is switched on.
     On,
@@ -138,7 +138,7 @@ pub fn pick(report: &Report, function: Option<&str>) -> Result<Pick> {
             .find(eligible)
             .or_else(|| report.hot.iter().find(|h| h.name == name))
             .with_context(|| {
-                format!("`{name}` is not among the hot functions of this run (see `rust-anything profile`)")
+                format!("`{name}` is not among the hot functions of this run (see `python-anything profile`)")
             })?,
         None => report.hot.iter().find(eligible).with_context(|| {
             if report.hot.is_empty() {
@@ -158,7 +158,7 @@ pub fn pick(report: &Report, function: Option<&str>) -> Result<Pick> {
             }
             format!(
                 "no hot function to port: none of the {} is exported by a portable \
-                 unit, can cross the bridge and takes arguments. `rust-anything profile` shows why.",
+                 unit, can cross the bridge and takes arguments. `python-anything profile` shows why.",
                 crate::report::count(report.hot.len(), "hot function")
             )
         })?,
@@ -272,7 +272,7 @@ pub fn task(crate_dir: &Path, pick: &Pick, command: &[String]) -> String {
         format!(
             "\nThe crate also has a batch class for `{spec}`, which runs `{function}` over many \
              items kept in Rust. A `{}Index` struct in `src/port.rs` can prepare the items once \
-             (see the Hot paths section of rust-anything's docs/how-it-works.md); `rust-anything go` runs `rust-anything \
+             (see the Hot paths section of python-anything's docs/how-it-works.md); `python-anything go` runs `python-anything \
              refresh` before building, so the batch class uses it.\n",
             crate::codegen_batch::pascal(function)
         )
@@ -285,7 +285,7 @@ pub fn task(crate_dir: &Path, pick: &Pick, command: &[String]) -> String {
         "# Port `{function}` to Rust\n\n\
          `{function}` (`{file}:{line}`) took {pct:.0}% of `{command}`. Port it, and only it, in \
          `src/port.rs` of this crate ({dir}). The bindings, the recorded cases and \
-         `rust-anything.json` are generated: leave them as they are.\n{batch}\n\
+         `python-anything.json` are generated: leave them as they are.\n{batch}\n\
          ## Rules\n\n\
          - Match the original exactly on every recorded case in `cases.jsonl`: values, errors and \
            their messages, edge cases (empty input, Unicode, large numbers). Read the original \
@@ -301,12 +301,12 @@ pub fn task(crate_dir: &Path, pick: &Pick, command: &[String]) -> String {
          {rules}\
          ## Loop\n\n\
          ```sh\n\
-         rust-anything build .\n\
-         rust-anything diff .     # every recorded case must match\n\
-         rust-anything gate .     # fmt, clippy, tests, unsafe, API, diff\n\
+         python-anything build .\n\
+         python-anything diff .     # every recorded case must match\n\
+         python-anything gate .     # fmt, clippy, tests, unsafe, API, diff\n\
          ```\n\n\
          Done when `diff` matches every case and `gate` passes. Do not switch the port on; \
-         `rust-anything go` does that once both pass.\n",
+         `python-anything go` does that once both pass.\n",
         function = pick.function,
         file = pick.file,
         line = pick.line,
@@ -328,7 +328,7 @@ fn waiting_for_port(
             Vec::new(),
             format!(
                 "Port `{function}` in {} as {} says (or pass --agent claude), then run the same \
-                 `rust-anything go` again.",
+                 `python-anything go` again.",
                 port.display(),
                 task.display()
             ),
@@ -341,7 +341,7 @@ fn waiting_for_port(
                 crate::report::count(turns, "turn")
             )],
             format!(
-                "Finish `{function}` in {} as {} says, then run the same `rust-anything go` \
+                "Finish `{function}` in {} as {} says, then run the same `python-anything go` \
                  again (a higher `--rounds` gives `{agent}` more turns).",
                 port.display(),
                 task.display()
@@ -364,7 +364,7 @@ pub fn agent_command(agent: &str) -> Result<Command> {
                 "acceptEdits",
                 "--allowedTools",
                 "Bash(cargo:*)",
-                "Bash(rust-anything:*)",
+                "Bash(python-anything:*)",
             ]);
         }
         "codex" if args.is_empty() => {
@@ -420,7 +420,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
 
     let name = crate_name(&pick.function);
     let crate_dir = root.join("rust").join(&name);
-    if crate_dir.join("rust-anything.json").is_file() {
+    if crate_dir.join("python-anything.json").is_file() {
         let m = Manifest::load(&crate_dir)?;
         check_kept_crate(&crate_dir, &m, &pick)?;
         say(
@@ -555,7 +555,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             )],
             steps,
             next: format!(
-                "Record more inputs for `{}`: `rust-anything record {} --inputs <file>` with \
+                "Record more inputs for `{}`: `python-anything record {} --inputs <file>` with \
                  JSONL cases {{\"fn\": \"{}\", \"args\": [...]}} that do not throw (real arguments from \
                  the workload, edge cases), or a higher `--count`, then run the same `go` again. \
                  `--min-cases` lowers the bar when the function has few possible inputs.",
@@ -672,7 +672,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
                 });
             let next = checked.next.unwrap_or_else(|| {
                 format!(
-                    "Fix the port ({}), then run the same `rust-anything go` again. The unit stays off.",
+                    "Fix the port ({}), then run the same `python-anything go` again. The unit stays off.",
                     task_path.display()
                 )
             });
@@ -726,7 +726,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
         say(
             &mut steps,
             format!(
-                "switched on: {} {} in Rust now ({}); `rust-anything disable {}` turns it off",
+                "switched on: {} {} in Rust now ({}); `python-anything disable {}` turns it off",
                 on.functions.join(", "),
                 if on.functions.len() == 1 {
                     "runs"
@@ -748,7 +748,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             Some(matched),
             Vec::new(),
             format!(
-                "Measure it: `rust-anything report {}` writes REPORT.md and card.svg.",
+                "Measure it: `python-anything report {}` writes REPORT.md and card.svg.",
                 crate::app::cli_path(&crate_dir)
             ),
         )
@@ -761,7 +761,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
             Vec::new(),
             format!(
                 "Every case matches and gate passes. Switch it in with the shadow module \
-                 (`rust-anything shadow {}`), then `rust-anything report` it.",
+                 (`python-anything shadow {}`), then `python-anything report` it.",
                 crate::app::cli_path(&crate_dir)
             ),
         )
@@ -787,15 +787,15 @@ pub fn slower_advice(pick: &Pick, speedup: f64) -> String {
                 "Every case matches, but called once per item the port is {lost} than the \
                  original, so it stays off. The speed is in the batch: in {caller}, build \
                  `{}Batch` once over the items and call it per query (the crate's type \
-                 declarations list its methods), or port {caller} with it. Then `rust-anything enable` and \
-                 `rust-anything report`.",
+                 declarations list its methods), or port {caller} with it. Then `python-anything enable` and \
+                 `python-anything report`.",
                 crate::codegen_batch::pascal(function)
             )
         }
         None => format!(
             "Every case matches, but the port is {lost} than the original as {caller} calls it: \
              each call into Rust costs more than its work. It stays off. Port {caller} with it \
-             (run the same `rust-anything go` with `--function {name}`), or keep it in the original."
+             (run the same `python-anything go` with `--function {name}`), or keep it in the original."
         ),
     }
 }
@@ -815,7 +815,7 @@ fn diff_failure(diff: &crate::harness::DiffOutcome, crate_dir: &Path) -> Option<
         let has_collision = diff.batches.iter().any(|b| {
             b.error
                 .as_deref()
-                .is_some_and(|e| e.contains("not generated by rust-anything"))
+                .is_some_and(|e| e.contains("not generated by python-anything"))
         });
         let batch_exec_error_only = diff.failed == 0
             && diff.missing.is_empty()
@@ -824,12 +824,12 @@ fn diff_failure(diff: &crate::harness::DiffOutcome, crate_dir: &Path) -> Option<
             && diff.batches.iter().all(|b| b.ok() || b.error.is_some());
         let (failed_stage, next, stop) = if has_collision {
             let advice = format!(
-                "Move or rename `{}` so custom batch index checks can run, then run the same `rust-anything go` again. The unit stays off.",
+                "Move or rename `{}` so custom batch index checks can run, then run the same `python-anything go` again. The unit stays off.",
                 crate_dir.join(crate::batch_check::TEST_FILE).display()
             );
             (Some(Stage::GateFailed), Some(advice), true)
         } else if batch_exec_error_only {
-            let advice = "Resolve the batch index check error above, then run the same `rust-anything go` again. The unit stays off.".into();
+            let advice = "Resolve the batch index check error above, then run the same `python-anything go` again. The unit stays off.".into();
             (Some(Stage::GateFailed), Some(advice), false)
         } else {
             (Some(Stage::Mismatch), None, false)
@@ -855,7 +855,7 @@ fn check(crate_dir: &Path, steps: &mut Vec<String>) -> Result<CheckResult> {
         return Ok(CheckResult {
             cases: 0,
             matched: 0,
-            problems: vec![format!("`rust-anything refresh` fails:\n{e:#}")],
+            problems: vec![format!("`python-anything refresh` fails:\n{e:#}")],
             failed_stage: Some(Stage::GateFailed),
             next: None,
             stop: false,
@@ -952,7 +952,7 @@ fn setup_next(setup: &crate::harness::SetupError, ported: bool) -> String {
          recording are kept."
     };
     format!(
-        "Install or fix {}{fix}, then run the same `rust-anything go` again. {why}",
+        "Install or fix {}{fix}, then run the same `python-anything go` again. {why}",
         setup.tool
     )
 }
@@ -1079,7 +1079,7 @@ fn in_entry_script(
         "`{name}` (`{file}:{line}`, {pct:.0}% of the run) is defined in `{file}`, the script the \
          workload runs: {why}. Move `{name}` into a module that `{file}` imports (for example \
          `helpers.py`, then `from helpers import {name}` in `{file}`), and run the same \
-         `rust-anything go` again.",
+         `python-anything go` again.",
         name = hot.name,
         file = hot.file,
         line = hot.line,
@@ -1133,7 +1133,7 @@ fn record_from_compiled(
     };
     Some(format!(
         "Node could not load `{file}` as it is: the workload runs `{script}`, compiled from it. \
-         Record from that script, then run `go` again (it keeps the recording): `rust-anything \
+         Record from that script, then run `go` again (it keeps the recording): `python-anything \
          record {} --module {}`",
         crate::app::cli_path(crate_dir),
         crate::app::cli_path(report_root_join(crate_dir, script))
@@ -1210,8 +1210,8 @@ fn known_diffs_stop(
     format!(
         "{accepted} of {total} cases {are} accepted as {a_known} ({}{batch_note}), not matches: \
          `go` does not switch a unit on over them. Make the port match, or read the entries and \
-         run `rust-anything gate {krate} --accept-known-diffs {accept}` and \
-         `rust-anything enable {krate}` yourself. Do not create or edit {}.",
+         run `python-anything gate {krate} --accept-known-diffs {accept}` and \
+         `python-anything enable {krate}` yourself. Do not create or edit {}.",
         crate::recording::KNOWN_DIFFS,
         crate::recording::KNOWN_DIFFS
     )
@@ -1376,7 +1376,7 @@ mod tests {
                 function: "count".into(),
                 index: "CountIndex".into(),
                 error: Some(
-                    "tests/rust_anything_batch.rs exists and was not generated by rust-anything"
+                    "tests/python_anything_batch.rs exists and was not generated by python-anything"
                         .into(),
                 ),
                 ..Default::default()
@@ -1391,7 +1391,7 @@ mod tests {
             "handwritten collision must stop `go --agent` retries immediately"
         );
         assert!(
-            checked_exec.problems[0].contains("not generated by rust-anything"),
+            checked_exec.problems[0].contains("not generated by python-anything"),
             "{:?}",
             checked_exec.problems
         );
@@ -1472,7 +1472,7 @@ mod tests {
                 function: "count".into(),
                 index: "CountIndex".into(),
                 error: Some(
-                    "tests/rust_anything_batch.rs exists and was not generated by rust-anything"
+                    "tests/python_anything_batch.rs exists and was not generated by python-anything"
                         .into(),
                 ),
                 ..Default::default()
@@ -1487,7 +1487,7 @@ mod tests {
             checked_collision
                 .next
                 .as_deref()
-                .is_some_and(|a| a.contains("tests/rust_anything_batch.rs")),
+                .is_some_and(|a| a.contains("tests/python_anything_batch.rs")),
             "{:?}",
             checked_collision.next
         );
@@ -1568,7 +1568,7 @@ mod tests {
         let hint = record_from_compiled(&r, "src/score.ts", crate_dir, &failed).unwrap();
         assert!(
             hint.ends_with(
-                "`rust-anything record /repo/rust/score-all-rs --module /repo/dist/score.js`"
+                "`python-anything record /repo/rust/score-all-rs --module /repo/dist/score.js`"
             ),
             "{hint}"
         );
@@ -1741,7 +1741,7 @@ mod tests {
     #[test]
     fn functions_bridge_keeps_are_left_to_bridge_for_their_reason() {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-go-others-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-go-others-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
@@ -1806,7 +1806,7 @@ mod tests {
         let plain = slower_advice(&pick(&r, None).unwrap(), 0.5);
         assert!(
             plain.contains("2.0x slower")
-                && plain.contains("`rust-anything go` with `--function main`")
+                && plain.contains("`python-anything go` with `--function main`")
                 && !plain.contains("<name>"),
             "{plain}"
         );
@@ -1815,7 +1815,7 @@ mod tests {
         lone.caller = None;
         let lone = slower_advice(&lone, 0.5);
         assert!(
-            lone.contains("`rust-anything go` with `--function <name>`"),
+            lone.contains("`python-anything go` with `--function <name>`"),
             "{lone}"
         );
         assert_eq!(times(31.42), "31.4x faster");
@@ -1918,11 +1918,11 @@ mod tests {
             "{one}"
         );
         assert!(
-            one.contains("`rust-anything gate rust/score-rs --accept-known-diffs 1`"),
+            one.contains("`python-anything gate rust/score-rs --accept-known-diffs 1`"),
             "{one}"
         );
         assert!(
-            one.contains("`rust-anything enable rust/score-rs` yourself"),
+            one.contains("`python-anything enable rust/score-rs` yourself"),
             "{one}"
         );
         let two = known_diffs_stop(2, 225, "", 2, dir);
@@ -2108,7 +2108,7 @@ mod tests {
         assert!(
             after.starts_with(
                 "Install or fix wasm-bindgen 0.2.130 (`cargo install wasm-bindgen-cli --version \
-                 0.2.130 --locked`), then run the same `rust-anything go` again. The port is not \
+                 0.2.130 --locked`), then run the same `python-anything go` again. The port is not \
                  the problem"
             ),
             "{after}"

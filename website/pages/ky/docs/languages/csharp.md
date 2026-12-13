@@ -17,10 +17,10 @@ description: C# preview абалында. analyze .csproj долбоорлору
 Курулган колдонмону жазып алыңыз:
 
 ```sh
-rust-anything app record . -- dotnet out/app.dll
-rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- dotnet out/app.dll
+python-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:{port}
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Бирдиктерди P/Invoke аркылуу порттоо кийинки кезекте. Ага чейин `bridge` C# бирдиктерин түшүнүктүү билдирүү менен четке кагат.

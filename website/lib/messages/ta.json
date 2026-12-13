@@ -17,8 +17,8 @@
     "closeMenu": "Menu மூட",
     "menu": "Menu",
     "language": "மொழி",
-    "home": "Rust Anything முகப்பு",
-    "github": "GitHub-ல Rust Anything",
+    "home": "Python Anything முகப்பு",
+    "github": "GitHub-ல Python Anything",
     "onThisPage": "இந்தப் பக்கத்தில்",
     "editPage": "GitHub-ல இந்தப் பக்கத்தை edit பண்ணுங்க",
     "previous": "முந்தையது",
@@ -65,7 +65,7 @@
       "project": "Project"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "Rust Anything-ன்னா என்ன",
+      "/docs/introduction/what-is-python-anything": "Python Anything-ன்னா என்ன",
       "/docs/introduction/quick-start": "Quick start",
       "/docs/introduction/install": "Install",
       "/docs/introduction/agents": "Agent set up பண்ணுங்க",
@@ -117,7 +117,7 @@
   "hero": {
     "title1": "உங்க app-ஐ Rust-ல மாற்றி எழுதுங்க.",
     "title2": "அதே மாதிரி வேலை செய்யுதுன்னு நிரூபிங்க.",
-    "sub": "உங்க code என்ன செய்யுதுன்னு Rust Anything record பண்ணி, record ஆன எல்லா case-ஐயும் Rust port மேல replay பண்ணும். உங்க agent Rust எழுதும். Outputs match ஆகுற வரை எதுவும் ship ஆகாது.",
+    "sub": "உங்க code என்ன செய்யுதுன்னு Python Anything record பண்ணி, record ஆன எல்லா case-ஐயும் Rust port மேல replay பண்ணும். உங்க agent Rust எழுதும். Outputs match ஆகுற வரை எதுவும் ship ஆகாது.",
     "cta": "Quick start படிங்க",
     "source": "GitHub-ல Source",
     "discord": "Discord-ல சேருங்க",
@@ -126,7 +126,7 @@
     "verified": "சரிபார்க்கப்பட்ட {lang} port, {what}: {count} record ஆன cases match ஆகுது",
     "tested": "{lang} ports original code-ஓட recordings கூட end to end test செய்யப்படுது.",
     "agentLabel": "இல்லன்னா இதை உங்க coding agent-ல paste பண்ணுங்க",
-    "agentPrompt": "Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.",
+    "agentPrompt": "Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.",
     "copy": "Copy",
     "copied": "Copy ஆயிடுச்சு"
   },
@@ -156,10 +156,10 @@
     "installTitle": "Install",
     "installDesc": "CLI install பண்ணி, Claude Code, Codex, Cursor, Gemini CLI மற்றும் OpenCode-ல MCP server-ஐயும் workflow skill-ஐயும் register பண்ணுங்க.",
     "installNote": "macOS, Linux மற்றும் Windows-க்கான prebuilt binaries ஒவ்வொரு [GitHub release]({releases})-லயும் இருக்கு.",
-    "agentPrompt": "Rust Anything install பண்ணுங்க: `cargo install rust-anything` run பண்ணிட்டு, அப்புறம் `rust-anything setup` run பண்ணுங்க.",
+    "agentPrompt": "Python Anything install பண்ணுங்க: `cargo install python-anything` run பண்ணிட்டு, அப்புறம் `python-anything setup` run பண்ணுங்க.",
     "agentRestart": "எப்போ restart பண்ணணும்னு சொல்லுங்க.",
     "loopTitle": "ஒரு port எப்படி முடியும்",
-    "loopDesc": "Original code தான் எப்பவுமே source of truth. Rust Anything code-ஐ translate பண்ணாது: ஒரு agent-ஆல guess பண்ண முடியாததைக் கொடுக்கும், அப்புறம் port எப்ப முடிஞ்சதுன்னு `gate` சொல்லும்.",
+    "loopDesc": "Original code தான் எப்பவுமே source of truth. Python Anything code-ஐ translate பண்ணாது: ஒரு agent-ஆல guess பண்ண முடியாததைக் கொடுக்கும், அப்புறம் port எப்ப முடிஞ்சதுன்னு `gate` சொல்லும்.",
     "steps": [
       {
         "title": "Record",
@@ -297,12 +297,12 @@
     "prettierTitle": "Prettier, Rust-க்கு port செய்யப்பட்டது",
     "prettierDesc": "Prettier-உம் அதோட Rust port-உம் ஒரே 59 real files-ஐ, ஒரு file-க்கு ஒரு process-ன்னு format பண்ணுது: Prettier 3.63 s எடுக்கும், Rust port 0.20 s-ல முடிக்கும்; output byte-க்கு-byte ஒண்ணே.",
     "prettierAlt": "Prettier-உம் அதோட Rust port-உம் ஒரே 59 files-ஐ format பண்ணுது; ஒரே output கூட Rust port 19x வேகம்.",
-    "sponsorWallAlt": "GitHub-ல Rust Anything-க்கு sponsor பண்றவங்க",
+    "sponsorWallAlt": "GitHub-ல Python Anything-க்கு sponsor பண்றவங்க",
     "contributorsTitle": "{n} contributors சேர்ந்து உருவாக்கியது",
     "contributorsDesc": "இதை use பண்றவங்க கிட்ட இருந்து வந்த ports, parser fixes, translations மற்றும் bug reports. உள்ள வர ஈஸியான வழி ஒரு good first issue.",
     "contributorsAll": "எல்லா {n} contributors-ஐயும் பாருங்க",
     "sponsorsTitle": "Sponsors",
-    "sponsorsDesc": "Rust Anything free மற்றும் open source. உங்க வேலைக்கு இது உதவுதுன்னா sponsor பண்ண நினைச்சுப் பாருங்க. உங்க support தான் development-ஐ தொடர்ந்து ஓட வைக்குது.",
+    "sponsorsDesc": "Python Anything free மற்றும் open source. உங்க வேலைக்கு இது உதவுதுன்னா sponsor பண்ண நினைச்சுப் பாருங்க. உங்க support தான் development-ஐ தொடர்ந்து ஓட வைக்குது.",
     "companySponsor": "Company sponsor",
     "partner": "கூட்டாளர்",
     "bandText": "Free மற்றும் open source, MIT. வேலையில use பண்றீங்களா?",
@@ -347,7 +347,7 @@
     ],
     "howExample": [
       "{\"fn\":\"wordCount\",\"args\":[\"a\\u00a0b\"],\"ok\":1}",
-      "rust-anything bridge . src/words.ts",
+      "python-anything bridge . src/words.ts",
       "3,414 / 3,414 cases ஒண்ணே, gate pass ஆச்சு",
       "json-server-ல மிச்சம் இருந்த JavaScript: 99.8% -> 22.6% -> 0%"
     ],
@@ -358,7 +358,7 @@
       },
       {
         "title": "உங்க agent-ல register பண்ணுங்க",
-        "text": "`rust-anything setup` Claude Code, Codex, Cursor, Gemini CLI மற்றும் OpenCode-ல MCP server-ஐயும் skill-ஐயும் சேர்க்கும்."
+        "text": "`python-anything setup` Claude Code, Codex, Cursor, Gemini CLI மற்றும் OpenCode-ல MCP server-ஐயும் skill-ஐயும் சேர்க்கும்."
       },
       {
         "title": "Slow-ஆ இருக்கிற பகுதியைக் கேளுங்க",
@@ -367,27 +367,27 @@
     ],
     "commands": [
       {
-        "cmd": "rust-anything go",
+        "cmd": "python-anything go",
         "tag": "போர்ட்",
         "text": "Real run-ஐ profile பண்ணி slow part-ஐ முழுசா port பண்ணும்"
       },
       {
-        "cmd": "rust-anything record",
+        "cmd": "python-anything record",
         "tag": "ரெக்கார்ட்",
         "text": "Original code return, throw மற்றும் செய்யறதை save பண்ணும்"
       },
       {
-        "cmd": "rust-anything diff",
+        "cmd": "python-anything diff",
         "tag": "செக்",
         "text": "Port மேல ஒவ்வொரு case-ஐயும் replay பண்ணிப் பார்க்கும்"
       },
       {
-        "cmd": "rust-anything gate",
+        "cmd": "python-anything gate",
         "tag": "தடுப்பு",
         "text": "Copy அடிச்ச பதில்கள், unsafe code இல்ல tests இல்லாத ports-ஐ fail பண்ணும்"
       },
       {
-        "cmd": "rust-anything app lift",
+        "cmd": "python-anything app lift",
         "tag": "ஷிப்",
         "text": "ஒரு முழு server-ஐயும் ஒரே Rust binary-ஆ மாத்திரும்"
       }

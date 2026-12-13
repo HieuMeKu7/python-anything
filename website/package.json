@@ -1,8 +1,8 @@
 {
-  "name": "rust-anything-website",
+  "name": "python-anything-website",
   "version": "0.0.0",
   "private": true,
-  "description": "Documentation website for rust-anything",
+  "description": "Documentation website for python-anything",
   "license": "MIT",
   "type": "module",
   "scripts": {

@@ -6,7 +6,7 @@ description: bench ýazga alnan ýagdaýlaryň asyl nusgada we Rust-da wagtyny �
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` ýazga alnan ýagdaýlaryň asyl nusgada we gurlan Rust modulynda wagtyny ölçeýär, bridge hem hasaba alnanda, we setirleri hem-de maslahatly netijäni gaýtarýar: çykarmak, haýal funksiýalary çeşme dilinde galdyrmak ýa-da has uly birligi geçirmek. 1-den kiçi tizlenme portuň çagyryjylary çagyrşy ýaly çagyrylanda has haýaldygyny aňladýar. `--min-ms` her funksiýa we tarap üçin iň az ölçenýän wagty kesgitleýär (adaty 200).

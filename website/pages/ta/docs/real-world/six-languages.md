@@ -1,11 +1,11 @@
 ---
 title: "ஆறு மொழிகள்"
-description: "Go, Ruby, Python, Java மற்றும் C-ல உள்ள உண்மையான code மேல rust-anything end-to-end run பண்ணப்பட்ட விவரம், ஒரு call மற்றும் batch வேகத்துடன், மேலும் இந்த runs கண்டுபிடிச்ச bugs."
+description: "Go, Ruby, Python, Java மற்றும் C-ல உள்ள உண்மையான code மேல python-anything end-to-end run பண்ணப்பட்ட விவரம், ஒரு call மற்றும் batch வேகத்துடன், மேலும் இந்த runs கண்டுபிடிச்ச bugs."
 ---
 
 # ஆறு மொழிகள்ல உண்மையான code
 
-rust-anything support பண்ற ஒவ்வொரு மொழியிலயும் உள்ள உண்மையான code மேல end-to-end (analyze, bridge, record, port, diff, gate, bench)
+python-anything support பண்ற ஒவ்வொரு மொழியிலயும் உள்ள உண்மையான code மேல end-to-end (analyze, bridge, record, port, diff, gate, bench)
 run பண்ணப்பட்டது. அந்த code ஏற்கனவே இந்த machine-ல இருந்திருக்கணும்: internet-ல இருந்து download பண்ண code execute செய்யப்படல.
 அதனால targets எல்லாம் install ஆன toolchains கூட வந்த standard-library modules; Java மற்றும் C-க்கு disk-ல பொருத்தமான library source
 இல்லாத இடத்துல, ஒரு சின்ன facade பின்னாடி JDK மற்றும் glibc-ஏ oracle-ஆ செயல்படுது. PHP-க்கு Homebrew-ஓட PHP install பண்ற
@@ -73,7 +73,7 @@ TS-ஐ விட 2.0x வேகமா மாறுச்சு. மத்த fun
 ### Batches: x18n-ஓட search
 
 மேல உள்ள leaf ports ஒரு call-க்கு அளக்கப்பட்டது. x18n-ஓட sidebar search-ல (50,000 keys, letter பை letter type பண்ணும்போது),
-`rust-anything profile` run-ல சுமார் கால் பங்கு நேரம் `fuzzyScore`-ல போறதைக் காட்டுச்சு (`matched` ஒரு key-க்கு ஒரு தடவை call பண்ணுது),
+`python-anything profile` run-ல சுமார் கால் பங்கு நேரம் `fuzzyScore`-ல போறதைக் காட்டுச்சு (`matched` ஒரு key-க்கு ஒரு தடவை call பண்ணுது),
 மேலும் `--batch fuzzyScore:text`-ஐ suggest பண்ணுச்சு. Generate ஆன `FuzzyScoreBatch` keys-ஐ Rust-லயே வெச்சிக்குது; `port.rs`-ல உள்ள
 `FuzzyScoreIndex` அவற்றை ஒரே ஒரு தடவை UTF-16-க்கு lowercase பண்ணி, ஒவ்வொரு key-லயும் இருக்கிற code units-க்கான 64-bit mask வெச்சிருக்கு,
 அதனால match ஆக வாய்ப்பில்லாத பெரும்பாலான keys படிக்காமலேயே skip ஆகிடும். ஒவ்வொரு query-க்கும் TS pipeline கூட results அப்படியே
@@ -134,11 +134,11 @@ results ஒரே thread-ல join ஆகி free ஆச்சு, Go அவற�
 
 ## இந்த runs என்ன கண்டுபிடிச்சுச்சு
 
-### rust-anything-ல இருந்த bugs, fix செய்யப்பட்டது
+### python-anything-ல இருந்த bugs, fix செய்யப்பட்டது
 
 - **Floats ஒரு ULP மாறுச்சு** (Java run). `serde_json`-ஓட default float parser எப்பவும் சரியா round ஆகுறதில்ல.
-  rust-anything record ஆன inputs-ஐப் படிக்கும்போது அவற்றைக் கொஞ்சம் மாத்திச்சு, மேலும் generate ஆன crates மறுபடியும் மாத்திச்சு.
-  சரியான port-க்குக் கூட 43 `Double.toString` cases fail ஆச்சு. rust-anything-லயும் அது generate பண்ற எல்லா crates-லயும்
+  python-anything record ஆன inputs-ஐப் படிக்கும்போது அவற்றைக் கொஞ்சம் மாத்திச்சு, மேலும் generate ஆன crates மறுபடியும் மாத்திச்சு.
+  சரியான port-க்குக் கூட 43 `Double.toString` cases fail ஆச்சு. python-anything-லயும் அது generate பண்ற எல்லா crates-லயும்
   (napi-rs, wasm மற்றும் JSON dispatcher) `serde_json`-ஓட `float_roundtrip` feature வெச்சு fix பண்ணப்பட்டது.
 - **C crashes recording-ஐக் கொன்னுச்சு** (C run). ஒரு C function-ஓட contract-க்கு வெளிய உள்ள inputs (`isalpha(INT_MAX)`)
   glibc-ஐ segfault பண்ணிடும். C driver இப்போ ஒவ்வொரு case-ஐயும் ஒரு forked child-ல run பண்ணி `crash: SIGSEGV`-னு record பண்ணுது;
@@ -236,6 +236,6 @@ results ஒரே thread-ல join ஆகி free ஆச்சு, Go அவற�
 | Java | original sources கூட compile ஆன reflection driver | JNI wrapper classes கூட compile ஆன அதே driver | binary wire உடன் typed JNI + original static methods கொண்ட wrapper classes | `<Class>Shadow` classes |
 | Python | in-process driver original-ஐ import பண்ணுது | அதே driver PyO3 package-ஐ import பண்ணுது | PyO3 | original API கொண்ட module |
 | PHP | generate ஆன `driver.php` original files-ஐ require பண்ணுது (இருந்தா `vendor/autoload.php`-க்கு அப்புறம்) | அதே driver generate ஆன wrapper-ஐ require பண்ணுது | `ext-ffi` மேல JSON dispatcher + original parameters-ஓட functions-ஐ அவற்றோட namespaces-ல redeclare பண்ற file | இல்ல: `shadow` PHP-ஐ refuse பண்ணுது |
-| C | original-ஓட `cc -shared`, ctypes வழியா call ஆகுது, ஒரு case-க்கு ஒரு fork | Rust `cdylib` மேல ctypes | original names கொண்ட `extern "C"` functions மற்றும் ஒரு header | `-D` renames கொண்ட shadow `.c`; crate-ஓட `shadow` feature `rust_anything_` names மட்டும் export பண்ணும் |
+| C | original-ஓட `cc -shared`, ctypes வழியா call ஆகுது, ஒரு case-க்கு ஒரு fork | Rust `cdylib` மேல ctypes | original names கொண்ட `extern "C"` functions மற்றும் ஒரு header | `-D` renames கொண்ட shadow `.c`; crate-ஓட `shadow` feature `python_anything_` names மட்டும் export பண்ணும் |
 | PowerShell | generate ஆன `driver.ps1` `.psm1`-ஐ import பண்ணுது (அல்லது `.ps1`-ஐ dot-source பண்ணுது) மற்றும் record ஆன arguments-ஐ name-ஆல் splat பண்ணி ஒவ்வொரு function-ஐயும் call பண்ணுது | அதே driver generate ஆன wrapper-ஐ dot-source பண்ணுது | wrapper load ஆகும்போது Reflection.Emit வெச்சு declare ஆன P/Invoke மேல JSON dispatcher + ஒவ்வொரு function-ஐயும் அதோட original `param()` block-ஓட redeclare பண்ற `.ps1` | இல்ல: `enable` original file-ஓட கடைசியில wrapper-ஐ dot-source பண்ணுது |
 | C# | project-ஓட sources கூட compile ஆன reflection driver (`dotnet build`) | P/Invoke wrapper கூட compile ஆன அதே driver | C ABI மேல JSON dispatcher + original static methods கொண்ட `<namespace>.Rust` classes | இன்னும் இல்ல: C# compile time-ல calls-ஐ bind பண்ணுது; `.Rust` classes-ஐ call பண்ணுங்க அல்லது `using` வெச்சு alias பண்ணுங்க |

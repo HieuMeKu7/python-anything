@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="O caranguejo do rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="O caranguejo do python-anything">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -38,10 +38,10 @@ Reescreva a sua aplicação em Rust e prove que continua a comportar-se da mesma
 ## Patrocinadores
 
 <p align="center">Feito na Türkiye 🇹🇷 por <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-O Rust Anything é gratuito e de código aberto. Se ele ajuda no seu trabalho, seu patrocínio o mantém em andamento.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+O Python Anything é gratuito e de código aberto. Se ele ajuda no seu trabalho, seu patrocínio o mantém em andamento.</p>
 
-<p align="center"><sub><b>Não existe moeda nem token do Rust Anything.</b> Quem oferecer ou vender um não tem ligação com este projeto, então não confie em nada suspeito que use esse nome.</sub></p>
+<p align="center"><sub><b>Não existe moeda nem token do Python Anything.</b> Quem oferecer ou vender um não tem ligação com este projeto, então não confie em nada suspeito que use esse nome.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -93,24 +93,24 @@ O Rust Anything é gratuito e de código aberto. Se ele ajuda no seu trabalho, s
 Cole isto no seu agente de código:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 Ou instale você mesmo:
 
 ```sh
-cargo install rust-anything   # ou: npm install -g rust-anything
-rust-anything setup           # adiciona-o ao Claude Code, Codex, Cursor, Gemini CLI e OpenCode
-rust-anything doctor          # verifica os runtimes de que o seu original precisa, com a correção para cada um
+cargo install python-anything   # ou: npm install -g python-anything
+python-anything setup           # adiciona-o ao Claude Code, Codex, Cursor, Gemini CLI e OpenCode
+python-anything doctor          # verifica os runtimes de que o seu original precisa, com a correção para cada um
 ```
 
 Ou com um gerenciador de pacotes (o `.deb` vem em cada [release](https://github.com/erkamyaman/rust-anything/releases/latest); mais em [instalação](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -126,15 +126,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/pt-dark.svg">
-    <img src="assets/how-it-works/pt-light.svg" width="880" alt="analyze planeja o que migrar; rust-anything go cria a ponte, grava, deixa seu agente migrar e passa pelo gate, repetindo até todos os casos gravados coincidirem; depois enable passa as chamadas para Rust">
+    <img src="assets/how-it-works/pt-light.svg" width="880" alt="analyze planeja o que migrar; python-anything go cria a ponte, grava, deixa seu agente migrar e passa pelo gate, repetindo até todos os casos gravados coincidirem; depois enable passa as chamadas para Rust">
   </picture>
 </p>
 
 **O que conta como concluído.** O comportamento, não os seus testes. `record` executa o original com entradas geradas e fornecidas e guarda o que cada chamada devolve, lança e imprime. Uma migração está concluída quando `gate` passa: todos os casos gravados coincidem (incluindo os tipos de erro), e fmt, clippy, `cargo test`, a verificação de `unsafe`, a verificação de stubs e a verificação de respostas gravadas coladas na migração passam todas. As mensagens de erro são ignoradas por omissão. `record --messages` compara-as em cada `diff` e `gate` posteriores. Go e Swift comparam as mensagens com ou sem `--messages`, exceto nos traps do Swift. Os seus próprios testes também são executados.
 
-**Não é uma prova formal.** O Rust Anything verifica que um port corresponde ao programa original nos casos que executou. O [Anneal](https://github.com/google/anneal) prova código Rust contra uma especificação, por exemplo que código `unsafe` está livre de comportamento indefinido. Um port que mantém `unsafe` pode ter os dois: com o Anneal instalado, o `gate` o executa e mostra uma linha `anneal`.
+**Não é uma prova formal.** O Python Anything verifica que um port corresponde ao programa original nos casos que executou. O [Anneal](https://github.com/google/anneal) prova código Rust contra uma especificação, por exemplo que código `unsafe` está livre de comportamento indefinido. Um port que mantém `unsafe` pode ter os dois: com o Anneal instalado, o `gate` o executa e mostra uma linha `anneal`.
 
-**Escolha o interpretador Python.** Defina `RUST_ANYTHING_PYTHON` com o executável Python do seu ambiente virtual. A gravação, a comparação, o `gate`, o build e a ativação de Python usam esse interpretador. O `doctor` mostra o executável escolhido. Em `record --from-tests`, o comando de teste passado depois de `--` continua rodando como foi dado.
+**Escolha o interpretador Python.** Defina `PYTHON_ANYTHING_PYTHON` com o executável Python do seu ambiente virtual. A gravação, a comparação, o `gate`, o build e a ativação de Python usam esse interpretador. O `doctor` mostra o executável escolhido. Em `record --from-tests`, o comando de teste passado depois de `--` continua rodando como foi dado.
 
 **Os seus testes tornam-se casos.** `record --from-tests -- npx jest` (ou `pytest`) executa a própria suíte do original e grava cada chamada que ela faz à unidade. `--pin-clock` fixa o relógio e os números aleatórios dos dois lados, para que o código que depende da data possa coincidir.
 
@@ -149,19 +149,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **Os efeitos secundários contam.** Uma migração que se esquece de enviar o webhook ou o email tem de falhar. `app record --effects http,smtp` (ou `--effect-env WEBHOOK_URL=http-url`) aponta a aplicação para substitutos locais que gravam cada chamada e cada email de saída, e `--db-dump "sqlite3 app.db .dump"` grava a base de dados depois de cada pedido; o replay verifica que a migração faz o mesmo.
 
-**O que `app lift` espera.** `rust-anything obligations <repo>` lista o que o original oferece (exportações, comandos, flags, rotas, variáveis de ambiente, os pontos onde falha de propósito), e `--evidence` liga cada item aos casos gravados que o exercitam. `obligations --check` diz o que ainda bloqueia `app lift`: um item que nenhum caso exercita, uma família que ninguém atestou, um ficheiro esperado com uma linha `...`, um fallback tomado pela porta de entrada que nenhum caso explica. Só as exportações podem ser listadas por inteiro; o resto é o que os detetores reconhecem, e uma pessoa atesta-o (`obligations attest`) ou dispensa um item indicando um motivo (`obligations waive`); cada decisão escreve um ADR. O servidor MCP oferece `obligations`, `obligations_check` e `obligations_fallbacks`; os dois primeiros só leem, o terceiro só escreve quando recebe `write` ou `inputs`, e nenhum deles dispensa, atesta ou associa um caso a uma obrigação: a decisão fica a seu cargo. Uma migração feita com uma versão anterior para no seu próximo `app lift` até `obligations <repo> --check` não listar nada.
+**O que `app lift` espera.** `python-anything obligations <repo>` lista o que o original oferece (exportações, comandos, flags, rotas, variáveis de ambiente, os pontos onde falha de propósito), e `--evidence` liga cada item aos casos gravados que o exercitam. `obligations --check` diz o que ainda bloqueia `app lift`: um item que nenhum caso exercita, uma família que ninguém atestou, um ficheiro esperado com uma linha `...`, um fallback tomado pela porta de entrada que nenhum caso explica. Só as exportações podem ser listadas por inteiro; o resto é o que os detetores reconhecem, e uma pessoa atesta-o (`obligations attest`) ou dispensa um item indicando um motivo (`obligations waive`); cada decisão escreve um ADR. O servidor MCP oferece `obligations`, `obligations_check` e `obligations_fallbacks`; os dois primeiros só leem, o terceiro só escreve quando recebe `write` ou `inputs`, e nenhum deles dispensa, atesta ou associa um caso a uma obrigação: a decisão fica a seu cargo. Uma migração feita com uma versão anterior para no seu próximo `app lift` até `obligations <repo> --check` não listar nada.
 
 **O original continua a mudar?** `app drift` reproduz o original contra a sua gravação e lista o que agora responde de forma diferente, e a [GitHub Action](install.md#in-ci) executa `gate` em cada push.
 
-**Quem decide é você.** Quando corrige o comportamento da migração, `rules --add "<rule>"` guarda-o, e cada prompt posterior ao agente inclui-o. Tudo o que o rust-anything escreve fica em `<repo>/rust/`.
+**Quem decide é você.** Quando corrige o comportamento da migração, `rules --add "<rule>"` guarda-o, e cada prompt posterior ao agente inclui-o. Tudo o que o python-anything escreve fica em `<repo>/rust/`.
 
 **Relatório ou migração, você escolhe.** `analyze` e `profile` apenas relatam: um plano ordenado do que migrar e do que está quente sob uma carga real. São comandos simples, por isso o relatório não gasta tokens. `go` migra uma unidade: cria a ponte para a função mais quente, grava-a, entrega a migração ao seu agente, depois compila, compara e passa-a pelo `gate`, e só a ativa quando tudo coincide. `go` precisa de `profile`, por isso funciona para TS/JS, Python, Go, Ruby e Java; em TS/JS e Python ativa a unidade no lugar (`disable` volta a desativá-la), e nos outros para depois de `gate` e `bench`. As unidades PowerShell passam à mão por `bridge`, `record`, `diff`, `gate` e `enable`: `profile` não executa PowerShell.
 
 **Quanto tempo leva uma execução.** Uma execução de `go` migra uma unidade, com no máximo `--rounds` turnos do agente (3 por padrão): um para a migração e depois um por cada diff ou gate que falhe. Uma aplicação inteira é uma execução por unidade, por isso pode parar depois de qualquer uma.
 
-**Modelo barato para o plano, modelo forte para a migração.** O plano não precisa de modelo. Para a migração, passe qualquer comando de agente: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**Modelo barato para o plano, modelo forte para a migração.** O plano não precisa de modelo. Para a migração, passe qualquer comando de agente: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Agentes.** `rust-anything setup` adiciona-o ao Claude Code, Codex, Cursor, Gemini CLI e OpenCode. Qualquer outro cliente MCP pode executar `rust-anything mcp`, e a skill também se instala sozinha com `npx skills add erkamyaman/rust-anything` (veja [instalação](install.md)).
+**Agentes.** `python-anything setup` adiciona-o ao Claude Code, Codex, Cursor, Gemini CLI e OpenCode. Qualquer outro cliente MCP pode executar `python-anything mcp`, e a skill também se instala sozinha com `npx skills add erkamyaman/rust-anything` (veja [instalação](install.md)).
 
 ## Como a Shopify fez
 
@@ -172,7 +172,7 @@ A Shopify reescreveu o seu Storefront Renderer de Ruby para Rust em cerca de 90 
 - metade do CPU e metade do tempo de resposta mediano do Ruby, com o tempo de resposta mediano do servidor 48% mais baixo;
 - cerca de 350 mil milhões de pedidos nos cinco dias da Black Friday e da Cyber Monday, sem um único incidente.
 
-A Shopify não usou o Rust Anything. É a mesma abordagem, empacotada para a sua app: os cases gravados são as specs, `diff`, `gate` e `app replay` julgam cada alteração localmente, `fuzz --keep`, `shadow` e `app shadow --keep` encontram os cases que ninguém escreveu, e o front door move uma unidade de cada vez, com um kill switch. O que o artigo deles ensina e que comando faz cada parte: [guia de porting](porting-guide.md) e [rollout](rollout.md).
+A Shopify não usou o Python Anything. É a mesma abordagem, empacotada para a sua app: os cases gravados são as specs, `diff`, `gate` e `app replay` julgam cada alteração localmente, `fuzz --keep`, `shadow` e `app shadow --keep` encontram os cases que ninguém escreveu, e o front door move uma unidade de cada vez, com um kill switch. O que o artigo deles ensina e que comando faz cada parte: [guia de porting](porting-guide.md) e [rollout](rollout.md).
 
 ## Linguagens
 
@@ -196,27 +196,27 @@ A Shopify não usou o Rust Anything. É a mesma abordagem, empacotada para a sua
 
 | Comando | O que faz |
 | --- | --- |
-| `rust-anything go -- <workload>` | Faz o perfil, cria a ponte para a função mais quente, grava-a, entrega a migração ao seu agente, passa-a pelo gate e ativa-a |
-| `rust-anything analyze <repo>` | Plano de migração ordenado: unidades, prontidão, riscos, dependências |
-| `rust-anything profile <repo> -- <workload>` | O que está quente sob uma carga real, e o que migrar ou agrupar |
-| `rust-anything bridge <repo> <unit>` | Crate Rust com bindings para uma unidade, stubs em `src/port.rs` |
-| `rust-anything record <crate>` | Grava o que o original devolve, lança e imprime (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Cada estado que uma classe alcança, cada um pela sua sequência de chamadas mais curta (`--dot` desenha o grafo) |
-| `rust-anything diff <crate>` | Reproduz cada caso gravado contra o módulo Rust |
-| `rust-anything bench <crate>` | Mede o original e o Rust nos casos gravados, ponte incluída |
-| `rust-anything fuzz <crate>` | Entradas novas pelos dois lados: o que a gravação não cobriu |
-| `rust-anything gate <crate>` | A definição de concluído |
-| `rust-anything selftest` | Planta ports errados numa pasta temporária e verifica que `diff` e `gate` recusam cada um |
-| `rust-anything enable` / `disable <crate>` | Muda os chamadores para Rust, ou de volta |
-| `rust-anything report <crate>` | `REPORT.md` e um cartão para um pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Migra uma CLI ou um servidor inteiro |
-| `rust-anything obligations <repo>` | O que o original oferece e, com `--check`, o que ainda bloqueia `app lift` |
-| `rust-anything result <id>` | Lê parte de um resultado grande demais para ser dado inteiro (`--detail summary` ou `auto` o guarda), por JSON pointer, `--match` e páginas |
-| `rust-anything rules <repo> --add "<rule>"` | Comportamento que corrigiu, mantido por cada migração posterior |
-| `rust-anything map <repo>` | Cada unidade, o seu crate, casos e último diff |
-| `rust-anything cases <crate>` | Por função: casos, parcela que lançou erro, erros mais frequentes; `--stats` acrescenta os tipos de valor por argumento e resultado; `--minimize` lista os casos que não acrescentam nada de novo |
-| `rust-anything log <repo>` | Cada ativação ou desativação, cada resultado de wire, lift e gate, a partir de `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Instalação para agentes, verificação de runtimes, servidor MCP |
+| `python-anything go -- <workload>` | Faz o perfil, cria a ponte para a função mais quente, grava-a, entrega a migração ao seu agente, passa-a pelo gate e ativa-a |
+| `python-anything analyze <repo>` | Plano de migração ordenado: unidades, prontidão, riscos, dependências |
+| `python-anything profile <repo> -- <workload>` | O que está quente sob uma carga real, e o que migrar ou agrupar |
+| `python-anything bridge <repo> <unit>` | Crate Rust com bindings para uma unidade, stubs em `src/port.rs` |
+| `python-anything record <crate>` | Grava o que o original devolve, lança e imprime (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Cada estado que uma classe alcança, cada um pela sua sequência de chamadas mais curta (`--dot` desenha o grafo) |
+| `python-anything diff <crate>` | Reproduz cada caso gravado contra o módulo Rust |
+| `python-anything bench <crate>` | Mede o original e o Rust nos casos gravados, ponte incluída |
+| `python-anything fuzz <crate>` | Entradas novas pelos dois lados: o que a gravação não cobriu |
+| `python-anything gate <crate>` | A definição de concluído |
+| `python-anything selftest` | Planta ports errados numa pasta temporária e verifica que `diff` e `gate` recusam cada um |
+| `python-anything enable` / `disable <crate>` | Muda os chamadores para Rust, ou de volta |
+| `python-anything report <crate>` | `REPORT.md` e um cartão para um pull request |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Migra uma CLI ou um servidor inteiro |
+| `python-anything obligations <repo>` | O que o original oferece e, com `--check`, o que ainda bloqueia `app lift` |
+| `python-anything result <id>` | Lê parte de um resultado grande demais para ser dado inteiro (`--detail summary` ou `auto` o guarda), por JSON pointer, `--match` e páginas |
+| `python-anything rules <repo> --add "<rule>"` | Comportamento que corrigiu, mantido por cada migração posterior |
+| `python-anything map <repo>` | Cada unidade, o seu crate, casos e último diff |
+| `python-anything cases <crate>` | Por função: casos, parcela que lançou erro, erros mais frequentes; `--stats` acrescenta os tipos de valor por argumento e resultado; `--minimize` lista os casos que não acrescentam nada de novo |
+| `python-anything log <repo>` | Cada ativação ou desativação, cada resultado de wire, lift e gate, a partir de `rust/audit.jsonl` |
+| `python-anything setup` / `doctor` / `mcp` | Instalação para agentes, verificação de runtimes, servidor MCP |
 
 ## Licença
 

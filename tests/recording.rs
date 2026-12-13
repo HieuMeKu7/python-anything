@@ -3,8 +3,8 @@
 
 mod common;
 
-use rust_anything::bridge::Manifest;
-use rust_anything::recording;
+use python_anything::bridge::Manifest;
+use python_anything::recording;
 use std::process::Command;
 
 #[test]
@@ -12,7 +12,7 @@ fn a_changed_original_makes_the_recording_stale() {
     if !common::have("python3") {
         return;
     }
-    let root = std::env::temp_dir().join(format!("rust-anything-stale-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-stale-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -72,7 +72,7 @@ fn diff_on_a_stale_recording_exits_1_even_when_every_case_matches() {
         return;
     }
     let root =
-        std::env::temp_dir().join(format!("rust-anything-stale-diff-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-stale-diff-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -130,7 +130,7 @@ fn diff_names_the_time_zone_of_a_recording_made_in_another() {
     if !common::have("python3") {
         return;
     }
-    let root = std::env::temp_dir().join(format!("rust-anything-zone-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("python-anything-zone-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
@@ -211,7 +211,7 @@ fn diff_names_the_time_zone_of_a_recording_made_in_another() {
 
 fn project(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-from-tests-{name}-{}",
+        "python-anything-from-tests-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -432,7 +432,7 @@ fn diff_replays_python_keyword_arguments_by_their_binding_names() {
          def pad(s, width=4, fill=' '):\n    return s.ljust(width, ' ' if fill == '*' else fill)\n",
     )
     .unwrap();
-    let outcome = rust_anything::harness::diff(&rust_anything::harness::DiffOptions {
+    let outcome = python_anything::harness::diff(&python_anything::harness::DiffOptions {
         crate_dir: &crate_dir,
         module: None,
         ignore_key_order: false,
@@ -651,7 +651,7 @@ fn record_reports_lines_of_a_python_original_no_case_reached() {
             ),
         ],
     );
-    let cli = env!("CARGO_BIN_EXE_rust-anything");
+    let cli = env!("CARGO_BIN_EXE_python-anything");
     let crate_dir = root.join("port");
     let run = |args: &[&std::ffi::OsStr]| {
         let out = Command::new(cli).args(args).output().unwrap();
@@ -720,7 +720,8 @@ fn record_prints_one_case_in_the_singular() {
 fn record_count_zero_without_inputs_is_refused_and_keeps_the_cases() {
     // `--count 0` with nothing else to record used to replace cases.jsonl with an empty file and
     // exit 0, losing the earlier recording.
-    let dir = std::env::temp_dir().join(format!("rust-anything-count-zero-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("python-anything-count-zero-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let cases = dir.join("cases.jsonl");
     let recorded = "{\"fn\":\"add\",\"args\":[1,2],\"ok\":3}\n";
@@ -796,12 +797,14 @@ fn record_count_zero_with_inputs_records_only_given_cases() {
 
 #[test]
 fn record_inputs_rejects_missing_or_non_array_args() {
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-inputs-args-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-inputs-args-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let manifest_json = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "math.ts",
         "language": "ts",
@@ -822,7 +825,7 @@ fn record_inputs_rejects_missing_or_non_array_args() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest_json.to_string(),
     )
     .unwrap();
@@ -830,7 +833,7 @@ fn record_inputs_rejects_missing_or_non_array_args() {
     // 1. Missing args
     let in_file = dir.join("in_missing.jsonl");
     std::fs::write(&in_file, "{\"fn\":\"add\"}\n").unwrap();
-    let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+    let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
         crate_dir: &dir,
         count: 1,
         inputs: Some(&in_file),
@@ -851,7 +854,7 @@ fn record_inputs_rejects_missing_or_non_array_args() {
     // 2. Non-array args (string)
     let in_file2 = dir.join("in_str.jsonl");
     std::fs::write(&in_file2, "{\"fn\":\"add\",\"args\":\"oops\"}\n").unwrap();
-    let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+    let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
         crate_dir: &dir,
         count: 1,
         inputs: Some(&in_file2),
@@ -874,13 +877,15 @@ fn record_inputs_rejects_missing_or_non_array_args() {
 
 #[test]
 fn record_inputs_says_what_a_kept_function_or_a_class_only_unit_does_have() {
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-inputs-names-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-inputs-names-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // A class `Counter`, no exports, and one function kept in the original (`bridge --keep`).
     let manifest_json = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "counter.ts",
         "language": "ts",
@@ -894,14 +899,14 @@ fn record_inputs_says_what_a_kept_function_or_a_class_only_unit_does_have() {
         "js_only": [{ "name": "whisper", "file": "counter.ts", "line": 9, "reason": "uses locale" }]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest_json.to_string(),
     )
     .unwrap();
     let refused = |n: usize, line: &str| {
         let in_file = dir.join(format!("in_{n}.jsonl"));
         std::fs::write(&in_file, format!("{line}\n")).unwrap();
-        let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+        let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
             crate_dir: &dir,
             count: 0,
             inputs: Some(&in_file),
@@ -942,12 +947,14 @@ fn record_inputs_says_what_a_kept_function_or_a_class_only_unit_does_have() {
 
 #[test]
 fn record_inputs_rejects_missing_fn() {
-    let dir =
-        std::env::temp_dir().join(format!("rust-anything-inputs-no-fn-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "python-anything-inputs-no-fn-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let manifest_json = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "math.ts",
         "language": "ts",
@@ -968,14 +975,14 @@ fn record_inputs_rejects_missing_fn() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest_json.to_string(),
     )
     .unwrap();
 
     let in_file = dir.join("in_no_fn.jsonl");
     std::fs::write(&in_file, "{\"args\":[1, 2]}\n").unwrap();
-    let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+    let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
         crate_dir: &dir,
         count: 1,
         inputs: Some(&in_file),
@@ -996,13 +1003,13 @@ fn record_inputs_rejects_missing_fn() {
 #[test]
 fn record_inputs_rejects_unknown_export_and_lists_known() {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-inputs-unknown-{}",
+        "python-anything-inputs-unknown-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let manifest_json = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "math.ts",
         "language": "ts",
@@ -1034,14 +1041,14 @@ fn record_inputs_rejects_unknown_export_and_lists_known() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest_json.to_string(),
     )
     .unwrap();
 
     let in_file = dir.join("in_unknown.jsonl");
     std::fs::write(&in_file, "{\"fn\":\"nope\",\"args\":[1, 2]}\n").unwrap();
-    let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+    let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
         crate_dir: &dir,
         count: 1,
         inputs: Some(&in_file),
@@ -1065,7 +1072,7 @@ fn record_inputs_rejects_unknown_export_and_lists_known() {
 #[test]
 fn record_inputs_rejects_kwargs_on_a_typescript_unit() {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-inputs-kwargs-ts-{}",
+        "python-anything-inputs-kwargs-ts-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1076,7 +1083,7 @@ fn record_inputs_rejects_kwargs_on_a_typescript_unit() {
     )
     .unwrap();
     let manifest_json = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "pad.ts",
         "language": "ts",
@@ -1097,7 +1104,7 @@ fn record_inputs_rejects_kwargs_on_a_typescript_unit() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         manifest_json.to_string(),
     )
     .unwrap();
@@ -1115,7 +1122,7 @@ fn record_inputs_rejects_kwargs_on_a_typescript_unit() {
     ] {
         let in_file = dir.join(file);
         std::fs::write(&in_file, line).unwrap();
-        let outcome = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+        let outcome = python_anything::harness::record(&python_anything::harness::RecordOptions {
             crate_dir: &dir,
             count: 1,
             inputs: Some(&in_file),
@@ -1173,7 +1180,7 @@ fn from_tests_singular_one_call() {
 #[test]
 fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-inputs-kwargs-bad-{}",
+        "python-anything-inputs-kwargs-bad-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1184,7 +1191,7 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
     )
     .unwrap();
     let py_manifest = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "scale.py",
         "language": "python",
@@ -1208,7 +1215,7 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         py_manifest.to_string(),
     )
     .unwrap();
@@ -1233,7 +1240,7 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
     ] {
         let in_file = dir.join(file);
         std::fs::write(&in_file, line).unwrap();
-        let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+        let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
             crate_dir: &dir,
             count: 0,
             inputs: Some(&in_file),
@@ -1261,7 +1268,7 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
              {\"fn\":\"scale\",\"args\":[3],\"kwargs\":null}\n",
         )
         .unwrap();
-        let outcome = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+        let outcome = python_anything::harness::record(&python_anything::harness::RecordOptions {
             crate_dir: &dir,
             count: 0,
             inputs: Some(&ok_file),
@@ -1275,7 +1282,7 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
     }
 
     let rb_manifest = serde_json::json!({
-        "schema": "rust-anything/bridge@1",
+        "schema": "python-anything/bridge@1",
         "root": ".",
         "unit": "scale.rb",
         "language": "ruby",
@@ -1296,13 +1303,13 @@ fn record_inputs_rejects_non_object_kwargs_on_python_and_ruby() {
         ]
     });
     std::fs::write(
-        dir.join(rust_anything::bridge::MANIFEST),
+        dir.join(python_anything::bridge::MANIFEST),
         rb_manifest.to_string(),
     )
     .unwrap();
     let rb_in = dir.join("rb_bad.jsonl");
     std::fs::write(&rb_in, "{\"fn\":\"scale\",\"args\":[3],\"kwargs\":[1]}\n").unwrap();
-    let err = rust_anything::harness::record(&rust_anything::harness::RecordOptions {
+    let err = python_anything::harness::record(&python_anything::harness::RecordOptions {
         crate_dir: &dir,
         count: 0,
         inputs: Some(&rb_in),
@@ -1365,7 +1372,7 @@ fn record_fails_and_keeps_the_old_recording_when_the_original_ends_the_run_early
             .args(["--count", "0", "--inputs"])
             .arg(&inputs);
         if let Some(n) = allow {
-            cmd.env("RUST_ANYTHING_ALLOW_DROPPED", n);
+            cmd.env("PYTHON_ANYTHING_ALLOW_DROPPED", n);
         }
         cmd.output().unwrap()
     };
@@ -1433,9 +1440,9 @@ fn a_failed_record_puts_its_comparison_settings_back_from_the_cli_and_mcp() {
         .unwrap();
     assert!(bridged.status.success(), "{bridged:?}");
     let inputs = root.join("inputs.jsonl");
-    let manifest_path = crate_dir.join(rust_anything::bridge::MANIFEST);
+    let manifest_path = crate_dir.join(python_anything::bridge::MANIFEST);
     let manifest = std::fs::read(&manifest_path).unwrap();
-    let pin = crate_dir.join(rust_anything::pin::FILE);
+    let pin = crate_dir.join(python_anything::pin::FILE);
 
     let refused = common::cli()
         .arg("record")
@@ -1455,7 +1462,7 @@ fn a_failed_record_puts_its_comparison_settings_back_from_the_cli_and_mcp() {
     assert_eq!(std::fs::read(&manifest_path).unwrap(), manifest);
     assert!(!pin.exists());
 
-    let response = rust_anything::mcp::handle(&serde_json::json!({
+    let response = python_anything::mcp::handle(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
@@ -1742,7 +1749,7 @@ fn a_recording_without_recorded_from_cannot_be_verified() {
         "{why}"
     );
     // No cases, nothing to verify.
-    std::fs::remove_file(crate_dir.join(rust_anything::harness::CASES)).unwrap();
+    std::fs::remove_file(crate_dir.join(python_anything::harness::CASES)).unwrap();
     assert!(verify().ok(), "{:?}", verify().problems);
     std::fs::remove_dir_all(&root).unwrap();
 }
@@ -1837,10 +1844,10 @@ fn concurrent_python_from_tests_captures_isolate_each_runs_calls_and_leave_no_ra
     let py_a = py.to_string();
     let py_b = py.to_string();
     let t_a = std::thread::spawn(move || {
-        rust_anything::from_tests::capture(&dir_a, &[py_a, "test_a.py".into()])
+        python_anything::from_tests::capture(&dir_a, &[py_a, "test_a.py".into()])
     });
     let t_b = std::thread::spawn(move || {
-        rust_anything::from_tests::capture(&dir_b, &[py_b, "test_b.py".into()])
+        python_anything::from_tests::capture(&dir_b, &[py_b, "test_b.py".into()])
     });
     let cap_a = t_a.join().unwrap().unwrap();
     let cap_b = t_b.join().unwrap().unwrap();
@@ -1906,9 +1913,9 @@ fn failed_from_tests_spawn_leaves_no_raw_capture_file() {
         .unwrap();
     assert!(bridged.status.success(), "{bridged:?}");
 
-    let err = rust_anything::from_tests::capture(
+    let err = python_anything::from_tests::capture(
         &crate_dir,
-        &["rust-anything-no-such-test-runner-xyz".into()],
+        &["python-anything-no-such-test-runner-xyz".into()],
     );
     assert!(err.is_err());
 
@@ -1960,7 +1967,7 @@ fn record_from_tests_reports_capture_byte_cap_from_env() {
         .arg("record")
         .arg(&crate_dir)
         .args(["--count", "0", "--from-tests", "--", py, "test_cap.py"])
-        .env(rust_anything::from_tests::MAX_BYTES_ENV, "4096")
+        .env(python_anything::from_tests::MAX_BYTES_ENV, "4096")
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&root);
@@ -2015,11 +2022,11 @@ fn record_saves_its_invocation_and_record_again_repeats_it() {
     let cases = std::fs::read_to_string(crate_dir.join("cases.jsonl")).unwrap();
     std::fs::remove_file(crate_dir.join("cases.jsonl")).unwrap();
     let mut manifest: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(crate_dir.join("rust-anything.json")).unwrap(),
+        &std::fs::read_to_string(crate_dir.join("python-anything.json")).unwrap(),
     )
     .unwrap();
     manifest["messages"] = serde_json::json!(false);
-    std::fs::write(crate_dir.join("rust-anything.json"), manifest.to_string()).unwrap();
+    std::fs::write(crate_dir.join("python-anything.json"), manifest.to_string()).unwrap();
     let again = run(&crate_dir, &["record", "--again"]);
     let replayed = std::fs::read_to_string(crate_dir.join("cases.jsonl")).unwrap_or_default();
     let messages = Manifest::load(&crate_dir).map(|m| m.messages);
@@ -2037,7 +2044,7 @@ fn record_saves_its_invocation_and_record_again_repeats_it() {
     assert!(again.status.success(), "{again:?}");
     assert!(
         String::from_utf8_lossy(&again.stderr).contains(
-            "Recording again: rust-anything record port --count 3 --inputs inputs.jsonl --messages"
+            "Recording again: python-anything record port --count 3 --inputs inputs.jsonl --messages"
         ),
         "{again:?}"
     );

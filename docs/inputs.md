@@ -2,7 +2,7 @@
 
 How `record`, `fuzz` and `gate`'s held-out step choose the inputs they run, what
 `record --messages` costs, and how values are written in a recording. The same sections print with
-`rust-anything explain inputs`, `explain messages` and `explain values`, so an agent does not have
+`python-anything explain inputs`, `explain messages` and `explain values`, so an agent does not have
 to read `src/harness.rs` or `src/fuzz.rs` to learn them.
 
 ## How inputs are generated

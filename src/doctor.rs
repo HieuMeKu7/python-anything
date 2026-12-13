@@ -23,7 +23,7 @@ pub enum Status {
     Ok,
     Missing,
     Outdated,
-    /// Something named rust-anything is there, but it is not ours.
+    /// Something named python-anything is there, but it is not ours.
     Foreign,
     /// It runs, but its version could not be read, so nothing says it is new enough. Not a pass:
     /// a required check in this state fails `doctor` as `outdated` would.
@@ -154,7 +154,7 @@ impl From<Install> for Status {
     }
 }
 
-/// An agent's `rust-anything` MCP server entry, as read from its settings.
+/// An agent's `python-anything` MCP server entry, as read from its settings.
 #[derive(Debug, Default)]
 pub struct Entry {
     pub command: Option<String>,
@@ -645,7 +645,7 @@ fn is_executable(_: &Path) -> bool {
     true
 }
 
-/// Whether `rust-anything`, which the plugin's MCP config launches from PATH, is on PATH and is
+/// Whether `python-anything`, which the plugin's MCP config launches from PATH, is on PATH and is
 /// this binary. Not required: the self-test above runs this very binary, which may sit outside
 /// PATH.
 fn path_check(exe: &Path, path: Option<std::ffi::OsString>, platform: Platform) -> Check {
@@ -653,12 +653,12 @@ fn path_check(exe: &Path, path: Option<std::ffi::OsString>, platform: Platform) 
     let (install, dirs) = match platform {
         Platform::Windows => (
             "scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket, then \
-             scoop install erkamyaman/rust-anything  (or cargo install rust-anything; npm's \
+             scoop install erkamyaman/rust-anything  (or cargo install python-anything; npm's \
              `.cmd` shim does not start from the plugin's MCP config)",
             "cargo's bin",
         ),
         _ => (
-            "npm install -g rust-anything  (or cargo install rust-anything; in a cloud \
+            "npm install -g python-anything  (or cargo install python-anything; in a cloud \
              environment, put it in the setup script)",
             "cargo's bin, npm's global bin",
         ),
@@ -800,7 +800,7 @@ fn environment_check(var: impl Fn(&str) -> Option<String>, root: bool) -> Check 
     let (status, detail) = if traits.is_empty() {
         (
             Status::Ok,
-            "nothing known to make rust-anything's own tests fail".to_string(),
+            "nothing known to make python-anything's own tests fail".to_string(),
         )
     } else {
         (Status::Warn, traits.join("; "))
@@ -812,7 +812,7 @@ fn environment_check(var: impl Fn(&str) -> Option<String>, root: bool) -> Check 
         detail,
         fix: (!fixes.is_empty()).then(|| {
             format!(
-                "only for rust-anything's own `cargo test`: {}",
+                "only for python-anything's own `cargo test`: {}",
                 fixes.join("; ")
             )
         }),
@@ -1119,10 +1119,10 @@ fn runtime_check(
     let mut detail = match (banner, r.minimum) {
         (None, _) => format!("`{}` not found or did not run", r.program),
         (Some(b), Some(min)) if status == Status::Outdated => {
-            format!("{b}; rust-anything needs {}.{}+", min.0, min.1)
+            format!("{b}; python-anything needs {}.{}+", min.0, min.1)
         }
         (Some(b), Some(min)) if status == Status::Unknown => format!(
-            "`{} {}` printed {}, which holds no version: rust-anything needs {}.{}+ and could not \
+            "`{} {}` printed {}, which holds no version: python-anything needs {}.{}+ and could not \
              check it",
             r.program,
             r.args.join(" "),
@@ -1583,7 +1583,7 @@ fn mcp_self_test(exe: &Path) -> Check {
         detail,
         fix: (status != Status::Ok).then(|| {
             format!(
-                "run `{} mcp` by hand and look at what it prints; reinstall with `cargo install rust-anything`",
+                "run `{} mcp` by hand and look at what it prints; reinstall with `cargo install python-anything`",
                 quoted(exe)
             )
         }),
@@ -1599,7 +1599,7 @@ fn talk_to_mcp(exe: &Path, limit: Duration) -> Result<usize, String> {
         .spawn()
         .map_err(|e| format!("could not start: {e}"))?;
     let requests = [
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "rust-anything-doctor", "version": env!("CARGO_PKG_VERSION")}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "python-anything-doctor", "version": env!("CARGO_PKG_VERSION")}}}),
         json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
         json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
     ];
@@ -1807,7 +1807,7 @@ fn skill_check(agent: Agent, home: &Path, setup_fix: &dyn Fn(Agent) -> String) -
             Install::Missing => format!("{} not installed", skill_md.display()),
             Install::Current => format!("{} matches this version", skill_md.display()),
             Install::Outdated => format!("{} is from another version", skill_md.display()),
-            Install::Foreign => format!("{} is not rust-anything's skill", skill_md.display()),
+            Install::Foreign => format!("{} is not python-anything's skill", skill_md.display()),
         },
         fix: match state {
             Install::Current => None,
@@ -1830,7 +1830,7 @@ enum Unreadable {
     ServersNotObject,
 }
 
-/// The agent's `rust-anything` entry; `Err` when the settings file cannot be read as settings.
+/// The agent's `python-anything` entry; `Err` when the settings file cannot be read as settings.
 fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, Unreadable> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -2572,7 +2572,7 @@ mod tests {
 
     #[test]
     fn mcp_entries_are_ours_only_when_they_run_this_binary() {
-        let exe = Path::new("/opt/bin/rust-anything");
+        let exe = Path::new("/opt/bin/python-anything");
         let entry = |command: &str, args: &[&str], url: bool| Entry {
             command: Some(command.into()),
             args: args.iter().map(|a| a.to_string()).collect(),
@@ -2581,27 +2581,33 @@ mod tests {
         };
         assert_eq!(entry_state(None, exe), Install::Missing);
         assert_eq!(
-            entry_state(Some(&entry("/opt/bin/rust-anything", &["mcp"], false)), exe),
+            entry_state(
+                Some(&entry("/opt/bin/python-anything", &["mcp"], false)),
+                exe
+            ),
             Install::Current
         );
         assert_eq!(
-            entry_state(Some(&entry("/old/rust-anything", &["mcp"], false)), exe),
+            entry_state(Some(&entry("/old/python-anything", &["mcp"], false)), exe),
             Install::Outdated
         );
         assert_eq!(
             entry_state(
-                Some(&entry("/opt/bin/rust-anything", &["serve"], false)),
+                Some(&entry("/opt/bin/python-anything", &["serve"], false)),
                 exe
             ),
             Install::Foreign
         );
         assert_eq!(
-            entry_state(Some(&entry("/opt/bin/rust-anything", &["mcp"], true)), exe),
+            entry_state(
+                Some(&entry("/opt/bin/python-anything", &["mcp"], true)),
+                exe
+            ),
             Install::Foreign
         );
         assert_eq!(entry_state(Some(&Entry::default()), exe), Install::Foreign);
         // A server OpenCode keeps disabled is not current.
-        let mut disabled = entry("/opt/bin/rust-anything", &["mcp"], false);
+        let mut disabled = entry("/opt/bin/python-anything", &["mcp"], false);
         disabled.disabled = true;
         assert_eq!(entry_state(Some(&disabled), exe), Install::Outdated);
     }
@@ -2610,7 +2616,7 @@ mod tests {
     #[test]
     fn an_npx_entry_is_current_for_a_copy_run_by_npx() {
         let exe = Path::new(
-            "/home/u/.npm/_npx/0a1b2c/node_modules/rust-anything/binaries/linux-x64/rust-anything",
+            "/home/u/.npm/_npx/0a1b2c/node_modules/python-anything/binaries/linux-x64/python-anything",
         );
         let entry = |args: &[&str]| Entry {
             command: Some("npx".into()),
@@ -2624,13 +2630,13 @@ mod tests {
             Install::Current
         );
         assert_eq!(
-            entry_state(Some(&entry(&["-y", "rust-anything@0.0.1", "mcp"])), exe),
+            entry_state(Some(&entry(&["-y", "python-anything@0.0.1", "mcp"])), exe),
             Install::Outdated
         );
         assert_eq!(
             entry_state(
                 Some(&entry(&["-y", &package, "mcp"])),
-                Path::new("/opt/bin/rust-anything")
+                Path::new("/opt/bin/python-anything")
             ),
             Install::Outdated
         );
@@ -2643,10 +2649,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_entry_that_runs_the_link_on_path_is_current() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-doctor-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-doctor-link-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
-        let versioned = dir.join("Cellar/rust-anything/5.3.2/bin");
+        let versioned = dir.join("Cellar/python-anything/5.3.2/bin");
         std::fs::create_dir_all(&versioned).unwrap();
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         let exe = versioned.join(NAME);
@@ -2661,7 +2669,7 @@ mod tests {
             disabled: false,
         };
         assert_eq!(entry_state(Some(&entry), &exe), Install::Current);
-        let moved = Path::new("/elsewhere/rust-anything");
+        let moved = Path::new("/elsewhere/python-anything");
         assert_eq!(entry_state(Some(&entry), moved), Install::Outdated);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2669,7 +2677,7 @@ mod tests {
     #[test]
     fn opencode_entries_come_from_mcp_servers() {
         let home = std::env::temp_dir().join(format!(
-            "rust-anything-doctor-opencode-{}",
+            "python-anything-doctor-opencode-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&home);
@@ -2677,19 +2685,19 @@ mod tests {
         let config = home.join(".config/opencode/opencode.json");
         std::fs::write(
             &config,
-            r#"{"mcp":{"servers":{"rust-anything":{"type":"local","command":["/opt/bin/rust-anything","mcp"]}}}}"#,
+            r#"{"mcp":{"servers":{"python-anything":{"type":"local","command":["/opt/bin/python-anything","mcp"]}}}}"#,
         )
         .unwrap();
-        let exe = Path::new("/opt/bin/rust-anything");
+        let exe = Path::new("/opt/bin/python-anything");
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
         assert_eq!(entry_state(entry.as_ref(), exe), Install::Current);
         assert_eq!(
-            entry_state(entry.as_ref(), Path::new("/elsewhere/rust-anything")),
+            entry_state(entry.as_ref(), Path::new("/elsewhere/python-anything")),
             Install::Outdated
         );
         std::fs::write(
             &config,
-            r#"{"mcp":{"servers":{"rust-anything":{"type":"local","command":["/opt/bin/rust-anything","mcp"],"disabled":true}}}}"#,
+            r#"{"mcp":{"servers":{"python-anything":{"type":"local","command":["/opt/bin/python-anything","mcp"],"disabled":true}}}}"#,
         )
         .unwrap();
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
@@ -2697,14 +2705,14 @@ mod tests {
         // Older files switch a server off with `"enabled": false` instead.
         std::fs::write(
             &config,
-            r#"{"mcp":{"servers":{"rust-anything":{"type":"local","command":["/opt/bin/rust-anything","mcp"],"enabled":false}}}}"#,
+            r#"{"mcp":{"servers":{"python-anything":{"type":"local","command":["/opt/bin/python-anything","mcp"],"enabled":false}}}}"#,
         )
         .unwrap();
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
         assert_eq!(entry_state(entry.as_ref(), exe), Install::Outdated);
         std::fs::write(
             &config,
-            r#"{"mcp":{"servers":{"rust-anything":{"type":"local","command":["/opt/bin/rust-anything","mcp"],"enabled":true}}}}"#,
+            r#"{"mcp":{"servers":{"python-anything":{"type":"local","command":["/opt/bin/python-anything","mcp"],"enabled":true}}}}"#,
         )
         .unwrap();
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
@@ -2712,7 +2720,7 @@ mod tests {
         // Older files list servers in `mcp` itself.
         std::fs::write(
             &config,
-            r#"{"mcp":{"rust-anything":{"type":"local","command":["/opt/bin/rust-anything","mcp"]}}}"#,
+            r#"{"mcp":{"python-anything":{"type":"local","command":["/opt/bin/python-anything","mcp"]}}}"#,
         )
         .unwrap();
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
@@ -2723,13 +2731,13 @@ mod tests {
     #[test]
     fn mcp_servers_that_is_not_an_object_is_unreadable() {
         let home = std::env::temp_dir().join(format!(
-            "rust-anything-doctor-mcpservers-unit-{}",
+            "python-anything-doctor-mcpservers-unit-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
         let config = home.join("settings.json");
-        for servers in ["[]", "\"rust-anything\"", "null"] {
+        for servers in ["[]", "\"python-anything\"", "null"] {
             std::fs::write(&config, format!("{{\"mcpServers\": {servers}}}")).unwrap();
             for agent in [Agent::Claude, Agent::Cursor, Agent::Gemini] {
                 assert!(
@@ -2832,20 +2840,20 @@ mod tests {
 
     #[test]
     fn path_check_says_how_to_install_when_missing() {
-        let exe = Path::new("/opt/ra/rust-anything");
+        let exe = Path::new("/opt/ra/python-anything");
         let missing = path_check(exe, None, Platform::Other);
         assert_eq!(missing.status, Status::Missing);
         assert!(missing.detail.contains("not on PATH"));
         assert!(missing.detail.contains("plugin/.mcp.json"), "{missing:?}");
         let fix = missing.fix.unwrap();
-        assert!(fix.contains("npm install -g rust-anything"));
+        assert!(fix.contains("npm install -g python-anything"));
         assert!(fix.contains("npm's global bin"), "{fix}");
         assert!(fix.contains("/opt/ra"), "{fix}");
     }
 
     #[test]
     fn path_check_does_not_suggest_npm_on_windows() {
-        let exe = Path::new("/opt/ra/rust-anything");
+        let exe = Path::new("/opt/ra/python-anything");
         let fix = path_check(exe, None, Platform::Windows).fix.unwrap();
         assert!(!fix.contains("npm install"), "{fix}");
         assert!(

@@ -19,8 +19,8 @@ Also read because the questions need them: `src/risks.rs` (all 596 lines: weight
 NOT read: `codegen*.rs`, `harness.rs`, `wire.rs`, `lang/*` plugins (other auditors). Where I describe generated
 code (`lib.rs`, `index.cjs`, `port.rs`) I looked at the output of `bridge` on my fixtures, not at the generators.
 
-Method: besides reading, I copied the already-built `target/debug/rust-anything` (5.0.2) into the scratchpad and
-ran `analyze`, `bridge` and `record` on 16 tiny fixtures (`/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A3/e1 ... e16`).
+Method: besides reading, I copied the already-built `target/debug/python-anything` (5.0.2) into the scratchpad and
+ran `analyze`, `bridge` and `record` on 16 tiny fixtures (`/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A3/e1 ... e16`).
 No repo file was touched and no cargo command was run in the repo. I did not build the generated napi/wasm crates, so
 "a no-op port passes `diff`" below is inferred from what `record` writes (`cases.jsonl`), not from a run of `diff`.
 Crate names: all 134 distinct crate names in `crates.toml` exist in the sparse index (checked with
@@ -81,7 +81,7 @@ Counts: HIGH 6 (A3-01..A3-06), MEDIUM 7 (A3-07..A3-13), LOW 3 (A3-14..A3-16). Al
 - Where: `src/ts/exports.rs:89-102` (`params_of` maps `params.items` only; `FormalParameters.rest` is never read; `rest: false` hard-coded).
   Functions are fine (`:266-284`).
 - What happens: `export class Joiner { constructor(sep: string, ...parts: string[]) ... add(x: string, ...more: string[]) }` is bridged as
-  `Joiner::new(sep: String)` and `add(&mut self, x: String)`. `rust-anything.json` lists one constructor param, `rest: false`.
+  `Joiner::new(sep: String)` and `add(&mut self, x: String)`. `python-anything.json` lists one constructor param, `rest: false`.
 - Failing scenario (run, `e3`): `bridge e3 src/cls.ts` then `record`: 225 cases, `Joiner: 200`, every case is
   `{"class":"Joiner","ctor":["hello"],"calls":[{"method":"add","args":["a"]}...`, never a second argument, and the output ends with
   `Coverage: the recorded cases ran 6 of the original's 6 lines (100%)`. A port that ignores the extra arguments passes `diff`;

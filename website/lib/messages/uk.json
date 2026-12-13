@@ -17,8 +17,8 @@
     "closeMenu": "Закрити меню",
     "menu": "Меню",
     "language": "Мова",
-    "home": "Головна Rust Anything",
-    "github": "Rust Anything на GitHub",
+    "home": "Головна Python Anything",
+    "github": "Python Anything на GitHub",
     "onThisPage": "На цій сторінці",
     "editPage": "Редагувати цю сторінку на GitHub",
     "previous": "Попередня",
@@ -55,7 +55,7 @@
       "project": "Проєкт"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "Що таке Rust Anything",
+      "/docs/introduction/what-is-python-anything": "Що таке Python Anything",
       "/docs/introduction/quick-start": "Швидкий старт",
       "/docs/introduction/install": "Встановлення",
       "/docs/introduction/agents": "Налаштування агента",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Перепишіть застосунок на Rust.",
     "title2": "Доведіть, що він поводиться так само.",
-    "sub": "Rust Anything записує, що робить ваш код, а потім відтворює кожен записаний випадок на порті Rust. Rust пише ваш агент. Нічого не потрапляє в реліз, доки результати не збігаються.",
+    "sub": "Python Anything записує, що робить ваш код, а потім відтворює кожен записаний випадок на порті Rust. Rust пише ваш агент. Нічого не потрапляє в реліз, доки результати не збігаються.",
     "cta": "Читати швидкий старт",
     "source": "Код на GitHub",
     "sourceLanguage": "Мова оригіналу",
@@ -139,10 +139,10 @@
     "installTitle": "Встановлення",
     "installDesc": "Встановіть CLI, потім зареєструйте сервер MCP і навичку робочого процесу в Claude Code, Codex, Cursor, Gemini CLI і OpenCode.",
     "installNote": "Готові бінарники для macOS, Linux і Windows є в кожному [релізі на GitHub]({releases}).",
-    "agentPrompt": "Встанови Rust Anything: виконай `cargo install rust-anything`, потім `rust-anything setup`.",
+    "agentPrompt": "Встанови Python Anything: виконай `cargo install python-anything`, потім `python-anything setup`.",
     "agentRestart": "Скажи мені, коли тебе перезапустити.",
     "loopTitle": "Як робиться портування",
-    "loopDesc": "Оригінал лишається джерелом істини. Rust Anything не перекладає код: він дає те, чого агент не може вгадати, і перевірку, яка каже, коли портування завершено.",
+    "loopDesc": "Оригінал лишається джерелом істини. Python Anything не перекладає код: він дає те, чого агент не може вгадати, і перевірку, яка каже, коли портування завершено.",
     "steps": [
       {
         "title": "Запис",
@@ -271,7 +271,7 @@
       "java": "JNI і бінарний wire. фасад JDK: 4,492/4,492"
     },
     "sponsorsTitle": "Спонсори",
-    "sponsorsDesc": "Rust Anything безкоштовний і з відкритим кодом. Якщо він допомагає вам у роботі, підтримайте його, будь ласка. Ваша підтримка дає змогу продовжувати розробку.",
+    "sponsorsDesc": "Python Anything безкоштовний і з відкритим кодом. Якщо він допомагає вам у роботі, підтримайте його, будь ласка. Ваша підтримка дає змогу продовжувати розробку.",
     "companySponsor": "Спонсор-компанія",
     "partner": "Партнер",
     "domainSponsor": "Спонсор домену",

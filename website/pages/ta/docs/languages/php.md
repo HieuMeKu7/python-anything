@@ -18,11 +18,11 @@ description: "PHP units-ஐ ext-ffi வழியா Rust-க்கு port ப�
 Top-level PHP units `ext-ffi` வழியா `bridge` மூலம் port ஆகும் (scalar, string, list மற்றும் assoc-array parameters உட்பட); reference-ஆ எடுக்கும் parameter (`int &$n`) port-ல `&mut` ஆகும்; static methods, classes, objects, variadics, callables மற்றும் generators காரணத்தோட PHP-லயே இருக்கும், மேலும் `shadow` மற்றும் `--batch` கிடையாது. ஒரு PHP CLI அல்லது server-ஐ record பண்ணி, replay பண்ணி, Rust front door-க்கு பின்னாடி வைக்கலாம்:
 
 ```sh
-rust-anything bridge . <unit>
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything bridge . <unit>
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 CI PHP-ஐ install பண்ணாது, அதனால PHP tests அது உள்ள machine-ல மட்டும் தான் run ஆகும்.

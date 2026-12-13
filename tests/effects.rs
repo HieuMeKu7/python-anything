@@ -2,8 +2,8 @@ mod common;
 
 use std::path::Path;
 
-use rust_anything::app::{self, RecordOptions, ReplayOptions};
-use rust_anything::effects::EffectsConfig;
+use python_anything::app::{self, RecordOptions, ReplayOptions};
+use python_anything::effects::EffectsConfig;
 
 const NOTIFY: &str = r#"import json, os, smtplib, sys, urllib.request
 from email.message import EmailMessage
@@ -68,7 +68,7 @@ fn a_second_email_fails_replay_even_when_the_output_matches() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo = std::env::temp_dir().join(format!("rust-anything-effects-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-effects-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("notify.py"), NOTIFY).unwrap();
@@ -163,8 +163,10 @@ fn an_https_request_reaches_the_sink_and_not_the_network() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-tls-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-effects-tls-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(
@@ -193,8 +195,10 @@ fn a_db_dump_that_fails_is_an_error_and_not_the_state_to_match() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-dump-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-effects-dump-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("notify.py"), "print('hi')\n").unwrap();
@@ -239,8 +243,10 @@ fn a_server_that_mails_twice_fails_only_on_that_request() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-http-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-effects-http-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("server.py"), SERVER).unwrap();
@@ -313,7 +319,7 @@ fn rows_written_differently_fail_replay_through_the_db_dump() {
         return;
     };
     let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-db-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-effects-db-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("add.py"), DB_APP).unwrap();
@@ -440,8 +446,10 @@ fn same_mail_with_different_mime_framing_matches_unless_smtp_raw() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-mime-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-effects-mime-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("mailer_a.py"), MAILER_A).unwrap();
@@ -519,8 +527,10 @@ fn db_reset_and_dump_run_where_the_case_runs() {
     let Some(python) = common::python() else {
         return;
     };
-    let repo =
-        std::env::temp_dir().join(format!("rust-anything-effects-cwd-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!(
+        "python-anything-effects-cwd-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("scripts")).unwrap();
     std::fs::write(
@@ -595,7 +605,7 @@ fn http_effect_responses_are_saved_and_replayed() {
         return;
     };
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-http-effect-responses-{}",
+        "python-anything-http-effect-responses-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -734,7 +744,7 @@ fn shadow_lets_the_original_mail_once_and_sends_the_build_mail_to_a_sink() {
         return;
     };
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-effects-shadow-{}",
+        "python-anything-effects-shadow-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -796,7 +806,7 @@ fn shadow_lets_the_original_mail_once_and_sends_the_build_mail_to_a_sink() {
         let repo = repo.clone();
         let build = format!("{python} twice.py");
         std::thread::spawn(move || {
-            rust_anything::app_shadow::shadow(&rust_anything::app_shadow::ShadowOptions {
+            python_anything::app_shadow::shadow(&python_anything::app_shadow::ShadowOptions {
                 repo: &repo,
                 build: &build,
                 listen: Some(port),

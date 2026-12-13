@@ -25,7 +25,7 @@ use crate::lang::Lang;
 /// Languages with a built-in original, in the order they run.
 const SUPPORTED: [Lang; 2] = [Lang::Ts, Lang::Python];
 
-/// Every language `rust-anything` can bridge, for the `not run` lines.
+/// Every language `python-anything` can bridge, for the `not run` lines.
 const ALL: [Lang; 11] = [
     Lang::Ts,
     Lang::Python,
@@ -376,7 +376,7 @@ impl Spec {
 
     fn file(&self, preamble: &str, body: &str) -> String {
         format!(
-            "//! A planted port for `rust-anything selftest`.\n\n#![forbid(unsafe_code)]\n\n\
+            "//! A planted port for `python-anything selftest`.\n\n#![forbid(unsafe_code)]\n\n\
              {preamble}{body}"
         )
     }
@@ -696,8 +696,8 @@ impl Crate {
         put(bridge::MANIFEST, &self.manifest)?;
         for file in [
             crate::recording::KNOWN_DIFFS,
-            ".rust-anything/tests.json",
-            ".rust-anything/diff-history.jsonl",
+            ".python-anything/tests.json",
+            ".python-anything/diff-history.jsonl",
             crate::state::LAST_DIFF,
             crate::state::LAST_GATE,
         ] {

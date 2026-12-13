@@ -10,7 +10,7 @@ description: "profile வச்சு நேரம் எங்க போகு�
 வேகம் தான் நோக்கம்னா, எதையும் தேர்ந்தெடுக்குறதுக்கு முன்னாடி அளந்து பாருங்க:
 
 ```sh
-rust-anything profile <repo> -- node bench.mjs      # அல்லது: python3 bench.py, ruby bench.rb,
+python-anything profile <repo> -- node bench.mjs      # அல்லது: python3 bench.py, ruby bench.rb,
                                                     #     java -cp out Main, go test -run X -bench . ./pkg
 ```
 
@@ -22,9 +22,9 @@ rust-anything profile <repo> -- node bench.mjs      # அல்லது: python
 ## Analyze: port-ஐ plan பண்ணுங்க
 
 ```sh
-rust-anything analyze <repo> -o plan.md        # மனுஷங்க படிக்க
-rust-anything analyze <repo> --json            # agents-க்கு: schema rust-anything/analyze@1
-rust-anything analyze <repo> --whole-app       # கூடுதலா entry points, shape, dependencies, decisions
+python-anything analyze <repo> -o plan.md        # மனுஷங்க படிக்க
+python-anything analyze <repo> --json            # agents-க்கு: schema python-anything/analyze@1
+python-anything analyze <repo> --whole-app       # கூடுதலா entry points, shape, dependencies, decisions
 ```
 
 `analyze` units, port order, `file:line` உடன் risks, ஒவ்வொரு unit-க்குமான bridge, ஒவ்வொரு dependency-உம் ஒரு crate கூட எந்த அளவுக்குப் பொருந்துது, மற்றும் `start_here` (முதல்ல port பண்ணச் சிறந்த இடங்கள்) ஆகியவற்றை list பண்ணும். `--whole-app` இதோட app-ஓட shape (CLI, server அல்லது library) மற்றும் entry points, import ஆன இல்ல declare ஆன எல்லா dependencies-உம் அவற்றோட crate-உம், pieces (ஒண்ணையொண்ணு import பண்ற units சேர்ந்து நகரும்), மற்றும் recommended பதிலோட நம்பர் போட்ட decisions-ஐயும் சேர்க்கும். பார்க்க: [முழு app-ஐயும் port பண்ணுங்க](/docs/whole-apps/overview).

@@ -6,7 +6,7 @@ description: Ар бир элемент үчүн бир жолу чакырыл�
 # Batch'тар жана hot path'тар
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # or: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # or: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` `param` маанилерин бир жолу кабыл алып, аларды Rust ичинде сактаган класс генерациялайт: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). Ар бир суроо үчүн `run(<other args>)` бардык натыйжаларды бир массив катары кайтарат, ал эми `rank(<other args>, min)` элементтердин индекстерин эң жакшысынан баштап кайтарат. Ал бардык ядролордо иштейт, ал эми каталар түп нусканыкындай. C'дан башка ар бир тил batch'тарды алат.
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # or: rust-anything refre
 ар бир чакырууда функцияны алардын баарында, бардык ядролордо иштетип, натыйжаларды typed array катары берген класс генерациялайт.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: a quarter of the run, called per key by `matched`: batch it
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

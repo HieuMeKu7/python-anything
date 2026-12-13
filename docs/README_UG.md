@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything قىسقۇچپاقىسى">
+    <img src="assets/logo.png" width="140" height="140" alt="python-anything قىسقۇچپاقىسى">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -40,10 +40,10 @@
 ## ھامىيلار
 
 <p align="center">Türkiye 🇹🇷 دە <a href="https://github.com/erkamyaman">erKam Yaman</a> ياسىغان<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything ھەقسىز ۋە ئوچۇق كودلۇق. خىزمىتىڭىزگە پايدىسى تەگسە، ياردىمىڭىز ئۇنى داۋاملاشتۇرىدۇ.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything ھەقسىز ۋە ئوچۇق كودلۇق. خىزمىتىڭىزگە پايدىسى تەگسە، ياردىمىڭىز ئۇنى داۋاملاشتۇرىدۇ.</p>
 
-<p align="center"><sub><b>Rust Anything نىڭ ھېچقانداق coin ياكى token ى يوق.</b> ئۇنى تەۋسىيە قىلغان ياكى ساتقان ھەر قانداق كىشىنىڭ بۇ تۈر بىلەن ئالاقىسى يوق، شۇڭا بۇ نامنى ئىشلەتكەن گۇمانلىق ھېچ نەرسىگە ئىشەنمەڭ.</sub></p>
+<p align="center"><sub><b>Python Anything نىڭ ھېچقانداق coin ياكى token ى يوق.</b> ئۇنى تەۋسىيە قىلغان ياكى ساتقان ھەر قانداق كىشىنىڭ بۇ تۈر بىلەن ئالاقىسى يوق، شۇڭا بۇ نامنى ئىشلەتكەن گۇمانلىق ھېچ نەرسىگە ئىشەنمەڭ.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -95,24 +95,24 @@ Rust Anything ھەقسىز ۋە ئوچۇق كودلۇق. خىزمىتىڭىزگ�
 بۇنى كود يازىدىغان ۋاكالەتچىڭىزگە چاپلاڭ:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 ياكى ئۆزىڭىز ئورنىتىڭ:
 
 ```sh
-cargo install rust-anything   # ياكى: npm install -g rust-anything
-rust-anything setup           # ئۇنى Claude Code، Codex، Cursor، Gemini CLI ۋە OpenCode غا قوشىدۇ
-rust-anything doctor          # ئەسلىي پروگراممىڭىزغا كېرەكلىك ئىجرا مۇھىتلىرىنى تەكشۈرىدۇ، ھەر بىرى ئۈچۈن تۈزىتىش ئۇسۇلىنىمۇ كۆرسىتىدۇ
+cargo install python-anything   # ياكى: npm install -g python-anything
+python-anything setup           # ئۇنى Claude Code، Codex، Cursor، Gemini CLI ۋە OpenCode غا قوشىدۇ
+python-anything doctor          # ئەسلىي پروگراممىڭىزغا كېرەكلىك ئىجرا مۇھىتلىرىنى تەكشۈرىدۇ، ھەر بىرى ئۈچۈن تۈزىتىش ئۇسۇلىنىمۇ كۆرسىتىدۇ
 ```
 
 Or with a package manager (the `.deb` is attached to each [release](https://github.com/erkamyaman/rust-anything/releases/latest); more in [ئورنىتىش](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -127,15 +127,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/ug-dark.svg">
-    <img src="assets/how-it-works/ug-light.svg" width="880" alt="analyze نېمىنى كۆچۈرۈشنى پىلانلايدۇ؛ rust-anything go كۆۋرۈك قۇرىدۇ، خاتىرىلەيدۇ، كۆچۈرۈشنى ۋاكالەتچىڭىزگە تاپشۇرىدۇ ۋە gate دىن ئۆتكۈزىدۇ، خاتىرىلەنگەن ھەر بىر ئەھۋال ماس كەلگۈچە تەكرارلايدۇ؛ ئاندىن enable چاقىرىقلارنى Rust قا ئالماشتۇرىدۇ">
+    <img src="assets/how-it-works/ug-light.svg" width="880" alt="analyze نېمىنى كۆچۈرۈشنى پىلانلايدۇ؛ python-anything go كۆۋرۈك قۇرىدۇ، خاتىرىلەيدۇ، كۆچۈرۈشنى ۋاكالەتچىڭىزگە تاپشۇرىدۇ ۋە gate دىن ئۆتكۈزىدۇ، خاتىرىلەنگەن ھەر بىر ئەھۋال ماس كەلگۈچە تەكرارلايدۇ؛ ئاندىن enable چاقىرىقلارنى Rust قا ئالماشتۇرىدۇ">
   </picture>
 </p>
 
 **نېمە تامام دەپ ھېسابلىنىدۇ.** سىزنىڭ سىناقلىرىڭىز ئەمەس، ھەرىكەت. `record` ئەسلىي پروگراممىنى ھاسىل قىلىنغان ۋە بېرىلگەن كىرگۈزمىلەر بىلەن ئىجرا قىلىپ، ھەر بىر چاقىرىقنىڭ قايتۇرغىنى، تاشلىغىنى ۋە بېسىپ چىقارغىنىنى ساقلايدۇ. `gate` ئۆتسە كۆچۈرۈش تامام بولىدۇ: خاتىرىلەنگەن ھەر بىر ئەھۋال ماس كېلىدۇ (خاتالىق تىپلىرىمۇ)، ھەمدە fmt، clippy، `cargo test`، `unsafe` تەكشۈرۈشى، stub تەكشۈرۈشى ۋە كۆچۈرمىگە چاپلانغان خاتىرىلەنگەن جاۋابلارنى تەكشۈرۈش ھەممىسى ئۆتىدۇ. خاتالىق ئۇچۇرلىرى سۈكۈتتىكى ھالەتتە سېلىشتۇرۇلمايدۇ. `record --messages` ئۇلارنى كېيىنكى ھەر بىر `diff` ۋە `gate` دا سېلىشتۇرىدۇ. Go ۋە Swift ئۇچۇرلارنى `--messages` بولسۇن-بولمىسۇن سېلىشتۇرىدۇ، Swift trap لىرى بۇنىڭ سىرتىدا. ئۆزىڭىزنىڭ سىناقلىرىمۇ ئىجرا قىلىنىدۇ.
 
-**بۇ ئىسپات ئەمەس.** Rust Anything port ئىجرا قىلغان ئەھۋاللاردا ئەسلى پروگرامما بىلەن ماس كېلىدىغانلىقىنى تەكشۈرىدۇ. [Anneal](https://github.com/google/anneal) بولسا Rust كودىنى بىر spec غا قارشى ئىسپاتلايدۇ، مەسىلەن `unsafe` كودىدا ئېنىقلانمىغان ھەرىكەت يوقلۇقىنى. `unsafe` نى ساقلىغان port ھەر ئىككىسىگە ئېرىشەلەيدۇ: Anneal ئورنىتىلغان بولسا، `gate` ئۇنى ئىجرا قىلىپ `anneal` قۇرىنى بېسىپ چىقىرىدۇ.
+**بۇ ئىسپات ئەمەس.** Python Anything port ئىجرا قىلغان ئەھۋاللاردا ئەسلى پروگرامما بىلەن ماس كېلىدىغانلىقىنى تەكشۈرىدۇ. [Anneal](https://github.com/google/anneal) بولسا Rust كودىنى بىر spec غا قارشى ئىسپاتلايدۇ، مەسىلەن `unsafe` كودىدا ئېنىقلانمىغان ھەرىكەت يوقلۇقىنى. `unsafe` نى ساقلىغان port ھەر ئىككىسىگە ئېرىشەلەيدۇ: Anneal ئورنىتىلغان بولسا، `gate` ئۇنى ئىجرا قىلىپ `anneal` قۇرىنى بېسىپ چىقىرىدۇ.
 
-**Python ئىزاھلىغۇچنى تاللاڭ.** `RUST_ANYTHING_PYTHON` نى مەۋھۇم مۇھىتىڭىزدىكى Python ئىجرا ھۆججىتىگە تەڭشەڭ. Python نىڭ خاتىرىلەش، سېلىشتۇرۇش، `gate`، build ۋە قوزغىتىش مەشغۇلاتلىرى شۇ ئىزاھلىغۇچنى ئىشلىتىدۇ. `doctor` تاللانغان ئىجرا ھۆججىتىنى كۆرسىتىدۇ. `record --from-tests` دا `--` دىن كېيىن بەرگەن سىناق بۇيرۇقى ئەينى بويىچە ئىجرا بولىدۇ.
+**Python ئىزاھلىغۇچنى تاللاڭ.** `PYTHON_ANYTHING_PYTHON` نى مەۋھۇم مۇھىتىڭىزدىكى Python ئىجرا ھۆججىتىگە تەڭشەڭ. Python نىڭ خاتىرىلەش، سېلىشتۇرۇش، `gate`، build ۋە قوزغىتىش مەشغۇلاتلىرى شۇ ئىزاھلىغۇچنى ئىشلىتىدۇ. `doctor` تاللانغان ئىجرا ھۆججىتىنى كۆرسىتىدۇ. `record --from-tests` دا `--` دىن كېيىن بەرگەن سىناق بۇيرۇقى ئەينى بويىچە ئىجرا بولىدۇ.
 
 **سىناقلىرىڭىز ئەھۋالغا ئايلىنىدۇ.** `record --from-tests -- npx jest` (ياكى `pytest`) ئەسلىي پروگراممىنىڭ ئۆز سىناق توپلىمىنى ئىجرا قىلىدۇ ۋە ئۇنىڭ بىرلىككە قىلغان ھەر بىر چاقىرىقىنى خاتىرىلەيدۇ. `--pin-clock` ئىككى تەرەپتە سائەت ۋە تاسادىپىي سانلارنى مۇقىملاشتۇرىدۇ، شۇڭا چېسلاغا باغلىق كودمۇ ماس كېلەلەيدۇ.
 
@@ -150,19 +150,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **قوشۇمچە تەسىرلەرمۇ ھېسابلىنىدۇ.** webhook ياكى ئېلخەتنى ئەۋەتىشنى ئۇنتۇغان كۆچۈرمە مەغلۇپ بولۇشى كېرەك. `app record --effects http,smtp` (ياكى `--effect-env WEBHOOK_URL=http-url`) ئەپنى سىرتقا چىققان ھەر بىر چاقىرىق ۋە خەتنى خاتىرىلەيدىغان يەرلىك ئورۇنباسارلارغا قارىتىدۇ، `--db-dump "sqlite3 app.db .dump"` بولسا ھەر بىر تەلەپتىن كېيىن سانداننى خاتىرىلەيدۇ؛ replay كۆچۈرمىنىڭمۇ ئوخشاش ئىش قىلىدىغانلىقىنى تەكشۈرىدۇ.
 
-**`app lift` نېمىنى كۈتىدۇ.** `rust-anything obligations <repo>` ئەسلىي پروگرامما تەمىنلىگەن نەرسىلەرنى تىزىپ چىقىدۇ (ئېكسپورتلار، بۇيرۇقلار، flag لار، يوللار، مۇھىت ئۆزگەرگۈچىلىرى، ئۇ ئاتايىن مەغلۇپ بولىدىغان جايلار)، `--evidence` بولسا ھەر بىر تۈرنى ئۇنى سىنايدىغان خاتىرىلەنگەن ئەھۋاللارغا باغلايدۇ. `obligations --check` `app lift` نى يەنە نېمىنىڭ توسۇۋاتقانلىقىنى ئېيتىدۇ: ھېچقانداق ئەھۋال سىنىمىغان تۈر، ھېچكىم ئىسپاتلىمىغان تۈركۈم، `...` قۇرى بار كۈتۈلگەن ھۆججەت، front door قىلغان ۋە ھېچقانداق ئەھۋال چۈشەندۈرمىگەن fallback. پەقەت ئېكسپورتلارنىلا تولۇق تىزغىلى بولىدۇ؛ قالغانلىرى بايقىغۇچلار تونۇيدىغان نەرسىلەر بولۇپ، ئۇنى بىر ئادەم ئىسپاتلايدۇ (`obligations attest`) ياكى بىر تۈردىن سەۋەب كۆرسىتىپ ۋاز كېچىدۇ (`obligations waive`)؛ ھەر بىر قارار بىر ADR يازىدۇ. MCP مۇلازىمېتىرى `obligations`، `obligations_check` ۋە `obligations_fallbacks` نى تەمىنلەيدۇ؛ ئالدىنقى ئىككىسى پەقەت ئوقۇيدۇ، ئۈچىنچىسى پەقەت `write` ياكى `inputs` بېرىلگەندىلا يازىدۇ، ھېچقايسىسى ۋاز كەچمەيدۇ، ئىسپاتلىمايدۇ ياكى ئەھۋالنى مەجبۇرىيەتكە باغلىمايدۇ: قارارنى سىز چىقىرىسىز. ئىلگىرىكى نەشر بىلەن ياسالغان كۆچۈرمە كېيىنكى `app lift` دا `obligations <repo> --check` ھېچنېمە تىزمىغۇچە توختاپ تۇرىدۇ.
+**`app lift` نېمىنى كۈتىدۇ.** `python-anything obligations <repo>` ئەسلىي پروگرامما تەمىنلىگەن نەرسىلەرنى تىزىپ چىقىدۇ (ئېكسپورتلار، بۇيرۇقلار، flag لار، يوللار، مۇھىت ئۆزگەرگۈچىلىرى، ئۇ ئاتايىن مەغلۇپ بولىدىغان جايلار)، `--evidence` بولسا ھەر بىر تۈرنى ئۇنى سىنايدىغان خاتىرىلەنگەن ئەھۋاللارغا باغلايدۇ. `obligations --check` `app lift` نى يەنە نېمىنىڭ توسۇۋاتقانلىقىنى ئېيتىدۇ: ھېچقانداق ئەھۋال سىنىمىغان تۈر، ھېچكىم ئىسپاتلىمىغان تۈركۈم، `...` قۇرى بار كۈتۈلگەن ھۆججەت، front door قىلغان ۋە ھېچقانداق ئەھۋال چۈشەندۈرمىگەن fallback. پەقەت ئېكسپورتلارنىلا تولۇق تىزغىلى بولىدۇ؛ قالغانلىرى بايقىغۇچلار تونۇيدىغان نەرسىلەر بولۇپ، ئۇنى بىر ئادەم ئىسپاتلايدۇ (`obligations attest`) ياكى بىر تۈردىن سەۋەب كۆرسىتىپ ۋاز كېچىدۇ (`obligations waive`)؛ ھەر بىر قارار بىر ADR يازىدۇ. MCP مۇلازىمېتىرى `obligations`، `obligations_check` ۋە `obligations_fallbacks` نى تەمىنلەيدۇ؛ ئالدىنقى ئىككىسى پەقەت ئوقۇيدۇ، ئۈچىنچىسى پەقەت `write` ياكى `inputs` بېرىلگەندىلا يازىدۇ، ھېچقايسىسى ۋاز كەچمەيدۇ، ئىسپاتلىمايدۇ ياكى ئەھۋالنى مەجبۇرىيەتكە باغلىمايدۇ: قارارنى سىز چىقىرىسىز. ئىلگىرىكى نەشر بىلەن ياسالغان كۆچۈرمە كېيىنكى `app lift` دا `obligations <repo> --check` ھېچنېمە تىزمىغۇچە توختاپ تۇرىدۇ.
 
 **ئەسلىي پروگرامما ئۆزگىرىۋاتامدۇ؟** `app drift` ئەسلىي پروگراممىنى ئۇنىڭ خاتىرىسىگە سېلىشتۇرۇپ قايتا ئىجرا قىلىدۇ ۋە ھازىر باشقىچە جاۋاب بېرىدىغانلارنى تىزىپ چىقىدۇ، [GitHub Action](install.md#in-ci) بولسا ھەر بىر push دا `gate` نى ئىجرا قىلىدۇ.
 
-**قارارنى سىز چىقىرىسىز.** كۆچۈرمىنىڭ ھەرىكىتىنى تۈزەتكىنىڭىزدە، `rules --add "<rule>"` ئۇنى ساقلايدۇ، كېيىنكى ھەر بىر ۋاكالەتچى prompt ى ئۇنى ئۆز ئىچىگە ئالىدۇ. rust-anything يازىدىغان ھەممە نەرسە `<repo>/rust/` ئىچىدە تۇرىدۇ.
+**قارارنى سىز چىقىرىسىز.** كۆچۈرمىنىڭ ھەرىكىتىنى تۈزەتكىنىڭىزدە، `rules --add "<rule>"` ئۇنى ساقلايدۇ، كېيىنكى ھەر بىر ۋاكالەتچى prompt ى ئۇنى ئۆز ئىچىگە ئالىدۇ. python-anything يازىدىغان ھەممە نەرسە `<repo>/rust/` ئىچىدە تۇرىدۇ.
 
 **دوكلاتمۇ ياكى كۆچۈرۈشمۇ، ئۆزىڭىز تاللاڭ.** `analyze` ۋە `profile` پەقەت دوكلات بېرىدۇ: نېمىنى كۆچۈرۈش كېرەكلىكى ھەققىدە تەرتىپلەنگەن پىلان، ۋە ھەقىقىي يۈك ئاستىدا قايسى قىسىمنىڭ ئەڭ كۆپ ۋاقىت ئالىدىغانلىقى. بۇلار ئاددىي بۇيرۇقلار، شۇڭا دوكلات ھېچقانداق token خەجلىمەيدۇ. `go` بىر بىرلىكنى كۆچۈرىدۇ: ئەڭ كۆپ ۋاقىت ئالىدىغان فۇنكسىيە ئۈچۈن كۆۋرۈك قۇرىدۇ، ئۇنى خاتىرىلەيدۇ، كۆچۈرۈشنى ۋاكالەتچىڭىزگە تاپشۇرىدۇ، ئاندىن قۇرۇپ چىقىدۇ، سېلىشتۇرىدۇ ۋە `gate` دىن ئۆتكۈزىدۇ، ھەممە نەرسە ماس كەلگەندىلا ئۇنى قوزغىتىدۇ. `go` غا `profile` كېرەك، شۇڭا ئۇ TS/JS، Python، Go، Ruby ۋە Java ئۈچۈن ئىشلەيدۇ؛ TS/JS ۋە Python دا بىرلىكنى ئورنىدىلا قوزغىتىدۇ (`disable` ئۇنى قايتا تاقايدۇ)، قالغانلىرىدا `gate` ۋە `bench` تىن كېيىن توختايدۇ. PowerShell بىرلىكلىرى `bridge`، `record`، `diff`، `gate` ۋە `enable` باسقۇچلىرىدىن قولدا ئۆتىدۇ: `profile` PowerShell نى ئىجرا قىلمايدۇ.
 
 **بىر قېتىملىق ئىجرا قانچىلىك ۋاقىت ئالىدۇ.** بىر قېتىملىق `go` ئىجراسى بىر بىرلىكنى كۆچۈرىدۇ، ۋاكالەتچى ئەڭ كۆپ بولغاندا `--rounds` نۆۋەت ئىشلەيدۇ (كۆڭۈلدىكىسى 3): بىرى كۆچۈرۈش ئۈچۈن، ئاندىن مەغلۇپ بولغان ھەر بىر diff ياكى gate ئۈچۈن بىردىن. پۈتۈن ئەپ ھەر بىر بىرلىك ئۈچۈن بىر قېتىملىق ئىجرادىن تەركىب تاپىدۇ، شۇڭا خالىغان بىرىدىن كېيىن توختىسىڭىز بولىدۇ.
 
-**پىلان ئۈچۈن ئەرزان مودېل، كۆچۈرۈش ئۈچۈن كۈچلۈك مودېل.** پىلانغا مودېل كېرەك ئەمەس. كۆچۈرۈش ئۈچۈن خالىغان ۋاكالەتچى بۇيرۇقىنى بېرىڭ: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**پىلان ئۈچۈن ئەرزان مودېل، كۆچۈرۈش ئۈچۈن كۈچلۈك مودېل.** پىلانغا مودېل كېرەك ئەمەس. كۆچۈرۈش ئۈچۈن خالىغان ۋاكالەتچى بۇيرۇقىنى بېرىڭ: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**ۋاكالەتچىلەر.** `rust-anything setup` ئۇنى Claude Code، Codex، Cursor، Gemini CLI ۋە OpenCode غا قوشىدۇ. باشقا ھەر قانداق MCP خېرىدارى `rust-anything mcp` نى ئىجرا قىلالايدۇ، skill نى يەنە `npx skills add erkamyaman/rust-anything` ئارقىلىق ئايرىم ئورناتقىلى بولىدۇ ([ئورنىتىش](install.md) غا قاراڭ).
+**ۋاكالەتچىلەر.** `python-anything setup` ئۇنى Claude Code، Codex، Cursor، Gemini CLI ۋە OpenCode غا قوشىدۇ. باشقا ھەر قانداق MCP خېرىدارى `python-anything mcp` نى ئىجرا قىلالايدۇ، skill نى يەنە `npx skills add erkamyaman/rust-anything` ئارقىلىق ئايرىم ئورناتقىلى بولىدۇ ([ئورنىتىش](install.md) غا قاراڭ).
 
 ## Shopify بۇنى قانداق قىلدى
 
@@ -173,7 +173,7 @@ Shopify ئۆزىنىڭ Storefront Renderer نى تەخمىنەن 90 كۈندە،
 - Ruby غا سېلىشتۇرغاندا CPU نىڭ يېرىمى ۋە median ئىنكاس ۋاقتىنىڭ يېرىمى، مۇلازىمېتىرنىڭ median ئىنكاس ۋاقتى 48% تۆۋەنلىدى؛
 - Black Friday ۋە Cyber Monday نىڭ بەش كۈنىدە تەخمىنەن 350 مىليارد تەلەپ، بىرمۇ incident يۈز بەرمىدى.
 
-Shopify Rust Anything نى ئىشلەتمىدى. بۇ ئوخشاش ئۇسۇل، سىزنىڭ ئەپىڭىز ئۈچۈن تەييارلانغان: خاتىرىلەنگەن case لار دەل spec لار، `diff`، `gate` ۋە `app replay` ھەر بىر ئۆزگىرىشكە يەرلىكتە ھۆكۈم قىلىدۇ، `fuzz --keep`، `shadow` ۋە `app shadow --keep` ھېچكىم يازمىغان case لارنى تاپىدۇ، front door بولسا kill switch بىلەن ھەر قېتىمدا بىر بىرلىكنى يۆتكەيدۇ. ئۇلارنىڭ ماقالىسى نېمىنى ئۆگىتىدۇ ۋە ھەر بىر قىسىمنى قايسى بۇيرۇق قىلىدۇ: [porting قوللانمىسى](porting-guide.md) ۋە [rollout](rollout.md).
+Shopify Python Anything نى ئىشلەتمىدى. بۇ ئوخشاش ئۇسۇل، سىزنىڭ ئەپىڭىز ئۈچۈن تەييارلانغان: خاتىرىلەنگەن case لار دەل spec لار، `diff`، `gate` ۋە `app replay` ھەر بىر ئۆزگىرىشكە يەرلىكتە ھۆكۈم قىلىدۇ، `fuzz --keep`، `shadow` ۋە `app shadow --keep` ھېچكىم يازمىغان case لارنى تاپىدۇ، front door بولسا kill switch بىلەن ھەر قېتىمدا بىر بىرلىكنى يۆتكەيدۇ. ئۇلارنىڭ ماقالىسى نېمىنى ئۆگىتىدۇ ۋە ھەر بىر قىسىمنى قايسى بۇيرۇق قىلىدۇ: [porting قوللانمىسى](porting-guide.md) ۋە [rollout](rollout.md).
 
 ## تىللار
 
@@ -197,27 +197,27 @@ Shopify Rust Anything نى ئىشلەتمىدى. بۇ ئوخشاش ئۇسۇل، 
 
 | بۇيرۇق | نېمە قىلىدۇ |
 | --- | --- |
-| `rust-anything go -- <workload>` | ئانالىز قىلىدۇ، ئەڭ كۆپ ۋاقىت ئالىدىغان فۇنكسىيە ئۈچۈن كۆۋرۈك قۇرىدۇ، ئۇنى خاتىرىلەيدۇ، كۆچۈرۈشنى ۋاكالەتچىڭىزگە تاپشۇرىدۇ، gate دىن ئۆتكۈزىدۇ، قوزغىتىدۇ |
-| `rust-anything analyze <repo>` | تەرتىپلەنگەن كۆچۈرۈش پىلانى: بىرلىكلەر، تەييارلىق، خەتەرلەر، بېقىنىشلار |
-| `rust-anything profile <repo> -- <workload>` | ھەقىقىي يۈك ئاستىدا قايسى قىسىم ئەڭ كۆپ ۋاقىت ئالىدۇ، نېمىنى كۆچۈرۈش ياكى توپلاش كېرەك |
-| `rust-anything bridge <repo> <unit>` | بىر بىرلىك ئۈچۈن باغلىنىشى بار Rust crate، stub لار `src/port.rs` دا |
-| `rust-anything record <crate>` | ئەسلىي پروگراممىنىڭ قايتۇرغىنى، تاشلىغىنى ۋە بېسىپ چىقارغىنىنى خاتىرىلەيدۇ (`--inputs`، `--from-tests`، `--pin-clock`) |
-| `rust-anything explore <crate>` | بىر class يېتىدىغان ھەر بىر ھالەت، ھەر بىرى ئەڭ قىسقا چاقىرىش تەرتىپى بىلەن (`--dot` گرافىكنى سىزىدۇ) |
-| `rust-anything diff <crate>` | خاتىرىلەنگەن ھەر بىر ئەھۋالنى Rust مودۇلىغا سېلىشتۇرۇپ قايتا ئىجرا قىلىدۇ |
-| `rust-anything bench <crate>` | خاتىرىلەنگەن ئەھۋاللاردا ئەسلىي پروگرامما بىلەن Rust نىڭ ۋاقتىنى ئۆلچەيدۇ، كۆۋرۈكنىمۇ قوشۇپ |
-| `rust-anything fuzz <crate>` | ئىككى تەرەپكە يېڭى كىرگۈزمىلەر: خاتىرە قاپلىمىغان نەرسىلەر |
-| `rust-anything gate <crate>` | تاماملىنىشنىڭ ئېنىقلىمىسى |
-| `rust-anything selftest` | ۋاقىتلىق قىسقۇچقا خاتا پورتلارنى قويۇپ، `diff` ۋە `gate` نىڭ ھەر بىرىنى رەت قىلىدىغانلىقىنى تەكشۈرىدۇ |
-| `rust-anything enable` / `disable <crate>` | چاقىرغۇچىلارنى Rust قا ئالماشتۇرىدۇ، ياكى قايتۇرىدۇ |
-| `rust-anything report <crate>` | `REPORT.md` ۋە pull request ئۈچۈن كارتا |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | پۈتۈن بىر CLI ياكى مۇلازىمېتىرنى كۆچۈرىدۇ |
-| `rust-anything obligations <repo>` | ئەسلىي پروگرامما تەمىنلىگەن نەرسىلەر، `--check` بىلەن `app lift` نى يەنە نېمىنىڭ توسۇۋاتقانلىقى |
-| `rust-anything result <id>` | پۈتۈن بېرىشكە بەك چوڭ نەتىجىنىڭ بىر قىسمىنى ئوقۇيدۇ (`--detail summary` ياكى `auto` ئۇنى ساقلايدۇ)، JSON pointer، `--match` ۋە بەتلەر بىلەن |
-| `rust-anything rules <repo> --add "<rule>"` | سىز تۈزەتكەن ھەرىكەت، كېيىنكى ھەر بىر كۆچۈرمىدە ساقلىنىدۇ |
-| `rust-anything map <repo>` | ھەر بىر بىرلىك، ئۇنىڭ crate ى، ئەھۋاللىرى ۋە ئاخىرقى diff |
-| `rust-anything cases <crate>` | ھەر بىر فۇنكسىيە بويىچە: ئەھۋاللار، خاتالىق تاشلىغانلارنىڭ نىسبىتى، ئەڭ كۆپ خاتالىقلار؛ `--stats` ھەر بىر پارامېتىر ۋە نەتىجىنىڭ قىممەت تۈرلىرىنى قوشىدۇ؛ `--minimize` يېڭى نەرسە قوشمايدىغان ئەھۋاللارنى تىزىدۇ |
-| `rust-anything log <repo>` | ھەر بىر قوزغىتىش ياكى تاقاش، ھەر بىر wire، lift ۋە gate نەتىجىسى، `rust/audit.jsonl` دىن |
-| `rust-anything setup` / `doctor` / `mcp` | ۋاكالەتچىلەر ئۈچۈن ئورنىتىش، ئىجرا مۇھىتىنى تەكشۈرۈش، MCP مۇلازىمېتىرى |
+| `python-anything go -- <workload>` | ئانالىز قىلىدۇ، ئەڭ كۆپ ۋاقىت ئالىدىغان فۇنكسىيە ئۈچۈن كۆۋرۈك قۇرىدۇ، ئۇنى خاتىرىلەيدۇ، كۆچۈرۈشنى ۋاكالەتچىڭىزگە تاپشۇرىدۇ، gate دىن ئۆتكۈزىدۇ، قوزغىتىدۇ |
+| `python-anything analyze <repo>` | تەرتىپلەنگەن كۆچۈرۈش پىلانى: بىرلىكلەر، تەييارلىق، خەتەرلەر، بېقىنىشلار |
+| `python-anything profile <repo> -- <workload>` | ھەقىقىي يۈك ئاستىدا قايسى قىسىم ئەڭ كۆپ ۋاقىت ئالىدۇ، نېمىنى كۆچۈرۈش ياكى توپلاش كېرەك |
+| `python-anything bridge <repo> <unit>` | بىر بىرلىك ئۈچۈن باغلىنىشى بار Rust crate، stub لار `src/port.rs` دا |
+| `python-anything record <crate>` | ئەسلىي پروگراممىنىڭ قايتۇرغىنى، تاشلىغىنى ۋە بېسىپ چىقارغىنىنى خاتىرىلەيدۇ (`--inputs`، `--from-tests`، `--pin-clock`) |
+| `python-anything explore <crate>` | بىر class يېتىدىغان ھەر بىر ھالەت، ھەر بىرى ئەڭ قىسقا چاقىرىش تەرتىپى بىلەن (`--dot` گرافىكنى سىزىدۇ) |
+| `python-anything diff <crate>` | خاتىرىلەنگەن ھەر بىر ئەھۋالنى Rust مودۇلىغا سېلىشتۇرۇپ قايتا ئىجرا قىلىدۇ |
+| `python-anything bench <crate>` | خاتىرىلەنگەن ئەھۋاللاردا ئەسلىي پروگرامما بىلەن Rust نىڭ ۋاقتىنى ئۆلچەيدۇ، كۆۋرۈكنىمۇ قوشۇپ |
+| `python-anything fuzz <crate>` | ئىككى تەرەپكە يېڭى كىرگۈزمىلەر: خاتىرە قاپلىمىغان نەرسىلەر |
+| `python-anything gate <crate>` | تاماملىنىشنىڭ ئېنىقلىمىسى |
+| `python-anything selftest` | ۋاقىتلىق قىسقۇچقا خاتا پورتلارنى قويۇپ، `diff` ۋە `gate` نىڭ ھەر بىرىنى رەت قىلىدىغانلىقىنى تەكشۈرىدۇ |
+| `python-anything enable` / `disable <crate>` | چاقىرغۇچىلارنى Rust قا ئالماشتۇرىدۇ، ياكى قايتۇرىدۇ |
+| `python-anything report <crate>` | `REPORT.md` ۋە pull request ئۈچۈن كارتا |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | پۈتۈن بىر CLI ياكى مۇلازىمېتىرنى كۆچۈرىدۇ |
+| `python-anything obligations <repo>` | ئەسلىي پروگرامما تەمىنلىگەن نەرسىلەر، `--check` بىلەن `app lift` نى يەنە نېمىنىڭ توسۇۋاتقانلىقى |
+| `python-anything result <id>` | پۈتۈن بېرىشكە بەك چوڭ نەتىجىنىڭ بىر قىسمىنى ئوقۇيدۇ (`--detail summary` ياكى `auto` ئۇنى ساقلايدۇ)، JSON pointer، `--match` ۋە بەتلەر بىلەن |
+| `python-anything rules <repo> --add "<rule>"` | سىز تۈزەتكەن ھەرىكەت، كېيىنكى ھەر بىر كۆچۈرمىدە ساقلىنىدۇ |
+| `python-anything map <repo>` | ھەر بىر بىرلىك، ئۇنىڭ crate ى، ئەھۋاللىرى ۋە ئاخىرقى diff |
+| `python-anything cases <crate>` | ھەر بىر فۇنكسىيە بويىچە: ئەھۋاللار، خاتالىق تاشلىغانلارنىڭ نىسبىتى، ئەڭ كۆپ خاتالىقلار؛ `--stats` ھەر بىر پارامېتىر ۋە نەتىجىنىڭ قىممەت تۈرلىرىنى قوشىدۇ؛ `--minimize` يېڭى نەرسە قوشمايدىغان ئەھۋاللارنى تىزىدۇ |
+| `python-anything log <repo>` | ھەر بىر قوزغىتىش ياكى تاقاش، ھەر بىر wire، lift ۋە gate نەتىجىسى، `rust/audit.jsonl` دىن |
+| `python-anything setup` / `doctor` / `mcp` | ۋاكالەتچىلەر ئۈچۈن ئورنىتىش، ئىجرا مۇھىتىنى تەكشۈرۈش، MCP مۇلازىمېتىرى |
 
 ## ئىجازەتنامە
 

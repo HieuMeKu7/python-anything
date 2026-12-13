@@ -17,7 +17,7 @@ impl Drop for TempDir {
 
 fn demo_crate(tag: &str) -> TempDir {
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything hotpath {tag} {}",
+        "python-anything hotpath {tag} {}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -147,7 +147,7 @@ fn every_port_function_gets_a_row_from_the_replayed_cases() {
         String::from_utf8_lossy(&out.stderr)
     );
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(report["schema"], "rust-anything/profile-hotpath@1");
+    assert_eq!(report["schema"], "python-anything/profile-hotpath@1");
     assert_eq!(report["replay"]["replayed"], 55, "{report:#}");
     assert_eq!(row(&report, "port::word_count")["calls"], 51);
     assert_eq!(row(&report, "port::words")["calls"], 50);
@@ -203,6 +203,6 @@ fn a_folder_without_cases_is_refused_before_building() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("no cases.jsonl"), "{stderr}");
-    assert!(stderr.contains("rust-anything record"), "{stderr}");
+    assert!(stderr.contains("python-anything record"), "{stderr}");
     assert!(!dir.0.join("target/hotpath").exists());
 }

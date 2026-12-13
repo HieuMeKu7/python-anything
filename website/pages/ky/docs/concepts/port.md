@@ -5,7 +5,7 @@ description: port.rs'ти жазуу (сиз же агентиңиз жаза т
 
 # Порттоо
 
-Портту сиз же агентиңиз `src/port.rs` ичинде жазасыз. Crate'теги калган нерселердин баары генерацияланат. `port.rs`'теги сигнатураны өзгөрткөндөн кийин `rust-anything refresh <crate>` иштетиңиз.
+Портту сиз же агентиңиз `src/port.rs` ичинде жазасыз. Crate'теги калган нерселердин баары генерацияланат. `port.rs`'теги сигнатураны өзгөрткөндөн кийин `python-anything refresh <crate>` иштетиңиз.
 
 ## Diff'тин бир айлампасын үнөмдөгөн эрежелер
 
@@ -28,11 +28,11 @@ description: port.rs'ти жазуу (сиз же агентиңиз жаза т
 [`demo/`](https://github.com/erkamyaman/rust-anything/tree/main/demo) ичинде:
 
 ```sh
-rust-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
-rust-anything record demo/fuzzy-rs --count 2000
+python-anything analyze ../x18n                                      # fuzzy.ts: ready, wasm-bindgen (core runs in browsers)
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --out demo/fuzzy-rs
+python-anything record demo/fuzzy-rs --count 2000
 # write src/port.rs
-rust-anything gate demo/fuzzy-rs
+python-anything gate demo/fuzzy-rs
 ```
 
 Rust `char` боюнча индекстеген биринчи порт жөнөкөй тесттерден өттү, бирок `diff`'тен өтпөй калды:
@@ -46,7 +46,7 @@ JS `indexOf` UTF-16 код бирдиктерин санайт, ошондукт
 `demo/*/src/port.rs` ичиндеги порт генерацияланган `utf16` жардамчыларын колдонуп, 2000/2000 кейстен жана gate'тен өтөт,
 napi-rs катары да (`demo/fuzzy-napi`), wasm-bindgen катары да (`demo/fuzzy-rs`).
 
-rust-anything бүт x18n үчүн жазган план: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
+python-anything бүт x18n үчүн жазган план: [`docs/examples/x18n.md`](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/x18n.md).
 ## Ал канчалык чоң болушу керек?
 
 `gate` порттун саптарын түп нусканыкы менен салыштырат жана 3x'тен ашса өтпөйт (плюс импорттор жана сигнатуралар үчүн 50 сап). Андан ашуу көбүнчө crate буга чейин кылган нерсени кол менен жазуу же кейстерди бир-бирден иштетүү дегенди билдирет. `analyze` колдонула турган crate'терди тизмектейт.

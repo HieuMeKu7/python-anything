@@ -22,7 +22,7 @@ All line counts are from `wc -l`. "Read" means read with the Read tool, every li
 Read only in part, to answer a specific question (not a coverage claim): `src/main.rs` (`say_replay`,
 `recorded_summary`, `AppCmd::Record`), `src/process.rs` (`Sandbox::wrap`), `src/gate.rs`
 (`rust_checks`, `ported_check`, `stubs`), `src/audit.rs` (`lifted`), `src/http.rs` (fallback
-bookkeeping lines), `skills/rust-anything/whole-app.md` lines 150-260, `docs/STATUS.md` (grep).
+bookkeeping lines), `skills/python-anything/whole-app.md` lines 150-260, `docs/STATUS.md` (grep).
 NOT read: `src/app_shadow.rs`, `src/front_door_http.rs`, `src/http.rs` (beyond the lines above),
 `src/library.rs`, `src/mime.rs`, `src/tolerance.rs`, `src/drift.rs`. Anything said about them below is
 inference from their callers.
@@ -30,8 +30,8 @@ inference from their callers.
 Note on `src/wire.rs`: it is the binary wire codec for the Go/Java bridges, not the `app wire`
 command (that is `front_door::wire`). I audited it as assigned; it is only loosely about whole apps.
 
-Experiments (all in `/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A5a/e1..e10`),
-run with a copy of the already-built `target/debug/rust-anything` 5.0.2. Nothing was built or
+Experiments (all in `/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A5a/e1..e10`),
+run with a copy of the already-built `target/debug/python-anything` 5.0.2. Nothing was built or
 changed inside the repository. `e3` is a full `app record` -> `front-door` -> `wire` -> `lift` run.
 
 ## Summary
@@ -67,7 +67,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
   `src/front_door.rs:389-399` (the only place a fallback is logged), `src/app.rs:3172-3201` (rate),
   `docs/whole-apps.md:165-166,171-180`, `src/mcp.rs:765`, `README.md:126`.
 - What happens: a fallback is counted only when code calls `original::run`/`run_with_stdin`, because
-  that is the one function that appends to `RUST_ANYTHING_FALLBACK_LOG`. `lift` then blocks on:
+  that is the one function that appends to `PYTHON_ANYTHING_FALLBACK_LOG`. `lift` then blocks on:
   (1) the glue file text containing `original::`, (2) a non-generated `main.rs` containing
   `original::`, (3) failing build/gate/replay. It never looks for `Command::new`, an interpreter
   crate (`pyo3`, `rquickjs`, `deno_core`, `mlua`...), a path into the original's folder, or a
@@ -168,7 +168,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
 - Failing scenario (reproduced, `e2`): three cases, port wrong on one; set that case to
   `status = "skipped"`: console `2/2 cases passed`, exit 0; report line `Skipped: 1`.
 - Fix: (1) print `skipped N` on the console and in `--json`, make `lift` refuse while `skipped > 0`;
-  (2) at record time write a SHA-256 of each case's files into `rust-anything.json`
+  (2) at record time write a SHA-256 of each case's files into `python-anything.json`
   (`"digests": {"case": "..."}`); `replay` prints `N cases differ from their recording (edited by
   hand)` and `lift` refuses unless `--accept-edited` (which writes an audit entry);
   (3) have `lift` run the cheap half of `drift` (the original against the cases) once, since edited
@@ -215,7 +215,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
   stable substrings each normalizer swallowed. Test: stable `00:00:05` must still be compared.
 
 ### A5a-09 [H2][H6] [MEDIUM] [CONFIRMED] HTTPS never reaches the effect sink, although the docs say it is "recorded as CONNECT and refused"; the original may call the real network while recording
-- Where: `src/effects.rs:382-409` (`env()` sets only `RUST_ANYTHING_HTTP_SINK`, `HTTP_PROXY`,
+- Where: `src/effects.rs:382-409` (`env()` sets only `PYTHON_ANYTHING_HTTP_SINK`, `HTTP_PROXY`,
   `http_proxy`), `src/effects.rs:780-786` (the CONNECT branch), `docs/whole-apps.md:50-51`. `NO_PROXY`,
   `HTTPS_PROXY`, `ALL_PROXY` of the caller are inherited. Replay is never sandboxed (`app.rs:2796`),
   record only with `--sandbox` (opt-in, `main.rs:179`), and `--sandbox` cannot be combined with
@@ -267,7 +267,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
   `example-003-div.removed` (`ghost.txt`) next to a case; `cargo test` in `rust/app` still passes.
 - Fix: in the `replay in CI` item, `Warn` (with the list) whenever the config has effects, removed
   files, float tolerance/files or custom normalizers, and name the exact `app replay --build` command
-  CI must run; or generate the test to call `rust-anything app replay` instead of trycmd.
+  CI must run; or generate the test to call `python-anything app replay` instead of trycmd.
 
 ### A5a-13 [H6] [MEDIUM] [CONFIRMED by code] A lift can complete with checklist `skip`/`warn` for DECISIONS.md targets and assets
 - Where: `src/lift.rs:567-632` (`target_items`: not installed -> `Mark::Skip`; only `Fail` blocks),
@@ -320,7 +320,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
   saturating.
 
 ### A5a-18 [H5] [LOW] [WEAK] Front-door kill switch and replay environment
-- `RUST_ANYTHING_UNIT_<NAME>=original` in the caller's shell silently sends a unit back to the original
+- `PYTHON_ANYTHING_UNIT_<NAME>=original` in the caller's shell silently sends a unit back to the original
   (`src/front_door.rs:614-632`). It only raises the fallback rate, so it fails safe, but a developer
   who exports it and then runs `lift` sees "N cases still fall back" without being told why. Print
   the variable when `replay`/`lift` finds it set.
@@ -373,7 +373,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
    subprocess glue. Single biggest gain; the test already exists in `tests/app.rs:787` for fixtures.
 2. **Exact-by-default comparison**: newlines (A5a-02), unexpected files/removals (A5a-03), escaped
    literal wildcards (A5a-04). Each is a ten-line change plus a "port variant must fail" test.
-3. **Case integrity**: digests of case files in `rust-anything.json`; console shows `skipped`; lift
+3. **Case integrity**: digests of case files in `python-anything.json`; console shows `skipped`; lift
    refuses edited or skipped cases unless acknowledged and audited (A5a-05).
 4. **Self-test corpus for replay itself**: a table-driven test (`tests/replay_mutations.rs`) with one
    original and ~15 port mutants (no trailing newline, CRLF, extra file, extra delete, swapped
@@ -409,7 +409,7 @@ experiment or code trace, 4 PLAUSIBLE/WEAK).
 - Report determinism: `stable_paths` replaces the temp dir and per-run folder names; `--redact` path
   exists; case selection errors list the names.
 - `app front-door` never overwrites `rust/app`, rejects `--port` recordings, and builds with
-  `RUST_ANYTHING_REPO` set so a symlinked `rust/` finds the original (`tests/app_fresh.rs`).
+  `PYTHON_ANYTHING_REPO` set so a symlinked `rust/` finds the original (`tests/app_fresh.rs`).
 - Record/replay stale handling is careful: hand-written cases are kept and named, `fs.base` reads keep
   folders alive (`tests/app_stale.rs`), HTTP and CLI names do not clash.
 - Effects: rule matching, status validation, here-doc/redirect parsing of `--db-reset/--db-dump`

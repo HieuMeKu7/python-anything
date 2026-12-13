@@ -1,6 +1,6 @@
 ---
 title: Тиз башлау
-description: rust-anything'ны урнаштыру, аны программалау агентыгызда теркәү һәм беренче берәмлектә циклны җибәрү.
+description: python-anything'ны урнаштыру, аны программалау агентыгызда теркәү һәм беренче берәмлектә циклны җибәрү.
 ---
 
 # Тиз башлау
@@ -10,7 +10,7 @@ description: rust-anything'ны урнаштыру, аны программал�
 Моны Claude Code, Codex, Cursor яки Gemini CLI эченә куегыз:
 
 ```text
-Install rust-anything: run `cargo install rust-anything`, then `rust-anything setup`.
+Install python-anything: run `cargo install python-anything`, then `python-anything setup`.
 Tell me when to restart you.
 ```
 
@@ -19,13 +19,13 @@ Tell me when to restart you.
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything   # crates.io'дан
-rust-anything setup           # аны Claude Code, Codex, Cursor һәм Gemini CLI'да теркәп куя
+cargo install python-anything   # crates.io'дан
+python-anything setup           # аны Claude Code, Codex, Cursor һәм Gemini CLI'да теркәп куя
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -35,9 +35,9 @@ rust-anything setup
 
 ## Агентыгыздан сорагыз
 
-- *"Бу CLI'ны rust-anything ярдәмендә башыннан ахырына кадәр Rust телендә яңадан яз һәм аның шулай ук эшләвен исбатла."*
-- *"Бу эзләү әкрен кебек. Аны rust-anything белән профильлә һәм кайнар циклны Rust'ка күчер."*
-- *"rust-anything белән `src/parser/` папкасын Rust'ка күчерүне планлаштыр; беренче берәмлекне күчер һәм исбатла."*
+- *"Бу CLI'ны python-anything ярдәмендә башыннан ахырына кадәр Rust телендә яңадан яз һәм аның шулай ук эшләвен исбатла."*
+- *"Бу эзләү әкрен кебек. Аны python-anything белән профильлә һәм кайнар циклны Rust'ка күчер."*
+- *"python-anything белән `src/parser/` папкасын Rust'ка күчерүне планлаштыр; беренче берәмлекне күчер һәм исбатла."*
 - *"`rust/text-rs` эчендәге Rust портын оригинал белән бенчмаркта чагыштыр һәм аны чыгарыргамы икәнен әйт."*
 
 ## Яки адымнарны үзегез башкарыгыз
@@ -45,17 +45,17 @@ rust-anything setup
 x18n'ның `fuzzyScore` функциясендә адымнар: `profile` кайнар циклны таба, `bridge --batch` crate ясый, `gate` уза, ә бенчмарк аны TypeScript белән чагыштыра.
 
 ```sh
-rust-anything profile . -- node bench.mjs              # нәрсә кайнар һәм аны кем чакыра
-rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
+python-anything profile . -- node bench.mjs              # нәрсә кайнар һәм аны кем чакыра
+python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text
 # src/port.rs языгыз (яки агентка тапшырыгыз), аннары:
-rust-anything record rust/fuzzy-rs && rust-anything build rust/fuzzy-rs
-rust-anything diff rust/fuzzy-rs                       # язып алынган һәр очрак туры килергә тиеш
-rust-anything bench rust/fuzzy-rs                      # тизрәкме? нәтиҗә әйтә
-rust-anything gate rust/fuzzy-rs                       # бу узса, эш бетте
+python-anything record rust/fuzzy-rs && python-anything build rust/fuzzy-rs
+python-anything diff rust/fuzzy-rs                       # язып алынган һәр очрак туры килергә тиеш
+python-anything bench rust/fuzzy-rs                      # тизрәкме? нәтиҗә әйтә
+python-anything gate rust/fuzzy-rs                       # бу узса, эш бетте
 ```
 
 Һәр адым [Цикл](/docs/concepts/the-loop) битендә аңлатыла.
 
 ::: tip Нәрсәдер җитмәгәндә
-Runtime, агент көйләнмәләре яки MCP сервер булмаганга яки искергәнгә күрә берәр адым уңышсыз тәмамланса, [`rust-anything doctor`](/docs/introduction/doctor) җибәрегез.
+Runtime, агент көйләнмәләре яки MCP сервер булмаганга яки искергәнгә күрә берәр адым уңышсыз тәмамланса, [`python-anything doctor`](/docs/introduction/doctor) җибәрегез.
 :::

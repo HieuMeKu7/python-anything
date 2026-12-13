@@ -1,13 +1,13 @@
 ---
 title: Doctor
-description: rust-anything doctor тел runtime'ларын, агент көйләнмәләрен һәм MCP серверны тикшерә һәм һәр проблеманы төзәтүче команданы күрсәтә.
+description: python-anything doctor тел runtime'ларын, агент көйләнмәләрен һәм MCP серверны тикшерә һәм һәр проблеманы төзәтүче команданы күрсәтә.
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` тел runtime'ларын, агент көйләнмәләрен һәм MCP серверны тикшерә һәм һәр проблеманы төзәтүче команданы чыгара. Кирәкле нәрсәдер җитмәсә, ул 1 коды белән тәмамлана.

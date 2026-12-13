@@ -2,8 +2,8 @@ mod common;
 
 use std::path::Path;
 
-use rust_anything::bridge::{self, Manifest};
-use rust_anything::{port_map, recording};
+use python_anything::bridge::{self, Manifest};
+use python_anything::{port_map, recording};
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
@@ -21,7 +21,7 @@ fn copy_dir(from: &Path, to: &Path) {
 #[test]
 fn map_lists_ports_and_marks_upstream_changes() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-map-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let unit = "packages/a/src/util.ts";
@@ -67,10 +67,10 @@ fn map_lists_ports_and_marks_upstream_changes() {
         md.contains("**1 changed upstream** since it was recorded: re-record it"),
         "{md}"
     );
-    assert!(md.contains("`rust-anything record rust/util-rs`"), "{md}");
+    assert!(md.contains("`python-anything record rust/util-rs`"), "{md}");
 
     let outside =
-        std::env::temp_dir().join(format!("rust-anything-map-out-{}", std::process::id()));
+        std::env::temp_dir().join(format!("python-anything-map-out-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&outside);
     bridge::bridge(&bridge::Options {
         root: &repo,
@@ -103,7 +103,7 @@ fn map_lists_ports_and_marks_upstream_changes() {
 fn map_markdown_shows_the_last_gate_and_whether_it_matches_the_port() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-map-last-gate-{}",
+        "python-anything-map-last-gate-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -138,9 +138,9 @@ fn map_markdown_shows_the_last_gate_and_whether_it_matches_the_port() {
         (true, "previous-version", "passed (previous port)"),
         (false, "previous-version", "failed (previous port)"),
     ] {
-        rust_anything::state::save(
+        python_anything::state::save(
             &crate_dir,
-            rust_anything::state::LAST_GATE,
+            python_anything::state::LAST_GATE,
             &port_map::LastGate {
                 passed,
                 failed: Vec::new(),
@@ -163,7 +163,8 @@ fn map_markdown_shows_the_last_gate_and_whether_it_matches_the_port() {
 #[test]
 fn map_json_names_a_c_abi_port_the_way_bridge_and_the_manifest_do() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-cabi-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-map-cabi-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let unit = "packages/a/src/util.ts";
@@ -198,7 +199,7 @@ fn map_json_names_a_c_abi_port_the_way_bridge_and_the_manifest_do() {
 #[test]
 fn map_names_a_crate_folder_whose_manifest_does_not_parse() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-bad-{}", std::process::id()));
+    let repo = std::env::temp_dir().join(format!("python-anything-map-bad-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let crate_dir = repo.join("rust/util-rs");
@@ -220,7 +221,7 @@ fn map_names_a_crate_folder_whose_manifest_does_not_parse() {
     // A manifest that does not parse used to be skipped in silence: the map then said the unit had
     // no port, which is wrong: the crate folder is right there. Break it the way a hand edit does:
     // valid JSON, one required field missing.
-    let path = crate_dir.join("rust-anything.json");
+    let path = crate_dir.join("python-anything.json");
     let mut manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest["exports"][0]["params"][0]
@@ -230,8 +231,8 @@ fn map_names_a_crate_folder_whose_manifest_does_not_parse() {
     std::fs::write(&path, manifest.to_string()).unwrap();
     std::fs::create_dir_all(repo.join("rust/app")).unwrap();
     std::fs::write(
-        repo.join("rust/app/rust-anything.json"),
-        r#"{"schema": "rust-anything/front-door@1", "name": "mini"}"#,
+        repo.join("rust/app/python-anything.json"),
+        r#"{"schema": "python-anything/front-door@1", "name": "mini"}"#,
     )
     .unwrap();
     let map = port_map::map(&repo, &[]).unwrap();
@@ -254,7 +255,8 @@ fn map_names_a_crate_folder_whose_manifest_does_not_parse() {
 #[test]
 fn a_broken_manifest_with_an_unresolved_root_is_reported() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-root-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-map-root-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let crate_dir = repo.join("rust/util-rs");
@@ -275,8 +277,8 @@ fn a_broken_manifest_with_an_unresolved_root_is_reported() {
     // `root` names a directory that does not exist: that says nothing about which repository the
     // folder belongs to, so the failure is reported instead of being taken for a foreign port.
     std::fs::write(
-        crate_dir.join("rust-anything.json"),
-        "{\"schema\": \"rust-anything/bridge@1\", \"root\": \"../../missing-dir\"}\n",
+        crate_dir.join("python-anything.json"),
+        "{\"schema\": \"python-anything/bridge@1\", \"root\": \"../../missing-dir\"}\n",
     )
     .unwrap();
     let map = port_map::map(&repo, &[]).unwrap();
@@ -428,7 +430,7 @@ fn one_unit_bridged_twice_counts_as_one_unit() {
 fn unrecorded_port_is_marked_not_recorded() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
     let repo = std::env::temp_dir().join(format!(
-        "rust-anything-map-unrecorded-{}",
+        "python-anything-map-unrecorded-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&repo);
@@ -469,7 +471,7 @@ fn unrecorded_port_is_marked_not_recorded() {
     // A recording is its cases plus the fingerprint over them; the fingerprint alone, with the
     // cases gone, is a recording that cannot be trusted.
     std::fs::write(
-        crate_dir.join(rust_anything::harness::CASES),
+        crate_dir.join(python_anything::harness::CASES),
         "{\"fn\":\"words\",\"args\":[\"a b\"],\"ok\":[\"a\",\"b\"]}\n",
     )
     .unwrap();
@@ -493,7 +495,8 @@ fn unrecorded_port_is_marked_not_recorded() {
 #[test]
 fn map_footer_includes_passed_root_and_omits_commit_hint_on_stdout() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map hint-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-map hint-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
 
@@ -505,7 +508,7 @@ fn map_footer_includes_passed_root_and_omits_commit_hint_on_stdout() {
     assert!(stdout_run.status.success());
     let out = String::from_utf8_lossy(&stdout_run.stdout);
     assert!(
-        out.contains("rust-anything map tests/fixtures/mini --write"),
+        out.contains("python-anything map tests/fixtures/mini --write"),
         "{out}"
     );
     assert!(!out.contains("Commit this file"), "{out}");
@@ -518,8 +521,8 @@ fn map_footer_includes_passed_root_and_omits_commit_hint_on_stdout() {
     assert!(write_run.status.success());
     let written = std::fs::read_to_string(repo.join(port_map::MAP_FILE)).unwrap();
     let expected = format!(
-        "rust-anything map {} --write",
-        rust_anything::app::cli_path(&repo)
+        "python-anything map {} --write",
+        python_anything::app::cli_path(&repo)
     );
     assert!(written.contains(&expected), "{written}");
     assert!(written.contains("Commit this file:"), "{written}");
@@ -532,7 +535,7 @@ fn map_footer_includes_passed_root_and_omits_commit_hint_on_stdout() {
     assert!(dot_write.status.success());
     let dot_written = std::fs::read_to_string(repo.join(port_map::MAP_FILE)).unwrap();
     assert!(
-        dot_written.contains("Regenerate with `rust-anything map --write`. Commit this file:"),
+        dot_written.contains("Regenerate with `python-anything map --write`. Commit this file:"),
         "{dot_written}"
     );
 
@@ -543,7 +546,7 @@ fn map_footer_includes_passed_root_and_omits_commit_hint_on_stdout() {
 fn map_write_refuses_a_folder_with_nothing_to_map() {
     // A docs folder or a mistyped path used to get a `rust/PORT_MAP.md` holding only the
     // "Nothing to map" line, and a `rust/` folder that looks like the start of a port.
-    let dir = std::env::temp_dir().join(format!("rust-anything-map-docs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("python-anything-map-docs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("README.md"), "# docs only\n").unwrap();
@@ -562,8 +565,8 @@ fn map_write_refuses_a_folder_with_nothing_to_map() {
     let refusal = |tail: &str| {
         format!(
             "nothing to map under `{}`: {}; {tail}",
-            rust_anything::app::cli_path(&dir),
-            rust_anything::analyze::NO_SOURCE
+            python_anything::app::cli_path(&dir),
+            python_anything::analyze::NO_SOURCE
         )
     };
 
@@ -597,8 +600,10 @@ fn map_write_refuses_a_folder_with_nothing_to_map() {
 
     // Source that ignore rules exclude, in another language than the detected one, is not
     // nothing to map either: the map is written, as `analyze` names that source as ignored.
-    let ignored =
-        std::env::temp_dir().join(format!("rust-anything-map-ignored-{}", std::process::id()));
+    let ignored = std::env::temp_dir().join(format!(
+        "python-anything-map-ignored-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&ignored);
     std::fs::create_dir_all(&ignored).unwrap();
     std::fs::write(ignored.join(".ignore"), "tool.py\n").unwrap();
@@ -613,7 +618,8 @@ fn map_write_refuses_a_folder_with_nothing_to_map() {
     );
 
     // No source but whole-app glue is something to map: it is written.
-    let glue = std::env::temp_dir().join(format!("rust-anything-map-glue-{}", std::process::id()));
+    let glue =
+        std::env::temp_dir().join(format!("python-anything-map-glue-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&glue);
     std::fs::create_dir_all(glue.join("rust/app/src/units")).unwrap();
     std::fs::write(glue.join("rust/app/src/units/one.rs"), "pub fn one() {}\n").unwrap();
@@ -629,7 +635,8 @@ fn map_check_fails_for_a_recording_whose_fingerprint_file_is_gone() {
     // Deleting recorded-from.json used to read as "recorded before fingerprints": `map --check`
     // said nothing changed, while the stale and edited-recording checks were off.
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-gone-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-map-gone-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let crate_dir = repo.join("rust/util-rs");
@@ -664,7 +671,7 @@ fn map_check_fails_for_a_recording_whose_fingerprint_file_is_gone() {
     let md = port_map::markdown(&map);
     assert!(md.contains("1 recording cannot be trusted"), "{md}");
     assert!(
-        md.contains("**cannot be trusted**: `rust-anything record rust/util-rs`"),
+        md.contains("**cannot be trusted**: `python-anything record rust/util-rs`"),
         "{md}"
     );
     let out = common::cli()
@@ -715,7 +722,7 @@ fn a_crate_folder_whose_manifest_does_not_parse_still_maps_its_repository() {
     .unwrap();
 
     // Break it the way a hand edit does: valid JSON, one required field gone, `root` still there.
-    let path = crate_dir.join("rust-anything.json");
+    let path = crate_dir.join("python-anything.json");
     let mut manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest["exports"][0]["params"][0]
@@ -757,7 +764,8 @@ fn a_crate_folder_whose_manifest_does_not_parse_still_maps_its_repository() {
 #[test]
 fn the_written_map_reads_as_progress_a_status_table_and_a_section_per_port() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
-    let repo = std::env::temp_dir().join(format!("rust-anything-map-rich-{}", std::process::id()));
+    let repo =
+        std::env::temp_dir().join(format!("python-anything-map-rich-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
     copy_dir(&fixture, &repo);
     let crate_dir = repo.join("rust/util-rs");
@@ -782,10 +790,10 @@ fn the_written_map_reads_as_progress_a_status_table_and_a_section_per_port() {
     .unwrap();
     let m = Manifest::load(&crate_dir).unwrap();
     recording::save_fingerprint(&crate_dir, &m, None).unwrap();
-    let port = rust_anything::state::port_version(&crate_dir);
-    rust_anything::state::save(
+    let port = python_anything::state::port_version(&crate_dir);
+    python_anything::state::save(
         &crate_dir,
-        rust_anything::state::LAST_GATE,
+        python_anything::state::LAST_GATE,
         &port_map::LastGate {
             passed: true,
             failed: Vec::new(),
@@ -794,11 +802,11 @@ fn the_written_map_reads_as_progress_a_status_table_and_a_section_per_port() {
             port: port.clone(),
         },
     );
-    rust_anything::state::save(
+    python_anything::state::save(
         &crate_dir,
         "report/report.json",
         &serde_json::json!({
-            "schema": rust_anything::card::SCHEMA,
+            "schema": python_anything::card::SCHEMA,
             "at": "2026-12-06T10:00:00Z",
             "port": port,
             "speedup": 12.3,
@@ -825,11 +833,11 @@ fn the_written_map_reads_as_progress_a_status_table_and_a_section_per_port() {
         "| Ported | 1 of 6 units | `███░░░░░░░░░░░░░░░░░` 17% |",
         "| Gate passed | 1 of 1 port | `████████████████████` 100% |",
         "| Switched on | 0 of 1 port | `░░░░░░░░░░░░░░░░░░░░` 0% |",
-        "**Next:** `packages/a/src/util.ts` (gate passed): switch it on with `rust-anything enable rust/util-rs`.",
+        "**Next:** `packages/a/src/util.ts` (gate passed): switch it on with `python-anything enable rust/util-rs`.",
         "| [`packages/a/src/util.ts`](../packages/a/src/util.ts) | [`rust/util-rs`](../rust/util-rs) | gate passed | 1 | not run | passed |",
         "| [`packages/b/src/index.ts`](../packages/b/src/index.ts) | ready |",
         "### `packages/a/src/util.ts` in `rust/util-rs`\n",
-        "- **Crate:** [`rust/util-rs`](../rust/util-rs), TypeScript/JavaScript (`napi`): [`src/port.rs`](../rust/util-rs/src/port.rs), [`cases.jsonl`](../rust/util-rs/cases.jsonl), [`rust-anything.json`](../rust/util-rs/rust-anything.json)\n",
+        "- **Crate:** [`rust/util-rs`](../rust/util-rs), TypeScript/JavaScript (`napi`): [`src/port.rs`](../rust/util-rs/src/port.rs), [`cases.jsonl`](../rust/util-rs/cases.jsonl), [`python-anything.json`](../rust/util-rs/python-anything.json)\n",
         "- **Recording:** 1 case, 37 bytes\n",
         "- **Last gate:** passed, 2026-12-06\n",
         "- **Speed:** 12.3x faster (`report`, 2026-12-06)\n",

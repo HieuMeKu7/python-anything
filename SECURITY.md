@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Security fixes go into the latest release. Upgrade with `cargo install rust-anything` or
-`npm i -g rust-anything` before reporting, in case it is already fixed.
+Security fixes go into the latest release. Upgrade with `cargo install python-anything` or
+`npm i -g python-anything` before reporting, in case it is already fixed.
 
 | Version | Supported |
 | --- | --- |
@@ -22,16 +22,16 @@ If you'd like credit in the release notes, say how you want to be named.
 
 ## What counts
 
-rust-anything runs your code on purpose. `record`, `diff`, `app record` and `app replay` execute
+python-anything runs your code on purpose. `record`, `diff`, `app record` and `app replay` execute
 the original app and the Rust port to compare them, so running them on an untrusted repository is
 like running that repository yourself. That alone is not a vulnerability.
 
 These are in scope:
 
-- Code that rust-anything generates (bindings, drivers, front doors) with memory-unsafe or
+- Code that python-anything generates (bindings, drivers, front doors) with memory-unsafe or
   undefined behavior that the port didn't ask for.
 - Reading or writing files outside the project, the crate and the system temp folder.
-- A crafted recording (`cases.jsonl`, `rust/app-cases/`) that makes rust-anything run commands it
+- A crafted recording (`cases.jsonl`, `rust/app-cases/`) that makes python-anything run commands it
   wasn't told to run.
 - The release pipeline: the published binaries, the npm package or the crates.io crate not
   matching the tagged source.

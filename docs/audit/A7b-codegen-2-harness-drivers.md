@@ -140,7 +140,7 @@ dir `.../scratchpad/a7b/`). Nothing was built inside the repository and no repo 
 - What happens: after editing `port.rs` and running `diff` without `build`, these languages test the previous library;
   a previously passing port keeps "passing" while the source now differs (or vice versa). `gate` rebuilds first
   (`gate.rs:910`), so only plain `diff`, `fuzz`, `bench` and anything that quotes a diff result are exposed.
-- Failing scenario: agent changes `port.rs` to a version that breaks 40 cases, runs `rust-anything diff` (forgets `build`),
+- Failing scenario: agent changes `port.rs` to a version that breaks 40 cases, runs `python-anything diff` (forgets `build`),
   reads "all passed".
 - Fix: extend `stale_build` to the Ruby/C/Go/Java/Kotlin library paths (same mtime rule; include path dependencies and
   `Cargo.lock`); better, `diff` runs `cargo build` itself (cheap when up to date). Test: touch `port.rs`, run `diff` for
@@ -254,7 +254,7 @@ dir `.../scratchpad/a7b/`). Nothing was built inside the repository and no repo 
   distinguishes symbol/string and encodes `-0`/NaN; Java escapes lone surrogates; C# round-trips `$utf16`.
 - A Rust panic is never accepted as an expected result: Python (`PanicException` is a `BaseException`, type mismatch),
   Ruby (`Rust panic:` prefix check), Java, PHP, C#, PowerShell (message / type checks). Swift is the documented exception (A7b-08).
-- Error mapping: Java `RustAnythingError.from` maps `Err("Type: msg")` to the named `RuntimeException` subclass and
+- Error mapping: Java `PythonAnythingError.from` maps `Err("Type: msg")` to the named `RuntimeException` subclass and
   falls back visibly (a checked exception becomes `RuntimeException`, which mismatches the recorded type, so the
   difference is surfaced, not hidden); C#, PHP, PowerShell and Ruby do the same with a visible fallback type. Swift
   compares type and message.

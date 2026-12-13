@@ -72,7 +72,7 @@ JSON path of `index.cjs` and on the binary wire (as JSON text, tag 8), and `inde
 takes `serde_json::Value` as that marker; `js::RegExp::from_value` reads it and `to_value` writes
 one. `lastIndex` and other own properties do not cross. A port that takes the user's pattern must
 reproduce the original's engine on it (V8's syntax, its errors and its matching): `bridge` says so
-for each such parameter, and a [domain](../skills/rust-anything/languages/typescript.md#declare-the-domain)
+for each such parameter, and a [domain](../skills/python-anything/languages/typescript.md#declare-the-domain)
 narrows what `record`, `fuzz` and `gate` draw for it.
 
 ## Python

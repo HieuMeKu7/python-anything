@@ -9,11 +9,11 @@ description: Ошол эле буйруктар HTTP серверлерди да
 `PORT`'тон же буйруктагы `{port}`'тон алат (дайыма бир эле портто угуучу сервер үчүн `--port`):
 
 ```sh
-rust-anything app record . --http -- node server.js
-rust-anything app replay .
-rust-anything app front-door .                                    # axum: every route proxied
-rust-anything app wire . api --route 'GET /users/{id}' --route '*'
-rust-anything app lift .
+python-anything app record . --http -- node server.js
+python-anything app replay .
+python-anything app front-door .                                    # axum: every route proxied
+python-anything app wire . api --route 'GET /users/{id}' --route '*'
+python-anything app lift .
 ```
 
 - Суроо-талаптар колдонмонун документациясындагы `curl` саптарынан (`curl -X POST -d ... http://localhost:8080/x`),

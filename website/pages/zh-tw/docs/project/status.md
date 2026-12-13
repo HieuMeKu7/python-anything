@@ -1,6 +1,6 @@
 ---
 title: 狀態
-description: rust-anything 目前有哪些功能可用，以及每個部分最近一次是如何檢查的。
+description: python-anything 目前有哪些功能可用，以及每個部分最近一次是如何檢查的。
 ---
 
 # 狀態

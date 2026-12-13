@@ -1,13 +1,13 @@
 ---
 title: Doctor
-description: rust-anything doctor checks the language runtimes, the agent setup and the MCP server, with the command that fixes each problem.
+description: python-anything doctor checks the language runtimes, the agent setup and the MCP server, with the command that fixes each problem.
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` checks the language runtimes, the agent setup and the MCP server, and prints the command that fixes each problem. It exits 1 when something required is missing, and its last line names the required checks that failed. `--json` gives the same verdict as `"ok"`, next to `"checks"`.
@@ -24,13 +24,13 @@ Required: cargo 1.97+ with rustfmt and clippy, the C linker `cc` on macOS and Li
 
 These never make `doctor` exit 1; a problem shows as `warn`, `missing` or `unknown` with a fix.
 
-- `mcp on PATH`: whether `rust-anything` is on PATH, and whether it is the binary that runs `doctor`. An MCP config that starts `rust-anything mcp` by name, as the Claude Code plugin's does, cannot start the server without it. In a cloud environment, a setup script can run `cargo install rust-anything`.
+- `mcp on PATH`: whether `python-anything` is on PATH, and whether it is the binary that runs `doctor`. An MCP config that starts `python-anything mcp` by name, as the Claude Code plugin's does, cannot start the server without it. In a cloud environment, a setup script can run `cargo install python-anything`.
 - `node for this project`: whether the first `node` on PATH, the one `record`, `diff`, `gate` and `bench` start, matches what the current folder or a folder above asks for in `engines.node` (`package.json`), `.nvmrc`, `.node-version` or `mise.toml`.
-- `test environment`: what makes rust-anything's own tests fail or skip: running as root, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` or `JDK_JAVA_OPTIONS` set, and on Linux a `C` or `POSIX` locale.
+- `test environment`: what makes python-anything's own tests fail or skip: running as root, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` or `JDK_JAVA_OPTIONS` set, and on Linux a `C` or `POSIX` locale.
 - `jfr`: the JDK tool Java `profile` reads its recordings with. On macOS, when it is not on PATH, `profile` uses the one in the JDK `/usr/libexec/java_home` names.
 - `claude CLI` and `codex CLI`: the agents `go --agent claude` and `go --agent codex` start, found on PATH.
 - `ps, kill` (Linux): what `record --http` stops the server and its child processes with (`procps`).
-- Under the runtime rows: `ruby` on Linux also needs Ruby's headers and libclang (`ruby-dev`, `libclang-dev`); `wasm-bindgen` must match the version the current folder's `Cargo.lock` pins; `go` on Linux warns when cgo would look for `gcc` and only `cc` is there; `ruby` and `swiftc` probe the programs `RUBY` and `SWIFTC` name when set, as `python3` does with `RUST_ANYTHING_PYTHON`.
+- Under the runtime rows: `ruby` on Linux also needs Ruby's headers and libclang (`ruby-dev`, `libclang-dev`); `wasm-bindgen` must match the version the current folder's `Cargo.lock` pins; `go` on Linux warns when cgo would look for `gcc` and only `cc` is there; `ruby` and `swiftc` probe the programs `RUBY` and `SWIFTC` name when set, as `python3` does with `PYTHON_ANYTHING_PYTHON`.
 
 ## For contributors
 

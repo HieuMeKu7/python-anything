@@ -4,14 +4,14 @@
 
 Everything under `demo/` except `real-world/eslint-rs` and `real-world/prettier-rs` (those are A10a).
 Method: read every hand-written `port.rs`, then rebuilt independent oracles in a scratch folder
-(`/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A10b/`) and ran
+(`/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A10b/`) and ran
 the committed cases and fresh random inputs against the real original or a reference. No file in the repo
 was changed except this report. No `cargo` was run inside the repo (scratch crates use their own target dirs
 and `--offline`).
 
 | Area | Read | Not read / sampled |
 | --- | --- | --- |
-| `real-world/python-colorsys-rs` | `port.rs` 1-142, `lib.rs` 1-201, `__init__.py` 1-97, README, Cargo.toml, build.rs, `rust-anything.json` (head), `cases.jsonl` (all 2,400 re-run, see below) | `pyconv.rs`, `pynum.rs`, `js.rs` (generated helpers) |
+| `real-world/python-colorsys-rs` | `port.rs` 1-142, `lib.rs` 1-201, `__init__.py` 1-97, README, Cargo.toml, build.rs, `python-anything.json` (head), `cases.jsonl` (all 2,400 re-run, see below) | `pyconv.rs`, `pynum.rs`, `js.rs` (generated helpers) |
 | `real-world/go-path-rs` | `port.rs` 1-314, README, Cargo.toml, `lib.rs` 1-80, `go/path.go` 1-60, cases (all 2,642 re-run) | rest of `lib.rs`, `wire.rs` (md5-identical to 21 other generated copies) |
 | `real-world/ruby-shellwords-rs` | `port.rs` 1-310, `ruby/shellwords_rs.rb`, README, cases (all 1,617 re-run) | `rbconv.rs`, `lib.rs`, shadow rb |
 | `real-world/java-jdk-rs` | `port.rs` 1-216, `original/Jdk.java`, README, cases (aggregated) | `lib.rs`, `wire.rs`, `java/` wrappers |
@@ -22,8 +22,8 @@ and `--offline`).
 | `real-world/fuse-rs` | `port.rs` 1-807, `lib.rs` 1-235, `adapter/relevance.ts`, `fuse.mjs`, `bench.mjs`, README | `wire.rs`, `js.rs`, `index.cjs`; original not on disk |
 | `real-world/json-server-rs` | README, `app/src/main.rs`, `app-rs/src/port/server.rs` 1-120, all five `tests/recorded.rs`, `oracle.mjs` 1-60, case counts and categories (514 `.toml`/`.body` pairs, 3,399 unit cases) | `service-rs/port.rs`, `cli.rs`, `db.rs`, `index.rs`, rest of `server.rs`, `json-server-js/src/*` (about 5,000 lines), `tests/node-oracle.json` (820 KB, size only), bench JSON |
 | `real-world/ffmpeg-rs` | README, `verify.sh`, `prepare.sh`, wrappers (md5, crc), `mathematics-rs/port.rs` 1-135, `parseutils-rs/port.rs` 1-218, `adler32-rs/port.rs` 1-40, crc `port.rs` 40-142, sha `port.rs` 255-303, murmur3 `port.rs` 100-138, base64 `port.rs` 30-60 and 125-193, Cargo.toml of every crate | `avstring-rs`, `rational-rs`, most of md5/sha/murmur3/adler32 bodies, `lib.rs` of each crate, `bench/`, `scripts/inputs.py` (393 lines) |
-| `demo/fuzzy-napi`, `demo/fuzzy-rs` | all of `port.rs`, `lib.rs`, shadow ts, README, `rust-anything.json`; the two `cases.jsonl` are byte-identical | `utf16.rs` (identical to x18n-search's) |
-| `demo/x18n-search` | `port.rs` 1-398, README, `search.ts`, `race.ts`, `rust-anything.json` | `bench.ts`, `lib.rs` |
+| `demo/fuzzy-napi`, `demo/fuzzy-rs` | all of `port.rs`, `lib.rs`, shadow ts, README, `python-anything.json`; the two `cases.jsonl` are byte-identical | `utf16.rs` (identical to x18n-search's) |
+| `demo/x18n-search` | `port.rs` 1-398, README, `search.ts`, `race.ts`, `python-anything.json` | `bench.ts`, `lib.rs` |
 | `demo/x18n-core` | `port.rs` of contracts, keys, plugins, schema, text, locale (all), project 1-819 (all), README, `smoke/shadow-smoke.ts`; case counts for every unit | `message-tree-rs/port.rs` (282 lines), all `wire.rs`/`js.rs`/`index.cjs`/`shadow/*`, `smoke/bench.mjs` beyond the path lines |
 | `demo/x18n-builtins/formats-shared-rs` | `port.rs` 1-305, README | rest |
 | `demo/fixtures` (8 crates) | `port.rs` of async, c-checksum, c-text, classes, go-strkit, java-text, python-textkit, ruby-textkit | all generated glue, Java wrappers, shadow files, bench |

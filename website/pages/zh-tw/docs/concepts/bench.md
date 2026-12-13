@@ -6,7 +6,7 @@ description: bench 會在原始版本與 Rust 版本上（包含橋接）為已�
 # 基準測試
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` 會在原始版本與建置好的 Rust 模組上（包含橋接）為已錄製的案例計時，並回傳各列結果與附帶建議的結論：出貨、將較慢的函式留在來源語言，或移植更大的單元。加速比低於 1 代表以呼叫端的呼叫方式而言，移植版本比較慢。`--min-ms` 設定每個函式在每一側的最短量測時間（預設 200）。

@@ -36,7 +36,7 @@ those greps could still exist.
   Only `behavior` is ever asserted to fail through `gate::gate()` (`tests/fuzz.rs`). Deleting the
   line that adds `literals`, `tests`, `recording` or `size` to `run()` fails no test I found.
 - Three gate bypasses are reachable by editing files an agent can edit, and no test probes them:
-  delete `recorded-from.json` (A9a-01), set `"lifted": true` in `rust/app/rust-anything.json`
+  delete `recorded-from.json` (A9a-01), set `"lifted": true` in `rust/app/python-anything.json`
   (A9a-02), append the failing cases to `known-diffs.jsonl` (A9a-03).
 - The `enable` refusal ("refuses while a recorded case differs") has no test; `tests/switch.rs`
   calls the library `enable::enable`, which has no such check (A9a-08).
@@ -69,13 +69,13 @@ those greps could still exist.
 
 ### A9a-02 [H4/H2] [HIGH] [CONFIRMED] A `"lifted": true` flag in an editable JSON file makes `gate` skip every behavioral and cheat check, and still print "checked by `app replay`"
 - Where: `src/gate.rs:864-896` (`lifted_into`, `lifted_checks`), test `src/gate.rs:1425-1448`.
-- What happens: `gate` on a unit crate reads `rust/app/rust-anything.json`; when `lifted` is true
+- What happens: `gate` on a unit crate reads `rust/app/python-anything.json`; when `lifted` is true
   and the crate is one of the app's units, it runs only `rust_checks` (fmt, clippy, cargo test,
   unsafe), lockfile, advisories and `ported`, then adds a `lifted` check with `passed: true`
-  and detail "what it does is checked by `rust-anything app replay` on the app's recorded cases, not
+  and detail "what it does is checked by `python-anything app replay` on the app's recorded cases, not
   here". No `literals`, `tests`, `recording`, `size`, `error cases`, `behavior` or `api`.
 - Failing scenario: a port with a hard-coded table, no `todo!()`, in a repo where the agent sets
-  `"lifted": true` and lists the crate in `units` of `rust/app/rust-anything.json` (the test at
+  `"lifted": true` and lists the crate in `units` of `rust/app/python-anything.json` (the test at
   `gate.rs:1433-1442` is the exact recipe). `gate` passes. Even for a genuine lift, the `lifted` check
   is unconditionally `passed: true`: `gate` never runs, or checks that anyone ran, the replay it says
   covers the behavior.
@@ -131,7 +131,7 @@ those greps could still exist.
   `TestCounts` but never compared in `tests_check` (grep: it appears only at `gate.rs:676,687,705,710`),
   so turning a failing test into `#[should_panic]` passes. Ignoring through `#[cfg_attr(all(), ignore)]`
   does not match `#\[\s*ignore\b`. With no baseline the check passes ("saved as the baseline once gate
-  passes"), and the advertised remedy is "delete `.rust-anything/tests.json`".
+  passes"), and the advertised remedy is "delete `.python-anything/tests.json`".
 - Failing scenario: a failing `#[test]` is changed to `#[test] #[should_panic]`, or its assertions
   to `assert!(true)`. The counts are equal; the next gate passes.
 - Fix / verification improvement: also ratchet `should_panic`; count `cfg_attr(.., ignore)`; treat
@@ -167,7 +167,7 @@ those greps could still exist.
   replays whatever library is there. Even for the covered kinds the mtime check ignores `build.rs`,
   `Cargo.lock`, path dependencies, and `include_str!`ed files.
 - Failing scenario: Java port matches; agent edits `port.rs` to something wrong or to a hard-coded table;
-  `rust-anything diff` (no build) reports the old binary's `100%`. `gate` rebuilds first, so the damage is
+  `python-anything diff` (no build) reports the old binary's `100%`. `gate` rebuilds first, so the damage is
   a green `diff` and `report`/`bench` numbers for an old build, and `fuzz --keep` against it.
 - Fix / verification improvement: record a source hash in the built artifact's manifest at `build` and
   compare it in `diff` for every kind; test per kind: build, touch `port.rs` with new bytes, `diff` must
@@ -191,7 +191,7 @@ those greps could still exist.
 ### A9a-09 [H6/H2] [MEDIUM] [CONFIRMED] Which tests skip silently, and what each STATUS "Tested" label has behind it in CI
 `common::have()` runs `<tool> --version` (`-version` for java/kotlinc, `version` for go) and treats any
 non-zero exit or spawn error as "absent", so a broken tool skips like a missing one; a skipped test
-prints to stderr only and is reported `ok`. `RUST_ANYTHING_REQUIRE` turns it into a failure, but CI
+prints to stderr only and is reported `ok`. `PYTHON_ANYTHING_REQUIRE` turns it into a failure, but CI
 sets it as follows: Ubuntu `check`: `node,cargo`; macOS: `node,python3,go,ruby,java,cc,cargo,pwsh`;
 Windows: `node,python,go,ruby,java,cargo` (runs only `analyze`, `diff_missing_folder`, `doctor`,
 `native`, one lib test); PowerShell job: `pwsh,cargo`.
@@ -218,7 +218,7 @@ Windows: `node,python,go,ruby,java,cargo` (runs only `analyze`, `diff_missing_fo
 
 ### A9a-10 [H6] [LOW] [CONFIRMED] Silent skips with no message
 - `tests/loop.rs:1916-1930` (`android_build_installs_a_jni_library`): `else { return; }` twice, no
-  `eprintln!`, not in `common`, so `RUST_ANYTHING_REQUIRE` cannot reach it.
+  `eprintln!`, not in `common`, so `PYTHON_ANYTHING_REQUIRE` cannot reach it.
 - `tests/analyze.rs:1374-1376`: returns when run as root; in this container (root) it never asserts.
 - `tests/native.rs:994,1044,1204`: `have("python3")` on Windows (see table).
 - Fix: route every skip through `common::missing` so it is logged and requirable.

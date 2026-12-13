@@ -6,7 +6,7 @@ description: bench misst die aufgezeichneten Fälle auf dem Original und auf dem
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 `bench` misst die aufgezeichneten Fälle auf dem Original und auf dem gebauten Rust-Modul, Bridge eingeschlossen, und liefert die Zeilen und ein Urteil mit Empfehlung: ausliefern, die langsameren Funktionen in der Quellsprache belassen oder eine größere Unit portieren. Ein Speedup unter 1 bedeutet, dass die Portierung langsamer ist, so wie ihre Aufrufer sie aufrufen. `--min-ms` legt die minimale Messzeit pro Funktion und Seite fest (Standard 200).

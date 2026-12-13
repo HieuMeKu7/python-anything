@@ -5,11 +5,11 @@
 fn js_compat_json_module_is_the_generated_js_rs() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/crates/js-compat/src/json.rs");
     if std::env::var_os("UPDATE_JS_COMPAT").is_some() {
-        std::fs::write(path, rust_anything::codegen::JS_RS).unwrap();
+        std::fs::write(path, python_anything::codegen::JS_RS).unwrap();
     }
     let shipped = std::fs::read_to_string(path).unwrap();
     assert!(
-        shipped == rust_anything::codegen::JS_RS,
+        shipped == python_anything::codegen::JS_RS,
         "{path} differs from codegen::JS_RS: rerun with UPDATE_JS_COMPAT=1"
     );
 }

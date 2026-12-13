@@ -1,6 +1,6 @@
 ---
 title: Орнату
-description: rust-anything-ті crates.io, npm немесе release бинарлық файлынан орнату, және әр тілге қажет runtime-дар.
+description: python-anything-ті crates.io, npm немесе release бинарлық файлынан орнату, және әр тілге қажет runtime-дар.
 ---
 
 # Орнату
@@ -10,13 +10,13 @@ description: rust-anything-ті crates.io, npm немесе release бинарл
 ::: tabs
 == cargo
 ```sh
-cargo install rust-anything
-rust-anything setup
+cargo install python-anything
+python-anything setup
 ```
 == npm
 ```sh
-npm install -g rust-anything
-rust-anything setup
+npm install -g python-anything
+python-anything setup
 ```
 :::
 
@@ -26,7 +26,7 @@ macOS, Linux және Windows үшін дайын бинарлық файлда�
 
 ```text
 /plugin marketplace add erkamyaman/rust-anything
-/plugin install rust-anything@rust-anything
+/plugin install python-anything@python-anything
 ```
 
 ## Бастапқы кодтан
@@ -47,7 +47,7 @@ Windows-тағы нативті CI `x86_64-pc-windows-msvc` Rust target-ін қ�
 toolchain-ін және **Desktop development with C++** workload-ы бар Visual Studio Build Tools орнатыңыз;
 C компиляторы мен linker C bridge-тері және нативті Rust кеңейтімдері үшін қажет. Көшіріп жатқан
 бастапқы тіліңіздің runtime-ын орнатыңыз. Python `python3` немесе `python` ретінде қолжетімді болуы
-мүмкін; rust-anything екеуін де анықтайды. GNU Windows target-і CI-да тексерілмейді.
+мүмкін; python-anything екеуін де анықтайды. GNU Windows target-і CI-да тексерілмейді.
 
 Нативті bridge интеграциялық тесттерін Developer PowerShell терезесінен іске қосыңыз:
 
@@ -66,11 +66,11 @@ Visual Studio Developer PowerShell ішінен іске қосып, `where.exe 
 Тесттер уақытша бумаларды қолданады, оның ішінде бос орындар мен Unicode таңбалары бар жол да бар, және
 сәтті іске қосудан кейін генерацияланған артефактілерді жояды.
 
-Агенттер үшін `rust-anything setup` барлығын тіркейді (Жылдам бастау бөлімін қараңыз). MCP серверді оның
+Агенттер үшін `python-anything setup` барлығын тіркейді (Жылдам бастау бөлімін қараңыз). MCP серверді оның
 орнына бір жобаға қолмен қосу үшін (`.mcp.json`):
 
 ```json
-{ "mcpServers": { "rust-anything": { "command": "rust-anything", "args": ["mcp"] } } }
+{ "mcpServers": { "python-anything": { "command": "python-anything", "args": ["mcp"] } } }
 ```
 
 Әр құрал, оның параметрлері және ол неге қол тигізуі мүмкін: [docs/tools.md](/docs/reference/mcp-tools). Сервер
@@ -78,12 +78,12 @@ Visual Studio Developer PowerShell ішінен іске қосып, `where.exe 
 ## Жаңарту немесе жою
 
 ```sh
-cargo install rust-anything                                    # жаңарту (Cargo)
-npm install -g rust-anything@latest                            # жаңарту (npm)
-rust-anything setup                                            # агент баптауларын жаңарту
-rust-anything setup --remove && cargo uninstall rust-anything  # жою (Cargo)
-rust-anything setup --remove && npm uninstall -g rust-anything # жою (npm)
+cargo install python-anything                                    # жаңарту (Cargo)
+npm install -g python-anything@latest                            # жаңарту (npm)
+python-anything setup                                            # агент баптауларын жаңарту
+python-anything setup --remove && cargo uninstall python-anything  # жою (Cargo)
+python-anything setup --remove && npm uninstall -g python-anything # жою (npm)
 ```
 
-`setup --remove` тек rust-anything жазбаларын алып тастайды; ол сақтаған көшірмелер
-(`<file>.rust-anything.bak`) өзіңіз жоймайынша қала береді.
+`setup --remove` тек python-anything жазбаларын алып тастайды; ол сақтаған көшірмелер
+(`<file>.python-anything.bak`) өзіңіз жоймайынша қала береді.

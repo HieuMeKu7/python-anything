@@ -17,10 +17,10 @@ description: PHP önizlemededir. analyze bir PHP uygulamasını planlar ve bir P
 Bir PHP CLI'ı ya da sunucusu kaydedilebilir, yeniden oynatılabilir ve bir Rust front door'unun arkasına konabilir:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Birimlerini PHP'nin FFI'ı üzerinden Rust'a port etmek bir sonraki adımdır ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). O zamana kadar `bridge`, PHP birimlerini açık bir mesajla reddeder.

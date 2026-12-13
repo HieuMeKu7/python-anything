@@ -6,7 +6,7 @@ description: O bench mede os casos registados no original e no Rust, bridge incl
 # Bench
 
 ```sh
-rust-anything bench <crate>
+python-anything bench <crate>
 ```
 
 O `bench` mede o tempo dos casos registados no original e no módulo Rust compilado, bridge incluída, e devolve as linhas e um veredicto com recomendações: publicar, manter as funções mais lentas na linguagem de origem ou migrar uma unidade maior. Um ganho inferior a 1 significa que a migração é mais lenta tal como os seus chamadores a chamam. `--min-ms` define o tempo mínimo medido por função e por lado (predefinição 200).

@@ -2,7 +2,7 @@ mod common;
 
 use std::{path::Path, process::Command};
 
-use rust_anything::{
+use python_anything::{
     codegen_java::{DRIVER_JAVA, ERROR_JAVA, JSON_JAVA, WIRE_JAVA},
     harness::DiffOutcome,
 };
@@ -15,7 +15,7 @@ fn java_record_and_diff_keep_a_lone_surrogate_readable() {
     }
 
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-java-surrogate-{}",
+        "python-anything-java-surrogate-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -49,10 +49,10 @@ public class Quoted {
 }
 "#,
     )?;
-    std::fs::write(root.join("RustAnythingDriver.java"), DRIVER_JAVA)?;
-    std::fs::write(root.join("RustAnythingJson.java"), JSON_JAVA)?;
-    std::fs::write(root.join("RustAnythingWire.java"), WIRE_JAVA)?;
-    std::fs::write(root.join("RustAnythingError.java"), ERROR_JAVA)?;
+    std::fs::write(root.join("PythonAnythingDriver.java"), DRIVER_JAVA)?;
+    std::fs::write(root.join("PythonAnythingJson.java"), JSON_JAVA)?;
+    std::fs::write(root.join("PythonAnythingWire.java"), WIRE_JAVA)?;
+    std::fs::write(root.join("PythonAnythingError.java"), ERROR_JAVA)?;
     std::fs::write(
         root.join("targets.json"),
         r#"{"unquote":["acme.Quoted","unquote"],"length":["acme.Quoted","length"],"fail":["acme.Quoted","fail"],"halves":["acme.Quoted","halves"],"keyed":["acme.Quoted","keyed"]}"#,
@@ -73,17 +73,17 @@ public class Quoted {
     run(Command::new("javac").current_dir(root).args([
         "-d",
         ".",
-        "RustAnythingDriver.java",
-        "RustAnythingJson.java",
-        "RustAnythingWire.java",
-        "RustAnythingError.java",
+        "PythonAnythingDriver.java",
+        "PythonAnythingJson.java",
+        "PythonAnythingWire.java",
+        "PythonAnythingError.java",
         "acme/Quoted.java",
     ]))?;
 
     run(Command::new("java").current_dir(root).args([
         "-cp",
         ".",
-        "rustanything.RustAnythingDriver",
+        "pythonanything.PythonAnythingDriver",
         "record",
         "targets.json",
         "inputs.json",
@@ -119,7 +119,7 @@ public class Quoted {
     run(Command::new("java").current_dir(root).args([
         "-cp",
         ".",
-        "rustanything.RustAnythingDriver",
+        "pythonanything.PythonAnythingDriver",
         "diff",
         "targets.json",
         "cases.jsonl",

@@ -1,28 +1,28 @@
-# rust-anything and REA, side by side
+# python-anything and REA, side by side
 
 What each project does, how each decides what it may claim, and which of REA's practices this
-change brings into rust-anything, with the tests that hold them. REA (Reverse Engineer Anything,
+change brings into python-anything, with the tests that hold them. REA (Reverse Engineer Anything,
 `morluto/rea`, npm `rea-agents`) is the project DECISIONS D1 already names as the same shape: a
 toolkit a coding agent drives, with the checks the agent cannot do reliably built in.
 
 ## Method
 
-- **Versions read.** rust-anything 5.2.0 at `9dde0cb`. REA 7.0.0 at `35f5e10` (2026-12-07), a
+- **Versions read.** python-anything 5.2.0 at `9dde0cb`. REA 7.0.0 at `35f5e10` (2026-12-07), a
   shallow clone. Paths below that start with `src/`, `docs/`, `scripts/` or `tests/` inside REA are
   relative to the REA repository and say so.
 - **Five read-only studies of REA**, one per area: architecture and tool catalog; evidence,
   caching, verification and setup; result shape, errors, limits and CLI/MCP parity; JavaScript
   analysis; process supervision and runtime capture. Each REA claim below names the file it comes
   from. Nothing was copied: both projects are MIT, and every idea taken was rewritten in
-  rust-anything's own terms.
-- **Measured before changing.** rust-anything was run on REA's own repository (`analyze`,
+  python-anything's own terms.
+- **Measured before changing.** python-anything was run on REA's own repository (`analyze`,
   `obligations`), and `profile` on a TypeScript project compiled with source maps, to see whether
   the gaps the studies suggested were real (sections 1 and 7). Sizes are bytes of compact JSON
   unless said otherwise. Machine: Linux x86_64 container, 4 cores.
 
 ## The two projects
 
-| | rust-anything | REA |
+| | python-anything | REA |
 | --- | --- | --- |
 | For | Moving code to Rust piece by piece and proving each piece behaves as before | Explaining how a feature of an app works, down to the binary, with the evidence behind each claim, so an agent can build its own version |
 | Input | A repository's source in 11 languages: TypeScript/JavaScript, Python, Go, Ruby, Java, Kotlin, C, C#, PHP, PowerShell, Swift | Shipped artifacts: native binaries, JavaScript and Electron apps, .NET assemblies, APKs, firmware images, websites, network captures |
@@ -36,20 +36,20 @@ toolkit a coding agent drives, with the checks the agent cannot do reliably buil
 Both are built on the same refusals, reached separately:
 
 - **An unknown is not a pass.** REA: "`fail`, `unknown`, `unsupported`, `truncated`, and `skipped`
-  never aggregate to `pass`" (`docs/development/reconstruction-readiness.md`). rust-anything:
+  never aggregate to `pass`" (`docs/development/reconstruction-readiness.md`). python-anything:
   "A check that cannot run fails; it never reads as nothing to check" (L16).
 - **Loosening is visible.** REA counts every normalisation it applies to a replay
-  (`src/application/environment/environmentCompareDiff.ts`); rust-anything prints every tolerance,
+  (`src/application/environment/environmentCompareDiff.ts`); python-anything prints every tolerance,
   key-order relaxation and known difference on the verdict's first line (L17).
 - **Obligation ledgers that close only on proof.** REA's
   `build_reconstruction_obligation_ledger` closes a claim only with a verifier bound to the owner's
   digest, and an empty bundle gives an `unknown` ledger, never closure
-  (`docs/reference/reconstruction-obligation-ledgers.md`). rust-anything's `obligations` registry
+  (`docs/reference/reconstruction-obligation-ledgers.md`). python-anything's `obligations` registry
   calls no surface family complete, and only a person waives or attests (O26, O39).
 - **The agent drives; the tool checks.** Neither calls a model itself. Both ship a skill whose
   rules are pinned by tests.
 
-They differ in what they check. rust-anything compares a port with the original, function by
+They differ in what they check. python-anything compares a port with the original, function by
 function and then process by process. REA establishes what an artifact does, and leaves the
 comparison of a rebuild to the project that rebuilds it: its DX-Ball showcase rebuilt one function
 in C and checked it against 3,205 cases of the original x86 code in the reconstruction's own
@@ -68,7 +68,7 @@ The budget never refuses work and never truncates; an invalid budget setting lea
 complete rather than guessing. Admission limits, which do refuse work, are a separate thing with
 their own facts.
 
-**rust-anything before.** Every tool answered with its complete result. Run on REA's repository,
+**python-anything before.** Every tool answered with its complete result. Run on REA's repository,
 `analyze` answered with 792,878 bytes (310 units; 1,112,712 bytes as the CLI pretty-prints it),
 `obligations` with 7,556,188 bytes (25,148 obligations, 4,504 unresolved sites) and
 `obligations --check` with 7,379,362 bytes: about 264,000, 2,520,000 and 2,460,000 tokens. No agent
@@ -87,7 +87,7 @@ the failure. A tag without a classification row fails compilation
 (`src/domain/analysisErrorClassification.ts`, `src/domain/analysisErrorProjection.ts`); a script
 generates the error catalogue and its JSON Schema (`scripts/generate-error-schema.mjs`).
 
-**rust-anything.** MCP failures carry `code`, `retryable` and `next`, but the code is found by
+**python-anything.** MCP failures carry `code`, `retryable` and `next`, but the code is found by
 matching the error's text against 17 kinds in order (`FAILURES` in `src/mcp.rs`), and O41 records
 one case where the order mattered. The CLI prints the message only. Not changed here: it touches
 every command. It is the first follow-up below.
@@ -102,7 +102,7 @@ gives `partial` with reasons, never a digest (`src/domain/directoryTreeDigest.ts
 identity covers the release and the bytes of every embedded script
 (`src/filesystem/ProducerIdentity.ts`).
 
-**rust-anything before.** `recorded-from.json` held one FNV-1a 64 fingerprint over the unit and
+**python-anything before.** `recorded-from.json` held one FNV-1a 64 fingerprint over the unit and
 the files it imports, so a stale recording could only say "the unit changed", and the framing of
 the hash (NUL separators) let different file sets give the same input.
 
@@ -117,7 +117,7 @@ is `unchanged`, `changed` or `unknown`; a verification summary must count its it
 (`src/domain/coverage.ts`, `src/domain/process/processComparison.ts`,
 `src/domain/reconstructionVerificationSchemas.ts`).
 
-**rust-anything.** `diff`, `gate`, `held-out` and `selftest` already refuse what they cannot
+**python-anything.** `diff`, `gate`, `held-out` and `selftest` already refuse what they cannot
 check (L16, L17, L18). One place did not: `doctor::grade` graded a runtime whose version it could
 not read as `ok`, so a required `cargo` that printed something unexpected passed the minimum-version
 check, and with `JAVA_TOOL_OPTIONS` set it read Java's version from the JVM's notice about those
@@ -140,7 +140,7 @@ options. **Adopted** (item 4).
 - Coverage matrices: each provider capability names its test cases or an exemption with a reason,
   and stale entries fail (`tests/conformance/providerCapabilityConformance.test.ts`).
 
-**rust-anything.** `selftest` plants wrong ports and requires the check meant to refuse each to do
+**python-anything.** `selftest` plants wrong ports and requires the check meant to refuse each to do
 so (L18); `tests/tools.rs` checks tool and CLI parameters against each other and regenerates
 `docs/tools.md`; `tests/plugin.rs` pins every rule of the skill; mutation testing is run by hand
 with the rules in `docs/pitfalls.md`. There are no CLI transcript goldens, no comparison of CLI and
@@ -157,7 +157,7 @@ kept, not dropped (`src/process/ProcessOwnership.ts`, `src/process/ProcessOwners
 head and a tail with both counts, cut on UTF-8 boundaries, and the stream is drained to its end
 (`src/process/BoundedOutputExcerpt.ts`).
 
-**rust-anything.** Every child runs through `crate::process`: stdin closed, a time limit, its own
+**python-anything.** Every child runs through `crate::process`: stdin closed, a time limit, its own
 process group, and capture that a shutdown can wake on Unix (L20). A daemon that leaves the group
 (`setsid`) is out of reach, as it is for REA without the token sweep. Follow-up 2.
 
@@ -173,7 +173,7 @@ comment tokens; index-map sections are never fetched, and that is a stated limit
 (`src/domain/sourceMapFormat.ts`, `src/javascript/sourceMaps/SourceMapDecoder.ts`). Call
 resolution stays inside one file.
 
-**rust-anything.** oxc parses every file; `bridge` follows types through imports, re-exports and
+**python-anything.** oxc parses every file; `bridge` follows types through imports, re-exports and
 `extends`, and its rules are shared with `analyze` and `profile`; calls are followed, into other
 units too, to keep a caller of a function that reaches app state (`bridge::state_through_calls`). It did not read source
 maps. A workload that ran compiled JavaScript was profiled at `dist/`, outside every unit, so
@@ -185,7 +185,7 @@ REA's decoding rules.
 **REA** has no CPU profiler. Its only hot-code signal is V8 precise coverage (call counts per
 range) over the DevTools protocol (`src/browser/execution/CdpPreciseCoverage.ts`).
 
-**rust-anything** profiles with each runtime's own profiler (node `--cpu-prof`, cProfile, Go pprof,
+**python-anything** profiles with each runtime's own profiler (node `--cpu-prof`, cProfile, Go pprof,
 JFR, a Ruby tracer; S8, S13) and ranks the repository's functions by inclusive time. With item 5 it
 now also places compiled JavaScript at its source.
 
@@ -204,24 +204,24 @@ now also places compiled JavaScript at its source.
 - `doctor` can be scoped to one provider or client; only the checks in scope decide the exit code
   (`src/application/DoctorScope.ts`).
 
-**rust-anything.** `setup` writes each agent's file through a temporary file and keeps the first
-`.rust-anything.bak` as the file before the first change, by design and with a test
+**python-anything.** `setup` writes each agent's file through a temporary file and keeps the first
+`.python-anything.bak` as the file before the first change, by design and with a test
 (`the_backup_keeps_the_file_as_it_was_before_the_first_change`). `doctor` checks runtimes, agent
 entries and the MCP server, and **now grades an unreadable version `unknown`** (item 4). The rest
 is follow-ups 6 and 9.
 
 ### 10. Differential testing
 
-REA has no function-level differential runner (section "What they share"). rust-anything's core
+REA has no function-level differential runner (section "What they share"). python-anything's core
 is one: `record`, `diff`, `gate` (with `literals`, `tests`, `recording`, `spawns` and `held-out`),
 `fuzz`, `selftest`, then `app record` and `app replay` at the process boundary and `lift`. This is
-where rust-anything is ahead, and REA offers nothing to take here.
+where python-anything is ahead, and REA offers nothing to take here.
 
 ### 11. Documentation
 
 **REA** refuses literal tool counts in living prose and checks that README translations link to
 the same places (`scripts/lib/docs-facts.mjs`); generated files fail with the command that
-regenerates them (`scripts/lib/generated-file.mjs`). **rust-anything** keeps `docs/pitfalls.md`,
+regenerates them (`scripts/lib/generated-file.mjs`). **python-anything** keeps `docs/pitfalls.md`,
 `DECISIONS.md` and `docs/STATUS.md`, and "every number in the docs is measured", but nothing checks
 the 26 README translations against `README.md`: commits `6adbf6a` and `38ae3cf` each edited all of
 them by hand. Follow-up 13.
@@ -234,7 +234,7 @@ Each item names its REA source, what changed, and the tests that hold it.
    `src/domain/agentResultBudget.ts`, `src/server/ToolResultDelivery.ts`).
    - `analyze`, `obligations` and `obligations_check` take `detail`: `auto` (the default over MCP)
      gives the complete result when its compact JSON fits 32,768 bytes
-     (`RUST_ANYTHING_RESULT_BUDGET_BYTES` changes it, `0` turns it off), and otherwise its summary
+     (`PYTHON_ANYTHING_RESULT_BUDGET_BYTES` changes it, `0` turns it off), and otherwise its summary
      view with `delivery` facts; `summary` and `complete` ask for one or the other. The CLI takes
      `--detail` with `--json` and defaults to `complete`, so scripts see no change.
    - The summary keeps the first items of each list, each with `at`, its JSON pointer in the
@@ -271,7 +271,7 @@ Each item names its REA source, what changed, and the tests that hold it.
    `a_long_list_of_changed_files_is_cut_with_a_count`, `digest_keys_are_paths_a_person_writes`.
 4. **`doctor`: an unreadable version is `unknown`, not `ok`** (REA
    `src/domain/evidenceCompletionLedger.ts`, `docs/development/reconstruction-readiness.md`). A
-   runtime that runs but prints no version rust-anything can read, where a minimum applies, is
+   runtime that runs but prints no version python-anything can read, where a minimum applies, is
    `unknown`: the detail quotes what it printed and the minimum, a required one fails the report,
    and the fix for `cargo` is `rustup update stable`. Looking for where else a version was read
    wrongly found one: a JVM started with `JAVA_TOOL_OPTIONS` set prints `Picked up
@@ -316,18 +316,18 @@ Each item names its REA source, what changed, and the tests that hold it.
 ## Considered and not adopted
 
 - **A catalog that advertises a few tools first** (REA's `hot-cold` profile,
-  `src/server/ProgressiveToolCatalog.ts`). REA needs it at 4 MB of tool schemas. rust-anything's
+  `src/server/ProgressiveToolCatalog.ts`). REA needs it at 4 MB of tool schemas. python-anything's
   `tools/list` is 55,221 bytes for 32 tools.
-- **Refusing when even the summary is over the budget**, as REA does. rust-anything answers with
+- **Refusing when even the summary is over the budget**, as REA does. python-anything answers with
   the delivery facts alone, which lead to the kept result, so nothing has to be refused.
-- **Replacing the first setup backup when the file changed since.** rust-anything's
-  `.rust-anything.bak` is defined as the file before the first change, and a test holds it. REA's
+- **Replacing the first setup backup when the file changed since.** python-anything's
+  `.python-anything.bak` is defined as the file before the first change, and a test holds it. REA's
   extra recovery copy is additive and is in follow-up 9.
 - **Content-addressed ids for every verdict** (REA's Evidence ids). A change to every JSON contract
   for a gain the recording digests already give where it matters (knowing what was checked).
   Revisit with follow-up 1.
 
-## Where rust-anything is ahead
+## Where python-anything is ahead
 
 - **Differential testing of a port against its original**, with guards against the ways an agent
   makes a port pass without being the function (literal tables, deleted tests, edited recordings,
@@ -353,10 +353,10 @@ Each item names its REA source, what changed, and the tests that hold it.
    carries workarounds for macOS clone times, WSL's whole-second times and saves during a build.
    REA: `src/process/DarwinHelperCache.ts`, `src/kuna/KunaCacheManifest.ts`.
 4. **The harness in the recording's identity**: the digest of the generated driver and the
-   rust-anything release that wrote it, next to the runtime item 7 saves, so a recording made by an
+   python-anything release that wrote it, next to the runtime item 7 saves, so a recording made by an
    older driver says so before it is compared. REA: `src/filesystem/ProducerIdentity.ts`.
 5. **Pin app replay normalizers to the recording.** They live in
-   `rust/app-cases/rust-anything.json`, which `lift` lists as a gap; whether widening one after
+   `rust/app-cases/python-anything.json`, which `lift` lists as a gap; whether widening one after
    `app record` lets a wrong front door pass was not checked in this change. REA counts each
    normalisation it applies (`src/application/environment/environmentCompareDiff.ts`).
 6. **A scoped `doctor`, and ownership apart from state** for agent entries (`--lang go` decides

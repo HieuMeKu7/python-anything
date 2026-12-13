@@ -1,4 +1,4 @@
-//! Written by `rust-anything app lift`: every route is answered in Rust.
+//! Written by `python-anything app lift`: every route is answered in Rust.
 
 use std::collections::HashMap;
 

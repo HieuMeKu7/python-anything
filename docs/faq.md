@@ -1,6 +1,6 @@
 # FAQ
 
-Questions people ask about rust-anything. Back to the [README](../README.md).
+Questions people ask about python-anything. Back to the [README](../README.md).
 
 ## FAQ
 
@@ -58,7 +58,7 @@ original throws, and needs a recorded failing case for every error path.
 **Will my app's API change?** No. Callers import the same functions (or the shadow module, which
 runs both and returns the original's result while you build confidence).
 
-**Is Rust always faster?** No, and rust-anything says so. A small function called once per item
+**Is Rust always faster?** No, and python-anything says so. A small function called once per item
 is often slower in Rust, because each call crosses a bridge; V8, the JVM and Go run such functions
 in nanoseconds. `profile` finds the loop around it, `--batch` moves the whole loop, and `bench`
 gives a verdict before you ship. Code already compiled by numba, Cython or JAX runs as machine
@@ -132,7 +132,7 @@ lines with the original's and fails above 3x (plus 50 lines for imports and sign
 does, or handling cases one by one. `analyze` lists the crates to use.
 
 **Is the port formally verified? What about Anneal?** No, and they answer different questions.
-Rust Anything checks that a port matches the original program on recorded cases, held-out inputs
+Python Anything checks that a port matches the original program on recorded cases, held-out inputs
 and the checks of `gate`; it proves nothing for inputs it never ran.
 [Anneal](https://github.com/google/anneal) proves Rust code against a spec you write in Lean 4,
 for example that an `unsafe` block is free of undefined behavior. A port that keeps `unsafe` can
@@ -148,12 +148,12 @@ freely, and `app replay` still checks the behavior. Nothing calls back into the 
 the front door runs it as a separate process (or forwards HTTP to it), bridged units are called
 by the original and never the other way round, and callbacks stay in the source language.
 
-**Does my code leave my machine?** No: rust-anything runs locally and sends none of your code
+**Does my code leave my machine?** No: python-anything runs locally and sends none of your code
 anywhere. Cargo downloads crates as usual, and your agent's model provider sees what your agent
 sends it, under its own policy.
 
 **What does it need installed?** Rust, plus the runtime of the language you port, and a few extras
-that only matter for some languages, which `rust-anything doctor` lists with the command that
+that only matter for some languages, which `python-anything doctor` lists with the command that
 installs each one:
 
 | Piece | Needed for |
@@ -168,24 +168,24 @@ installs each one:
 | PowerShell 7.4+ (`pwsh`) | PowerShell units (record, diff and the generated `pwsh` driver) |
 | Swift 5.9+ (`swiftc`) | Swift units (record, diff and the generated `swift/` wrapper) |
 
-A missing optional runtime skips its tests instead of failing them; `RUST_ANYTHING_REQUIRE` makes
+A missing optional runtime skips its tests instead of failing them; `PYTHON_ANYTHING_REQUIRE` makes
 them fail. See [Install](install.md#install).
 
 **A command was stopped for running too long. Which limit is it?** Two environment variables set
 the limits, in seconds (a number above zero; anything else is ignored and the default applies):
 
-- `RUST_ANYTHING_COMMAND_TIMEOUT` limits each command rust-anything runs for you: your test
+- `PYTHON_ANYTHING_COMMAND_TIMEOUT` limits each command python-anything runs for you: your test
   runner, your build and the quick helper commands. The defaults are 30 minutes for tests and
   builds and 60 seconds for the quick ones. When a command passes the limit it is stopped and the
   error names this variable. A test runner in watch mode never ends, so run it once (for example
   `vitest run`) rather than raising the limit.
-- `RUST_ANYTHING_CASE_TIMEOUT` limits one recorded case while the original runs, 10 seconds by
+- `PYTHON_ANYTHING_CASE_TIMEOUT` limits one recorded case while the original runs, 10 seconds by
   default. An input that makes the original loop or allocate for ever is stopped and left out of
   the recording, and the others carry on; the output lists the inputs it left out.
 
 ```sh
-RUST_ANYTHING_COMMAND_TIMEOUT=3600 rust-anything gate        # allow a slow test suite an hour
-RUST_ANYTHING_CASE_TIMEOUT=60 rust-anything record           # allow slower cases 60 s each
+PYTHON_ANYTHING_COMMAND_TIMEOUT=3600 python-anything gate        # allow a slow test suite an hour
+PYTHON_ANYTHING_CASE_TIMEOUT=60 python-anything record           # allow slower cases 60 s each
 ```
 
 **Something broke.** Open an issue with the command, its output and your platform.

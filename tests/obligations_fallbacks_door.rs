@@ -3,7 +3,7 @@
 //!
 //! Each test records the original in its own folder, builds the front door in that folder's
 //! `rust/app/target` (two front doors that shared a `target/` would replace each other's binary),
-//! and runs it with and without `RUST_ANYTHING_FALLBACK_JOURNAL`. Skipped without `node` or
+//! and runs it with and without `PYTHON_ANYTHING_FALLBACK_JOURNAL`. Skipped without `node` or
 //! `cargo`.
 
 mod common;
@@ -14,13 +14,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use rust_anything::app::{self, RecordOptions};
-use rust_anything::front_door::{self, FrontDoorOptions, WireOptions};
-use rust_anything::walk::Canonical;
+use python_anything::app::{self, RecordOptions};
+use python_anything::front_door::{self, FrontDoorOptions, WireOptions};
+use python_anything::walk::Canonical;
 use serde_json::Value;
 
-const CLI: &str = env!("CARGO_BIN_EXE_rust-anything");
-const JOURNAL_ENV: &str = "RUST_ANYTHING_FALLBACK_JOURNAL";
+const CLI: &str = env!("CARGO_BIN_EXE_python-anything");
+const JOURNAL_ENV: &str = "PYTHON_ANYTHING_FALLBACK_JOURNAL";
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
@@ -36,7 +36,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn repo(kind: &str, lang: &str, tag: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-fallbacks-door-{}-{tag}",
+        "python-anything-fallbacks-door-{}-{tag}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);

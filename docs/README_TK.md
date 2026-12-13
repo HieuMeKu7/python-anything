@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="python-anything">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -38,10 +38,10 @@ Programmaňyzy Rust-da täzeden ýazyň we onuň henizem öňküsi ýaly işleý
 ## Hemaýatkärler
 
 <p align="center">Türkiýede 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarapyndan ýasaldy<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiňiz ony dowam etdirýär.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiňiz ony dowam etdirýär.</p>
 
-<p align="center"><sub><b>Rust Anything-iň hiç hili coin-i ýa-da token-i ýok.</b> Muny teklip edýän ýa-da satýan islendik adamyň bu taslama bilen baglanyşygy ýok, şonuň üçin bu ady ulanýan şübheli hiç zada ynanmaň.</sub></p>
+<p align="center"><sub><b>Python Anything-iň hiç hili coin-i ýa-da token-i ýok.</b> Muny teklip edýän ýa-da satýan islendik adamyň bu taslama bilen baglanyşygy ýok, şonuň üçin bu ady ulanýan şübheli hiç zada ynanmaň.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -93,24 +93,24 @@ Rust Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiň
 Muny kod ýazýan agentiňize goýuň:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 Ýa-da özüňiz guruň:
 
 ```sh
-cargo install rust-anything   # ýa-da: npm install -g rust-anything
-rust-anything setup           # ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar
-rust-anything doctor          # asyl programmaňyza gerek bolan işleýiş gurşawlaryny barlaýar, her biri üçin düzediş bilen
+cargo install python-anything   # ýa-da: npm install -g python-anything
+python-anything setup           # ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar
+python-anything doctor          # asyl programmaňyza gerek bolan işleýiş gurşawlaryny barlaýar, her biri üçin düzediş bilen
 ```
 
 Ýa-da paket dolandyryjy bilen (`.deb` her [relize](https://github.com/erkamyaman/rust-anything/releases/latest) goşulýar; jikme-jik: [gurnamak](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -126,15 +126,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tk-dark.svg">
-    <img src="assets/how-it-works/tk-light.svg" width="880" alt="analyze nämäni portlamalydygyny meýilleşdirýär; rust-anything go köpri gurýar, ýazga alýar, porty agentiňize berýär we gate arkaly geçirýär, ýazga alnan her ýagdaý gabat gelýänçä gaýtalaýar; soňra enable çagyryşlary Rust-a geçirýär">
+    <img src="assets/how-it-works/tk-light.svg" width="880" alt="analyze nämäni portlamalydygyny meýilleşdirýär; python-anything go köpri gurýar, ýazga alýar, porty agentiňize berýär we gate arkaly geçirýär, ýazga alnan her ýagdaý gabat gelýänçä gaýtalaýar; soňra enable çagyryşlary Rust-a geçirýär">
   </picture>
 </p>
 
 **Näme taýyn hasaplanýar.** Siziň testleriňiz däl-de, özüni alyp barşy. `record` asyl programmany döredilen we berlen girişler bilen işledýär we her çagyryşyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini saklaýar. Port `gate` geçende taýyn bolýar: ýazga alnan her ýagdaý gabat gelýär (ýalňyşlyk görnüşleri hem), şeýle hem fmt, clippy, `cargo test`, `unsafe` barlagy, stub barlagy we porta goýlan ýazga alnan jogaplaryň barlagy hem geçýär. Ýalňyşlyk habarlary deslapky ýagdaýda hasaba alynmaýar. `record --messages` olary soňky her `diff` we `gate`-de deňeşdirýär. Go we Swift habarlary `--messages` bilen hem, onsuz hem deňeşdirýär, Swift trap-lary muňa girmeýär. Öz testleriňiz hem işleýär.
 
-**Bu subutnama däl.** Rust Anything port-yň işleden ýagdaýlarynda asyl programma bilen gabat gelýändigini barlaýar. [Anneal](https://github.com/google/anneal) bolsa Rust koduny spesifikasiýa garşy subut edýär, meselem `unsafe` kodunda kesgitlenmedik häsiýetiň ýokdugyny. `unsafe` saklaýan port ikisinden hem peýdalanyp biler: Anneal gurnalan bolsa, `gate` ony işledýär we `anneal` setirini çap edýär.
+**Bu subutnama däl.** Python Anything port-yň işleden ýagdaýlarynda asyl programma bilen gabat gelýändigini barlaýar. [Anneal](https://github.com/google/anneal) bolsa Rust koduny spesifikasiýa garşy subut edýär, meselem `unsafe` kodunda kesgitlenmedik häsiýetiň ýokdugyny. `unsafe` saklaýan port ikisinden hem peýdalanyp biler: Anneal gurnalan bolsa, `gate` ony işledýär we `anneal` setirini çap edýär.
 
-**Python interpretatoryny saýlaň.** `RUST_ANYTHING_PYTHON` üýtgeýänini wirtual gurşawyňyzdaky Python ýerine ýetiriji faýlyna goýuň. Python üçin ýazgy, deňeşdirme, `gate`, build we işjeňleşdirme şol interpretatory ulanýar. `doctor` saýlanan ýerine ýetiriji faýly görkezýär. `record --from-tests` üçin `--` soňra berýän test buýrugyňyz bolşy ýaly işleýär.
+**Python interpretatoryny saýlaň.** `PYTHON_ANYTHING_PYTHON` üýtgeýänini wirtual gurşawyňyzdaky Python ýerine ýetiriji faýlyna goýuň. Python üçin ýazgy, deňeşdirme, `gate`, build we işjeňleşdirme şol interpretatory ulanýar. `doctor` saýlanan ýerine ýetiriji faýly görkezýär. `record --from-tests` üçin `--` soňra berýän test buýrugyňyz bolşy ýaly işleýär.
 
 **Testleriňiz ýagdaýlara öwrülýär.** `record --from-tests -- npx jest` (ýa-da `pytest`) asyl programmanyň öz test toplumyny işledýär we onuň birlige edýän her çagyryşyny ýazga alýar. `--pin-clock` iki tarapda hem sagady we tötänleýin sanlary berkidýär, şonuň üçin senä bagly kod hem gabat gelip biler.
 
@@ -149,19 +149,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **Gapdal täsirler hem hasaba alynýar.** Webhook-y ýa-da haty ibermegi unudan port şowsuz bolmaly. `app record --effects http,smtp` (ýa-da `--effect-env WEBHOOK_URL=http-url`) programmany her çykýan çagyryşy we haty ýazga alýan ýerli çalyşyjylara gönükdirýär, `--db-dump "sqlite3 app.db .dump"` bolsa her soragdan soň maglumat bazasyny ýazga alýar; replay portuň hem şony edýändigini barlaýar.
 
-**`app lift` nämä garaşýar.** `rust-anything obligations <repo>` asyl programmanyň hödürleýän zatlaryny sanaýar (eksportlar, buýruklar, flaglar, marşrutlar, gurşaw üýtgeýänleri, onuň bilkastlaýyn ýalňyşlyk bilen tamamlanýan ýerleri), `--evidence` bolsa her bendi ony barlaýan ýazga alnan ýagdaýlara baglaýar. `obligations --check` `app lift` üçin entek nämäniň päsgel bolup durýandygyny aýdýar: hiç bir ýagdaýyň barlamaýan bendi, hiç kimiň tassyklamadyk topary, `...` setiri bolan garaşylýan faýl, front door-yň eden we hiç bir ýagdaýyň düşündirmeýän fallback-i. Diňe eksportlary doly sanap bolýar; galany detektorlaryň tanaýan zatlary, ony adam tassyklaýar (`obligations attest`) ýa-da bendi sebäbini görkezip aýyrýar (`obligations waive`); her karar bir ADR ýazýar. MCP serweri `obligations`, `obligations_check` we `obligations_fallbacks` hödürleýär; ilkinji ikisi diňe okaýar, üçünjisi diňe `write` ýa-da `inputs` berlende ýazýar, we olaryň hiç biri aýyrmaýar, tassyklamaýar ýa-da ýagdaýy borçnama baglamaýar: karary siz berýärsiňiz. Öňki wersiýa bilen edilen port indiki `app lift` wagtynda `obligations <repo> --check` hiç zat sanamaýança durýar.
+**`app lift` nämä garaşýar.** `python-anything obligations <repo>` asyl programmanyň hödürleýän zatlaryny sanaýar (eksportlar, buýruklar, flaglar, marşrutlar, gurşaw üýtgeýänleri, onuň bilkastlaýyn ýalňyşlyk bilen tamamlanýan ýerleri), `--evidence` bolsa her bendi ony barlaýan ýazga alnan ýagdaýlara baglaýar. `obligations --check` `app lift` üçin entek nämäniň päsgel bolup durýandygyny aýdýar: hiç bir ýagdaýyň barlamaýan bendi, hiç kimiň tassyklamadyk topary, `...` setiri bolan garaşylýan faýl, front door-yň eden we hiç bir ýagdaýyň düşündirmeýän fallback-i. Diňe eksportlary doly sanap bolýar; galany detektorlaryň tanaýan zatlary, ony adam tassyklaýar (`obligations attest`) ýa-da bendi sebäbini görkezip aýyrýar (`obligations waive`); her karar bir ADR ýazýar. MCP serweri `obligations`, `obligations_check` we `obligations_fallbacks` hödürleýär; ilkinji ikisi diňe okaýar, üçünjisi diňe `write` ýa-da `inputs` berlende ýazýar, we olaryň hiç biri aýyrmaýar, tassyklamaýar ýa-da ýagdaýy borçnama baglamaýar: karary siz berýärsiňiz. Öňki wersiýa bilen edilen port indiki `app lift` wagtynda `obligations <repo> --check` hiç zat sanamaýança durýar.
 
 **Asyl programma üýtgemegini dowam edýärmi?** `app drift` asyl programmany onuň ýazgysyna garşy gaýtadan işledýär we indi başgaça jogap berýänleri sanaýar, [GitHub Action](install.md#in-ci) bolsa her push-da `gate` işledýär.
 
-**Kararlary siz berýärsiňiz.** Portuň özüni alyp barşyny düzedeniňizde, `rules --add "<rule>"` ony saklaýar we soňky her agent prompty ony öz içine alýar. rust-anything-iň ýazýan ähli zady `<repo>/rust/` içinde ýerleşýär.
+**Kararlary siz berýärsiňiz.** Portuň özüni alyp barşyny düzedeniňizde, `rules --add "<rule>"` ony saklaýar we soňky her agent prompty ony öz içine alýar. python-anything-iň ýazýan ähli zady `<repo>/rust/` içinde ýerleşýär.
 
 **Hasabat ýa-da geçiş, özüňiz saýlaň.** `analyze` we `profile` diňe hasabat berýär: nämäni portlamalydygynyň tertipleşdirilen meýilnamasy we hakyky ýük astynda nämäniň iň köp wagt alýandygy. Bular ýönekeý buýruklar, şonuň üçin hasabat hiç hili token sarp etmeýär. `go` bir birligi geçirýär: iň gyzgyn funksiýa üçin köpri gurýar, ony ýazga alýar, porty agentiňize berýär, soňra ýygnaýar, deňeşdirýär we `gate` arkaly geçirýär, diňe hemme zat gabat gelende ony işe goýberýär. `go` üçin `profile` gerek, şonuň üçin ol TS/JS, Python, Go, Ruby we Java üçin işleýär; TS/JS we Python-da birligi öz ýerinde işe goýberýär (`disable` ony ýene öçürýär), beýlekilerde bolsa `gate` we `bench`-den soň durýar. PowerShell birlikleri `bridge`, `record`, `diff`, `gate` we `enable` ädimlerinden el bilen geçýär: `profile` PowerShell-i işletmeýär.
 
 **Bir işletmek näçe wagt alýar.** Bir `go` işletmesi bir birligi portlaýar, iň köp `--rounds` agent aýlawy bilen (adaty ýagdaýda 3): biri port üçin, soňra şowsuz her diff ýa-da gate üçin birden. Tutuş programma her birlik üçin bir işletmeden ybarat, şonuň üçin islendik birinden soň durup bilersiňiz.
 
-**Meýilnama üçin arzan model, port üçin güýçli model.** Meýilnama model gerek däl. Port üçin islendik agent buýrugyny beriň: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**Meýilnama üçin arzan model, port üçin güýçli model.** Meýilnama model gerek däl. Port üçin islendik agent buýrugyny beriň: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Agentler.** `rust-anything setup` ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar. Islendik beýleki MCP müşderisi `rust-anything mcp` işledip biler, skill bolsa `npx skills add erkamyaman/rust-anything` arkaly aýratyn hem gurnalýar ([gurnamak](install.md) bölümine serediň).
+**Agentler.** `python-anything setup` ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar. Islendik beýleki MCP müşderisi `python-anything mcp` işledip biler, skill bolsa `npx skills add erkamyaman/rust-anything` arkaly aýratyn hem gurnalýar ([gurnamak](install.md) bölümine serediň).
 
 ## Shopify muny nähili etdi
 
@@ -172,7 +172,7 @@ Shopify özüniň Storefront Renderer-ini takmynan 90 günde, Black Friday-e ýe
 - Ruby bilen deňeşdirilende CPU-nyň ýarysy we median jogap wagtynyň ýarysy, serweriň median jogap wagty 48% azaldy;
 - Black Friday we Cyber Monday-iň bäş gününde takmynan 350 milliard haýyş, ýekeje-de incident bolmazdan.
 
-Shopify Rust Anything ulanmady. Bu şol bir çemeleşme, siziň programmaňyz üçin taýýarlanan görnüşde: ýazga alnan case-ler spec-lerdir, `diff`, `gate` we `app replay` her üýtgeşmäni ýerli bahalandyrýar, `fuzz --keep`, `shadow` we `app shadow --keep` hiç kimiň ýazmadyk case-lerini tapýar, front door bolsa kill switch bilen her gezek bir birligi göçürýär. Olaryň makalasynyň öwredýän zatlary we her bölegi haýsy buýrugyň ýerine ýetirýändigi: [porting gollanmasy](porting-guide.md) we [rollout](rollout.md).
+Shopify Python Anything ulanmady. Bu şol bir çemeleşme, siziň programmaňyz üçin taýýarlanan görnüşde: ýazga alnan case-ler spec-lerdir, `diff`, `gate` we `app replay` her üýtgeşmäni ýerli bahalandyrýar, `fuzz --keep`, `shadow` we `app shadow --keep` hiç kimiň ýazmadyk case-lerini tapýar, front door bolsa kill switch bilen her gezek bir birligi göçürýär. Olaryň makalasynyň öwredýän zatlary we her bölegi haýsy buýrugyň ýerine ýetirýändigi: [porting gollanmasy](porting-guide.md) we [rollout](rollout.md).
 
 ## Diller
 
@@ -196,27 +196,27 @@ Shopify Rust Anything ulanmady. Bu şol bir çemeleşme, siziň programmaňyz ü
 
 | Buýruk | Näme edýär |
 | --- | --- |
-| `rust-anything go -- <workload>` | Profil düzýär, iň gyzgyn funksiýa üçin köpri gurýar, ony ýazga alýar, porty agentiňize berýär, gate arkaly geçirýär, işe goýberýär |
-| `rust-anything analyze <repo>` | Tertipleşdirilen geçiş meýilnamasy: birlikler, taýýarlyk, töwekgelçilikler, baglylyklar |
-| `rust-anything profile <repo> -- <workload>` | Hakyky ýük astynda nämäniň iň gyzgyndygy, nämäni portlamaly ýa-da toparlamaly |
-| `rust-anything bridge <repo> <unit>` | Bir birlik üçin baglanyşyklary bolan Rust crate, stub-lar `src/port.rs` içinde |
-| `rust-anything record <crate>` | Asyl programmanyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini ýazga alýar (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Synpyň ýetýän her ýagdaýy, hersi iň gysga çagyryş yzygiderliligi bilen (`--dot` grafigi çekýär) |
-| `rust-anything diff <crate>` | Ýazga alnan her ýagdaýy Rust moduluna garşy gaýtadan işledýär |
-| `rust-anything bench <crate>` | Ýazga alnan ýagdaýlarda asyl programmanyň we Rust-yň wagtyny ölçeýär, köpri hem goşulyp |
-| `rust-anything fuzz <crate>` | Iki tarapdan hem täze girişler: ýazgynyň öz içine almadyk zatlary |
-| `rust-anything gate <crate>` | Taýynlygyň kesgitlemesi |
-| `rust-anything selftest` | Wagtylaýyn bukja nädogry portlary goýýar we `diff` bilen `gate`-iň her birini ret edýändigini barlaýar |
-| `rust-anything enable` / `disable <crate>` | Çagyryjylary Rust-a geçirýär ýa-da yzyna gaýtarýar |
-| `rust-anything report <crate>` | `REPORT.md` we pull request üçin kart |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Tutuş CLI-ni ýa-da serweri portlaýar |
-| `rust-anything obligations <repo>` | Asyl programmanyň hödürleýän zatlary, `--check` bilen bolsa `app lift` üçin entek nämäniň päsgel bolup durýandygy |
-| `rust-anything result <id>` | Doly bermek üçin örän uly netijäniň bir bölegini okaýar (`--detail summary` ýa-da `auto` ony saklaýar): JSON pointer, `--match` we sahypalar bilen |
-| `rust-anything rules <repo> --add "<rule>"` | Siziň düzeden özüni alyp barşyňyz, soňky her portda saklanýar |
-| `rust-anything map <repo>` | Her birlik, onuň crate-i, ýagdaýlary we soňky diff |
-| `rust-anything cases <crate>` | Her funksiýa boýunça: ýagdaýlar, ýalňyşlyk zyňanlaryň paýy, iň köp duşýan ýalňyşlyklar; `--stats` her argument we netije boýunça baha görnüşlerini goşýar; `--minimize` täze hiç zat goşmaýan ýagdaýlary sanaýar |
-| `rust-anything log <repo>` | Her işe goýbermek ýa-da öçürmek, her wire, lift we gate netijesi, `rust/audit.jsonl` içinden |
-| `rust-anything setup` / `doctor` / `mcp` | Agentler üçin gurnama, işleýiş gurşawlaryny barlamak, MCP serweri |
+| `python-anything go -- <workload>` | Profil düzýär, iň gyzgyn funksiýa üçin köpri gurýar, ony ýazga alýar, porty agentiňize berýär, gate arkaly geçirýär, işe goýberýär |
+| `python-anything analyze <repo>` | Tertipleşdirilen geçiş meýilnamasy: birlikler, taýýarlyk, töwekgelçilikler, baglylyklar |
+| `python-anything profile <repo> -- <workload>` | Hakyky ýük astynda nämäniň iň gyzgyndygy, nämäni portlamaly ýa-da toparlamaly |
+| `python-anything bridge <repo> <unit>` | Bir birlik üçin baglanyşyklary bolan Rust crate, stub-lar `src/port.rs` içinde |
+| `python-anything record <crate>` | Asyl programmanyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini ýazga alýar (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Synpyň ýetýän her ýagdaýy, hersi iň gysga çagyryş yzygiderliligi bilen (`--dot` grafigi çekýär) |
+| `python-anything diff <crate>` | Ýazga alnan her ýagdaýy Rust moduluna garşy gaýtadan işledýär |
+| `python-anything bench <crate>` | Ýazga alnan ýagdaýlarda asyl programmanyň we Rust-yň wagtyny ölçeýär, köpri hem goşulyp |
+| `python-anything fuzz <crate>` | Iki tarapdan hem täze girişler: ýazgynyň öz içine almadyk zatlary |
+| `python-anything gate <crate>` | Taýynlygyň kesgitlemesi |
+| `python-anything selftest` | Wagtylaýyn bukja nädogry portlary goýýar we `diff` bilen `gate`-iň her birini ret edýändigini barlaýar |
+| `python-anything enable` / `disable <crate>` | Çagyryjylary Rust-a geçirýär ýa-da yzyna gaýtarýar |
+| `python-anything report <crate>` | `REPORT.md` we pull request üçin kart |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Tutuş CLI-ni ýa-da serweri portlaýar |
+| `python-anything obligations <repo>` | Asyl programmanyň hödürleýän zatlary, `--check` bilen bolsa `app lift` üçin entek nämäniň päsgel bolup durýandygy |
+| `python-anything result <id>` | Doly bermek üçin örän uly netijäniň bir bölegini okaýar (`--detail summary` ýa-da `auto` ony saklaýar): JSON pointer, `--match` we sahypalar bilen |
+| `python-anything rules <repo> --add "<rule>"` | Siziň düzeden özüni alyp barşyňyz, soňky her portda saklanýar |
+| `python-anything map <repo>` | Her birlik, onuň crate-i, ýagdaýlary we soňky diff |
+| `python-anything cases <crate>` | Her funksiýa boýunça: ýagdaýlar, ýalňyşlyk zyňanlaryň paýy, iň köp duşýan ýalňyşlyklar; `--stats` her argument we netije boýunça baha görnüşlerini goşýar; `--minimize` täze hiç zat goşmaýan ýagdaýlary sanaýar |
+| `python-anything log <repo>` | Her işe goýbermek ýa-da öçürmek, her wire, lift we gate netijesi, `rust/audit.jsonl` içinden |
+| `python-anything setup` / `doctor` / `mcp` | Agentler üçin gurnama, işleýiş gurşawlaryny barlamak, MCP serweri |
 
 ## Ygtyýarnama
 

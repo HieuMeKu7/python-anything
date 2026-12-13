@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
-        "rust-anything-timeout-{name}-{}",
+        "python-anything-timeout-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -40,7 +40,7 @@ fn record_stuck(
         .arg("record")
         .arg(&crate_dir)
         .args(args)
-        .env("RUST_ANYTHING_CASE_TIMEOUT", "1")
+        .env("PYTHON_ANYTHING_CASE_TIMEOUT", "1")
         .output()
         .unwrap();
     assert!(recorded.status.success(), "{recorded:?}");

@@ -24,7 +24,7 @@ name and by grep only. Also read for evidence: `tests/native.rs` 577-720 and 114
 Not read: `codegen_java.rs`, `codegen_ruby.rs` and the other `codegen_*.rs` (part 2); `lang/*`; the rest of
 `tests/loop.rs`. Nothing here was executed against a built napi, wasm, PyO3 or cgo artifact (no cargo in the
 repo during the audit). Two small experiments ran in the scratch folder
-`/tmp/claude-0/-home-user-rust-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A7a/`: `join.js`
+`/tmp/claude-0/-home-user-python-anything/3155f14a-830f-5883-9a8b-e7611d724b3a/scratchpad/A7a/`: `join.js`
 (the batch string-join algorithm) and `r.rs` (the batch rank sort). Every other statement comes from
 reading code, and the findings say so.
 
@@ -83,7 +83,7 @@ reading code, and the findings say so.
 - Failing scenario: `fuzzyScore` is ported and passes 1,233/1,233. The agent adds `FuzzyScoreIndex` that lowercases once
   and narrows with a cache of the previous query. Results change when queries arrive in another order, or for
   non-ASCII lowercase (`İ`). Every verification step is green; the app calls `FuzzyScoreBatch.rank(...)`.
-- Fix: add a batch conformance step to `diff` (and to `gate` as a required check when `rust-anything.json` lists
+- Fix: add a batch conformance step to `diff` (and to `gate` as a required check when `python-anything.json` lists
   batches): for each recorded function with a batch, group cases by their non-item arguments, build the batch from
   all item values of the group, and require `run(fixed)[i]` to equal the recorded result of item i (comparing with the
   same tolerance as the per-call diff). Also check `rank(fixed, min)` against a stable sort of `run`, and run the
@@ -112,7 +112,7 @@ reading code, and the findings say so.
   (`json.Marshal(line)` error: `continue`); `src/harness_go.rs:184-210` returns only the path; `record_cases`
   (`src/harness.rs:2205-2313`) reports only timed-out inputs.
 - What happens: an argument that does not decode into the Go parameter type, or a result that `encoding/json` cannot
-  encode, removes the case with no message and no count. `rustAnythingEncode` handles only a top-level float, so
+  encode, removes the case with no message and no count. `pythonAnythingEncode` handles only a top-level float, so
   `[]float64{NaN}`, a struct field `+Inf` or a map value `NaN` is an `UnsupportedValueError`. Those results are the ones
   most likely to differ in a port (division, `math.Log` of zero).
 - Failing scenario: `Normalize([]float64{0, 0})` returns `[NaN NaN]` in Go; the case is not in `cases.jsonl`; the port
@@ -138,7 +138,7 @@ reading code, and the findings say so.
   and have `analyze`/`bridge` list a Go function that slices a string by byte index (`s[:n]`, `s[i]`) as a risk.
 
 ### A7a-06 [H5] [MEDIUM] [PLAUSIBLE] Wire buffers are one thread-local per native module, but `index.cjs` state is per instance
-- Where: `src/codegen_tswire.rs:360-374` (thread-local `WIRE`, replaced by every `rustAnythingWireInit`),
+- Where: `src/codegen_tswire.rs:360-374` (thread-local `WIRE`, replaced by every `pythonAnythingWireInit`),
   `221-248` and `276-317` (module-level `wIn`, `wOut`, `wLen`, `at`, `p` in each `index.cjs` evaluation).
 - What happens: each evaluation of `index.cjs` allocates its own buffers and registers them. If the same `.node` file
   is loaded twice on one thread (Jest `resetModules`/`isolateModules` or one vm context per test file, Vite/Next HMR,
@@ -150,7 +150,7 @@ reading code, and the findings say so.
   still referenced by a singleton. `diff` and `shadow` use one instance, so they cannot show this.
 - Fix: put an instance id in every call (`fooWire(id)` with the id compared inside `wire_io`; the cheap form is a
   4-byte magic that JS writes at `wIn[0..4]` and Rust verifies against the registered buffer's own first bytes, reporting
-  `wire buffers belong to another instance`), or re-register when `native.rustAnythingWireOwner() !== id`. Test: load
+  `wire buffers belong to another instance`), or re-register when `native.pythonAnythingWireOwner() !== id`. Test: load
   `index.cjs` twice with `Module._load` bypassing the cache, call each alternately, and assert equal results.
 
 ### A7a-07 [H1] [LOW-MEDIUM] [CONFIRMED by simulating the algorithm] Joined string batches corrupt neighbours that hold split surrogate halves
@@ -259,7 +259,7 @@ reading code, and the findings say so.
   order wins, `rank` is a stable sort over `(result, index)`; rayon cannot change results unless the port itself is
   not pure.
 - Memory: `SCRATCH`/`PENDING` are bounded by the largest result; Go batch strings are copied into a Go buffer and the Rust
-  vector is freed once (`take_strings`); Java's handle is freed once by `close` or the Cleaner; `rust_anything_free`
+  vector is freed once (`take_strings`); Java's handle is freed once by `close` or the Cleaner; `python_anything_free`
   matches `CString::into_raw`.
 - Unsafe blocks: every `unsafe` in the files read has a `// SAFETY:` line and a contract that the generated caller meets
   (synchronous call, valid pointer and length from Go, handle kept alive by `KeepAlive`/`reachabilityFence`). The open points

@@ -2,7 +2,7 @@
 //! windows-1252 (printable punctuation in 0x80..=0x9F), Latin-1 (byte for byte) and the
 //! common charsets, with an unknown label kept as its bytes.
 
-use rust_anything::mime::format_email;
+use python_anything::mime::format_email;
 
 #[test]
 fn windows_1252_header_and_quoted_printable_body_decode() {

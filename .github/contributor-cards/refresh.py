@@ -10,7 +10,7 @@ BRANCH = os.environ.get("CARDS_BRANCH_DIR", os.path.join(make.HERE, "branch"))
 SKIP = {"claude"}
 DRY = bool(os.environ.get("DRY"))
 WAIT = int(os.environ.get("CARDS_WAIT", "0"))
-THANKS = "Your Rust Anything badge and cards are"
+THANKS = "Your Python Anything badge and cards are"
 
 
 def run(*cmd, cwd=None):

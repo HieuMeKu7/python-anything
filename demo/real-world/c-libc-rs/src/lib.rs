@@ -1,5 +1,5 @@
 //! C ABI for `src/facade.c`: drop-in replacements with the original names and signatures, generated
-//! by rust-anything from `rust-anything.json`. All of the crate's `unsafe` code lives in this file.
+//! by python-anything from `python-anything.json`. All of the crate's `unsafe` code lives in this file.
 
 use std::ffi::{CStr, c_char};
 
@@ -23,10 +23,10 @@ pub extern "C" fn parse_long(text: *const c_char, base: std::ffi::c_int) -> std:
     port::parse_long(c_str(text), base)
 }
 
-/// `parse_long` as `rust_anything_parse_long`, for shadow builds beside the original.
+/// `parse_long` as `python_anything_parse_long`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_parse_long(
+pub extern "C" fn python_anything_parse_long(
     text: *const c_char,
     base: std::ffi::c_int,
 ) -> std::ffi::c_long {
@@ -41,10 +41,10 @@ pub extern "C" fn parse_int(text: *const c_char) -> std::ffi::c_int {
     port::parse_int(c_str(text))
 }
 
-/// `parse_int` as `rust_anything_parse_int`, for shadow builds beside the original.
+/// `parse_int` as `python_anything_parse_int`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_parse_int(text: *const c_char) -> std::ffi::c_int {
+pub extern "C" fn python_anything_parse_int(text: *const c_char) -> std::ffi::c_int {
     port::parse_int(c_str(text))
 }
 
@@ -56,10 +56,10 @@ pub extern "C" fn parse_double(text: *const c_char) -> f64 {
     port::parse_double(c_str(text))
 }
 
-/// `parse_double` as `rust_anything_parse_double`, for shadow builds beside the original.
+/// `parse_double` as `python_anything_parse_double`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_parse_double(text: *const c_char) -> f64 {
+pub extern "C" fn python_anything_parse_double(text: *const c_char) -> f64 {
     port::parse_double(c_str(text))
 }
 
@@ -71,10 +71,10 @@ pub extern "C" fn span(text: *const c_char, accept: *const c_char) -> usize {
     port::span(c_str(text), c_str(accept))
 }
 
-/// `span` as `rust_anything_span`, for shadow builds beside the original.
+/// `span` as `python_anything_span`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_span(text: *const c_char, accept: *const c_char) -> usize {
+pub extern "C" fn python_anything_span(text: *const c_char, accept: *const c_char) -> usize {
     port::span(c_str(text), c_str(accept))
 }
 
@@ -86,10 +86,10 @@ pub extern "C" fn compare(a: *const c_char, b: *const c_char) -> std::ffi::c_int
     port::compare(c_str(a), c_str(b))
 }
 
-/// `compare` as `rust_anything_compare`, for shadow builds beside the original.
+/// `compare` as `python_anything_compare`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_compare(a: *const c_char, b: *const c_char) -> std::ffi::c_int {
+pub extern "C" fn python_anything_compare(a: *const c_char, b: *const c_char) -> std::ffi::c_int {
     port::compare(c_str(a), c_str(b))
 }
 
@@ -101,10 +101,10 @@ pub extern "C" fn is_alpha(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_alpha(c)
 }
 
-/// `is_alpha` as `rust_anything_is_alpha`, for shadow builds beside the original.
+/// `is_alpha` as `python_anything_is_alpha`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_is_alpha(c: std::ffi::c_int) -> std::ffi::c_int {
+pub extern "C" fn python_anything_is_alpha(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_alpha(c)
 }
 
@@ -116,10 +116,10 @@ pub extern "C" fn is_space(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_space(c)
 }
 
-/// `is_space` as `rust_anything_is_space`, for shadow builds beside the original.
+/// `is_space` as `python_anything_is_space`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_is_space(c: std::ffi::c_int) -> std::ffi::c_int {
+pub extern "C" fn python_anything_is_space(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_space(c)
 }
 
@@ -131,10 +131,10 @@ pub extern "C" fn is_punct(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_punct(c)
 }
 
-/// `is_punct` as `rust_anything_is_punct`, for shadow builds beside the original.
+/// `is_punct` as `python_anything_is_punct`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_is_punct(c: std::ffi::c_int) -> std::ffi::c_int {
+pub extern "C" fn python_anything_is_punct(c: std::ffi::c_int) -> std::ffi::c_int {
     port::is_punct(c)
 }
 
@@ -146,9 +146,9 @@ pub extern "C" fn to_upper(c: std::ffi::c_int) -> std::ffi::c_int {
     port::to_upper(c)
 }
 
-/// `to_upper` as `rust_anything_to_upper`, for shadow builds beside the original.
+/// `to_upper` as `python_anything_to_upper`, for shadow builds beside the original.
 // SAFETY: a name no C code defines.
 #[unsafe(no_mangle)]
-pub extern "C" fn rust_anything_to_upper(c: std::ffi::c_int) -> std::ffi::c_int {
+pub extern "C" fn python_anything_to_upper(c: std::ffi::c_int) -> std::ffi::c_int {
     port::to_upper(c)
 }

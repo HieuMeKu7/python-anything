@@ -1,14 +1,14 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything yengeci">
+    <img src="assets/logo.png" width="140" height="140" alt="python-anything yengeci">
   </a>
 </p>
 
-<h1 align="center">Rust Anything</h1>
+<h1 align="center">Python Anything</h1>
 
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
+<a href="https://crates.io/crates/python-anything"><img src="https://img.shields.io/crates/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
+<a href="https://www.npmjs.com/package/python-anything"><img src="https://img.shields.io/npm/v/python-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
@@ -38,10 +38,10 @@ Uygulamanızı Rust ile yeniden yazın ve hâlâ aynı davrandığını kanıtla
 ## Sponsorlar
 
 <p align="center">Türkiye'de 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarafından yapıldı<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olmanız geliştirmeyi sürdürür.</p>
+X: <a href="https://x.com/PythonAnything">@PythonAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+Python Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olmanız geliştirmeyi sürdürür.</p>
 
-<p align="center"><sub><b>Rust Anything'in hiçbir coin'i veya token'ı yok.</b> Böyle bir şey teklif eden ya da satan kimsenin bu projeyle ya da benimle bir ilgisi yok; bu isimleri kullanan şüpheli hiçbir şeye güvenmeyin.</sub></p>
+<p align="center"><sub><b>Python Anything'in hiçbir coin'i veya token'ı yok.</b> Böyle bir şey teklif eden ya da satan kimsenin bu projeyle ya da benimle bir ilgisi yok; bu isimleri kullanan şüpheli hiçbir şeye güvenmeyin.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -93,24 +93,24 @@ Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olma
 Bunu kodlama ajanınıza yapıştırın:
 
 ```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
+Install Python Anything with npm i -g python-anything, then run python-anything setup. Run python-anything go -- <slow command of this app> and finish the port until python-anything gate passes.
 ```
 
 Ya da kendiniz kurun:
 
 ```sh
-cargo install rust-anything   # ya da: npm install -g rust-anything
-rust-anything setup           # Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler
-rust-anything doctor          # orijinalinizin ihtiyaç duyduğu çalışma ortamlarını denetler, her biri için çözümüyle
+cargo install python-anything   # ya da: npm install -g python-anything
+python-anything setup           # Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler
+python-anything doctor          # orijinalinizin ihtiyaç duyduğu çalışma ortamlarını denetler, her biri için çözümüyle
 ```
 
 Ya da bir paket yöneticisiyle (`.deb` her [release](https://github.com/erkamyaman/rust-anything/releases/latest) ile birlikte gelir; ayrıntılar: [kurulum](install.md#package-managers)):
 
 ```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
+brew install erkamyaman/tap/python-anything                              # macOS, Linux
 scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
 scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
+sudo apt install ./python-anything_*_amd64.deb                           # Debian, Ubuntu
 nix run github:erkamyaman/rust-anything                                # Nix
 ```
 
@@ -126,15 +126,15 @@ nix run github:erkamyaman/rust-anything                                # Nix
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tr-dark.svg">
-    <img src="assets/how-it-works/tr-light.svg" width="880" alt="analyze neyin port edileceğini planlar; rust-anything go köprü kurar, kaydeder, portu ajanınıza yazdırır ve gate'ten geçirir, kaydedilen her vaka eşleşene kadar tekrarlar; ardından enable çağıranları Rust'a geçirir">
+    <img src="assets/how-it-works/tr-light.svg" width="880" alt="analyze neyin port edileceğini planlar; python-anything go köprü kurar, kaydeder, portu ajanınıza yazdırır ve gate'ten geçirir, kaydedilen her vaka eşleşene kadar tekrarlar; ardından enable çağıranları Rust'a geçirir">
   </picture>
 </p>
 
 **Ne zaman bitmiş sayılır.** Testleriniz değil, davranış. `record` orijinali üretilmiş ve verilmiş girdilerle çalıştırır ve her çağrının döndürdüğünü, fırlattığını ve yazdırdığını kaydeder. Bir port, `gate` geçtiğinde biter: kaydedilen her vaka eşleşir (hata türleri dahil); fmt, clippy, `cargo test`, `unsafe` kontrolü, stub kontrolü ve porta yapıştırılmış kayıtlı cevap kontrolü de geçer. Hata mesajları varsayılan olarak yok sayılır. `record --messages` onları sonraki her `diff` ve `gate` çalışmasında karşılaştırır. Go ve Swift, Swift trap'leri dışında, mesajları `--messages` olsa da olmasa da karşılaştırır. Kendi testleriniz de çalışır.
 
-**Bir ispat değil.** Rust Anything, bir port'un çalıştırdığı vakalarda orijinal programla aynı davrandığını kontrol eder. [Anneal](https://github.com/google/anneal) ise Rust kodunu bir spesifikasyona karşı ispatlar, örneğin `unsafe` kodunun tanımsız davranıştan arınmış olduğunu. `unsafe` tutan bir port ikisine birden sahip olabilir: Anneal kuruluysa `gate` onu çalıştırır ve bir `anneal` satırı yazdırır.
+**Bir ispat değil.** Python Anything, bir port'un çalıştırdığı vakalarda orijinal programla aynı davrandığını kontrol eder. [Anneal](https://github.com/google/anneal) ise Rust kodunu bir spesifikasyona karşı ispatlar, örneğin `unsafe` kodunun tanımsız davranıştan arınmış olduğunu. `unsafe` tutan bir port ikisine birden sahip olabilir: Anneal kuruluysa `gate` onu çalıştırır ve bir `anneal` satırı yazdırır.
 
-**Python yorumlayıcısını seçin.** `RUST_ANYTHING_PYTHON` değişkenini sanal ortamınızdaki Python çalıştırılabilir dosyasına ayarlayın. Python için kayıt, diff, `gate`, build ve enable bu yorumlayıcıyı kullanır. `doctor` seçilen çalıştırılabilir dosyayı gösterir. `record --from-tests` için `--` sonrasında verdiğiniz test komutu olduğu gibi çalışır.
+**Python yorumlayıcısını seçin.** `PYTHON_ANYTHING_PYTHON` değişkenini sanal ortamınızdaki Python çalıştırılabilir dosyasına ayarlayın. Python için kayıt, diff, `gate`, build ve enable bu yorumlayıcıyı kullanır. `doctor` seçilen çalıştırılabilir dosyayı gösterir. `record --from-tests` için `--` sonrasında verdiğiniz test komutu olduğu gibi çalışır.
 
 **Testleriniz vakaya dönüşür.** `record --from-tests -- npx jest` (ya da `pytest`) orijinalin kendi test takımını çalıştırır ve birime yaptığı her çağrıyı kaydeder. `--pin-clock` iki tarafta da saati ve rastgele sayıları sabitler, böylece tarihe bağlı kod da eşleşebilir.
 
@@ -149,19 +149,19 @@ nix run github:erkamyaman/rust-anything                                # Nix
 
 **Yan etkiler de sayılır.** Webhook'u ya da e-postayı göndermeyi unutan bir port başarısız olmalıdır. `app record --effects http,smtp` (ya da `--effect-env WEBHOOK_URL=http-url`) uygulamayı giden her çağrıyı ve e-postayı kaydeden yerel yedeklere yönlendirir, `--db-dump "sqlite3 app.db .dump"` ise her istekten sonra veritabanını kaydeder; replay portun da aynısını yaptığını kontrol eder.
 
-**`app lift` neyi bekler.** `rust-anything obligations <repo>` orijinalin sunduklarını listeler (export'lar, komutlar, flag'ler, route'lar, ortam değişkenleri, bilerek hata verdiği yerler), `--evidence` ise her maddeyi onu çalıştıran kaydedilmiş vakalara bağlar. `obligations --check`, `app lift`'i hâlâ neyin engellediğini söyler: hiçbir vakanın çalıştırmadığı bir madde, kimsenin onaylamadığı bir aile, `...` satırı içeren beklenen bir dosya, front door'un düştüğü ve hiçbir vakanın açıklamadığı bir fallback. Yalnızca export'lar eksiksiz listelenebilir; geri kalanı dedektörlerin tanıdıklarıdır ve bunu bir insan onaylar (`obligations attest`) ya da bir maddeyi gerekçesiyle muaf tutar (`obligations waive`); her karar bir ADR yazar. MCP sunucusu `obligations`, `obligations_check` ve `obligations_fallbacks` sunar; ilk ikisi yalnızca okur, üçüncüsü yalnızca `write` ya da `inputs` verildiğinde yazar ve hiçbiri muaf tutmaz, onaylamaz ya da bir vakayı bir yükümlülüğe bağlamaz: karar size kalır. Önceki bir sürümle yapılmış bir port, `obligations <repo> --check` hiçbir şey listelemeyene kadar bir sonraki `app lift`'te durur.
+**`app lift` neyi bekler.** `python-anything obligations <repo>` orijinalin sunduklarını listeler (export'lar, komutlar, flag'ler, route'lar, ortam değişkenleri, bilerek hata verdiği yerler), `--evidence` ise her maddeyi onu çalıştıran kaydedilmiş vakalara bağlar. `obligations --check`, `app lift`'i hâlâ neyin engellediğini söyler: hiçbir vakanın çalıştırmadığı bir madde, kimsenin onaylamadığı bir aile, `...` satırı içeren beklenen bir dosya, front door'un düştüğü ve hiçbir vakanın açıklamadığı bir fallback. Yalnızca export'lar eksiksiz listelenebilir; geri kalanı dedektörlerin tanıdıklarıdır ve bunu bir insan onaylar (`obligations attest`) ya da bir maddeyi gerekçesiyle muaf tutar (`obligations waive`); her karar bir ADR yazar. MCP sunucusu `obligations`, `obligations_check` ve `obligations_fallbacks` sunar; ilk ikisi yalnızca okur, üçüncüsü yalnızca `write` ya da `inputs` verildiğinde yazar ve hiçbiri muaf tutmaz, onaylamaz ya da bir vakayı bir yükümlülüğe bağlamaz: karar size kalır. Önceki bir sürümle yapılmış bir port, `obligations <repo> --check` hiçbir şey listelemeyene kadar bir sonraki `app lift`'te durur.
 
 **Orijinal değişmeye devam mı ediyor?** `app drift` orijinali kendi kaydına karşı yeniden oynatır ve artık farklı cevap verenleri listeler; [GitHub Action](install.md#in-ci) da her push'ta `gate` çalıştırır.
 
-**Kararları siz verirsiniz.** Portun davranışını düzelttiğinizde `rules --add "<rule>"` bunu saklar ve sonraki her ajan istemi onu içerir. rust-anything'in yazdığı her şey `<repo>/rust/` içinde durur.
+**Kararları siz verirsiniz.** Portun davranışını düzelttiğinizde `rules --add "<rule>"` bunu saklar ve sonraki her ajan istemi onu içerir. python-anything'in yazdığı her şey `<repo>/rust/` içinde durur.
 
 **Rapor mu, taşıma mı, siz seçin.** `analyze` ve `profile` yalnızca rapor verir: neyin port edileceğine dair sıralı bir plan ve gerçek bir iş yükü altında neyin sıcak olduğu. Bunlar düz komutlardır, bu yüzden rapor hiç token harcamaz. `go` bir birimi taşır: en sıcak fonksiyon için köprü kurar, onu kaydeder, portu ajanınıza verir, sonra derler, karşılaştırır ve `gate`'ten geçirir; yalnızca her şey eşleşirse devreye alır. `go` için `profile` gerekir, bu yüzden TS/JS, Python, Go, Ruby ve Java için çalışır; TS/JS ve Python'da birimi yerinde devreye alır (`disable` yeniden kapatır), diğerlerinde `gate` ve `bench`'ten sonra durur. PowerShell birimleri `bridge`, `record`, `diff`, `gate` ve `enable` adımlarından elle geçer: `profile` PowerShell çalıştırmaz.
 
 **Bir çalıştırma ne kadar sürer.** Bir `go` çalıştırması bir birimi port eder ve en fazla `--rounds` ajan turu kullanır (varsayılan 3): biri port için, sonra başarısız her diff ya da gate için bir tane. Bütün bir uygulama birim başına bir çalıştırmadır, yani herhangi birinden sonra durabilirsiniz.
 
-**Plan için ucuz model, port için güçlü model.** Plan için model gerekmez. Port için herhangi bir ajan komutu verin: `rust-anything go --agent "claude --model <model>" -- <workload>`.
+**Plan için ucuz model, port için güçlü model.** Plan için model gerekmez. Port için herhangi bir ajan komutu verin: `python-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Ajanlar.** `rust-anything setup` onu Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler. Diğer MCP istemcileri `rust-anything mcp` çalıştırabilir; skill ayrıca `npx skills add erkamyaman/rust-anything` ile tek başına da kurulur (bkz. [kurulum](install.md)).
+**Ajanlar.** `python-anything setup` onu Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler. Diğer MCP istemcileri `python-anything mcp` çalıştırabilir; skill ayrıca `npx skills add erkamyaman/rust-anything` ile tek başına da kurulur (bkz. [kurulum](install.md)).
 
 ## Shopify bunu nasıl yaptı
 
@@ -172,7 +172,7 @@ Shopify, Storefront Renderer'ını yaklaşık 90 günde, Black Friday'e yetişec
 - Ruby'nin yarısı kadar CPU ve yarısı kadar medyan yanıt süresi; medyan sunucu yanıt süresi %48 düştü;
 - Black Friday ve Cyber Monday'in beş gününde yaklaşık 350 milyar istek, tek bir incident yaşanmadan.
 
-Shopify, Rust Anything kullanmadı. Yaklaşım aynı, sizin uygulamanız için paketlenmiş hali: kaydedilen case'ler spec'lerdir, `diff`, `gate` ve `app replay` her değişikliği yerelde değerlendirir, `fuzz --keep`, `shadow` ve `app shadow --keep` kimsenin yazmadığı case'leri bulur, front door da bir kill switch ile her seferinde bir birimi taşır. Yazılarının öğrettikleri ve her parçayı hangi komutun yaptığı: [porting rehberi](porting-guide.md) ve [rollout](rollout.md).
+Shopify, Python Anything kullanmadı. Yaklaşım aynı, sizin uygulamanız için paketlenmiş hali: kaydedilen case'ler spec'lerdir, `diff`, `gate` ve `app replay` her değişikliği yerelde değerlendirir, `fuzz --keep`, `shadow` ve `app shadow --keep` kimsenin yazmadığı case'leri bulur, front door da bir kill switch ile her seferinde bir birimi taşır. Yazılarının öğrettikleri ve her parçayı hangi komutun yaptığı: [porting rehberi](porting-guide.md) ve [rollout](rollout.md).
 
 ## Diller
 
@@ -196,27 +196,27 @@ Shopify, Rust Anything kullanmadı. Yaklaşım aynı, sizin uygulamanız için p
 
 | Komut | Ne yapar |
 | --- | --- |
-| `rust-anything go -- <workload>` | Profil çıkarır, en sıcak fonksiyon için köprü kurar, onu kaydeder, portu ajanınıza verir, gate'ten geçirir, devreye alır |
-| `rust-anything analyze <repo>` | Sıralı taşıma planı: birimler, hazırlık, riskler, bağımlılıklar |
-| `rust-anything profile <repo> -- <workload>` | Gerçek bir iş yükü altında neyin sıcak olduğu, neyin port edileceği ya da toplu çağrılacağı |
-| `rust-anything bridge <repo> <unit>` | Bir birim için bağlamaları olan Rust crate'i, stub'lar `src/port.rs` içinde |
-| `rust-anything record <crate>` | Orijinalin döndürdüğünü, fırlattığını ve yazdırdığını kaydeder (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Bir class'ın ulaştığı her durum, her biri en kısa çağrı dizisiyle (`--dot` grafiği çizer) |
-| `rust-anything diff <crate>` | Kaydedilen her vakayı Rust modülüne karşı yeniden oynatır |
-| `rust-anything bench <crate>` | Orijinali ve Rust'ı kaydedilen vakalarda ölçer, köprü dahil |
-| `rust-anything fuzz <crate>` | İki taraftan da yeni girdiler: kaydın kapsamadığı şeyler |
-| `rust-anything gate <crate>` | Bitmiş sayılmanın tanımı |
-| `rust-anything selftest` | Geçici bir klasöre yanlış portlar koyar ve `diff` ile `gate`in her birini reddettiğini kontrol eder |
-| `rust-anything enable` / `disable <crate>` | Çağıranları Rust'a geçirir ya da geri alır |
-| `rust-anything report <crate>` | `REPORT.md` ve bir pull request için kart |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Bütün bir CLI'ı ya da sunucuyu port eder |
-| `rust-anything obligations <repo>` | Orijinalin sundukları, `--check` ile de `app lift`'i hâlâ neyin engellediği |
-| `rust-anything result <id>` | Tamamı verilemeyecek kadar büyük bir sonucun bir kısmını okur (`--detail summary` ya da `auto` onu saklar): JSON pointer, `--match` ve sayfalarla |
-| `rust-anything rules <repo> --add "<rule>"` | Düzelttiğiniz davranış, sonraki her portta korunur |
-| `rust-anything map <repo>` | Her birim, crate'i, vakaları ve son diff'i |
-| `rust-anything cases <crate>` | Fonksiyon başına: vakalar, hata fırlatanların oranı, en sık hatalar; `--stats` argüman ve sonuç başına değer türlerini ekler; `--minimize` yeni bir şey katmayan vakaları listeler |
-| `rust-anything log <repo>` | Her devreye alma ya da kapatma, her wire, lift ve gate sonucu, `rust/audit.jsonl` dosyasından |
-| `rust-anything setup` / `doctor` / `mcp` | Ajanlar için kurulum, çalışma ortamı kontrolü, MCP sunucusu |
+| `python-anything go -- <workload>` | Profil çıkarır, en sıcak fonksiyon için köprü kurar, onu kaydeder, portu ajanınıza verir, gate'ten geçirir, devreye alır |
+| `python-anything analyze <repo>` | Sıralı taşıma planı: birimler, hazırlık, riskler, bağımlılıklar |
+| `python-anything profile <repo> -- <workload>` | Gerçek bir iş yükü altında neyin sıcak olduğu, neyin port edileceği ya da toplu çağrılacağı |
+| `python-anything bridge <repo> <unit>` | Bir birim için bağlamaları olan Rust crate'i, stub'lar `src/port.rs` içinde |
+| `python-anything record <crate>` | Orijinalin döndürdüğünü, fırlattığını ve yazdırdığını kaydeder (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `python-anything explore <crate>` | Bir class'ın ulaştığı her durum, her biri en kısa çağrı dizisiyle (`--dot` grafiği çizer) |
+| `python-anything diff <crate>` | Kaydedilen her vakayı Rust modülüne karşı yeniden oynatır |
+| `python-anything bench <crate>` | Orijinali ve Rust'ı kaydedilen vakalarda ölçer, köprü dahil |
+| `python-anything fuzz <crate>` | İki taraftan da yeni girdiler: kaydın kapsamadığı şeyler |
+| `python-anything gate <crate>` | Bitmiş sayılmanın tanımı |
+| `python-anything selftest` | Geçici bir klasöre yanlış portlar koyar ve `diff` ile `gate`in her birini reddettiğini kontrol eder |
+| `python-anything enable` / `disable <crate>` | Çağıranları Rust'a geçirir ya da geri alır |
+| `python-anything report <crate>` | `REPORT.md` ve bir pull request için kart |
+| `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Bütün bir CLI'ı ya da sunucuyu port eder |
+| `python-anything obligations <repo>` | Orijinalin sundukları, `--check` ile de `app lift`'i hâlâ neyin engellediği |
+| `python-anything result <id>` | Tamamı verilemeyecek kadar büyük bir sonucun bir kısmını okur (`--detail summary` ya da `auto` onu saklar): JSON pointer, `--match` ve sayfalarla |
+| `python-anything rules <repo> --add "<rule>"` | Düzelttiğiniz davranış, sonraki her portta korunur |
+| `python-anything map <repo>` | Her birim, crate'i, vakaları ve son diff'i |
+| `python-anything cases <crate>` | Fonksiyon başına: vakalar, hata fırlatanların oranı, en sık hatalar; `--stats` argüman ve sonuç başına değer türlerini ekler; `--minimize` yeni bir şey katmayan vakaları listeler |
+| `python-anything log <repo>` | Her devreye alma ya da kapatma, her wire, lift ve gate sonucu, `rust/audit.jsonl` dosyasından |
+| `python-anything setup` / `doctor` / `mcp` | Ajanlar için kurulum, çalışma ortamı kontrolü, MCP sunucusu |
 
 ## Lisans
 

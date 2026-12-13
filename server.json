@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.erkamyaman/rust-anything",
-  "title": "rust-anything",
+  "title": "python-anything",
   "description": "Rewrite an app in Rust one piece at a time, checked against the original's recorded behavior.",
   "repository": {
     "url": "https://github.com/erkamyaman/rust-anything",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "rust-anything",
+      "identifier": "python-anything",
       "version": "5.3.1",
       "runtimeHint": "npx",
       "transport": {

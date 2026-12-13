@@ -208,15 +208,15 @@ export default function Verify() {
               <pre>
                 <code>
                   <span className="p">$ </span>
-                  {'rust-anything record <crate> --inputs <crate>/inputs.jsonl\n'}
+                  {'python-anything record <crate> --inputs <crate>/inputs.jsonl\n'}
                   <span className="p">$ </span>
-                  {'rust-anything diff <crate>\n'}
+                  {'python-anything diff <crate>\n'}
                   <span className="p">$ </span>
-                  {'rust-anything gate <crate>\n\n'}
+                  {'python-anything gate <crate>\n\n'}
                   <span className="c">{'# check the checker: plants wrong ports and a tampered recording\n'}</span>
                   <span className="c">{'# against a small built-in original; diff or gate must refuse each one\n'}</span>
                   <span className="p">$ </span>
-                  {'rust-anything selftest'}
+                  {'python-anything selftest'}
                 </code>
               </pre>
             </div>

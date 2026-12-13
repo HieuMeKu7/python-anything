@@ -17,10 +17,10 @@ O `analyze` planeia uma aplicação PHP: pacotes Composer e autoloading PSR-4, r
 Uma CLI ou um servidor PHP pode ser registado, reproduzido e colocado atrás de uma front door em Rust:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Migrar as suas unidades para Rust através da FFI do PHP é o próximo passo ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). Até lá, o `bridge` recusa unidades PHP com uma mensagem clara.

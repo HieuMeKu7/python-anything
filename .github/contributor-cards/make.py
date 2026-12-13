@@ -78,9 +78,9 @@ def labels(s, lang):
     n, noun = (s["prs"], "pull requests merged") if s["prs"] else (s["commits"], "commits")
     if n == 1:
         noun = "pull request merged" if s["prs"] else "commit"
-    claim = f"<b>{n}</b> {noun} into Rust Anything"
+    claim = f"<b>{n}</b> {noun} into Python Anything"
     if s["tier"] == "Maintainer":
-        claim = "Creator and maintainer of Rust Anything"
+        claim = "Creator and maintainer of Python Anything"
     return {"lang": "en", "since": d.strftime("%b %-d, %Y") if d else "-", "l_claim": claim,
             "l_rank": f"of {s['total']} contributors", "l_added": "lines added", "l_since": "first merge",
             "l_stars": "stars on the repo"}
@@ -114,7 +114,7 @@ def text_width(t, size=11):
 
 def badge(tier):
     crab = base64.b64encode(open(LOGO_SMALL, "rb").read()).decode()
-    left_text, right_text = "Rust Anything", tier
+    left_text, right_text = "Python Anything", tier
     lw = 26 + text_width(left_text) + 8
     rw = text_width(right_text) + 16
     w = lw + rw

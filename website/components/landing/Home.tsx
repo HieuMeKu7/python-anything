@@ -300,15 +300,15 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
                 <pre>
                   <span className="c">{m.demoComments.profile}</span>
                   {'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything profile . -- node bench.mjs" />{'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything bridge . src/fuzzy.ts --batch fuzzyScore:text" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything profile . -- node bench.mjs" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything bridge . src/fuzzy.ts --batch fuzzyScore:text" />{'\n'}
                   <span className="c">{m.demoComments.write}</span>
                   {'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything record rust/fuzzy-rs" />{'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything build rust/fuzzy-rs" />{'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything diff rust/fuzzy-rs" />{'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything bench rust/fuzzy-rs" />{'\n'}
-                  <span className="p">$</span> <Hl code="rust-anything gate rust/fuzzy-rs" />
+                  <span className="p">$</span> <Hl code="python-anything record rust/fuzzy-rs" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything build rust/fuzzy-rs" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything diff rust/fuzzy-rs" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything bench rust/fuzzy-rs" />{'\n'}
+                  <span className="p">$</span> <Hl code="python-anything gate rust/fuzzy-rs" />
                 </pre>
               </div>
               <div>
@@ -502,7 +502,7 @@ export default function Home({ hero, install, locale = 'en' }: { hero: React.Rea
             <a className="btn btn-light" href={L('/docs/introduction/quick-start')}>
               {messages(locale).hero.cta}
             </a>
-            <a className="btn btn-ghost" href={L('/docs/introduction/what-is-rust-anything')}>
+            <a className="btn btn-ghost" href={L('/docs/introduction/what-is-python-anything')}>
               {m.ctaDocs}
             </a>
           </div>

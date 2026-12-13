@@ -2,7 +2,7 @@
 //! Each writes the decision to `rust/DECISIONS.md` first, then the entry of
 //! `rust/obligations-decisions.toml` that cites it: an entry without an ADR would be refused on
 //! reading. A refusal writes nothing; what is written is written under the repository's file
-//! guard, one command at a time (`rust/.rust-anything/obligations.lock`).
+//! guard, one command at a time (`rust/.python-anything/obligations.lock`).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -20,7 +20,7 @@ use super::decisions::{self, DECISIONS_FILE};
 use super::fallbacks::Class;
 use super::{World, adr};
 
-const LOCK_FILE: &str = "rust/.rust-anything/obligations.lock";
+const LOCK_FILE: &str = "rust/.python-anything/obligations.lock";
 
 /// The refusal of `listed`, made before `lock` creates its folder: in a folder with no source
 /// that would create `rust/`. Once the folder is there, `waive` and `attest` read the repository
@@ -568,7 +568,7 @@ mod tests {
 
     fn scratch(tag: &str) -> PathBuf {
         let root =
-            std::env::temp_dir().join(format!("rust-anything-act-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("python-anything-act-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root

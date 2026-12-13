@@ -25,7 +25,7 @@ export function faviconPlugin() {
     })
   }
   return {
-    name: 'rust-anything-favicon',
+    name: 'python-anything-favicon',
     configureServer: serve,
     configurePreviewServer: serve,
     writeBundle(options) {
@@ -52,7 +52,7 @@ function searchEntries(locale = 'en') {
 
 export function searchIndexPlugin() {
   return {
-    name: 'rust-anything-search-index',
+    name: 'python-anything-search-index',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const m = /^\/search-index\.([a-z-]+)\.json$/.exec(req.url?.split('?')[0] ?? '')
@@ -155,7 +155,7 @@ export async function renderOg({ title, eyebrow, home = false }) {
 
 export function ogImagePlugin(groupOf) {
   return {
-    name: 'rust-anything-og-images',
+    name: 'python-anything-og-images',
     apply: 'build',
     async writeBundle(options) {
       if (!isClientDir(this, options)) return
@@ -175,7 +175,7 @@ export function ogImagePlugin(groupOf) {
 
 export function notFoundPlugin() {
   return {
-    name: 'rust-anything-404',
+    name: 'python-anything-404',
     apply: 'build',
     writeBundle(options) {
       if (!isClientDir(this, options)) return
@@ -204,12 +204,12 @@ export function llmsFull(order = []) {
       .trim()
     return `<!-- ${SITE}${p.route} -->\n\n${body}`
   })
-  return `# Rust Anything: full documentation\n\n> Every page of ${SITE}/docs in one file. The short index is ${SITE}/llms.txt.\n\n${parts.join('\n\n---\n\n')}\n`
+  return `# Python Anything: full documentation\n\n> Every page of ${SITE}/docs in one file. The short index is ${SITE}/llms.txt.\n\n${parts.join('\n\n---\n\n')}\n`
 }
 
 export function llmsFullPlugin(order) {
   return {
-    name: 'rust-anything-llms-full',
+    name: 'python-anything-llms-full',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url?.split('?')[0] !== '/llms-full.txt') return next()

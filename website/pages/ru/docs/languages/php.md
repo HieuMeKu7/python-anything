@@ -17,10 +17,10 @@ description: PHP находится в превью. analyze планирует 
 PHP CLI или сервер можно записать, воспроизвести и поставить за входную точку на Rust:
 
 ```sh
-rust-anything app record . -- php cli.php
-rust-anything app record . --http -- php -S 127.0.0.1:{port} router.php
-rust-anything app replay .
-rust-anything app front-door .
+python-anything app record . -- php cli.php
+python-anything app record . --http -- php -S 127.0.0.1:{port} router.php
+python-anything app replay .
+python-anything app front-door .
 ```
 
 Перенос его модулей в Rust через PHP FFI станет следующим этапом ([issue #2](https://github.com/erkamyaman/rust-anything/issues/2)). До тех пор `bridge` отклоняет модули PHP с понятным сообщением.

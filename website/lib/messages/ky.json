@@ -17,8 +17,8 @@
     "closeMenu": "Менюну жабуу",
     "menu": "Меню",
     "language": "Тил",
-    "home": "Rust Anything башкы барагы",
-    "github": "GitHub'дагы Rust Anything",
+    "home": "Python Anything башкы барагы",
+    "github": "GitHub'дагы Python Anything",
     "onThisPage": "Бул баракта",
     "editPage": "Бул баракты GitHub'да оңдоо",
     "previous": "Мурунку",
@@ -55,7 +55,7 @@
       "project": "Долбоор"
     },
     "items": {
-      "/docs/introduction/what-is-rust-anything": "rust-anything деген эмне",
+      "/docs/introduction/what-is-python-anything": "python-anything деген эмне",
       "/docs/introduction/quick-start": "Тез баштоо",
       "/docs/introduction/install": "Орнотуу",
       "/docs/introduction/agents": "Агентиңизди жөндөө",
@@ -105,7 +105,7 @@
   "hero": {
     "title1": "Колдонмоңузду Rust тилинде кайра жазыңыз.",
     "title2": "Анын так ошондой иштээрин далилдеңиз.",
-    "sub": "Rust Anything кодуңуз эмне кылып жатканын жазып алат, андан кийин ар бир жазылган кейсти Rust портуна каршы кайра ойнотот. Rust кодун агентиңиз жазат. Натыйжалар дал келмейинче эч нерсе чыгарылбайт.",
+    "sub": "Python Anything кодуңуз эмне кылып жатканын жазып алат, андан кийин ар бир жазылган кейсти Rust портуна каршы кайра ойнотот. Rust кодун агентиңиз жазат. Натыйжалар дал келмейинче эч нерсе чыгарылбайт.",
     "cta": "Тез баштоону окуу",
     "source": "GitHub'дагы баштапкы код",
     "sourceLanguage": "Баштапкы тил",
@@ -139,10 +139,10 @@
     "installTitle": "Орнотуу",
     "installDesc": "CLI'ды орнотуңуз, андан кийин MCP серверди жана workflow skill'ин Claude Code, Codex, Cursor, Gemini CLI жана OpenCode менен каттаңыз.",
     "installNote": "macOS, Linux жана Windows үчүн даяр бинардык файлдар ар бир [GitHub release]({releases}) барагында.",
-    "agentPrompt": "Install Rust Anything: run `cargo install rust-anything`, then `rust-anything setup`.",
+    "agentPrompt": "Install Python Anything: run `cargo install python-anything`, then `python-anything setup`.",
     "agentRestart": "Tell me when to restart you.",
     "loopTitle": "Порт кантип бүтөт",
-    "loopDesc": "Түп нуска чындыктын булагы бойдон калат. Rust Anything кодду которбойт: ал агент болжолдой албаган нерселерди жана порт качан даяр болгонун айткан gate'ти берет.",
+    "loopDesc": "Түп нуска чындыктын булагы бойдон калат. Python Anything кодду которбойт: ал агент болжолдой албаган нерселерди жана порт качан даяр болгонун айткан gate'ти берет.",
     "steps": [
       {
         "title": "Жазып алуу",
@@ -271,7 +271,7 @@
       "java": "JNI жана бинардык wire. JDK facade: 4,492/4,492"
     },
     "sponsorsTitle": "Демөөрчүлөр",
-    "sponsorsDesc": "Rust Anything акысыз жана ачык булак коддуу долбоор. Эгер ал ишиңизге жардам берсе, ага демөөрчү болууну карап көрүңүз. Сиздин колдооңуз иштеп чыгууну улантууга жардам берет.",
+    "sponsorsDesc": "Python Anything акысыз жана ачык булак коддуу долбоор. Эгер ал ишиңизге жардам берсе, ага демөөрчү болууну карап көрүңүз. Сиздин колдооңуз иштеп чыгууну улантууга жардам берет.",
     "companySponsor": "Компания демөөрчүсү",
     "partner": "Өнөктөш",
     "domainSponsor": "Домен демөөрчүсү",

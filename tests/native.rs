@@ -6,12 +6,12 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness::{self, DiffOptions, RecordOptions};
+use python_anything::bridge::{self, Kind};
+use python_anything::harness::{self, DiffOptions, RecordOptions};
 
 fn project(name: &str, files: &[(&str, &str)]) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-native-{name}-{}",
+        "python-anything-native-{name}-{}",
         std::process::id()
     )));
     for (path, text) in files {
@@ -87,7 +87,7 @@ fn round_trip(root: &Path, unit: &str, crate_name: &str, kind: Kind, name: &str,
     })
     .unwrap_err();
     assert!(
-        format!("{stale:#}").contains("rust-anything build"),
+        format!("{stale:#}").contains("python-anything build"),
         "{stale:#}"
     );
     std::fs::remove_dir_all(root).unwrap();
@@ -1264,7 +1264,7 @@ fn stubs_fail(root: &Path, unit: &str, name: &str, kind: Option<Kind>, program: 
         return;
     }
     let dir = std::env::temp_dir().join(format!(
-        "rust-anything-stubs-{}-{}",
+        "python-anything-stubs-{}-{}",
         root.file_name().unwrap().to_string_lossy(),
         std::process::id()
     ));
@@ -1930,7 +1930,7 @@ fn napi_adapter_guard_runs_before_rust() {
         "{:?}",
         outcome.notes
     );
-    let manifest = dir.join("rust-anything.json");
+    let manifest = dir.join("python-anything.json");
     let mut m: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
     m["messages"] = serde_json::Value::Bool(true);
@@ -2450,7 +2450,7 @@ fn cli_entry_points_stay_in_python() {
         ],
     );
     let outcome = bridge_python(&root, "tool/").unwrap();
-    let manifest = rust_anything::bridge::Manifest::load(&outcome.crate_dir).unwrap();
+    let manifest = python_anything::bridge::Manifest::load(&outcome.crate_dir).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(outcome.exports, ["shout"]);
     let kept: Vec<&str> = manifest.js_only.iter().map(|j| j.name.as_str()).collect();
@@ -2537,7 +2537,7 @@ fn one_file_of_a_unit_can_be_bridged_alone() {
     );
     let outcome = bridge_python(&root, "pkg/core.py").unwrap();
     assert_eq!(outcome.exports, ["score"]);
-    let manifest = rust_anything::bridge::Manifest::load(&outcome.crate_dir).unwrap();
+    let manifest = python_anything::bridge::Manifest::load(&outcome.crate_dir).unwrap();
     assert_eq!(manifest.unit, "pkg/core.py");
     let recorded = harness::record(&RecordOptions {
         crate_dir: &outcome.crate_dir,
@@ -4000,7 +4000,7 @@ fn go_port_rebuilt_after_its_name_owner_leaves_runs_the_new_library() {
     )
     .unwrap();
     assert!(
-        rust_anything::cache::target_in(&shared, &other)
+        python_anything::cache::target_in(&shared, &other)
             .unwrap()
             .shared
     );
@@ -4287,7 +4287,7 @@ fn bench_times_the_port_alone_and_blames_a_slow_port_not_the_crossing() {
     )
     .unwrap();
     common::mark_built(&dir);
-    let report = rust_anything::bench::run(&rust_anything::bench::Options {
+    let report = python_anything::bench::run(&python_anything::bench::Options {
         bench: harness::BenchOptions {
             crate_dir: &dir,
             min_ms: 20,
@@ -4312,7 +4312,7 @@ fn bench_times_the_port_alone_and_blames_a_slow_port_not_the_crossing() {
     // Diagnose `shout` alone: `double` can legitimately be crossing-limited.
     let verdict = harness::verdict(
         std::slice::from_ref(shout),
-        rust_anything::lang::Lang::Ts,
+        python_anything::lang::Lang::Ts,
         &dir,
     );
     assert!(
@@ -4332,7 +4332,7 @@ fn bench_times_the_port_alone_and_blames_a_slow_port_not_the_crossing() {
         explained.contains("shout: the port itself dominates"),
         "{explained}"
     );
-    assert!(!dir.join(rust_anything::bench::TEST_FILE).exists());
+    assert!(!dir.join(python_anything::bench::TEST_FILE).exists());
     assert!(!dir.join("tests").exists());
 }
 

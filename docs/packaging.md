@@ -1,6 +1,6 @@
 # Ship a port as a package
 
-Once a port passes `gate`, `rust-anything package <crate>` lays it out the way end users install
+Once a port passes `gate`, `python-anything package <crate>` lays it out the way end users install
 Rust extensions: maturin wheels for Python, napi-rs's per-platform npm packages for Node, one npm
 package for wasm, and for a whole Node CLI's front door, an npm command backed by a binary per
 platform ([below](#a-whole-cli-front-door)). It writes files only. It builds nothing for other
@@ -8,9 +8,9 @@ platforms (the generated GitHub Actions workflow does that) and never publishes.
 [README](../README.md).
 
 ```sh
-rust-anything package rust/fuzzy-rs                     # writes rust/fuzzy-rs/package/
-rust-anything package rust/fuzzy-rs --dry-run           # lists the files instead
-rust-anything package rust/textkit-rs --name textkit-fast --version 2.0.0 --out dist/textkit
+python-anything package rust/fuzzy-rs                     # writes rust/fuzzy-rs/package/
+python-anything package rust/fuzzy-rs --dry-run           # lists the files instead
+python-anything package rust/textkit-rs --name textkit-fast --version 2.0.0 --out dist/textkit
 ```
 
 | Flag | Default |
@@ -21,13 +21,13 @@ rust-anything package rust/textkit-rs --name textkit-fast --version 2.0.0 --out 
 | `--fallback` | napi only: the module loaded where no binary fits |
 | `--dry-run` | write nothing, list the files |
 
-The output folder holds `rust-anything-package.json`, the list of files the last run wrote; a
+The output folder holds `python-anything-package.json`, the list of files the last run wrote; a
 rerun replaces those and leaves anything else you added. A non-empty folder without it is
 refused.
 
 `package` refuses a crate whose `src/port.rs` still has an `unimplemented!`, a `todo!` or a function
 that only panics (`--dry-run` still lists what it would write). For napi and wasm it then runs the
-recorded cases through the package it just wrote, with `RUST_ANYTHING_MODE=new` so the loader
+recorded cases through the package it just wrote, with `PYTHON_ANYTHING_MODE=new` so the loader
 cannot fall back to the original, and fails on a case that differs; the printed notes say
 `Verified: all N recorded cases ...`, or `Not verified: ...` when there are no recorded cases or no
 binary for this machine. A wheel is not built or run by `package`; its note says so.
@@ -67,15 +67,15 @@ Keys are napi-rs's: `darwin-arm64`, `darwin-x64`, `linux-x64-gnu`, `linux-arm64-
 `win32-x64-msvc`. npm installs only the platform package whose `os`, `cpu` and `libc` match. Where
 none does (musl, FreeBSD, 32-bit), `index.cjs` loads the fallback: the original file copied in,
 or the module given with `--fallback` (for example the original npm package). The fallback is
-silent unless `RUST_ANYTHING_DEBUG` is set, and `module.rustAnythingBackend` (`'rust'` or
-`'original'`) says which one answered; with `RUST_ANYTHING_MODE=new` the loader throws instead of
+silent unless `PYTHON_ANYTHING_DEBUG` is set, and `module.pythonAnythingBackend` (`'rust'` or
+`'original'`) says which one answered; with `PYTHON_ANYTHING_MODE=new` the loader throws instead of
 falling back, which is the mode to check an installed package in: a `diff --module
 <package>/index.cjs` without it can pass with no Rust running. A TypeScript
 original is not copied, since Node does not strip types under `node_modules`; pass built JS with
 `--fallback`. Without a fallback the package throws, naming the platform and the builds it has.
-`RUST_ANYTHING_MODE=old` loads the fallback on any platform.
+`PYTHON_ANYTHING_MODE=old` loads the fallback on any platform.
 
-When the crate was built (`rust-anything build`), this machine's binary is copied into its
+When the crate was built (`python-anything build`), this machine's binary is copied into its
 platform folder, so the package can be tried before CI runs:
 
 ```sh
@@ -92,7 +92,7 @@ names you own: until `<name>-<key>` exists on npm, anyone could publish it.
 ## Node (wasm-bindgen)
 
 One package for every platform: `index.cjs`, the built `pkg/` and its type declarations. Run
-`rust-anything build` first; `package` refuses without `pkg/`.
+`python-anything build` first; `package` refuses without `pkg/`.
 
 ## A whole CLI (front door)
 
@@ -104,8 +104,8 @@ by the binary; every other run goes to that original, so the command prints what
 prints either way.
 
 ```sh
-rust-anything package rust/app --name prettier-rs              # original from ./node_modules
-rust-anything package rust/app --original prettier@3.6.2 --out dist/prettier-rs
+python-anything package rust/app --name prettier-rs              # original from ./node_modules
+python-anything package rust/app --original prettier@3.6.2 --out dist/prettier-rs
 ```
 
 | Flag | Default |
@@ -113,7 +113,7 @@ rust-anything package rust/app --original prettier@3.6.2 --out dist/prettier-rs
 | `--name` | `<app>-rs` (`prettier-rs`) |
 | `--version` | the original's version (`3.6.2`) |
 | `--bin` | the package name without its scope; repeat for more commands |
-| `--original` | the package the front door runs (`node node_modules/<package>/...`), at the version installed in the repository's `node_modules` (`RUST_ANYTHING_REPO` or two folders above the front door). Only an exact version is accepted |
+| `--original` | the package the front door runs (`node node_modules/<package>/...`), at the version installed in the repository's `node_modules` (`PYTHON_ANYTHING_REPO` or two folders above the front door). Only an exact version is accepted |
 
 ```
 dist/prettier-rs/
@@ -127,9 +127,9 @@ dist/prettier-rs/
 
 How a run reaches the original:
 
-- The launcher runs the binary with `RUST_ANYTHING_ORIGINAL_BASE` set to the folder Node resolved
+- The launcher runs the binary with `PYTHON_ANYTHING_ORIGINAL_BASE` set to the folder Node resolved
   the pinned original from (it skips a copy of another version, such as a project's own
-  `prettier`). With no binary for the platform, or with `RUST_ANYTHING_MODE=old`, it runs the
+  `prettier`). With no binary for the platform, or with `PYTHON_ANYTHING_MODE=old`, it runs the
   original itself.
 - Outside Windows, the postinstall script copies the binary over the launcher, so a run the port
   covers starts no Node process. The binary then looks for `node_modules/<original>` in the
@@ -143,7 +143,7 @@ is copied in. `package` refuses it when it is older than the front door's source
 crate's (and the path dependencies they name), `Cargo.lock` or `build.rs`, and it replays the
 recorded cases through that very file before packaging (`app replay --build <the binary>`), failing
 on a difference. It also compares the original's version it would pin with the one `app record`
-stored in `rust-anything.cases.json`, and refuses a different one (`--original name@version` or
+stored in `python-anything.cases.json`, and refuses a different one (`--original name@version` or
 installing the recorded version fixes it; a recording without the stored version says so in the
 notes). What the generated description claims is that the binary matched the original on the
 recorded runs, not on every run.
@@ -203,7 +203,7 @@ port answers took 100.7 s and 99.7 s against 6.6 s and 8.2 s (15.2x and 12.1x). 
 
 `tests/package.rs` repeats the napi round trip in `cargo test`, including the fallback with the
 platform package removed, and the CLI layout with a stand-in binary: the launcher, the
-`RUST_ANYTHING_MODE=old` path to the original, the postinstall swap, and a refused version range. The generated workflows have not been run on GitHub yet: the other
+`PYTHON_ANYTHING_MODE=old` path to the original, the postinstall swap, and a refused version range. The generated workflows have not been run on GitHub yet: the other
 platforms' binaries are untested until they are.
 
 ## Where the workflow goes

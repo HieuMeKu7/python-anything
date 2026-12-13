@@ -6,7 +6,7 @@ description: 要素ごとに 1 回呼ばれる移植版は JIT に負けます�
 # バッチとホットパス
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # または: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # または: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` は、`param` の値を一度だけ受け取って Rust 側に保持するクラスを生成します: `new FnBatch(items)`（TS、Java）、`FnBatch(items)`（Python、Kotlin）、`Mod::FnBatch.new(items)`（Ruby）、`NewFnBatch(items)`（Go）。クエリごとに、`run(<other args>)` はすべての結果を 1 つの配列で返し、`rank(<other args>, min)` は要素のインデックスを良い順に返します。全コアで実行され、エラーは元の実装と同じです。C 以外のすべての言語でバッチが使えます。
@@ -16,9 +16,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # または: rust-anythin
 呼び出しのたびに全要素に対して関数を全コアで実行し、型付き配列で結果を返すクラスを生成します。
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: 実行時間の 4 分の 1、`matched` からキーごとに呼ばれている: バッチ化する
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

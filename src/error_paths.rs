@@ -775,7 +775,7 @@ mod tests {
 
     fn check(lang: Lang, file: &str, source: &str, exports: &[(&str, u32)]) -> Vec<String> {
         let dir = std::env::temp_dir().join(format!(
-            "rust-anything-raises-{}-{file}",
+            "python-anything-raises-{}-{file}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1104,8 +1104,10 @@ mod tests {
 
     #[test]
     fn every_raise_site_is_listed_and_the_first_one_is_what_raises_keeps() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-raise-sites-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-raise-sites-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let source = "def parse(s):\n    if not s:\n        raise ValueError('empty')\n    # raise in a comment\n    if s == 'x':\n        raise KeyError(s)\n    return s\n";
         std::fs::write(dir.join("a.py"), source).unwrap();
@@ -1125,8 +1127,10 @@ mod tests {
 
     #[test]
     fn exports_of_one_file_share_its_reading_and_keep_their_order() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-raise-shared-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-raise-shared-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let a = "function f() {\n  /* throw 1;\n  throw 2; */\n  throw new Error('f');\n}\nfunction g() {\n  return 1;\n}\nfunction h() {\n  throw new Error('h');\n}\n";
         let b = "function k() {\n  throw new Error('k');\n}\n";
@@ -1230,8 +1234,10 @@ pub fn real_after_tests(v: Option<i64>) -> i64 {
 
     #[test]
     fn error_cases_detail_singular_and_plural() {
-        let dir =
-            std::env::temp_dir().join(format!("rust-anything-error-detail-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "python-anything-error-detail-{}",
+            std::process::id()
+        ));
         let root = dir.join("root");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&root).unwrap();
@@ -1342,7 +1348,7 @@ pub fn real_after_tests(v: Option<i64>) -> i64 {
     fn raises_and_raise_sites_ignore_enable_blocks() {
         let dir = crate::app::temp_dir("error-paths-enable-block").unwrap();
         let original = "export function add(a: number, b: number): number {\n  return a + b;\n}\nexport function div(a: number, b: number): number {\n  if (b === 0) throw new Error('zero');\n  return a / b;\n}\n";
-        let block = "// >>> rust-anything: calc-rs is on. `rust-anything disable rust/calc-rs` removes this block.\nconst __rustAnything_calc_rs = (() => {\n  try { return null; } catch (e) { if (process.env.RUST_ANYTHING_MODE === 'new') throw e; return null; }\n})();\n// <<< rust-anything: calc-rs\n";
+        let block = "// >>> python-anything: calc-rs is on. `python-anything disable rust/calc-rs` removes this block.\nconst __pythonAnything_calc_rs = (() => {\n  try { return null; } catch (e) { if (process.env.PYTHON_ANYTHING_MODE === 'new') throw e; return null; }\n})();\n// <<< python-anything: calc-rs\n";
         let enabled = format!("{block}{original}");
         std::fs::write(dir.join("calc.ts"), enabled).unwrap();
 
@@ -1377,7 +1383,7 @@ pub fn real_after_tests(v: Option<i64>) -> i64 {
     #[test]
     fn raises_and_raise_sites_handle_legacy_enabled_manifest_lines() {
         let dir = crate::app::temp_dir("error-paths-legacy-enabled").unwrap();
-        let block = "// >>> rust-anything: calc-rs is on. `rust-anything disable rust/calc-rs` removes this block.\nconst __a = 1;\nconst __b = 2;\nconst __c = 3;\nconst __d = 4;\n// <<< rust-anything: calc-rs\n";
+        let block = "// >>> python-anything: calc-rs is on. `python-anything disable rust/calc-rs` removes this block.\nconst __a = 1;\nconst __b = 2;\nconst __c = 3;\nconst __d = 4;\n// <<< python-anything: calc-rs\n";
         assert_eq!(block.lines().count(), 6);
         let original = "export function div(a: number, b: number): number {\n  if (b === 0) throw new Error('zero');\n  return a / b;\n}\n";
         std::fs::write(dir.join("short.ts"), format!("{block}{original}")).unwrap();

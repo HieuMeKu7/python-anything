@@ -1,9 +1,9 @@
-# Observer log: porting maskito to Rust with rust-anything
+# Observer log: porting maskito to Rust with python-anything
 
 An independent observer reads the transcript of the porting session ("Maskito port to Rust") and
-records where rust-anything helped and where it got in the way. Target: maskito
+records where python-anything helped and where it got in the way. Target: maskito
 (`taiga-family/maskito`, commit `5bb93e4`, v5.6.1): `@maskito/core`, `@maskito/kit`,
-`@maskito/phone`. The task given to the porting agent: port with rust-anything, make performance
+`@maskito/phone`. The task given to the porting agent: port with python-anything, make performance
 significantly better, and keep behaviour 100% identical.
 
 Times are UTC on 2026-12-06. Event ids are the first 8 characters of the transcript event uuid.
@@ -15,13 +15,13 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 
 | Time | Event | Step |
 |---|---|---|
-| 22:48:27 | `d6ab6945` | Task given: port maskito with rust-anything, faster and 100% identical, plus an observer. |
+| 22:48:27 | `d6ab6945` | Task given: port maskito with python-anything, faster and 100% identical, plus an observer. |
 | 22:48:31 | `723c4293`, `5b6eec56` | Orientation: README, `docs/STATUS.md` (46 KB, persisted to a file because too large for one tool result). |
 | 22:48:36 | `0f80fec4` | Toolchain check: Node v22.23.5 on PATH, cargo/rustc 1.97.0, 4 cores, 15 GB RAM. |
-| 22:48:41 | `f3a3b39a`, `1d564f58` | Reads `skills/rust-anything/SKILL.md` and `skills/rust-anything/languages/typescript.md`. |
+| 22:48:41 | `f3a3b39a`, `1d564f58` | Reads `skills/python-anything/SKILL.md` and `skills/python-anything/languages/typescript.md`. |
 | 22:49:21 | `b6d47df6` | Clones maskito (depth 50) into `/home/user/work/maskito`. |
 | 22:49:27 | `218e7042` | Sizes the code: ~7.5k lines of TS in core + kit + phone, 66 Jest spec files. |
-| 22:50:08 | `db65f0bb` | Builds the rust-anything CLI itself (`cargo build --release`, background). |
+| 22:50:08 | `db65f0bb` | Builds the python-anything CLI itself (`cargo build --release`, background). |
 | 22:50:08 | `f2a6ab3b`, `47c88c0c` | Reads `docs/real-world.md` (vercel/ms, Fuse.js write-ups) as a model for a library port. |
 | 22:50:45 | `8a64db56` | `npm ci` fails: `EBADENGINE` (see F1). |
 | 22:51:05 | `9f02cc35` | `npm ci` again with `/opt/node24/bin` first on PATH; succeeds at 22:52:02 (3211 packages, 51 s). |
@@ -30,18 +30,18 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 | 22:51:50–22:52:02 | `14192948`, `d0f68ea0` | Reads maskito core (`MaskModel`, processors, utils) and kit number mask source by hand. |
 | 22:52:06 | `90e9ad71` | Runs maskito core Jest: 7 suites pass (~4 s). |
 | 22:52:12 | `be7c218d` | Runs kit and phone Jest: all green (core 60, kit 1,275, phone 36 tests). |
-| 22:53:33 | `ed188657` | CLI built (~3.5 min); symlinks it into `/root/.local/bin`; `rust-anything analyze .` in 0.09 s. |
+| 22:53:33 | `ed188657` | CLI built (~3.5 min); symlinks it into `/root/.local/bin`; `python-anything analyze .` in 0.09 s. |
 | 22:53:35 | `0dfe2e1a`, `1a68a98e` | Reads the plan: 10 packages, 298 files, 106 units; 78 ready, 25 caution, 0 blocked, 3 keep. |
 | 22:54:28 | `735fc8be` | Hand-written JS baseline bench of maskito via an esbuild bundle (e.g. number transform 107,763 ns/call, date transform 9,593 ns/call). |
 | 22:55:27–22:56:35 | `b6e0aa35`…`1ba938ac` | Reads kit date/time/date-time/date-range masks, plugins and phone (libphonenumber-js) source by hand. |
-| 22:58:12–23:01:11 | `b3dbc66e`…`3206f581` | Reads rust-anything internals: Fuse.js demo adapter, `src/ts/shape.rs`, `src/fuzz.rs` (held-out), `src/harness.rs` value generator, generated `js.rs`. |
+| 22:58:12–23:01:11 | `b3dbc66e`…`3206f581` | Reads python-anything internals: Fuse.js demo adapter, `src/ts/shape.rs`, `src/fuzz.rs` (held-out), `src/harness.rs` value generator, generated `js.rs`. |
 | 23:02:27–23:02:46 | `99ca1bad`, `0df76c8b` | Own probes of V8 behaviour (`Intl.DateTimeFormat` years, number printing, Annex B regex syntax). |
 | 23:04:20 | `02f5754a` | Writes a plain-data adapter `projects/rust-adapter/src/maskito.ts` (a `MaskSpec` instead of options full of closures and RegExps). |
-| 23:04:31 | `74e62de3` | `rust-anything bridge . projects/rust-adapter/src/maskito.ts --kind napi --name maskito-rs --end-state bindings --batch transform:value`: 12 exports, none kept in TS. |
+| 23:04:31 | `74e62de3` | `python-anything bridge . projects/rust-adapter/src/maskito.ts --kind napi --name maskito-rs --end-state bindings --batch transform:value`: 12 exports, none kept in TS. |
 | 23:04:48 | `a24111a2` | Bundles the adapter with esbuild (did not try `record` on the `.ts` first, see F4). |
 | 23:04:52 | `fec208fe` | `record --module ... --messages` fails in 0.7 s: `error: unexpected end of hex escape at line 1 column 482` (F3). |
 | 23:07:14 | `6f7e951d` | Porting agent's context compacted (about 19 minutes in; see F5). |
-| 23:07:16–23:12:14 | `ff4c8b72`…`235b6210` | Diagnoses and fixes rust-anything's TS recorder and shadow for lone surrogates in error messages; adds a regression test in `tests/loop.rs`, and checks it fails without the fix. |
+| 23:07:16–23:12:14 | `ff4c8b72`…`235b6210` | Diagnoses and fixes python-anything's TS recorder and shadow for lone surrogates in error messages; adds a regression test in `tests/loop.rs`, and checks it fails without the fix. |
 | 23:12:20 | `b4cad3b1` | Rebuilds the CLI; the recording holds 2,630 cases over 12 functions, 6 with `$utf16`. |
 | 23:13:04–23:13:56 | `0d1bf287`…`f18728ab` | Evaluates the `regress` crate (ECMAScript regex) against V8 with a hand-written differential script: 82/86 agree (F6). |
 | 23:15:41 | `4ff32b02` | Starts a background sub-agent to build "a self-contained Rust implementation of JavaScript's `RegExp` ... matching Node 24's V8 exactly" in `/home/user/work/jsre` (F6). |
@@ -62,11 +62,11 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 | 23:56:09, 23:58:05 | `8203c25c`, `ecb464fc` | Sub-agent writes the regex compiler (AST to flat program) and a heap-based backtracking matcher. |
 | 23:57:33–23:58:29 | `060262e9`…`80085a90` | Main agent reads `src/codegen.rs`, `src/wire.rs`, `src/fuzz.rs` to learn how `Vec<u16>` strings cross, and analyses `cases.jsonl` with Python to see which argument types occur (F8, F10). |
 | 00:01:52 | `5eca9dc7` | `port.rs` written; port compiles except the generated bindings, as signatures changed (strings now `Vec<u16>`). |
-| 00:02:15 | `c98111d4` | `rust-anything refresh .` refuses: `error: batch results must be numbers, booleans or strings; transform returns Vec<u16>` (F11). |
-| 00:03:09 | `a2fef5b3` | Agent backs up and edits `rust-anything.json` by hand to drop the batch; `refresh` then regenerates bindings. |
-| 00:03:18 | `b1919f78` | `rust-anything build . && rust-anything diff .`: the build succeeds; `diff` runs past the 600 s tool limit without output (F12). |
+| 00:02:15 | `c98111d4` | `python-anything refresh .` refuses: `error: batch results must be numbers, booleans or strings; transform returns Vec<u16>` (F11). |
+| 00:03:09 | `a2fef5b3` | Agent backs up and edits `python-anything.json` by hand to drop the batch; `refresh` then regenerates bindings. |
+| 00:03:18 | `b1919f78` | `python-anything build . && python-anything diff .`: the build succeeds; `diff` runs past the 600 s tool limit without output (F12). |
 | 00:06:07–00:13:40 | `8b84f035`…`3a9fac5c` | Sub-agent's differential harness for `jsre` vs Node: 1,540 hand-written cases 0 differ; 9,640 maskito-derived 0 differ; 20,000 random: 45 differ, then 3. jsre runs `/^\d{2}\/\d{2}$/` at 47–74 ns per exec. |
-| 00:13:37 | `9957402a` | Main agent: "The diff hangs: one case loops forever inside the native call (a rust-anything gap too: `diff` has no per-case timeout or progress for in-process calls)". |
+| 00:13:37 | `9957402a` | Main agent: "The diff hangs: one case loops forever inside the native call (a python-anything gap too: `diff` has no per-case timeout or progress for in-process calls)". |
 | 00:13:43–00:16:00 | `c7add7b7`…`3ee82ff9` | Writes `findhang.cjs` (runs each case, prints its index) to find the case: #10, a time mask whose maskito recursion ends in V8 with `RangeError: Maximum call stack size exceeded`; ports the recursion with a cycle check. |
 | 00:16:03 | `813a4dce` | First complete `diff`: `comparison: exact`, `2537/2630 cases match`, `6 distinct differences in 93 cases` (regex-message wording). |
 | 00:16:42–00:16:46 | `0fa2c18c`, `430ba0a4` | Greps its own session transcript to recover which `record` flags it had used (F13). |
@@ -75,13 +75,13 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 | 00:18:33–00:18:49 | `016d4883`…`758686e4` | `last-diff.json` holds only 20 mismatches; agent writes `cmp.cjs` to list all mismatches of one function (F14). Finds `want 0n / got {"$bigint":"0"}` (F15) and a `-0` from `rem_euclid` in `jdate.rs` (fixed). |
 | 00:19:12–00:19:49 | `bbde9614`…`b52ac5a5` | Reads `src/wire.rs`, `src/codegen_tswire.rs`, `src/codegen.rs` to locate "the wire bug" (F15). |
 | 00:21:16 | `a912206c` | Another compaction (main agent). |
-| 00:21:39–00:23:31 | `39d8e3fe`…`18fa36d8` | Fixes the binary wire in rust-anything (`src/wire.rs` `write_dyn` sends marker objects as JSON text for the codec's `revive`; `src/codegen_tswire.rs` reader), adds `napi_wire_revives_markers_and_keeps_marker_shaped_objects` to `tests/native.rs`, and checks it fails without the fix (F15). |
+| 00:21:39–00:23:31 | `39d8e3fe`…`18fa36d8` | Fixes the binary wire in python-anything (`src/wire.rs` `write_dyn` sends marker objects as JSON text for the codec's `revive`; `src/codegen_tswire.rs` reader), adds `napi_wire_revives_markers_and_keeps_marker_shaped_objects` to `tests/native.rs`, and checks it fails without the fix (F15). |
 | 00:23:36–00:25:43 | `175b03ee`, `b76c947e` | Rebuilds the CLI (1 min 59 s), `refresh`, `build`. |
 | 00:25:45 | `7624f4aa` | `diff`: `16163/16256 cases match`; the remaining 93 are V8 regex error wording (temporary `regress` backend). |
-| 00:25:59 | `6fb9d14e` | First `rust-anything bench` (load average 4.77, the regex sub-agent fuzzing at the same time): `Overall 2.4x slower`; `transform` 2.9x faster, `parseDate` 4.6x slower; advice "Do not ship this unit for speed..." (F16). |
+| 00:25:59 | `6fb9d14e` | First `python-anything bench` (load average 4.77, the regex sub-agent fuzzing at the same time): `Overall 2.4x slower`; `transform` 2.9x faster, `parseDate` 4.6x slower; advice "Do not ship this unit for speed..." (F16). |
 | 00:26:56–00:28:51 | `5368ee91`, `c98c6ea5` | Writes its own micro-bench (`micro.mjs`) and a Rust-only timing example (`examples/prof.rs`): "The port itself is slow before any crossing: 21 µs for a number `transform`, 1.9 µs for `parseDate`" (F17). |
 | 00:28:57–00:30:20 | `105c2eac`, `1a87e105` | Profiles with callgrind: "malloc and free are 37% of the time by themselves". |
-| 00:30:22–00:30:35 | `52b1ad13`…`428e1988` | Finds that rust-anything installs mimalloc only for crates with a batch, which it had dropped at 00:03 (F11): "Adding `Vec<u16>` results to batches fixes both." |
+| 00:30:22–00:30:35 | `52b1ad13`…`428e1988` | Finds that python-anything installs mimalloc only for crates with a batch, which it had dropped at 00:03 (F11): "Adding `Vec<u16>` results to batches fixes both." |
 | 00:31:37–00:32:05 | `7446084d`, `476be123` | Measures mimalloc by hand in `prof.rs`: "mimalloc buys only 15–20%. The real cost is the work itself". |
 | 00:32:30–00:32:49 | `7fdc4a03`, `34122dae` | Per-call profile of `parseDate`: 26% ISO formatting with `format!`, 15% param validation, 13% number parsing. |
 | 00:33:13 | `db1d74dc` | "The engine has passed 200,000 random cases against V8 with zero differences" (regex sub-agent); reads its API to swap out `regress`. |
@@ -97,22 +97,22 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 | 00:43:46–00:46:44 | `dcddd592`…`30f804d3` | Callgrind on the new engine: `transformNumber` 842.5M → 595.5M → 528.2M instructions; finds 69 regex calls per number transform ("many on empty or 1–10 unit strings") and caches compiled sets per thread. Still 16256/16256. |
 | 00:45:23 | `83ec94c7` | Sends the regex sub-agent the real workload with speed targets. |
 | 00:46:11 | `8a5573fd` | Compaction (the sub-agent's, by the events that follow). |
-| 00:48:18–00:52:03 | `d0ba75b2`…`d799c589` | Changes rust-anything's batch codegen (`src/codegen_batch.rs`): `Vec<u16>` results (napi), structured parameters read as JSON markers; restores the `transform:value` batch, which brings mimalloc back; checks batch vs per-item on 50 specs and a lone-surrogate result; extends `tests/native.rs` (F11, F17). |
+| 00:48:18–00:52:03 | `d0ba75b2`…`d799c589` | Changes python-anything's batch codegen (`src/codegen_batch.rs`): `Vec<u16>` results (napi), structured parameters read as JSON markers; restores the `transform:value` batch, which brings mimalloc back; checks batch vs per-item on 50 specs and a lone-surrogate result; extends `tests/native.rs` (F11, F17). |
 | 00:51:12–00:51:15 | `aed4f089`, `11b36ec5` | Before changing `napi_string_batches_cross_joined` (which pinned "a lone-surrogate item silently became U+FFFD"), searches `DECISIONS.md` for a recorded decision (L6: lossless codec). |
 | 00:52:23–00:54:06 | `f4cda944`…`9c8e7fbc` | Batch test fails once on napi's own conversion (`Unknown JS variables cannot be represented as a serde_json::Value`); fixed; unit test for the generator added. |
 | 00:55:34 | `bb043b18` | Compaction (main agent). Afterwards it greps its own session log again to recover context (`34f0cbb6`, 00:56:20). |
 | 00:55:51–00:56:08 | `a6534516`…`589b0983` | Updates `docs/how-it-works.md` (batch section) and the `--batch` help text in `src/main.rs` for code-unit results, structured parameters and the lone-surrogate refusal. |
-| 00:56:29–01:00:29 | `70b99a88`…`647cdeaf` | Adds a per-case watchdog to `diff` in rust-anything: the driver reports each case it starts (`src/process.rs` `output_watched`, `PROGRESS_END`; `DIFF_JS` in `src/harness.rs`), and a new test `diff_stops_a_port_that_loops` in `tests/loop.rs` plants `while (n === 7) {}` (F12). |
+| 00:56:29–01:00:29 | `70b99a88`…`647cdeaf` | Adds a per-case watchdog to `diff` in python-anything: the driver reports each case it starts (`src/process.rs` `output_watched`, `PROGRESS_END`; `DIFF_JS` in `src/harness.rs`), and a new test `diff_stops_a_port_that_loops` in `tests/loop.rs` plants `while (n === 7) {}` (F12). |
 | 00:57:19–01:01:06 | `838e4e0a`…`ce941322` | Regex sub-agent restructures jsre's VM for the maskito workload: e.g. `exec /^[\,\б\ю\.]/ on ""` 324 → 111 instructions. |
 | 01:03:35 | `4e110a42` | `diff_stops_a_port_that_loops_on_one_case_and_names_it ... ok`; red/green confirmed at 01:08:14 (`d8cc82a5`). |
 | 01:08:15–01:08:31 | `3ebe83b1`…`2d7a2955` | Adds `docs/pitfalls.md` entries for what maskito surfaced. |
 | 01:09:39 | `7e9c7a78` | `spawn_task` (suggest a follow-up task) times out after 60 s (environment). |
 | 01:09:42–01:11:15 | `87f92180`…`f9af91eb` | Clears clippy findings in the port for `gate` (dead helpers, a rename for `enum_variant_names`); `diff` still 16256/16256. |
-| 01:12:11–01:41:32 | `828f6032`…`88510966` | Full `cargo test` of rust-anything: the shared `wire.rs` template change broke Go/Java crates (`no method named disable_recursion_limit`, `01:26:32`) and the CLI-help snapshot (`website/content/cli-help.json is out of date`); both fixed (`wire_rs(true)` for TS only, `UPDATE_CLI_HELP=1`). Four other failures (`a_failed_write_puts_back...`, `a_failed_put_back_names...`, `java_cli_records_and_replays`, `java_cli_lifts_to_pure_rust`) checked against a worktree of the base commit and found to fail there too (F21). |
+| 01:12:11–01:41:32 | `828f6032`…`88510966` | Full `cargo test` of python-anything: the shared `wire.rs` template change broke Go/Java crates (`no method named disable_recursion_limit`, `01:26:32`) and the CLI-help snapshot (`website/content/cli-help.json is out of date`); both fixed (`wire_rs(true)` for TS only, `UPDATE_CLI_HELP=1`). Four other failures (`a_failed_write_puts_back...`, `a_failed_put_back_names...`, `java_cli_records_and_replays`, `java_cli_lifts_to_pure_rust`) checked against a worktree of the base commit and found to fail there too (F21). |
 | 01:33:31 | `3cabbd50` | `16256/16256 cases match`, `Batch TransformIndex (transform): 80/80 cases match across 1 group`. |
 | 01:36:22 | `05c0d72e` | Agent's own bench script: number `transform` 120.01 µs → 14.84 µs (8.09x), date `transform` 9.39 → 7.48 µs (1.25x); header line "Node v22.23.5, load 14.18 8.29 6.49" (F1, F16). |
 | 01:39:43 | `cefa8fe2` | Wraps the vendored engine in `#[allow(dead_code, clippy::enum_variant_names)]` "(`gate` refuses path dependencies)" (F18). |
-| 01:39:56–01:40:47 | `639e318c`, `f5ceed53` | First `rust-anything gate`: all checks pass except `FAIL size  9829 lines of Rust for 462 lines of TypeScript/JavaScript (21.3x)` (F20). |
+| 01:39:56–01:40:47 | `639e318c`, `f5ceed53` | First `python-anything gate`: all checks pass except `FAIL size  9829 lines of Rust for 462 lines of TypeScript/JavaScript (21.3x)` (F20). |
 | 01:41:08–01:41:25 | `235dd9b4`…`aa98e275` | Moves `// recorded-literal:` comments onto the flagged lines after reading the guard's scanner in `src/gate.rs` (F22). |
 | 01:41:30–01:43:32 | `ee9b9238`…`e600e550` | Reads `gate::with_local_imports` and `src/ts/tsconfig.rs`: the size walk does not follow tsconfig `paths`. Compaction at 01:43:19 (`a87e2c1a`). |
 | 01:44:04 | `10fc1744` | "Fixing gate's `size` count. It undercounts the TypeScript a port stands for when the adapter imports through tsconfig path aliases." Finds the same walk is used by `recording.rs:272` (fingerprint) and `harness.rs:2216`. |
@@ -136,9 +136,9 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   searched `/opt` and found `/opt/node24/bin/node` (v24.22.3), then reinstalled with it first on PATH.
 - **Resolved**: yes, about 1.5 minutes and 5 tool calls.
 - **Category**: environment (with a missing-feature angle).
-- **Interpretation**: every later rust-anything step that starts Node (`record`, `record --from-tests`,
+- **Interpretation**: every later python-anything step that starts Node (`record`, `record --from-tests`,
   `diff`, `bench`, `gate`) must also see Node 24, or Jest/the driver may behave differently from the
-  install. rust-anything runs whatever `node` is on PATH and does not read `engines.node`
+  install. python-anything runs whatever `node` is on PATH and does not read `engines.node`
   (`grep engines src` finds nothing relevant).
 - **Proposal**: have `doctor` and `analyze` read `package.json` `engines.node` (and `.nvmrc` /
   `.node-version` / `mise.toml`) of the analysed project, compare with `node --version`, and print
@@ -146,36 +146,36 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   Node version used in `recorded-from.json` so a `diff` under a different Node is flagged.
   Files: `src/doctor.rs` (or wherever `doctor` lives), `src/ts/discover.rs`, `src/recording.rs`.
 
-### F2. The rust-anything CLI had to be built by the agent (observation, not yet friction)
+### F2. The python-anything CLI had to be built by the agent (observation, not yet friction)
 - **When**: 22:50:08, `db65f0bb`.
 - **What happened**: the agent ran `cargo build --release` of the checkout in the background. In this
-  cloud environment the `rust-anything` MCP server is configured but cannot start
-  (`Executable not found in $PATH: rust-anything`, seen from the observer's own session), so neither
+  cloud environment the `python-anything` MCP server is configured but cannot start
+  (`Executable not found in $PATH: python-anything`, seen from the observer's own session), so neither
   session has the MCP tools; the CLI from a fresh build is the only route.
 - **Cost**: a full release build (time to be measured once the build log shows completion).
 - **Category**: environment.
-- **Proposal**: document in `docs/install.md` / `skills/rust-anything/SKILL.md` a one-line setup for
+- **Proposal**: document in `docs/install.md` / `skills/python-anything/SKILL.md` a one-line setup for
   cloud sessions (`cargo install --path .` or a prebuilt binary in the environment's setup script) so
-  the MCP server starts; consider `rust-anything doctor` saying when the MCP server binary is missing
+  the MCP server starts; consider `python-anything doctor` saying when the MCP server binary is missing
   from PATH.
 
-### F3. `record` failed on an error message that holds a lone surrogate (tool bug, fixed by the agent in rust-anything)
+### F3. `record` failed on an error message that holds a lone surrogate (tool bug, fixed by the agent in python-anything)
 - **When**: 23:04:52–23:12:14 (about 7.5 minutes, ~30 tool calls), events `fec208fe`, `545f81e9`, `9ceb78c8`, `8dacf074`, `0d9002c9`, `807e2825`, `ff4c8b72`…`235b6210`.
 - **Trying to**: record the adapter on generated inputs.
-- **What happened**: `rust-anything record rust/maskito-rs --module .../maskito.mjs --messages` printed only
+- **What happened**: `python-anything record rust/maskito-rs --module .../maskito.mjs --messages` printed only
   `error: unexpected end of hex escape at line 1 column 482` and stopped after 0.7 s. The message names
   no file and no case. The agent checked every JSON file the run left (`cases.jsonl`,
-  `.rust-anything/record-part.jsonl`, `coverage/*.json`, `record-inputs.json`) with a Python script, and then
+  `.python-anything/record-part.jsonl`, `coverage/*.json`, `record-inputs.json`) with a Python script, and then
   grepped for `\ud83d`-style escapes. The cause: the generated string pool holds emoji, the adapter
   builds a `RegExp` from a string cut inside a surrogate pair, and V8's `SyntaxError` message quotes
   the pattern, e.g. `"error":"Invalid regular expression: /^([\\key_name-1])?(\ud83d?\ude00?)/: Range out of order ..."`.
   `JSON.stringify` writes the lone surrogate as `\ud83d`, which serde_json refuses.
-- **Resolved**: yes, by changing rust-anything itself on the porting branch: a `thrownMessage` helper in the
+- **Resolved**: yes, by changing python-anything itself on the porting branch: a `thrownMessage` helper in the
   TS driver (`src/harness.rs`, `ERROR_JS`) turns lone surrogates into U+FFFD with `toWellFormed()`, as the Java
   driver's `message` already does (`src/codegen_java.rs`); same in `src/shadow.rs`; new test
   `an_error_message_with_a_lone_surrogate_is_recorded_as_a_port_can_give_it` in `tests/loop.rs`. The
   agent checked the test fails with the fix removed (`235b6210`). The test first failed for an
-  unrelated reason (`no built library in .../pkg (run rust-anything build ... first)`, `fbab5803`), and the
+  unrelated reason (`no built library in .../pkg (run python-anything build ... first)`, `fbab5803`), and the
   agent had to switch to a different fixture helper.
 - **Category**: tool bug + unclear error message.
 - **Proposals**:
@@ -194,7 +194,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 - **Observation**: the agent wrote "Node can't run the TS directly (path aliases), so I'll bundle the
   adapter with esbuild and record from the bundle", and recorded with `--module .../dist/maskito.mjs`.
   It did not try `record` on the `.ts` first.
-- **Interpretation**: rust-anything's TS driver already has a resolve hook for tsconfig `paths`
+- **Interpretation**: python-anything's TS driver already has a resolve hook for tsconfig `paths`
   (`src/harness.rs` around line 3863, `src/ts/tsconfig.rs`), and `languages/typescript.md` line 58 offers
   `--module dist/x.mjs` or `--node-arg=--import=tsx` without saying that path aliases are handled. Not yet
   known whether the hook would have worked for maskito (its tsconfig extends `@taiga-ui/tsconfig`).
@@ -206,7 +206,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   `record` straight from the `.ts` works for maskito through the tsconfig `paths` hook, and the bundle
   was never needed. This also answers part of F1 for this unit: the recording does not differ between
   the two Node versions.
-- **Proposal**: in `skills/rust-anything/languages/typescript.md`, say in the `record` section that
+- **Proposal**: in `skills/python-anything/languages/typescript.md`, say in the `record` section that
   tsconfig `paths` aliases are resolved by the driver and when a bundle is still needed; if `--module`
   points at a bundle, have `record` say that the fingerprint covers the unit's `.ts`, not the bundle, and
   that the bundle must be rebuilt after edits.
@@ -217,10 +217,10 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   maskito's source (one output was 34.7 KB, persisted at 22:56:20) and several large spans of
   `src/harness.rs`, `src/fuzz.rs`, `src/codegen.rs` to learn how inputs are generated and how values cross.
 - **Category**: slow step / docs (context cost).
-- **Interpretation**: some of the rust-anything reading answered questions a short doc could:
+- **Interpretation**: some of the python-anything reading answered questions a short doc could:
   "which generator makes inputs for a TS object type, and what strings are in its pool"
   (`src/harness.rs` `STRINGS`, `value`), "how do Date/BigInt cross" (`$date`, `$bigint` markers).
-- **Proposal**: a compact "how values are generated and encoded" page (or a `rust-anything explain inputs
+- **Proposal**: a compact "how values are generated and encoded" page (or a `python-anything explain inputs
   <crate>` that prints the generator's choices per parameter for a bridged crate), linked from
   `languages/typescript.md`; and a short STATUS summary at the top of `docs/STATUS.md` so agents need
   not load 46 KB.
@@ -233,7 +233,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   case-folding patterns): `82/86 agree`. Disagreements: `\u{2}` without `u` flag, and `i`-flag folding
   of `ſ`, `ı`, `\w` vs `ſ` (regress matches, V8 does not).
 - **Category**: missing feature / maskito-inherent.
-- **Proposal**: rust-anything already knows regex traps (`src/risks.rs` `REGEX_TRAPS`, and pitfalls on
+- **Proposal**: python-anything already knows regex traps (`src/risks.rs` `REGEX_TRAPS`, and pitfalls on
   .NET casing). Ship a recommended JS-compatible regex path for TS ports: name `regress` in
   `languages/typescript.md` with its known divergences from V8, and add a `$regexp` marker (source +
   flags) so a `RegExp` parameter can cross the bridge as data instead of forcing an adapter
@@ -247,7 +247,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   V8 source reading (`regexp-parser.cc`, 3,288 lines; `regexp-compiler.cc`; `regexp-replace.tq`;
   `string.cc` `GetSubstitution`), downloaded from `raw.githubusercontent.com/nodejs/node/v24.22.3/deps/v8`.
 - Interpretation: this is the single largest cost of the port so far, and it comes from two things
-  rust-anything could change: no `RegExp` crossing (adapter needed) and inputs that exercise the regex
+  python-anything could change: no `RegExp` crossing (adapter needed) and inputs that exercise the regex
   parser on arbitrary strings (F8). Every TS library that builds regexes from user data will hit it.
 
 ### F7. The agent hand-wrote a JS runtime layer (strings, numbers, dates, errors) inside the port
@@ -260,16 +260,16 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   (`p2.js`…`p9.js`). The generated `src/js.rs` it inspected (`051d7c3b`) offers JSON codec helpers,
   `sort`, `utf16_string`, number output, but not these operations.
 - **Category**: missing feature.
-- **Interpretation**: rust-anything's earlier ports (Prettier, Fuse.js, vercel/ms, x18n) each needed
+- **Interpretation**: python-anything's earlier ports (Prettier, Fuse.js, vercel/ms, x18n) each needed
   parts of the same layer; `docs/pitfalls.md` already records lessons for number formatting (zmij) and
   `.NET` casing that such a layer would encode once.
-- **Proposal**: a published runtime crate (e.g. `rust-anything-js`) that `bridge` adds for TS units
+- **Proposal**: a published runtime crate (e.g. `python-anything-js`) that `bridge` adds for TS units
   and that the TS guide points to: UTF-16 `JsString` with the `String.prototype` methods and exact
   `GetSubstitution`, `Number::toString`/`parseFloat`/`Number()` coercion, BigInt parse/compare, `Date`
   math (UTC and local with a fixed TZ), `Intl` subsets that are fixed under `en-US`, and error kinds that
   map to the `error_type` the recorder keeps. Seed it from `src/codegen.rs`'s `js.rs` template and
   the demo ports. Files: new crate under `crates/`, `src/codegen.rs` (dependency + re-export),
-  `skills/rust-anything/languages/typescript.md`.
+  `skills/python-anything/languages/typescript.md`.
 
 ### F8. Generated and held-out inputs made the port's scope "all of V8" (input shaping)
 - **When**: 23:18:51–23:19:00 (`03401ee6`, `9f16ef67`), 23:34:58–23:36:33 (`77acd650`…`6d68be7d`).
@@ -289,7 +289,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
      error messages): "transform: 41% threw, 312 x SyntaxError Invalid regular expression". That
      surfaces "your inputs mostly test the error path" immediately (`src/harness.rs`, record outcome).
   2. Let one input generator serve `record`, `fuzz` and `gate`'s held-out step, configured once in
-     `rust-anything.json` (e.g. `"generator": "node gen.mjs"`), and document it in the TS guide.
+     `python-anything.json` (e.g. `"generator": "node gen.mjs"`), and document it in the TS guide.
   3. A short doc section "what the generator draws for each TS type" (strings pool, numbers incl.
      NaN/±Infinity, unions, objects) so agents do not read `src/harness.rs`/`src/fuzz.rs` (see F5).
   4. In the TS guide, state the trade-off of `--messages`: exact error messages make every throwing
@@ -297,8 +297,8 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 
 ### F5 (update)
 - Second compaction at 23:30:46 (`4ee94d39`), ~42 minutes into the session; after it the agent
-  re-read rust-anything's generator source (F8). Context is going to V8 source and maskito source as
-  well as rust-anything's, so not all of it is rust-anything's to fix.
+  re-read python-anything's generator source (F8). Context is going to V8 source and maskito source as
+  well as python-anything's, so not all of it is python-anything's to fix.
 
 ### F9. The adapter's own input checks became part of what must be ported
 - **When**: 23:53:12 (`9e892a16`), 23:53:13 (`a0b0af82`), and the adapter's checks read at 23:32:00–23:32:06.
@@ -310,7 +310,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 - **Category**: missing feature (design gap).
 - **Interpretation**: the adapter pattern (also used for Fuse.js, `demo/real-world/fuse-rs/adapter`) has
   two layers: plain-data conversion and validation, then the library call. Only the second is the
-  library's behaviour. rust-anything has no way to say "this part stays in JS before the call".
+  library's behaviour. python-anything has no way to say "this part stays in JS before the call".
 - **Proposals**: a documented adapter shape with a `guard` section that the generated `index.cjs` runs
   in JS before calling Rust (the glue already has `GUARD_CJS` and per-function `guards` in
   `src/codegen.rs` ~1490), so the port receives already-validated data; or `bridge --keep-guards <file>`
@@ -325,7 +325,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   argument kinds per function (`205 ('parseDate', ('str', 'obj'))`, `11 ('parseDate', ('str', 'list'))`),
   check that `transformEach` items are all strings.
 - **Category**: missing feature.
-- **Proposal**: `rust-anything cases <crate> --stats` (or a section in `record`'s output and the
+- **Proposal**: `python-anything cases <crate> --stats` (or a section in `record`'s output and the
   bridge `README.md`): per function, the JSON kinds seen per argument path, the markers used (`$utf16`,
   `$bigint`, `$num`, `$date`), throw share and top error types. This answers "what Rust type does this
   parameter need" without scripts (`src/recording.rs`, `src/main.rs`).
@@ -340,7 +340,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 ### F5 (update)
 - Third main-agent compaction at 23:52:49 (`681a4c8b`), ~22 minutes after the second; the agent
   rebuilds its state by re-reading its own port files (`8c90e953`…`d6469902`). Compactions now come
-  every ~20 minutes, so anything rust-anything can answer in a short command output instead of source
+  every ~20 minutes, so anything python-anything can answer in a short command output instead of source
   reading saves repeated work.
 
 ### F11. `refresh` refused a batch after a return type changed, and the fix was a hand edit of the manifest
@@ -349,9 +349,9 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   `string`. To keep lone surrogates the agent changed the port to return `Vec<u16>`; `refresh` then
   stopped: `error: batch results must be numbers, booleans or strings; transform returns Vec<u16>`
   (`src/codegen_batch.rs:170`). There is no flag to drop or change a batch, so the agent copied
-  `rust-anything.json` to a backup and removed the batch entry with a Python script.
+  `python-anything.json` to a backup and removed the batch entry with a Python script.
 - **Category**: missing feature + unclear error message.
-- **Proposals**: (1) the error should say what to do: "drop the batch with `rust-anything refresh
+- **Proposals**: (1) the error should say what to do: "drop the batch with `python-anything refresh
   --no-batch transform` or keep `String`"; (2) add that flag (`src/main.rs` `Refresh`,
   `src/bridge.rs`); (3) support `Vec<u16>` results in batches (`RESULTS` in `src/codegen_batch.rs` ~103),
   since `Vec<u16>` is the type the codegen itself recommends for strings that may hold lone surrogates
@@ -359,12 +359,12 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 
 ### F12. `diff` hung on a port that loops, with no timeout and no progress (tool gap; the agent named it)
 - **When**: 00:03:18 to 00:16:00 (~13 minutes), events `b1919f78`, `32272205` (moved to background after 600 s), `3ce72d56`, `5f4a92cd`, `9957402a`, `c7add7b7`, `2ff720a7`, `725c2d37`.
-- **Observation**: the first `rust-anything diff .` printed nothing for over 10 minutes. The agent's
-  diagnosis: "one case loops forever inside the native call (a rust-anything gap too: `diff` has no
+- **Observation**: the first `python-anything diff .` printed nothing for over 10 minutes. The agent's
+  diagnosis: "one case loops forever inside the native call (a python-anything gap too: `diff` has no
   per-case timeout or progress for in-process calls)". It killed the run and wrote `findhang.cjs`, a
   loop that prints each case index before calling the port, which showed case #10 (an input on which
   maskito's own recursion overflows V8's stack, recorded as `RangeError: Maximum call stack size
-  exceeded`; the Rust loop never ends). `rust-anything diff --help` has no `--timeout`; `gate`'s held-out
+  exceeded`; the Rust loop never ends). `python-anything diff --help` has no `--timeout`; `gate`'s held-out
   step already stops a port after twelve case timeouts (`docs/pitfalls.md`, "A port that matched the
   recorded cases...").
 - **Category**: missing feature (tool gap).
@@ -382,25 +382,25 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 - **Observation**: after several compactions, to re-record with extra inputs the agent needed the
   flags it had used (`--module .../dist/maskito.mjs --messages`). `recorded-from.json` keeps the unit,
   fingerprint, loosened settings, case count and coverage (`src/recording.rs` ~145), not the command.
-  The agent grepped its own session log (`d964d99e-....jsonl`) for `rust-anything record`.
+  The agent grepped its own session log (`d964d99e-....jsonl`) for `python-anything record`.
 - **Category**: missing feature.
 - **Proposal**: save the `record` invocation (flags, `--module`, `--inputs` paths, Node version, TZ,
-  locale) in `recorded-from.json`, and add `rust-anything record --again [--inputs more.jsonl]` that
+  locale) in `recorded-from.json`, and add `python-anything record --again [--inputs more.jsonl]` that
   re-runs it. This also covers F1 (Node version) and F4 (a bundle recorded via `--module`).
 
 ### F14. `last-diff.json` keeps 20 mismatches; the agent wrote its own replay to see the rest
 - **When**: 00:18:29–00:18:49, events `53ef4d90`, `016d4883`, `77a43af7`, `8d666a11`, `758686e4`.
-- **Observation**: with 937 mismatches in 9 groups, `.rust-anything/last-diff.json` had
+- **Observation**: with 937 mismatches in 9 groups, `.python-anything/last-diff.json` had
   `len(d['mismatches']) == 20` (all from `transform*`), so none of the 739 `parseNumberBigint`
   mismatches could be inspected from it. The agent wrote `cmp.cjs` (replays one function's cases
   through `index.cjs`, prints want/got) and added an env switch to skip regex-message cases.
   `SHOWN_MISMATCHES` truncation is in `src/harness.rs` ~1817/1955.
 - **Category**: missing feature.
 - **Proposal**: keep a few examples per difference group in `last-diff.json` (not 20 overall), and add
-  `rust-anything diff --fn parseNumberBigint --group a81456ef --show 5` to print want/got for one
+  `python-anything diff --fn parseNumberBigint --group a81456ef --show 5` to print want/got for one
   group. The group ids (`a81456ef`) are already printed, which makes this a small step.
 
-### F15. The binary wire returned `{"$bigint":"0"}` instead of `0n` (tool bug, fixed by the agent in rust-anything)
+### F15. The binary wire returned `{"$bigint":"0"}` instead of `0n` (tool bug, fixed by the agent in python-anything)
 - **When**: 00:18:45 (`8d666a11`: `parseNumberBigint("0", {})  want 0n  got {"$bigint":"0"}`, `739/1439 differ`), 00:19:12–00:19:49.
 - **Observation**: `diff` grouped it as `739 a81456ef parseNumberBigint: return $.$bigint (missing key)`
   and `99 parseDate: return $.$date (missing key)`, `6 parseDateTime: ...`. The port returns a
@@ -418,7 +418,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   `napi_wire_revives_markers_and_keeps_marker_shaped_objects` to `tests/native.rs`; it confirmed the
   test is red without the fix ("every marker came back as an object, `{ $num: 'NaN' }` arrived as NaN").
   After rebuild: `16163/16256 cases match`. Cost ~25 minutes from first sighting (00:18:45) including a
-  CLI rebuild. This is the second rust-anything bug the port fixed on its branch (with F3).
+  CLI rebuild. This is the second python-anything bug the port fixed on its branch (with F3).
 - **Proposals**: revive markers in the binary wire's dynamic reader (or have `write_dyn` encode
   markers as typed tags); add a test that bridges a function returning `bigint` and `Date` through a
   `Value`-returning port on both wires (`tests/`); make `diff` name a marker-vs-value mismatch.
@@ -455,7 +455,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   native crates, default stays as decided), and have `refresh` say when removing a batch also removes
   the allocator. Small effect here, but a silent one.
 
-### F11/F17 (update): the agent added the missing batch support to rust-anything
+### F11/F17 (update): the agent added the missing batch support to python-anything
 - 00:48:18–00:52:11 (`d0ba75b2`, `6c8a5a3f`, `38a3afaf`, `9337e57c`, `112c8bac`, `b58ab251`): the agent
   extended `src/codegen_batch.rs` so napi batches return `Vec<u16>` (as a joined UTF-16 string) and
   take structured parameters as JSON with markers (napi's own `FromNapiValue for Value` conversion,
@@ -465,7 +465,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   silently becoming U+FFFD; the existing test `napi_string_batches_cross_joined` pinned the old
   silent replacement, so the agent checked `DECISIONS.md` (L6, lossless codec) before changing it,
   as `docs/pitfalls.md` asks ("A test required the behaviour a later rule forbids").
-- This is the third rust-anything change on the porting branch (with F3 and F15). Interpretation:
+- This is the third python-anything change on the porting branch (with F3 and F15). Interpretation:
   the batch feature had not been exercised with UTF-16 or marker-bearing data before; the joined-string
   path replaced lone surrogates without a word, which contradicts L6.
 
@@ -475,8 +475,8 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   per-case watchdog to `diff` (a looping port currently hangs it with no hint of which case), then a test
   that plants a port looping on one input." Implementation in `src/process.rs` (`Watched`,
   `output_watched`) and `src/harness.rs` (`DIFF_JS` reports each case it starts); test
-  `diff_stops_a_port_that_loops` in `tests/loop.rs` (running at 01:00). Fourth rust-anything change on
-  the porting branch. Note: the Java/Go/C# drivers already honour `RUST_ANYTHING_PROGRESS`
+  `diff_stops_a_port_that_loops` in `tests/loop.rs` (running at 01:00). Fourth python-anything change on
+  the porting branch. Note: the Java/Go/C# drivers already honour `PYTHON_ANYTHING_PROGRESS`
   (`src/codegen_go.rs:2029`, `src/codegen_csharp.rs:888`); the Node `diff` driver did not.
 
 ### F12 (update)
@@ -498,19 +498,19 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   runtime crate impossible to depend on by path.
 - **Proposal**: let the guard follow path dependencies (scan their `.rs` files with the same rules,
   print them in the verdict) instead of refusing them, or accept crates from crates.io plus an allowlist
-  in `rust-anything.json` (`"trusted_deps": ["jsre"]`) that `gate` prints. Files: `src/gate.rs` (or the
+  in `python-anything.json` (`"trusted_deps": ["jsre"]`) that `gate` prints. Files: `src/gate.rs` (or the
   cheat guard module), `docs/pitfalls.md` entry update.
 
-### F19. Every fix to rust-anything cost a 2–3 minute release rebuild before the port could be re-checked
+### F19. Every fix to python-anything cost a 2–3 minute release rebuild before the port could be re-checked
 - **When**: 22:50:08 (initial, ~3.5 min), 23:12:20 (1 min 47 s), 00:23:36 (1 min 59 s), 00:36:38 (2 min 59 s).
-- **Observation**: the agent rebuilt `rust-anything` in release mode after each change to the tool
+- **Observation**: the agent rebuilt `python-anything` in release mode after each change to the tool
   (F3, F15 twice), then `refresh`/`build`/`diff`. Four rebuilds so far, ~10 minutes, partly in parallel
   with other work.
 - **Category**: slow step.
-- **Proposal**: a documented dev loop for changing rust-anything while porting: `cargo build` (debug)
+- **Proposal**: a documented dev loop for changing python-anything while porting: `cargo build` (debug)
   is enough for `refresh`/`diff` (codegen and drivers are not hot), or a `[profile.release]` with
   `incremental = true`/`codegen-units` tuned for local edits; say so in `CONTRIBUTING.md`. Also, the
-  generated glue templates could be read from disk in a dev mode (`RUST_ANYTHING_TEMPLATES=src/`) so
+  generated glue templates could be read from disk in a dev mode (`PYTHON_ANYTHING_TEMPLATES=src/`) so
   a template fix needs no rebuild at all.
 
 ### F16 (update)
@@ -536,7 +536,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   `closure: 2`, and an older recording is checked with the old walk and asked to re-record naming the
   files it never covered; "tests go red on three planted mutants". On maskito: 9829 Rust / 5857 TS
   (1.7x), re-record 1.9 s with byte-identical `cases.jsonl`, `gate` passes all checks. Fifth
-  rust-anything change on the porting branch.
+  python-anything change on the porting branch.
 - **Category**: tool bug (a check that measured the wrong thing; also a stale-recording hole).
 - **Interpretation (the porting agent's, endorsed)**: "an agent cannot tell from the size failure that
   the source count is wrong; the only documented way out (`[[size]]` decision) is reserved for a
@@ -549,7 +549,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
   "`analyze` suggested a unit `bridge` refused" (one definition per question); (3) a test with a
   tsconfig alias import and an import cycle through `../` for both size and fingerprint.
 
-### F21. A full `cargo test` of rust-anything is slow and has failures unrelated to the change
+### F21. A full `cargo test` of python-anything is slow and has failures unrelated to the change
 - **When**: 01:12:11–01:41:32 (`828f6032`, `cc4f2dc2`, `30add786`, `ca15818d`, `df16e7d8`, `b7ce2cc9`).
 - **Observation**: the first full run stopped at the first failing binary; the agent reran with
   `--no-fail-fast` (~20 minutes, `selftest_catches_what_it_claims...` "running for over 60 seconds",
@@ -625,7 +625,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 - The red-without-fix habit held for the second tool fix too (F15).
 - The regex sub-agent's oracle approach (V8 as the oracle, generators for random/dense/maskito-derived/
   string/class/full-BMP cases, a `diff.js` that names the first differing field) mirrors
-  rust-anything's own record/diff discipline at a lower level, and reached 0 differences on
+  python-anything's own record/diff discipline at a lower level, and reached 0 differences on
   200,000+ random cases and all 65,536 BMP code units.
 - From first `diff` (00:16, 2,537/2,630) to 16,256/16,256 took ~27 minutes, with every step
   measured by `diff`'s grouped output; the remaining groups were always named precisely (regex
@@ -655,7 +655,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 - Time: about 3 h 15 min from the task (22:48) to a passing `gate` (01:58), with six or more context
   compactions of the main agent.
 
-### What the port changed in rust-anything (on the porting branch, each with a test that fails without it)
+### What the port changed in python-anything (on the porting branch, each with a test that fails without it)
 1. TS recorder and shadow: lone surrogates in thrown messages become U+FFFD instead of breaking every
    reader of the recording (F3).
 2. Binary wire: `$bigint`/`$date`/`$map`/`$set`/bytes markers cross both ways (F15); the shared
@@ -700,7 +700,7 @@ Coverage so far: events from the first (22:48:27) up to `c1370e74` (02:00:16, 20
 9. **Keep adapter validation in the JS glue** (F9). [The agent ported its own adapter's 600 lines of
    input checks and messages.] A documented adapter shape with a guard section the glue runs before
    calling Rust would shrink the port to the library.
-10. **An agent-friendly dev loop for rust-anything itself** (F19, F21, F5): debug-build loop or
+10. **An agent-friendly dev loop for python-anything itself** (F19, F21, F5): debug-build loop or
     templates read from disk, a test subset per area, root-safe tests and a known-environment list,
     and short docs in place of reading `src/harness.rs`/`src/fuzz.rs` (46 KB `docs/STATUS.md` read at
     the start). [~10 min of release rebuilds, ~20 min full test runs, six or more compactions.]
@@ -727,7 +727,7 @@ any of this. The numbers in section 4 that changed since:
   every recorded case whose result it could not write as the batch's `Vec<u16>`, and compared only
   the 80 of 3,347 cases that throw. Found while checking the published numbers; the check now reads
   those strings as code units, names what it leaves out and fails when that is more than a tenth:
-  3,347/3,347. A sixth item for "What the port changed in rust-anything", and one more of the
+  3,347/3,347. A sixth item for "What the port changed in python-anything", and one more of the
   checks top-10 item 3 calls "checks that measured the wrong thing".
 - **A review of the five fixes found seven places where they stopped short** (the MCP server's
   reading of `diff`'s stop, the codec missing from `index.cjs`, printed text keeping lone
@@ -741,7 +741,7 @@ any of this. The numbers in section 4 that changed since:
   call, batches of 1,000 to 10,000 numbers 30x to 34x on 4 cores and 9x to 13x on one; a phone
   pattern (0.54x) and `parseDate` (0.59x to 0.61x) are slower per call. A `Date` costs about 1.5 µs
   to cross the bridge (measured by adding `min` and `max`), which is most of the `parseDate` gap and
-  is not fixed. F16 still holds for `rust-anything bench`, which prints neither load nor Node
+  is not fixed. F16 still holds for `python-anything bench`, which prints neither load nor Node
   version; the demo's `bench/bench.mjs` prints both.
 - **The regex oracle is kept** as `demo/real-world/maskito-rs-regex-oracle`, a crate whose library
   is the port's copy of the engine, with the published run: 657,180 cases and 1,226,302 inputs, 0

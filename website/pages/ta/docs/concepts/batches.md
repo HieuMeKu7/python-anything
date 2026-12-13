@@ -6,7 +6,7 @@ description: "ஒரு item-க்கு ஒரு தடவை call செய�
 # Batches மற்றும் hot paths
 
 ```sh
-rust-anything bridge <repo> <unit> --batch fn:param    # or: rust-anything refresh <crate> --batch fn:param
+python-anything bridge <repo> <unit> --batch fn:param    # or: python-anything refresh <crate> --batch fn:param
 ```
 
 `--batch` `param` values-ஐ ஒரே தடவை எடுத்து Rust-ல வச்சுக்கிற ஒரு class-ஐ உருவாக்கும்: `new FnBatch(items)` (TS, Java), `FnBatch(items)` (Python, Kotlin), `Mod::FnBatch.new(items)` (Ruby), `NewFnBatch(items)` (Go). ஒவ்வொரு query-க்கும், `run(<other args>)` எல்லா results-ஐயும் ஒரே array-ஆ return பண்ணும், மற்றும் `rank(<other args>, min)` சிறந்ததை முதல்ல வச்சு item indexes-ஐ return பண்ணும். இது எல்லா cores-லயும் run ஆகும், மற்றும் errors original-ஓட அதே மாதிரி இருக்கும். TypeScript/JavaScript, Python, Go, Ruby, Java மற்றும் Kotlin ஆகியவற்றுக்கு மட்டுமே batches கிடைக்கும் (C, PHP, C#, PowerShell மற்றும் Swift-க்கு இல்ல).
@@ -14,9 +14,9 @@ rust-anything bridge <repo> <unit> --batch fn:param    # or: rust-anything refre
 ஒரு item-க்கு ஒரு தடவை call செய்யப்படுற port ஒவ்வொரு item-க்கும் bridge செலவைக் கொடுக்கும், அதனால JIT கிட்டத் தோத்துப் போகும். ஜெயிக்கிற வழி loop-ஐ நகர்த்துறது தான்: `profile` அதைக் கண்டுபிடிக்கும், மற்றும் `--batch` items-ஐ ஒரே தடவை எடுத்துக்கிட்டு ஒவ்வொரு call-க்கும் அவை எல்லாத்தின் மேலயும், எல்லா cores-லயும், typed-array results கூட function-ஐ run பண்ற class-ஐ உருவாக்கும்.
 
 ```sh
-rust-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: a quarter of the run, called per key by `matched`: batch it
-rust-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
+python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```
 
 ```js

@@ -1,6 +1,6 @@
 mod common;
 
-use rust_anything::{bridge, codegen_ruby, harness};
+use python_anything::{bridge, codegen_ruby, harness};
 
 #[test]
 fn ruby_recording_fails_on_unencodable_results_and_preserves_cases() {
@@ -8,8 +8,10 @@ fn ruby_recording_fails_on_unencodable_results_and_preserves_cases() {
         return;
     }
 
-    let root =
-        std::env::temp_dir().join(format!("rust-anything-ruby-record-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!(
+        "python-anything-ruby-record-{}",
+        std::process::id()
+    ));
     let lib = root.join("lib");
     std::fs::create_dir_all(&lib).unwrap();
     std::fs::write(root.join("textkit.gemspec"), "").unwrap();
@@ -28,7 +30,7 @@ fn ruby_recording_fails_on_unencodable_results_and_preserves_cases() {
         name: None,
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Ruby),
+        lang: Some(python_anything::lang::Lang::Ruby),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),
@@ -70,7 +72,8 @@ fn ruby_diff_reports_missing_wrapper_target_even_if_the_error_type_matches() {
         return;
     }
 
-    let root = std::env::temp_dir().join(format!("rust-anything-ruby-diff-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("python-anything-ruby-diff-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let targets = root.join("targets.json");
     let cases = root.join("cases.jsonl");
@@ -90,7 +93,7 @@ fn ruby_diff_reports_missing_wrapper_target_even_if_the_error_type_matches() {
         .arg(cases)
         .arg(&summary)
         .arg("0")
-        .env("RUST_ANYTHING_WRAPPER", root.join("wrapper.rb"))
+        .env("PYTHON_ANYTHING_WRAPPER", root.join("wrapper.rb"))
         .output()
         .unwrap();
     let report = std::fs::read(&summary);
@@ -114,9 +117,10 @@ fn ruby_records_nil_for_a_required_nilable_parameter() {
         return;
     }
 
-    let root = common::Scratch::new(
-        std::env::temp_dir().join(format!("rust-anything-ruby-nilable-{}", std::process::id())),
-    );
+    let root = common::Scratch::new(std::env::temp_dir().join(format!(
+        "python-anything-ruby-nilable-{}",
+        std::process::id()
+    )));
     let lib = root.join("lib");
     std::fs::create_dir_all(&lib).unwrap();
     std::fs::write(
@@ -134,7 +138,7 @@ fn ruby_records_nil_for_a_required_nilable_parameter() {
         name: None,
         force: false,
         keep: Vec::new(),
-        lang: Some(rust_anything::lang::Lang::Ruby),
+        lang: Some(python_anything::lang::Lang::Ruby),
         batch: Vec::new(),
         as_json: Vec::new(),
         allocator: Default::default(),

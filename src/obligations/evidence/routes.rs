@@ -254,7 +254,7 @@ fn port_facts(requests: &[RecordedRequest], config: Option<&Config>) -> Result<(
         return Err("no recorded HTTP case".to_string());
     }
     let Some(config) = config else {
-        return Err("no readable rust/app-cases/rust-anything.json".to_string());
+        return Err("no readable rust/app-cases/python-anything.json".to_string());
     };
     let Some(http) = &config.http else {
         return Err("the recording has no `http` section".to_string());

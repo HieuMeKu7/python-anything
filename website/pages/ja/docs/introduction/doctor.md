@@ -1,13 +1,13 @@
 ---
 title: Doctor
-description: rust-anything doctor は言語ランタイム、エージェントの設定、MCP サーバーをチェックし、問題ごとにそれを直すコマンドを示します。
+description: python-anything doctor は言語ランタイム、エージェントの設定、MCP サーバーをチェックし、問題ごとにそれを直すコマンドを示します。
 ---
 
 # Doctor
 
 ```sh
-rust-anything doctor
-rust-anything doctor --json
+python-anything doctor
+python-anything doctor --json
 ```
 
 `doctor` は言語ランタイム、エージェントの設定、MCP サーバーをチェックし、問題ごとにそれを直すコマンドを表示します。必要なものが欠けている場合は終了コード 1 で終了します。

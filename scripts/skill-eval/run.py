@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""A/B the rust-anything skill: same tasks, different SKILL.md, scored by the tool's own gate.
+"""A/B the python-anything skill: same tasks, different SKILL.md, scored by the tool's own gate.
 
-    scripts/skill-eval/run.py --variant current=skills/rust-anything \
+    scripts/skill-eval/run.py --variant current=skills/python-anything \
                               --variant draft=/path/to/other-skill-dir --runs 3
 
 For each task, variant and run: copy the fixture into a scratch folder, install the variant's
-skill folder as that project's `.claude/skills/rust-anything`, let the agent do the task headless,
-then run `rust-anything gate --json` on every crate under `rust/`. A run passes only when a crate
+skill folder as that project's `.claude/skills/python-anything`, let the agent do the task headless,
+then run `python-anything gate --json` on every crate under `rust/`. A run passes only when a crate
 exists and its gate exits 0, so the wording is graded by the recordings and not by what the agent
 says. Turns, cost and wall time come from the agent's JSON result.
 
-Uninstall the user-level skill first (`~/.claude/skills/rust-anything`) or both variants see it.
+Uninstall the user-level skill first (`~/.claude/skills/python-anything`) or both variants see it.
 The agent runs with edits allowed and no prompts, in the scratch folder only.
 """
 import argparse
@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 def run_one(task, name, skill, agent, bin_path, timeout):
     work = Path(tempfile.mkdtemp(prefix=f"skill-eval-{task['id']}-{name}-"))
     shutil.copytree(HERE / task["fixture"], work, dirs_exist_ok=True)
-    shutil.copytree(skill, work / ".claude/skills/rust-anything")
+    shutil.copytree(skill, work / ".claude/skills/python-anything")
     result = {"task": task["id"], "variant": name, "work": str(work)}
     started = time.time()
     try:
@@ -63,7 +63,7 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--task", action="append", help="task id (default: all)")
     ap.add_argument("--agent", default="claude -p", help="headless agent command")
-    ap.add_argument("--bin", default=shutil.which("rust-anything"), help="rust-anything binary")
+    ap.add_argument("--bin", default=shutil.which("python-anything"), help="python-anything binary")
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -81,7 +81,7 @@ def main():
             print(f"{t['id']}  {n}")
         return
     if not args.bin:
-        sys.exit("rust-anything is not on PATH; pass --bin")
+        sys.exit("python-anything is not on PATH; pass --bin")
     args.bin = str(Path(args.bin).resolve())
     results = [run_one(t, n, variants[n], args.agent.split(), args.bin, args.timeout) for t, n in plan]
     print(json.dumps(results, indent=1))

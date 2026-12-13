@@ -7,7 +7,7 @@ description: 用 Rust 实现的 Fuse.js 字符串列表搜索。3,414/3,414 条�
 
 [Fuse.js](https://github.com/krisk/Fuse)（20k stars，每周约 2000 万次 npm 下载，
 commit `edf2fb6`）是无数搜索框背后的模糊搜索库。使用
-rust-anything 1.6（尚未发布）迁移；crate 位于 [`demo/real-world/fuse-rs`](https://github.com/erkamyaman/rust-anything/tree/main/demo/real-world/fuse-rs)。
+python-anything 1.6（尚未发布）迁移；crate 位于 [`demo/real-world/fuse-rs`](https://github.com/erkamyaman/rust-anything/tree/main/demo/real-world/fuse-rs)。
 
 `analyze` 把 `src/` 的每个文件夹都放进了同一个导入循环，所以 Fuse 无法逐个文件迁移。
 这次迁移改为针对搜索耗时所在的路径：一个 54 行的适配器

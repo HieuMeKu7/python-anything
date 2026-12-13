@@ -8,12 +8,12 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rust_anything::bridge::{self, Kind};
-use rust_anything::harness;
+use python_anything::bridge::{self, Kind};
+use python_anything::harness;
 
 fn project(name: &str, files: &[(&str, &str)]) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
-        "rust-anything-error-classes-{name}-{}",
+        "python-anything-error-classes-{name}-{}",
         std::process::id()
     )));
     for (path, text) in files {
@@ -128,18 +128,18 @@ public class Thrower {
 
 /// What the generated JNI glue does with each `Err` of a faithful port: `from` for the JSON
 /// dispatcher, the slot for typed calls (an `Err` without `": "` has an empty type there).
-const JAVA_PORT: &str = r#"import rustanything.RustAnythingError;
+const JAVA_PORT: &str = r#"import pythonanything.PythonAnythingError;
 
 public class Port {
     public static int check(int n) {
         switch (n) {
-            case 1: throw RustAnythingError.from("com.acme.ValidationException: bad age");
-            case 2: RustAnythingError.check(new String[] {"java.io.IOException", "disk"}); return 0;
-            case 3: throw RustAnythingError.from("DateTimeParseException: Text 'x' could not be parsed at index 0");
-            case 4: throw new RustAnythingError("com.acme.FieldError", "age: too old").real();
-            case 5: throw RustAnythingError.from("com.acme.NotFound: record 7 not found");
-            case 6: RustAnythingError.check(new String[] {"", "IllegalStateException"}); return 0;
-            case 7: throw RustAnythingError.from("NoSuchFileException: /x");
+            case 1: throw PythonAnythingError.from("com.acme.ValidationException: bad age");
+            case 2: PythonAnythingError.check(new String[] {"java.io.IOException", "disk"}); return 0;
+            case 3: throw PythonAnythingError.from("DateTimeParseException: Text 'x' could not be parsed at index 0");
+            case 4: throw new PythonAnythingError("com.acme.FieldError", "age: too old").real();
+            case 5: throw PythonAnythingError.from("com.acme.NotFound: record 7 not found");
+            case 6: PythonAnythingError.check(new String[] {"", "IllegalStateException"}); return 0;
+            case 7: throw PythonAnythingError.from("NoSuchFileException: /x");
             default: return n;
         }
     }
@@ -162,16 +162,16 @@ fn java_ports_raise_checked_custom_and_bare_exception_classes() {
         "java",
         &[
             (
-                "rustanything/RustAnythingDriver.java",
-                rust_anything::codegen_java::DRIVER_JAVA,
+                "pythonanything/PythonAnythingDriver.java",
+                python_anything::codegen_java::DRIVER_JAVA,
             ),
             (
-                "rustanything/RustAnythingJson.java",
-                rust_anything::codegen_java::JSON_JAVA,
+                "pythonanything/PythonAnythingJson.java",
+                python_anything::codegen_java::JSON_JAVA,
             ),
             (
-                "rustanything/RustAnythingError.java",
-                rust_anything::codegen_java::ERROR_JAVA,
+                "pythonanything/PythonAnythingError.java",
+                python_anything::codegen_java::ERROR_JAVA,
             ),
             (
                 "com/acme/ValidationException.java",
@@ -213,9 +213,9 @@ fn java_ports_raise_checked_custom_and_bare_exception_classes() {
         .args([
             "-d",
             ".",
-            "rustanything/RustAnythingDriver.java",
-            "rustanything/RustAnythingJson.java",
-            "rustanything/RustAnythingError.java",
+            "pythonanything/PythonAnythingDriver.java",
+            "pythonanything/PythonAnythingJson.java",
+            "pythonanything/PythonAnythingError.java",
             "com/acme/ValidationException.java",
             "com/acme/FieldError.java",
             "com/acme/NotFound.java",
@@ -228,9 +228,9 @@ fn java_ports_raise_checked_custom_and_bare_exception_classes() {
     let java = |properties: &[&str], args: &[&str]| {
         let output = Command::new("java")
             .current_dir(&*dir)
-            .env_remove("RUST_ANYTHING_KEY_ORDER")
+            .env_remove("PYTHON_ANYTHING_KEY_ORDER")
             .args(properties)
-            .args(["-cp", ".", "rustanything.RustAnythingDriver"])
+            .args(["-cp", ".", "pythonanything.PythonAnythingDriver"])
             .args(args)
             .output()
             .unwrap();
@@ -249,7 +249,7 @@ fn java_ports_raise_checked_custom_and_bare_exception_classes() {
         assert!(cases.contains(line), "{line}\n{cases}");
     }
     java(
-        &["-Drust-anything.messages=true"],
+        &["-Dpython-anything.messages=true"],
         &["diff", "port.json", "cases.jsonl", "diff.json"],
     );
     assert_eq!(
@@ -262,7 +262,7 @@ fn java_ports_raise_checked_custom_and_bare_exception_classes() {
     java(&[], &["diff", "port.json", "pairs.jsonl", "diff.json"]);
     assert_eq!(counts(&dir.join("diff.json")), (0, 1));
     java(
-        &["-Drust-anything.keyorder=sort"],
+        &["-Dpython-anything.keyorder=sort"],
         &["diff", "port.json", "pairs.jsonl", "diff.json"],
     );
     assert_eq!(counts(&dir.join("diff.json")), (1, 0));
@@ -277,7 +277,7 @@ fn the_java_error_lookup_knows_the_parse_and_file_packages() {
         "\"java.nio.file.\"",
     ] {
         assert!(
-            rust_anything::codegen_java::ERROR_JAVA.contains(prefix),
+            python_anything::codegen_java::ERROR_JAVA.contains(prefix),
             "{prefix}"
         );
     }
@@ -319,7 +319,7 @@ const CSHARP_UNIT: &str = r#"namespace Acme
 namespace Acme.Rust
 {
     using global::System.Collections.Generic;
-    using global::RustAnything.Driver;
+    using global::PythonAnything.Driver;
 
     public static class Thrower
     {
@@ -358,7 +358,7 @@ fn csharp_ports_raise_parameter_name_and_custom_constructor_exceptions() {
         .to_string();
     std::fs::write(
         dir.join("Driver.cs"),
-        rust_anything::codegen_csharp::driver(),
+        python_anything::codegen_csharp::driver(),
     )
     .unwrap();
     std::fs::write(dir.join("Thrower.cs"), CSHARP_UNIT).unwrap();
@@ -399,8 +399,8 @@ fn csharp_ports_raise_parameter_name_and_custom_constructor_exceptions() {
     let run = |env: &[(&str, &str)], args: &[&str]| {
         let mut c = dotnet();
         c.current_dir(&*dir)
-            .env_remove("RUST_ANYTHING_MESSAGES")
-            .env_remove("RUST_ANYTHING_KEY_ORDER")
+            .env_remove("PYTHON_ANYTHING_MESSAGES")
+            .env_remove("PYTHON_ANYTHING_KEY_ORDER")
             .envs(env.iter().copied())
             .arg(dir.join("bin").join("Check.dll"))
             .args(args);
@@ -411,7 +411,7 @@ fn csharp_ports_raise_parameter_name_and_custom_constructor_exceptions() {
         &["record", "targets.json", "inputs.json", "cases.jsonl", "0"],
     );
     run(
-        &[("RUST_ANYTHING_MESSAGES", "1")],
+        &[("PYTHON_ANYTHING_MESSAGES", "1")],
         &[
             "diff",
             "targets.json",
@@ -443,7 +443,7 @@ fn csharp_ports_raise_parameter_name_and_custom_constructor_exceptions() {
         counts(&dir.join("diff.json"))
     };
     assert_eq!(diff_pairs(&[]), (0, 1));
-    assert_eq!(diff_pairs(&[("RUST_ANYTHING_KEY_ORDER", "sort")]), (1, 0));
+    assert_eq!(diff_pairs(&[("PYTHON_ANYTHING_KEY_ORDER", "sort")]), (1, 0));
 }
 
 const PHP_UNIT: &str = r#"<?php
@@ -574,12 +574,16 @@ fn the_php_driver_ignores_key_order_when_asked() {
             ("cases.jsonl", PAIRS),
         ],
     );
-    std::fs::write(dir.join("driver.php"), rust_anything::codegen_php::driver()).unwrap();
+    std::fs::write(
+        dir.join("driver.php"),
+        python_anything::codegen_php::driver(),
+    )
+    .unwrap();
     let run = |sort: bool| {
         let mut c = Command::new("php");
-        c.env_remove("RUST_ANYTHING_KEY_ORDER");
+        c.env_remove("PYTHON_ANYTHING_KEY_ORDER");
         if sort {
-            c.env("RUST_ANYTHING_KEY_ORDER", "sort");
+            c.env("PYTHON_ANYTHING_KEY_ORDER", "sort");
         }
         c.arg(dir.join("driver.php"))
             .arg("diff")
@@ -666,14 +670,14 @@ fn the_powershell_driver_ignores_key_order_when_asked() {
     );
     std::fs::write(
         dir.join("driver.ps1"),
-        rust_anything::codegen_powershell::driver(),
+        python_anything::codegen_powershell::driver(),
     )
     .unwrap();
     let run = |sort: bool| {
         let mut c = Command::new("pwsh");
-        c.env_remove("RUST_ANYTHING_KEY_ORDER");
+        c.env_remove("PYTHON_ANYTHING_KEY_ORDER");
         if sort {
-            c.env("RUST_ANYTHING_KEY_ORDER", "sort");
+            c.env("PYTHON_ANYTHING_KEY_ORDER", "sort");
         }
         c.args(["-NoProfile", "-NonInteractive", "-File"])
             .arg(dir.join("driver.ps1"))
@@ -708,12 +712,12 @@ fn the_ruby_driver_ignores_key_order_when_asked() {
     );
     let run = |sort: bool| {
         let mut c = Command::new("ruby");
-        c.env_remove("RUST_ANYTHING_KEY_ORDER");
+        c.env_remove("PYTHON_ANYTHING_KEY_ORDER");
         if sort {
-            c.env("RUST_ANYTHING_KEY_ORDER", "sort");
+            c.env("PYTHON_ANYTHING_KEY_ORDER", "sort");
         }
         c.arg("-e")
-            .arg(rust_anything::codegen_ruby::driver())
+            .arg(python_anything::codegen_ruby::driver())
             .arg("diff")
             .arg(dir.join("targets.json"))
             .arg(dir.join("cases.jsonl"))
