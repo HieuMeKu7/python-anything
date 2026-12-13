@@ -144,9 +144,36 @@ jobs:
           php --version
           php -n -r 'exit(PHP_VERSION_ID >= 80000 && PHP_INT_SIZE === 8 && function_exists("proc_open") ? 0 : 1);'
           php -d ffi.enable=1 -r 'exit(class_exists("FFI") ? 0 : 1);'
+      - name: Require C11 and forked ctypes calls
+        run: |
+          cc --version
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fPIC -shared \
+            tests/fixtures/lib/c-scalar/src/scalar.c -o "$RUNNER_TEMP/c-scalar.so"
+          python3 -I -S - "$RUNNER_TEMP/c-scalar.so" <<'PY'
+          import ctypes
+          import os
+          import sys
+
+          pid = os.fork()
+          if pid == 0:
+              lib = ctypes.CDLL(sys.argv[1])
+              lib.bump.argtypes = [ctypes.c_uint32]
+              lib.bump.restype = ctypes.c_uint32
+              lib.mirror.argtypes = [ctypes.c_int32]
+              lib.mirror.restype = ctypes.c_int32
+              valid = (
+                  lib.bump(2147483647) == 2147483648
+                  and lib.bump(4294967295) == 0
+                  and lib.mirror(-2147483648) == -2147483648
+              )
+              os._exit(0 if valid else 1)
+          _, status = os.waitpid(pid, 0)
+          if os.waitstatus_to_exitcode(status) != 0:
+              raise SystemExit("C11 scalar fork probe failed")
+          PY
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc,dotnet
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc,dotnet,cc
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.

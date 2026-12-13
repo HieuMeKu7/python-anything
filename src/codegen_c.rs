@@ -266,6 +266,142 @@ pub fn c_prototype(f: &ExportedFn, name: &str) -> String {
     )
 }
 
+/// A generated .c file under a port could be mistaken for source during
+/// discovery. Stage this template separately and compile it with -x c.
+pub const PY_WRAPPER: &str = "c/wrapper.c.in";
+
+fn worker_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 96
+        && name.as_bytes()[0].is_ascii_alphabetic()
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && !name.starts_with("pa_")
+        && name != "python_anything_bind_worker"
+}
+
+fn worker_int(kind: Option<&str>) -> bool {
+    matches!(kind, Some("int32_t" | "uint32_t"))
+}
+
+pub fn py_reason(f: &ExportedFn) -> Option<String> {
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    if !worker_name(&f.name) || f.prototype.is_none() || !f.file.ends_with(".c") {
+        return Some("the C worker needs an unambiguous C function definition".into());
+    }
+    if f.prints || !f.mutates.is_empty() || writes(f) || f.is_generator || f.is_async {
+        return Some("the C worker cannot carry output, reference or buffer effects".into());
+    }
+    if !worker_int(f.native_return.as_deref()) || f.returns != "int" {
+        return Some("the C worker needs an int32_t or uint32_t return value".into());
+    }
+    if !(1..=8).contains(&f.params.len()) {
+        return Some("the C worker needs one to eight scalar arguments".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for p in &f.params {
+        if p.rest
+            || p.keyword_only
+            || p.default.is_some()
+            || p.optional
+            || !worker_name(&p.name)
+            || kind(p) != CKind::Scalar
+            || p.ts_type != "int"
+            || !worker_int(p.native_type.as_deref())
+            || !names.insert(crate::py_worker::py_name(&p.name))
+        {
+            return Some(format!(
+                "the C worker needs distinct int32_t or uint32_t inputs, not {}",
+                p.name
+            ));
+        }
+    }
+    None
+}
+
+pub fn py_manifest_reason(m: &Manifest) -> Option<String> {
+    if m.kind != crate::bridge::Kind::PyWorker
+        || m.language != crate::lang::Lang::C
+        || !m.classes.is_empty()
+        || !m.batches.is_empty()
+    {
+        return Some("expected a scalar C worker manifest".into());
+    }
+    if cfg!(windows) || m.exports.is_empty() {
+        return Some("the C worker requires a scalar unit and a host with fork".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for f in &m.exports {
+        if let Some(reason) = py_reason(f) {
+            return Some(format!("{}: {reason}", f.name));
+        }
+        if m.js_only.iter().any(|other| other.name == f.name) {
+            return Some("ambiguous C function".into());
+        }
+        if !names.insert(crate::py_worker::py_name(&f.name)) {
+            return Some("the C worker needs distinct Python function names".into());
+        }
+    }
+    None
+}
+
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            let args: Vec<_> = f.params.iter().map(native).collect();
+            (
+                f.name.clone(),
+                serde_json::json!([
+                    crate::py_worker::py_name(&f.name),
+                    args,
+                    f.native_return.as_deref().unwrap_or("unsupported"),
+                ]),
+            )
+        })
+        .collect();
+    include_str!("py_worker/c_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+/// No error is encoded as a C scalar, even when a valid result can be zero.
+/// The host checks the Python value before storing into the wide slot;
+/// pa_call independently validates it before this final narrowing cast.
+pub fn py_wrapper(m: &Manifest) -> String {
+    let mut exports = String::new();
+    for f in &m.exports {
+        let (ret, lo, hi) = match f.native_return.as_deref() {
+            Some("uint32_t") => ("uint32_t", "0", "UINT32_MAX"),
+            Some("int32_t") => ("int32_t", "INT32_MIN", "INT32_MAX"),
+            _ => return "#error unsupported C worker result\n".into(),
+        };
+        let args = f.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>();
+        let _ = writeln!(
+            exports,
+            "{} {{\n    return ({ret})pa_call(\"{}\", (const int64_t[]){{{}}}, {}, {lo}, {hi});\n}}",
+            c_prototype(f, &f.name),
+            f.name,
+            args.join(", "),
+            args.len()
+        );
+    }
+    include_str!("py_worker/c_wrapper.c.in").replace("/* EXPORTS */", &exports)
+}
+
 pub fn port_rs(m: &Manifest) -> String {
     let mut out = format!(
         "//! The Rust port of `{}`: safe Rust; `lib.rs` exports each function under its C name.\n//!\n\

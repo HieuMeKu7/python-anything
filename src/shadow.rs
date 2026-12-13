@@ -75,6 +75,11 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
                 .display(),
             kept_first(manifest)
         ),
+        Lang::C if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a C Python worker; verify with `diff` and \
+             `gate`. Keep the original library in place; {} is for verification only.",
+            crate_dir.join(crate::codegen_c::PY_WRAPPER).display()
+        ),
         Lang::Csharp if manifest.kind == crate::bridge::Kind::PyWorker => format!(
             "there is no automatic switch or shadow for a C# Python worker; verify with `diff` and \
              `gate`. Keep the original assembly in place; {} is for verification only.",
@@ -95,17 +100,19 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
 }
 
 pub(crate) fn link_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Option<String> {
-    (manifest.language == crate::lang::Lang::C).then(|| {
-        format!(
-            "C switches at link time. From {}, to switch to Rust, link target/release/lib{}.a \
+    (manifest.language == crate::lang::Lang::C && manifest.kind == crate::bridge::Kind::CAbi).then(
+        || {
+            format!(
+                "C switches at link time. From {}, to switch to Rust, link target/release/lib{}.a \
              (or the .so) instead of the C objects. To run both and compare, run `python-anything \
              shadow`, compile the original C sources with the -D flags in shadow/flags.txt, then \
              link the shadow with those compiled objects{}",
-            crate_dir.display(),
-            manifest.lib_name(),
-            kept_first(manifest),
-        )
-    })
+                crate_dir.display(),
+                manifest.lib_name(),
+                kept_first(manifest),
+            )
+        },
+    )
 }
 
 pub(crate) fn unsupported_shadow_advice(crate_dir: &Path, manifest: &Manifest) -> Option<String> {

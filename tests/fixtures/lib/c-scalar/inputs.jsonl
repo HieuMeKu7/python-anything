@@ -1,0 +1,11 @@
+{"fn":"bump","args":[0]}
+{"fn":"bump","args":[1]}
+{"fn":"bump","args":[2147483646]}
+{"fn":"bump","args":[2147483647]}
+{"fn":"bump","args":[2147483648]}
+{"fn":"bump","args":[4294967294]}
+{"fn":"bump","args":[4294967295]}
+{"fn":"mirror","args":[-2147483648]}
+{"fn":"mirror","args":[-1]}
+{"fn":"mirror","args":[0]}
+{"fn":"mirror","args":[2147483647]}

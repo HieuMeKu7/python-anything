@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript or supported Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions in pure Python, one verified piece at a time",
-    after_help = "Python ports (TS/JS by default, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
+    about = "Rewrite TypeScript/JavaScript or supported C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions in pure Python, one verified piece at a time",
+    after_help = "Python ports (TS/JS by default, C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
-    /// A pure-Python port of a TS/JS unit or supported Go, Ruby, Java, Kotlin, PHP, C# or PowerShell functions.
+    /// A pure-Python port of a TS/JS unit or supported C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell functions.
     PyWorker,
 }
 
@@ -95,15 +95,16 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a port for one unit: a Python package for TS/JS, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell, or a Rust crate.
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell, or a Rust crate.
     Bridge {
         /// Repository root.
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
         /// TS/JS units: py-worker (default), napi or wasm. Request py-worker explicitly for
-        /// supported Ruby module functions, typed PHP functions and, on Unix, Go int64
-        /// functions, Java (String) -> int methods, one Kotlin @JvmStatic object method
+        /// supported Ruby module functions, typed PHP functions and, on Unix, C scalar
+        /// functions using int32_t or uint32_t, Go int64 functions, Java (String) -> int
+        /// methods, one Kotlin @JvmStatic object method
         /// (Int?) -> Int?, static C# int/int? methods or scalar PowerShell .ps1 functions.
         /// Omit for native bridges.
         #[arg(long, value_enum)]
@@ -692,7 +693,7 @@ enum Cmd {
     /// a tiny built-in original in a scratch folder, and require `diff` or `gate` to refuse
     /// each one and to pass one correct port. Prints each planted bug and whether it was caught.
     Selftest {
-        /// Languages to test: ts, python, go, ruby, java, kotlin, php, csharp or powershell; other languages are listed as not run.
+        /// Languages to test: ts, python, c, go, ruby, java, kotlin, php, csharp or powershell; other languages are listed as not run.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Vec<python_anything::lang::Lang>,
         /// Leave the scratch folder in place and print where it is.

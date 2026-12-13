@@ -1,6 +1,23 @@
 # C ports
 
-The bridge is `extern "C"` functions with the original names and a header, called directly with
+## Python verification on Unix (opt in)
+
+For a pure C function with one to eight `int32_t` or `uint32_t` arguments
+and an `int32_t` or `uint32_t` result, request `bridge ROOT UNIT --kind py-worker`.
+Make a fresh recording; do not reuse native or crash evidence. Implement
+`<package>/port.py`, then run `build`, `diff` and `gate`. Check the verifier
+with `selftest --lang c --strict`. Use C11 `cc` and Python with `ctypes`,
+`fork`, ruff, pytest and mypy.
+
+Return an exact Python `int` in the declared range. Model unsigned arithmetic
+explicitly: `bump(UINT32_MAX)` returns zero after masking to 32 bits.
+A failed call, Boolean, float or out-of-range result is not a valid zero.
+Avoid undefined signed overflow. Plain `int`, pointers, buffers, mutation,
+printing, Windows and automatic switching are outside this subset.
+
+## Native Rust bridge (default)
+
+Omitting `--kind` generates `extern "C"` functions with the original names and a header, called directly with
 no crossing cost, so `bench` compares the code itself. Scalars keep their C
 width and sign (`c_int`, `c_long`, which is 32 bits on Windows, `u8`, `usize`); a port function
 returns `T` as the C one does. `profile` does not cover C (use `perf`), and `--batch` is not for C.

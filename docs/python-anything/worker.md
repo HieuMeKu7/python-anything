@@ -316,3 +316,40 @@ Use only dependency-free, non-overloaded public static methods with scalar
 defaults. No by-reference arguments, async, other application exceptions,
 Windows hosts, shadow, automatic switching or benchmarking. Omit `--kind`
 for the native P/Invoke bridge.
+
+## Fixed-width C integers
+
+Use a Unix host with a C11 compiler (`cc`), Python 3.10+ with `ctypes`
+and `fork`, ruff, pytest and mypy. Copy `src/` and `inputs.jsonl` from
+`tests/fixtures/lib/c-scalar/` into a fresh folder. Run there:
+
+```sh
+python-anything bridge . src/scalar.c --kind py-worker --out port
+python-anything record port --inputs inputs.jsonl --count 20
+# Implement the generated port.py; see the fixture's ports/scalar.py.
+python-anything build port
+python-anything diff port
+python-anything gate port --held-out-seed 7
+python-anything selftest --lang c --strict
+```
+
+This subset accepts pure C functions with one to eight `int32_t` or
+`uint32_t` arguments and one result of either type. Both map to Python
+`int`, but the signed range is −2,147,483,648 to 2,147,483,647 and the
+unsigned range is 0 to 4,294,967,295. The worker rejects values outside
+the declared range before narrowing, even when a cast would give the right
+answer. Floats, Booleans and missing results are not integers.
+
+In `bump`, use `(x + 1) & 0xFFFF_FFFF`. With `x = 4294967295` the result
+is exactly zero, not a failure code. In `mirror`, return the signed input
+unchanged. Avoid signed overflow: C leaves that behavior undefined.
+
+Record the original again for this bridge. Only returned values from
+fresh `c_scalar: 1` evidence count; native records and crashes do not.
+Replay compiles `c/wrapper.c.in`, not the original. Each forked case starts
+its own isolated Python process. Keep the source for the gate's fresh and
+perturbed calls. The adapter is for verification, not a deployable library.
+
+No pointers, buffers, mutable state, printed output, plain `int`, variadic
+functions, Windows workers, shadow, automatic switching or benchmarking in
+this subset. Omit `--kind` for the native C ABI bridge.

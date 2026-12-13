@@ -1,6 +1,9 @@
 ## Languages
 
 For pure Python, see the [worker guide](python-anything/worker.md).
+For pure functions using only `int32_t` and `uint32_t`, opt in on Unix
+with `--kind py-worker`. The [C example](python-anything/worker.md#fixed-width-c-integers)
+checks both signed and unsigned results before narrowing.
 On Unix, pure public static Java methods taking one non-null `String` and
 returning primitive `int` can opt in with `--kind py-worker`; see the
 [Java example](python-anything/worker.md#java-text-methods).
@@ -16,7 +19,7 @@ to Python. Supported Ruby module functions, typed PHP functions and scalar
 PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
 PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).
 The following table describes **native Rust targets**, including the defaults
-for Go, Ruby, Java, Kotlin, PHP, C# and PowerShell.
+for C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell.
 
 | Language | Unit | Bridge | Recorded and replayed by |
 | --- | --- | --- | --- |

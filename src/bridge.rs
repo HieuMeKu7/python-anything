@@ -2996,6 +2996,8 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
                                 crate::codegen_java::py_reason(&f)
                             } else if kind == Kind::PyWorker && lang == crate::lang::Lang::Kotlin {
                                 crate::codegen_kotlin::py_reason(&f)
+                            } else if kind == Kind::PyWorker && lang == crate::lang::Lang::C {
+                                crate::codegen_c::py_reason(&f)
                             } else if kind == Kind::PyWorker && lang == crate::lang::Lang::Csharp {
                                 crate::codegen_csharp::py_reason(&f)
                             } else {

@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin and C# candidates, other languages pending (task 7) |
+| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin, C# and C candidates, Swift pending (task 7) |
 
 ## Ruby verification
 
@@ -100,6 +100,17 @@ and both bounds of checked integer addition. See the
 and `tests/csharp_worker.rs`. Require `selftest --lang csharp --strict --json`
 to report eleven caught rows, one passing port and an empty `not_run` list.
 P/Invoke remains the default; a worker pass does not switch callers.
+
+## C verification candidate
+
+For pure fixed-width integers on Unix, request
+`bridge . src/scalar.c --kind py-worker`. Use a fresh recording. Verify
+`uint32_t` wraparound, the full signed range and genuine delivery of a zero
+result. See the [C example](docs/python-anything/worker.md#fixed-width-c-integers)
+and `tests/c_worker.rs`. Require `selftest --lang c --strict --json` to
+report eleven caught rows, one passing port and an empty `not_run` list.
+The worker is a per-case verification adapter, not an embedded library.
+Omitting `--kind` keeps the native C ABI.
 
 ## What works
 

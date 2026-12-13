@@ -8,7 +8,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 use crate::lang::c::{defines_main, scalar};
 
@@ -108,6 +108,9 @@ fn build_original(crate_dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     let mut cmd = Command::new(compiler());
     cmd.args(["-shared", "-fPIC", "-O1", "-w", "-o"]).arg(&out);
     cmd.args(include_args(&include_dirs));
+    if manifest.kind == Kind::PyWorker {
+        cmd.arg("-std=c11");
+    }
     cmd.args(&sources).arg("-lm");
     run(&mut cmd, "cc (original sources)")?;
     Ok(out)
@@ -168,12 +171,175 @@ fn forking(windows: bool) -> Result<()> {
     Ok(())
 }
 
+/// The fixed-width worker accepts neither coerced inputs nor in-band
+/// error sentinels. A delivered zero is as real a result as any other.
+pub(crate) fn worker_value(value: &Value, ty: Option<&str>) -> bool {
+    match ty {
+        Some("uint32_t") => value.as_u64().is_some_and(|n| u32::try_from(n).is_ok()),
+        Some("int32_t") => value.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+        _ => false,
+    }
+}
+
+pub(crate) fn worker_inputs(params: &[crate::ts::exports::Param], args: &[Value]) -> bool {
+    params.len() == args.len()
+        && params
+            .iter()
+            .zip(args)
+            .all(|(p, v)| worker_value(v, p.native_type.as_deref()))
+}
+
+pub(crate) fn worker_args(
+    params: &[crate::ts::exports::Param],
+    count: usize,
+    salt: u64,
+) -> Vec<Value> {
+    let mut rng = crate::harness::Rng::new(0x435F_4933_325F_5533 ^ salt.rotate_left(1));
+    (0..count)
+        .map(|_| {
+            Value::Array(
+                params
+                    .iter()
+                    .map(|p| {
+                        let bytes = std::array::from_fn(|_| rng.below(256) as u8);
+                        if p.native_type.as_deref() == Some("uint32_t") {
+                            Value::from(u32::from_le_bytes(bytes))
+                        } else {
+                            Value::from(i32::from_le_bytes(bytes))
+                        }
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+pub(crate) fn worker_edges(
+    params: &[crate::ts::exports::Param],
+    base: &[Value],
+) -> Vec<Vec<Value>> {
+    if base.len() != params.len() {
+        return Vec::new();
+    }
+    let mut extra = Vec::new();
+    for (i, p) in params.iter().enumerate() {
+        let values: &[i64] = if p.native_type.as_deref() == Some("uint32_t") {
+            &[0, 1, (1 << 31) - 1, 1 << 31, (1 << 32) - 2, (1 << 32) - 1]
+        } else {
+            &[i32::MIN as i64, -1, 0, 1, i32::MAX as i64]
+        };
+        for &n in values {
+            let mut args = base.to_vec();
+            args[i] = Value::from(n);
+            extra.push(args);
+        }
+    }
+    extra
+}
+
+fn verify_worker_evidence(path: &Path, m: &Manifest) -> Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    anyhow::ensure!(!text.trim().is_empty(), "C worker needs a fresh recording");
+    for line in text.lines() {
+        let row: Value = serde_json::from_str(line)?;
+        if let Some(problem) = crate::recording::field_problem(&row, Some(m)) {
+            bail!("{problem}");
+        }
+    }
+    Ok(())
+}
+
+/// Unlike native replay, the opt-in worker must reject malformed scalar
+/// inputs before ctypes conversion, and never count a crash as a match.
+fn worker_driver(dir: &Path, m: &Manifest) -> Result<(PathBuf, PathBuf)> {
+    forking(cfg!(windows))?;
+    if let Some(reason) = crate::codegen_c::py_manifest_reason(m) {
+        bail!("unsupported C worker: {reason}");
+    }
+    let work = dir.canonical()?.join(WORK_DIR);
+    std::fs::create_dir_all(&work)?;
+    let script = work.join("c_scalar_driver.py");
+    let signatures_path = work.join("c_scalar_signatures.json");
+    std::fs::write(&script, include_str!("py_worker/c_driver.py"))?;
+    std::fs::write(&signatures_path, serde_json::to_vec(&signatures(m))?)?;
+    Ok((script, signatures_path))
+}
+
+fn worker_record(
+    dir: &Path,
+    m: &Manifest,
+    cases: &[Value],
+    sandbox: Option<&Path>,
+) -> Result<PathBuf> {
+    let _lock = driver_lock(dir)?;
+    let (driver, sigs) = worker_driver(dir, m)?;
+    if cases.is_empty() {
+        bail!("no cases for the C scalar worker");
+    }
+    let original = build_original(dir, m)?.canonical()?;
+    let work = dir.join(WORK_DIR);
+    let pending = work.join("c_scalar_pending.jsonl");
+    let timed_out = crate::harness::record_cases(
+        cases,
+        &work,
+        &pending,
+        "C scalar source",
+        sandbox,
+        |inputs, part| {
+            let mut cmd = python()?;
+            cmd.args(["-I", "-S"])
+                .arg(&driver)
+                .arg("record")
+                .arg(&original)
+                .arg(&sigs)
+                .arg(inputs)
+                .arg(part);
+            Ok(cmd)
+        },
+    )?;
+    if !timed_out.is_empty() || std::fs::read_to_string(&pending)?.lines().count() != cases.len() {
+        bail!("not every C case returned a value; refusing incomplete worker evidence");
+    }
+    verify_worker_evidence(&pending, m)?;
+    let out = dir.join(CASES);
+    std::fs::rename(pending, &out)?;
+    Ok(out)
+}
+
+/// Compile only the staged adapter. No original files, Rust artifacts,
+/// project include paths, or project CFLAGS belong on this command.
+fn worker_replay(stage: &Path, script: &Path, sigs: &Path, cases: &Path, out: &Path) -> Result<()> {
+    let stage = stage.canonical()?;
+    run(
+        Command::new(compiler())
+            .args(["-std=c11", "-shared", "-fPIC", "-O1", "-x", "c"])
+            .arg(stage.join(crate::codegen_c::PY_WRAPPER))
+            .arg("-o")
+            .arg(stage.join("c/wrapper.so")),
+        "cc (staged C worker adapter)",
+    )?;
+    run(
+        python()?
+            .args(["-I", "-S"])
+            .arg(script)
+            .arg("diff")
+            .arg(stage)
+            .arg(sigs)
+            .arg(cases)
+            .arg(out),
+        "C scalar worker (diff)",
+    )
+}
+
 pub fn record(
     crate_dir: &Path,
     manifest: &Manifest,
     cases: &[Value],
     sandbox: Option<&Path>,
 ) -> Result<PathBuf> {
+    if manifest.kind == Kind::PyWorker {
+        return worker_record(&crate_dir.canonical()?, manifest, cases, sandbox);
+    }
     forking(cfg!(windows))?;
     let original = build_original(crate_dir, manifest)?;
     let (driver, sigs) = driver(crate_dir, manifest)?;
@@ -200,6 +366,9 @@ pub fn record(
 
 /// The Rust library: `lib<name>.so`, `.dylib` or `.dll`.
 pub fn build(crate_dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
+    if manifest.language == crate::lang::Lang::C && manifest.kind == Kind::PyWorker {
+        bail!("the C scalar worker must be built through the Python worker path");
+    }
     let target = crate::cache::target_for(crate_dir)?;
     let started = std::time::SystemTime::now();
     run(
@@ -265,6 +434,18 @@ pub(crate) fn diff_from(
             crate_dir.display()
         );
     }
+    if manifest.kind == Kind::PyWorker {
+        let _lock = driver_lock(crate_dir)?;
+        verify_worker_evidence(&cases, manifest)?;
+        let (script, sigs) = worker_driver(crate_dir, manifest)?;
+        crate::py_worker::ensure_built(crate_dir, manifest)?;
+        let out = crate::harness::fresh_result(crate_dir, "diff")?;
+        let stage = crate::py_worker::stage(crate_dir, manifest)?;
+        let replay = worker_replay(&stage, &script, &sigs, &cases, &out);
+        let _ = std::fs::remove_dir_all(stage);
+        replay?;
+        return crate::harness::read_result(crate_dir, &out, "C scalar worker (diff)");
+    }
     let rust = built_library(crate_dir, manifest)?;
     forking(cfg!(windows))?;
     let (driver, sigs) = driver(crate_dir, manifest)?;
@@ -283,6 +464,9 @@ pub(crate) fn diff_from(
 }
 
 pub fn bench(crate_dir: &Path, manifest: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    if manifest.kind == Kind::PyWorker {
+        bail!("the C worker does not support bench");
+    }
     let cases_path = crate_dir.join(CASES);
     if !cases_path.exists() {
         bail!(
@@ -1093,5 +1277,148 @@ mod tests {
             "the timings of an earlier run were read as this one's: {read:?}"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mixed_signed_and_unsigned_c_worker_samples_respect_each_slot() {
+        let functions = crate::lang::c::exports(
+            "mix.c",
+            "#include <stdint.h>\nuint32_t mix(uint32_t head, int32_t tail) {return head+(uint32_t)tail;}\n",
+        );
+        let params = &functions[0].params;
+        let rows = worker_args(params, 64, 7);
+        assert_ne!(rows, worker_args(params, 64, 6));
+        assert!(
+            rows.iter()
+                .all(|row| worker_inputs(params, row.as_array().unwrap()))
+        );
+        let edges = worker_edges(params, rows[0].as_array().unwrap());
+        assert!(edges.iter().all(|args| worker_inputs(params, args)));
+        for x in [0, 1 << 31, u32::MAX] {
+            assert!(edges.iter().any(|a| a[0] == x));
+        }
+        for x in [0, -1, i32::MIN, i32::MAX] {
+            assert!(edges.iter().any(|a| a[1] == x));
+        }
+        assert!(!worker_inputs(params, &[json!(-1), json!(0)]));
+        assert!(!worker_inputs(params, &[json!(0), json!(1_u64 << 31)]));
+        assert!(!worker_inputs(params, &[json!(0)]));
+    }
+
+    #[test]
+    fn scalar_worker_excludes_pointers_lengths_and_unproven_abi_widths() {
+        let source = "#include <stdint.h>\nuint32_t bump(uint32_t x){return x+1u;}\nint32_t echo(int32_t x){return x;}\nint bad(int x){return x;}\nuint32_t sum(const uint8_t *buf, uint32_t n){return n;}\nuint32_t var(uint32_t n,...){return n;}\n";
+        let fns = crate::lang::c::exports("x.c", source);
+        assert_eq!(fns.len(), 5);
+        assert!(
+            fns[..2]
+                .iter()
+                .all(|f| crate::codegen_c::py_reason(f).is_none())
+        );
+        assert!(
+            fns[2..]
+                .iter()
+                .all(|f| crate::codegen_c::py_reason(f).is_some())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn scalar_worker_compares_before_narrowing_never_through_the_original() {
+        for tools in [&["cc", "gcc"][..], &["python3", "python"][..]] {
+            if !tools.iter().any(|t| crate::setup::on_path(t)) {
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
+                assert!(
+                    !required.split(',').any(|name| tools.contains(&name.trim())),
+                    "missing required runtime: {tools:?}"
+                );
+                eprintln!("skipped: {tools:?} unavailable");
+                return;
+            }
+        }
+        let root = crate::app::temp_dir("c-worker-source").unwrap();
+        let dir = crate::app::temp_dir("c-worker-port").unwrap();
+        let source = "#include <stdint.h>\nuint32_t bump(uint32_t x) { return x + UINT32_C(1); }\nint32_t echo(int32_t x) { return x; }\n";
+        std::fs::write(root.join("arithmetic.c"), source).unwrap();
+        let m = Manifest {
+            schema: String::new(),
+            root: root.clone(),
+            root_written: None,
+            unit: "arithmetic.c".into(),
+            language: crate::lang::Lang::C,
+            kind: Kind::PyWorker,
+            crate_name: "scalar-py".into(),
+            exports: crate::lang::c::exports("arithmetic.c", source),
+            classes: vec![],
+            js_only: vec![],
+            batches: vec![],
+            allocator: Default::default(),
+            float_tolerance: None,
+            ignore_key_order: false,
+            messages: false,
+            no_messages: false,
+            end_state: None,
+            domain: Default::default(),
+            py_runtime: None,
+        };
+        let calls = [
+            json!({"fn":"bump","args":[0]}),
+            json!({"fn":"bump","args":[i32::MAX]}),
+            json!({"fn":"bump","args":[u32::MAX]}),
+            json!({"fn":"echo","args":[i32::MIN]}),
+        ];
+        let cases = record(&dir, &m, &calls, None).unwrap();
+        let before = std::fs::read(&cases).unwrap();
+        let (script, sigs) = worker_driver(&dir, &m).unwrap();
+        std::fs::rename(
+            dir.join(WORK_DIR).join("original.so"),
+            dir.join("unused.so"),
+        )
+        .unwrap();
+        let stage = crate::app::temp_dir("c-worker-stage").unwrap();
+        for folder in ["bridge", "c", "scalar_py/_pyjs"] {
+            std::fs::create_dir_all(stage.join(folder)).unwrap();
+        }
+        std::fs::write(
+            stage.join(crate::codegen_c::PY_WRAPPER),
+            crate::codegen_c::py_wrapper(&m),
+        )
+        .unwrap();
+        std::fs::write(
+            stage.join(crate::py_worker::WORKER),
+            crate::codegen_c::py_worker(&m),
+        )
+        .unwrap();
+        std::fs::write(
+            stage.join("scalar_py/_pyjs/__init__.py"),
+            crate::py_worker::PYJS_INIT,
+        )
+        .unwrap();
+        let verdict = dir.join("verdict.json");
+        let check = |bump: &str| {
+            std::fs::write(
+                stage.join("scalar_py/port.py"),
+                format!("def bump(x): return {bump}\ndef echo(x): return x\n"),
+            )
+            .unwrap();
+            worker_replay(&stage, &script, &sigs, &cases, &verdict).unwrap();
+            crate::harness::read_result(&dir, &verdict, "C scalar worker").unwrap()
+        };
+        let good = check("(x + 1) & 0xffffffff");
+        assert_eq!(
+            (good.total, good.passed, good.not_rerun),
+            (4, 4, 0),
+            "{good:?}"
+        );
+        let overflow = check("x + 1");
+        assert_eq!((overflow.passed, overflow.failed), (3, 1));
+        assert_eq!(overflow.mismatches[0]["expected"]["ok"], 0);
+        assert_eq!(overflow.mismatches[0]["actual"]["failure"], "bridge");
+        let saturation = check("min(x + 1, 0xffffffff)");
+        assert_eq!(saturation.mismatches[0]["actual"]["ok"], u32::MAX);
+        assert_eq!(std::fs::read(&cases).unwrap(), before);
+        let _ = std::fs::remove_dir_all(stage);
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(root);
     }
 }
