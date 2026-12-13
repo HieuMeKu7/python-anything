@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby and PHP verification; PowerShell verification and Go candidate, other languages pending (task 7) |
+| M7. More source languages | Ruby, PHP and PowerShell verification; Go and Java candidates, other languages pending (task 7) |
 
 ## Ruby verification
 
@@ -66,6 +66,17 @@ the identity of exported sentinel errors. See the [Go example](docs/python-anyth
 and `tests/go_worker.rs`. Require `selftest --lang go --strict --json` to show
 eleven caught rows, one passing port and an empty `not_run` list.
 Native cgo remains the default; the worker does not switch callers.
+
+## Java verification candidate
+
+For one public class on Unix, use
+`bridge . units/TextUnits.java --kind py-worker` for pure public static methods
+taking a non-null String and returning primitive int. See the
+[Java example](docs/python-anything/worker.md#java-text-methods)
+and `tests/java_worker.rs`. Require `selftest --lang java --strict --json`
+to show nine caught rows, one passing port and an empty `not_run` list.
+The worker uses neither JNI nor automatic switching. Native JNI remains
+the default. This is not support for Kotlin, Android or arbitrary JVM types.
 
 ## What works
 

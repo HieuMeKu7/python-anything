@@ -1,9 +1,28 @@
 ---
 title: Java
-description: Port a package of public static methods to Rust through typed JNI and a generated binary wire, in wrapper classes with the original methods.
+description: Verify a Java String-to-int method in Python on Unix or port it to Rust through JNI.
 ---
 
 # Java
+
+## Verify a Python port on Unix
+
+For pure `public static int width(String text)`-style methods in one public
+class, try `python-anything bridge . units/TextUnits.java --kind py-worker --out port`.
+Record Java with `python-anything record port --messages`. Implement the
+generated Python signatures in `<package>/port.py`, then run `build port`,
+`diff port` and `gate port`. Use a JDK (17+), Python 3.10+, ruff, pytest and
+mypy. Run `python-anything selftest --lang java --strict` to check the verifier.
+
+Java counts UTF-16 units: an emoji such as 😀 has length two. Keep lone
+surrogates as well. Return a signed 32-bit integer, not a Boolean or float.
+Raise the port's own `IllegalArgumentException` for that deliberate Java
+throw. Overloads, nulls, other JVM types or exceptions, external dependencies,
+Android, Windows and automatic rollout are outside this verification path.
+
+## Native Rust bridge (default)
+
+Omit `--kind` for the JNI bridge. The measurements below are for Rust, not Python.
 
 | | |
 | --- | --- |

@@ -23,6 +23,13 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
     use crate::lang::Lang;
 
     let advice = match manifest.language {
+        Lang::Java if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a Java Python worker; verify with `diff` and \
+             `gate`. Keep the original class in place; {} is for verification only.",
+            crate_dir
+                .join(crate::codegen_java::wrapper_path(manifest))
+                .display()
+        ),
         Lang::Go if manifest.kind == crate::bridge::Kind::PyWorker => format!(
             "there is no automatic switch or shadow for a Go Python worker; verify with `diff` and \
              `gate`. Keep the original package in place; {} is for verification only.",
@@ -262,6 +269,9 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
     if manifest.kind == crate::bridge::Kind::CAbi {
         return shadow_c(&crate_dir, &manifest, out);
     }
+    if let Some(advice) = unsupported_shadow_advice(&crate_dir, &manifest) {
+        bail!("{advice}");
+    }
     if matches!(
         manifest.language,
         crate::lang::Lang::Java | crate::lang::Lang::Kotlin
@@ -291,9 +301,6 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
             path: first.context("no class to shadow")?,
             exports: manifest.exports.iter().map(|f| f.name.clone()).collect(),
         });
-    }
-    if let Some(advice) = unsupported_shadow_advice(&crate_dir, &manifest) {
-        bail!("{advice}");
     }
     if manifest.language == crate::lang::Lang::Ruby {
         let path = match out {

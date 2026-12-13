@@ -204,3 +204,41 @@ error cannot be replaced with a same-text sentinel. Dynamic or aliased errors,
 panic emulation, methods, generics, variadics, reference effects, output and
 other numeric types are not covered. No automatic switch, shadow, benchmark
 or Windows worker transport is provided. Omit `--kind` for native cgo.
+
+## Java text methods
+
+Use a JDK (17+ with both `java` and `javac`), Unix, Python 3.10+, ruff,
+pytest and mypy. A standalone public class can expose pure `public static`
+methods taking one non-null `String` and returning primitive `int`. An overload
+set stays in Java; the worker does not choose a method by argument value.
+
+Copy `units/` and `inputs.jsonl` from `tests/fixtures/lib/java/` into a fresh
+folder and run there:
+
+```sh
+python-anything bridge . units/TextUnits.java --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement the generated port.py; see the fixture's ports/text_units.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang java --strict
+```
+
+Java `"😀".length()` is 2. Python `len("😀")` is 1. In Python use
+`raw = text.encode("utf-16-le", "surrogatepass")`, then `len(raw) // 2`
+for the Java length. For nonempty text, `int.from_bytes(raw[:2], "little")`
+implements `charAt(0)` as an unsigned unit. This preserves even a lone high
+or low surrogate: the inputs `{"$utf16":[55296]}` and `{"$utf16":[56320]}`
+both have length 1 but different first units.
+
+Return an exact Python `int` in the signed 32-bit range. The only supported
+application exception is `java.lang.IllegalArgumentException`. Its recorded
+type is the simple name `IllegalArgumentException`. Raise the exact class
+defined in `port.py` and preserve its message. A Python `ValueError` with
+identical text is a worker failure.
+
+The worker uses standard input and output, not JNI, Node, named pipes or
+the original classpath. This verification path does not support external
+jars, nulls, boxed types, generics, Android, Windows, automatic switching,
+shadow or benchmarks. Omit `--kind` to keep the native JNI bridge.

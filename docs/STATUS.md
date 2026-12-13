@@ -171,7 +171,7 @@ prints what to use instead.
 | C | yes | yes | `extern "C"` drop-in | yes | yes (`CAbi` file) | no | no (`perf record -g`) | no |
 | Go | yes | yes | native cgo or opt-in Python for int64 tuples on Unix | yes | native only | no | yes | no |
 | Ruby | yes | yes | magnus, FFI | yes | yes | no | yes | no |
-| Java | yes | yes | JNI + binary wire | yes | yes | no | yes | no |
+| Java | yes | yes | native JNI or opt-in Python for (String) → int on Unix | yes | native only | no | yes | no |
 | Kotlin | yes | yes | JNI through the Java bridge | yes (`kotlinc` on PATH) | yes | no | no (JFR) | no |
 | PHP | yes | yes (`php -S` front door) | native JSON dispatcher over `ext-ffi`, opt-in Python for typed functions | yes (FFI only for native) | no | no | no (SPX or Xdebug) | no |
 | C# | yes | yes (ASP.NET) | JSON dispatcher over P/Invoke | yes (`dotnet` on PATH) | no | no | no (`dotnet-trace`) | no |
@@ -201,6 +201,9 @@ CMake is read only as part of C project discovery. Requested in #200, where the 
 
 The Ubuntu check job requires Go for native tests and the opt-in Python worker
 (`tests/go_worker.rs`). The latter runs with cgo disabled and requires Python gate tools.
+The Ubuntu check job also requires JDK 21 for native Java and the opt-in Python
+worker (`tests/java_worker.rs`). The Python test uses a restricted tool path
+with no Cargo, Node or named pipe tools.
 CI installs Node, Python, Go, Ruby and Java on macOS and Windows, and runs the PowerShell tests
 with `pwsh` on Linux, macOS and Windows (installed when the runner image lacks it). The macOS job
 also installs PHP, the .NET SDK and Kotlin when the image lacks them and lists `php`, `dotnet` and

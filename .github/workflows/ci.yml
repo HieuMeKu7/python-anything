@@ -87,6 +87,14 @@ jobs:
           cache: false
       - name: Require Go for native and Python verification
         run: go version
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Require the JDK for native and Python verification
+        run: |
+          java --version
+          javac --version
       - name: Require PHP CLI for the worker and native tests
         run: |
           if ! command -v php >/dev/null; then
@@ -98,7 +106,7 @@ jobs:
           php -d ffi.enable=1 -r 'exit(class_exists("FFI") ? 0 : 1);'
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.
