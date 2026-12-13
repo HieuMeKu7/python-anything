@@ -92,7 +92,21 @@ worker's decoder and the docs. It replaces `docs/types.md`'s Rust column for the
 
 **D5. Python floor and dependencies.** Python 3.10 or newer, stdlib only by default. A third-party
 package is allowed only through the package table (section 6, `crates.rs`) or a decision entry,
-the same way a crate is today.
+the same way a crate is today. The `dependencies` check inspects all editable Python modules,
+including lazy imports. It allows relative imports, the port's own package and the running
+interpreter's standard library. A fixed dynamic import still needs the usual escape-hatch
+explanation; a computed module name that cannot be checked is rejected.
+
+For external imports, declare each distribution in `[project].dependencies` in `pyproject.toml`.
+Only bare names and exact numeric `==` pins are currently supported. A distribution needs an
+explicit `pypi` entry in the TS package table or a rationale such as
+`[tool.python-anything.dependency-decisions]` with `example = "why the standard library is insufficient"`.
+A declaration is not an install step: `gate` verifies distribution metadata, the import name's
+unique provider and actual importability under the same `python -I -S` as the worker. A package
+available only in normal site-packages (including a typical venv), an unused declaration,
+a version mismatch or a missing dependency fails closed. No site directory or `PYTHONPATH`
+is added, and no packages are downloaded. This checks direct imports, not a transitive lockfile
+or a security sandbox.
 
 **D6. The JS-semantics helpers ship as a small Python package, `pyjs`, copied into each port.**
 `bridge` copies a pinned version into the port's package (`text_py/_pyjs/`) and records the
