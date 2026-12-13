@@ -30,7 +30,7 @@ skip a part whose runtime is missing, so install the ones you touch:
 | PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
 | C# | the .NET SDK; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
 | PowerShell | PowerShell 7.4+ (`pwsh`); for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
-| Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`) |
+| Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`); for the Python worker, 64-bit Unix, Python 3.10+, ruff, pytest and mypy |
 | wasm bridges | `rustup target add wasm32-unknown-unknown` and the matching `wasm-bindgen-cli` |
 
 ```sh
@@ -194,6 +194,9 @@ container. While you work, and when a port you are making needs a fix in python-
     native recording refusal, strict selftest and nonempty held-out comparisons on Unix.
   - `tests/powershell.rs`: a PowerShell module bridged, recorded, diffed, gated and enabled;
     skipped without `pwsh` 7.4+.
+  - `tests/swift_worker.rs`: opt-in Swift scores worker, explicit bindings,
+    compiled defaults, exact integer and enum results, typed failures, native
+    trap isolation, strict selftest and a seeded Python gate.
   - `tests/swift.rs`: a SwiftPM target bridged, recorded (an overflow trap and thrown errors
     included), diffed and gated, with two wrong ports that must fail `diff`; skipped without
     `swiftc`.
@@ -322,7 +325,7 @@ cargo test
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo, C11 `cc`,
 Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21, kotlinc 2.5.0,
-.NET SDK 10.0.405 and (for TS/JS workers only) `mkfifo`.
+.NET SDK 10.0.405, Swift 6.4.3 and (for TS/JS workers only) `mkfifo`.
 The macOS job also requires `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
 Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and

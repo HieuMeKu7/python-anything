@@ -22,20 +22,6 @@ use crate::bridge::{self, Manifest};
 use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
-/// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 10] = [
-    Lang::Ts,
-    Lang::Python,
-    Lang::C,
-    Lang::Go,
-    Lang::Ruby,
-    Lang::Java,
-    Lang::Kotlin,
-    Lang::Php,
-    Lang::Csharp,
-    Lang::Powershell,
-];
-
 mod c;
 mod csharp;
 mod go;
@@ -44,22 +30,8 @@ mod kotlin;
 mod php;
 mod powershell;
 mod ruby;
+mod swift;
 mod worker;
-
-/// Every language `python-anything` can bridge, for the `not run` lines.
-const ALL: [Lang; 11] = [
-    Lang::Ts,
-    Lang::Python,
-    Lang::C,
-    Lang::Go,
-    Lang::Ruby,
-    Lang::Java,
-    Lang::Kotlin,
-    Lang::Php,
-    Lang::Csharp,
-    Lang::Powershell,
-    Lang::Swift,
-];
 
 pub struct Options<'a> {
     /// Languages to test; every supported one when empty.
@@ -415,6 +387,8 @@ impl Spec {
         if let Some(suite) = worker::suite(self.lang) {
             if self.lang == Lang::Go {
                 write("go.mod", go::MODULE)?;
+            } else if self.lang == Lang::Swift {
+                write("Package.swift", swift::PACKAGE)?;
             }
             write("inputs.jsonl", suite.inputs)?;
             return write(self.unit, suite.original);
@@ -924,7 +898,7 @@ fn tool(lang: Lang) -> String {
         Lang::Php => "php",
         Lang::Csharp => "dotnet",
         Lang::Powershell => "pwsh",
-        Lang::Swift => "swiftc",
+        Lang::Swift => return crate::harness_swift::swiftc(),
     }
     .to_string()
 }
@@ -1386,6 +1360,9 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node and named pipes.
 fn py_missing(lang: Lang) -> Option<String> {
+    if lang == Lang::Swift && !cfg!(all(unix, target_pointer_width = "64")) {
+        return Some("Swift to Python requires a 64-bit Unix host".into());
+    }
     if cfg!(windows)
         && matches!(
             lang,
@@ -1441,7 +1418,7 @@ fn py_missing(lang: Lang) -> Option<String> {
 
 pub fn selftest(opts: &Options) -> Result<Report> {
     let wanted: Vec<Lang> = if opts.langs.is_empty() {
-        SUPPORTED.to_vec()
+        Lang::ALL.to_vec()
     } else {
         opts.langs.to_vec()
     };
@@ -1470,22 +1447,9 @@ pub fn selftest(opts: &Options) -> Result<Report> {
     let mut not_run = Vec::new();
     let mut to_run = Vec::new();
     let have_cargo = native && native_rows && on_path("cargo");
-    for lang in ALL {
-        let reason = if !wanted.contains(&lang) && !opts.langs.is_empty() {
+    for lang in Lang::ALL {
+        let reason = if !wanted.contains(&lang) {
             continue;
-        } else if !SUPPORTED.contains(&lang) {
-            let program = tool(lang);
-            if on_path(&program) {
-                format!(
-                    "no built-in original for {} yet ({program} is on PATH)",
-                    lang.name()
-                )
-            } else {
-                format!(
-                    "{program} missing ({}; no built-in original yet either)",
-                    lang.name()
-                )
-            }
         } else if let Some(suite) = worker::suite(lang) {
             if opts.only.is_empty()
                 || suite

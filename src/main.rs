@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript or supported C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions in pure Python, one verified piece at a time",
-    after_help = "Python ports (TS/JS by default, C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
+    about = "Rewrite TypeScript/JavaScript or supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions in pure Python, one verified piece at a time",
+    after_help = "Python ports (TS/JS by default, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
-    /// A pure-Python port of a TS/JS unit or supported C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell functions.
+    /// A pure-Python port of a TS/JS unit or supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift functions.
     PyWorker,
 }
 
@@ -95,7 +95,7 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a port for one unit: a Python package for TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell, or a Rust crate.
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift, or a Rust crate.
     Bridge {
         /// Repository root.
         root: PathBuf,
@@ -105,7 +105,8 @@ enum Cmd {
         /// supported Ruby module functions, typed PHP functions and, on Unix, C scalar
         /// functions using int32_t or uint32_t, Go int64 functions, Java (String) -> int
         /// methods, one Kotlin @JvmStatic object method
-        /// (Int?) -> Int?, static C# int/int? methods or scalar PowerShell .ps1 functions.
+        /// (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions,
+        /// or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError.
         /// Omit for native bridges.
         #[arg(long, value_enum)]
         kind: Option<KindArg>,
@@ -193,14 +194,14 @@ enum Cmd {
         no_ignore_key_order: bool,
         /// Compare error messages as well as error classes, now and in every later `diff` and
         /// `gate`. Off by default: a thrown error matches on its class only, except in Go, C and
-        /// Swift, whose errors have no class and match on their text. `--no-messages` saves the
-        /// opposite.
+        /// Swift, where text is compared too. `--no-messages` saves the opposite, except that
+        /// Swift Python workers always compare the ScoreError case and associated integer.
         #[arg(long, overrides_with = "no_messages")]
         messages: bool,
         /// Save "do not compare error text", undoing an earlier `--messages`. In Go and C an error
         /// then matches any error the port returns for the same case (a Go sentinel still has to
-        /// be the same one), a Swift error matches on its type, and elsewhere errors match on
-        /// their class.
+        /// be the same one). Native Swift still checks type and enum case. Swift Python
+        /// workers also check the associated integer. Elsewhere errors match on their class.
         #[arg(long, overrides_with = "messages")]
         no_messages: bool,
         /// Also record every call the original's own test suite makes to the unit's functions:
@@ -693,7 +694,8 @@ enum Cmd {
     /// a tiny built-in original in a scratch folder, and require `diff` or `gate` to refuse
     /// each one and to pass one correct port. Prints each planted bug and whether it was caught.
     Selftest {
-        /// Languages to test: ts, python, c, go, ruby, java, kotlin, php, csharp or powershell; other languages are listed as not run.
+        /// Languages to test: ts, python, c, go, ruby, java, kotlin, php, csharp, powershell or swift.
+        /// Missing runtimes are listed as not run.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Vec<python_anything::lang::Lang>,
         /// Leave the scratch folder in place and print where it is.

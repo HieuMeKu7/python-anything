@@ -1,8 +1,8 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C# or C unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C or Swift unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin, C# and C use standard I/O without Node.
+//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -162,6 +162,7 @@ pub(crate) fn stdio(language: Lang) -> bool {
             | Lang::Kotlin
             | Lang::Csharp
             | Lang::C
+            | Lang::Swift
     )
 }
 
@@ -233,6 +234,14 @@ fn unsupported(m: &Manifest) -> Option<String> {
         }
         if m.language == Lang::Go {
             return crate::codegen_go::py_manifest_reason(m);
+        }
+        if m.language == Lang::Swift {
+            if !cfg!(all(unix, target_pointer_width = "64")) {
+                return Some("the Swift worker needs a 64-bit Unix host".into());
+            }
+            return crate::codegen_swift::py_check(m)
+                .err()
+                .map(|e| e.to_string());
         }
         if m.language == Lang::C {
             return crate::codegen_c::py_manifest_reason(m);
@@ -483,7 +492,14 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::C {
+    let mut out = if m.language == Lang::Swift {
+        format!(
+            "\"\"\"The Python port of {}.\n\nSwift binds max before replay. Int? uses None for nil.\n\
+             Return a signed 64-bit int, or raise ScoreError with the original case and payload.\n\"\"\"\n\n\
+             from __future__ import annotations\n\nfrom typing import Any\n\n",
+            m.unit
+        )
+    } else if m.language == Lang::C {
         format!(
             "\"\"\"The Python port of {}.\n\nUse exact integers in the declared int32_t or uint32_t range.\n\
              Compute any unsigned wraparound here. None and bool are not C integers.\n\"\"\"\n\n\
@@ -563,6 +579,9 @@ pub fn port_py(m: &Manifest) -> String {
     if m.language == Lang::Java {
         out.push_str("\n\nclass IllegalArgumentException(Exception):\n    pass\n");
     }
+    if m.language == Lang::Swift {
+        out.push_str("\n\nclass ScoreError(Exception):\n    \"\"\"Use ScoreError('missing') or ScoreError('tooHigh', n).\"\"\"\n");
+    }
     for f in &m.exports {
         out.push_str(&stub(f, m.language));
     }
@@ -578,6 +597,7 @@ fn exported_names(m: &Manifest) -> Vec<String> {
         .iter()
         .map(|f| py_name(&f.name))
         .chain(m.classes.iter().map(|c| c.name.clone()))
+        .chain((m.language == Lang::Swift).then(|| "ScoreError".to_string()))
         .chain((m.language == Lang::Java).then(|| "IllegalArgumentException".to_string()))
         .collect()
 }
@@ -645,7 +665,10 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         .params
         .iter()
         .map(|p| {
-            let hint = if language == Lang::Go {
+            let hint = if language == Lang::Swift && p.native_type.as_deref() == Some("Int") {
+                // The only supported labeled parameter is max: Int = 100.
+                "int = 100".into()
+            } else if language == Lang::Go {
                 "int".into()
             } else if stdio(language) {
                 bound_hint(&p.ts_type)
@@ -716,6 +739,7 @@ pub fn worker_py(m: &Manifest) -> String {
         Lang::Powershell => crate::codegen_powershell::py_worker(m),
         Lang::Go => crate::codegen_go::py_worker(m),
         Lang::Java => crate::codegen_java::py_worker(m),
+        Lang::Swift => crate::codegen_swift::py_worker(m),
         Lang::Kotlin => crate::codegen_kotlin::py_worker(m),
         Lang::C => crate::codegen_c::py_worker(m),
         Lang::Csharp => crate::codegen_csharp::py_worker(m),
@@ -731,6 +755,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
         Lang::Powershell => crate::codegen_powershell::wrapper_path(m),
         Lang::Go => GO_LOADER.into(),
         Lang::Java => crate::codegen_java::wrapper_path(m),
+        Lang::Swift => crate::codegen_swift::wrapper_path(m),
         Lang::Kotlin => crate::codegen_kotlin::wrapper_path(m),
         Lang::C => crate::codegen_c::PY_WRAPPER.into(),
         Lang::Csharp => crate::codegen_csharp::PY_WRAPPER.into(),
@@ -745,6 +770,7 @@ fn loader(m: &Manifest) -> (String, String) {
         Lang::Powershell => crate::codegen_powershell::py_wrapper(m),
         Lang::Go => crate::codegen_go::py_wrapper(m),
         Lang::Java => crate::codegen_java::py_wrapper(m),
+        Lang::Swift => crate::codegen_swift::py_wrapper(m),
         Lang::Kotlin => crate::codegen_kotlin::py_wrapper(m),
         Lang::C => crate::codegen_c::py_wrapper(m),
         Lang::Csharp => crate::codegen_csharp::py_wrapper(m),
@@ -1020,7 +1046,7 @@ pub fn bridge(
 ) -> Result<Outcome> {
     if manifest.language != Lang::Ts && !stdio(manifest.language) {
         bail!(
-            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C# or C units; {} is {}",
+            "--kind py-worker is for TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C or Swift units; {} is {}",
             manifest.unit,
             manifest.language.name()
         );
@@ -1120,7 +1146,7 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     // not just a digest supplied by the port's manifest.
     if matches!(
         manifest.language,
-        Lang::Java | Lang::Kotlin | Lang::Csharp | Lang::C
+        Lang::Java | Lang::Kotlin | Lang::Csharp | Lang::C | Lang::Swift
     ) {
         let expected = runtime(manifest);
         if manifest.py_runtime.as_ref() != Some(&expected)

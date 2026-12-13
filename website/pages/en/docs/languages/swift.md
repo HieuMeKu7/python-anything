@@ -1,6 +1,6 @@
 ---
 title: Swift
-description: Bridge top-level Swift functions to Rust through a JSON dispatcher over the C ABI, with traps and thrown errors compared.
+description: Verify a throwing Swift scores function against pure Python or use the default native Rust bridge.
 ---
 
 # Swift
@@ -8,9 +8,23 @@ description: Bridge top-level Swift functions to Rust through a JSON dispatcher 
 | | |
 | --- | --- |
 | Unit | a file of top-level functions in a SwiftPM target or folder |
-| Bridge | a JSON dispatcher over the C ABI, in `swift/<Crate>.swift`, which redeclares each function with its labels, defaults and `throws` and imports a generated C module map |
+| Default bridge | a JSON dispatcher over the C ABI, in `swift/<Crate>.swift`, which redeclares each function with its labels, defaults and `throws` and imports a generated C module map |
 | Today | Unit bridges. Use `app record` and `app replay` for a whole app run by its command. |
-| Status | Tested on a SwiftPM fixture: `analyze`, bridge, record, build, diff, gate and bench, on macOS arm64 (not yet run on Linux or Windows); no `shadow`, no `--batch`, no `profile` |
+| Native status | Tested on a SwiftPM fixture: `analyze`, bridge, record, build, diff, gate and bench, on macOS arm64 (not yet run on Linux or Windows); no `shadow`, no `--batch`, no `profile` |
+
+## Python verification
+
+Use `bridge . Sources/Scores/Scores.swift --kind py-worker` on 64-bit Unix
+only for the tested shape: one public `checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int`
+and `ScoreError.missing` or `ScoreError.tooHigh(Int)`. Record both arguments
+explicitly. Keep `nil` as `None`, zero as zero and signed Int values exact.
+Define `ScoreError(Exception)` in `port.py`; raise `ScoreError("missing")` or
+`ScoreError("tooHigh", n)`. The associated integer always matters, even with
+`--no-messages`. A trap, malformed result or worker exit fails verification.
+Compiled defaults are a separate check. Run `selftest --lang swift --strict`.
+Do not deploy or automatically switch the Python verification wrapper.
+
+## Native FFI (default)
 
 `analyze` reads SwiftPM packages (`Package.swift` and its `.package(url:)` dependencies, mapped to crates), resolves `import` to the package's targets, sets aside files that import SwiftUI, UIKit or AppKit as UI, and flags what Swift does differently: traps on `Int` overflow, `!` and out-of-range indices, strings counted and compared by grapheme cluster, and the text form of a `Double`.
 

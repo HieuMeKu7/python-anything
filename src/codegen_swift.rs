@@ -64,6 +64,122 @@ pub fn wrapper_path(m: &Manifest) -> String {
     format!("swift/{}.swift", camel(m))
 }
 
+fn swift_ident(name: &str) -> bool {
+    name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// One synchronous, scalar throws ABI. Check the source-level labels and
+/// literal default, which are not present in the normalized port types.
+pub fn py_reason(f: &crate::ts::exports::ExportedFn) -> Option<String> {
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    let Some(sig) = f
+        .prototype
+        .as_deref()
+        .filter(|p| p.starts_with("public func "))
+        .and_then(crate::lang::swift::signature)
+    else {
+        return Some("the Swift worker requires a public function".into());
+    };
+    let ([a, b], [x, y]) = (sig.params.as_slice(), f.params.as_slice()) else {
+        return Some("the Swift worker requires two arguments".into());
+    };
+    if sig.name != f.name
+        || !swift_ident(&f.name)
+        || !swift_ident(&crate::py_worker::py_name(&f.name))
+        || !f.file.ends_with(".swift")
+        || f.file.chars().any(char::is_control)
+        || !std::path::Path::new(&f.file)
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+        || !sig.throws
+        || sig.rethrows
+        || sig.thrown_type.is_some()
+        || sig.generic
+        || sig.is_async
+        || a.label.is_some()
+        || a.ty != "Int?"
+        || a.default.is_some()
+        || b.label.as_deref() != Some("max")
+        || b.ty != "Int"
+        || b.default.as_deref() != Some("100")
+        || a.variadic
+        || b.variadic
+        || a.name != x.name
+        || b.name != y.name
+        || crate::py_worker::py_name(&x.name) == crate::py_worker::py_name(&y.name)
+        || x.ts_type != "int | undefined"
+        || x.native_type.as_deref() != Some("Int?")
+        || y.ts_type != "int"
+        || y.native_type.as_deref() != Some("Int")
+        || f.params.iter().any(|p| {
+            !swift_ident(&p.name) || p.optional || p.keyword_only || p.rest || p.default.is_some()
+        })
+        || sig.ret != "Int"
+        || f.returns != "int"
+        || f.native_return.as_deref() != Some("Int")
+        || f.is_async
+        || f.is_generator
+        || f.prints
+        || !f.mutates.is_empty()
+        || !f.type_params.is_empty()
+    {
+        return Some(
+            "expected Swift (_: Int?, max: Int = 100) throws -> Int with ScoreError".into(),
+        );
+    }
+    None
+}
+
+pub fn py_check(m: &Manifest) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        m.language == crate::lang::Lang::Swift
+            && m.kind == crate::bridge::Kind::PyWorker
+            && m.classes.is_empty()
+            && m.batches.is_empty()
+            && !m.unit.chars().any(char::is_control)
+            && swift_ident(&crate::py_worker::package(m)),
+        "expected a Swift worker manifest"
+    );
+    let [f] = m.exports.as_slice() else {
+        anyhow::bail!("the Swift worker requires one export");
+    };
+    anyhow::ensure!(
+        !m.js_only.iter().any(|g| g.name == f.name),
+        "ambiguous Swift export"
+    );
+    if let Some(reason) = py_reason(f) {
+        anyhow::bail!("unsupported Swift export {}: {reason}", f.name);
+    }
+    Ok(())
+}
+
+pub fn py_wrapper(m: &Manifest) -> String {
+    if py_check(m).is_err() {
+        return "// Unsupported Swift worker.\n".into();
+    }
+    let wrapper =
+        include_str!("py_worker/swift_wrapper.swift").replace("__EXPORT__", &m.exports[0].name);
+    format!("{}\n{wrapper}", codec())
+}
+
+pub fn py_worker(m: &Manifest) -> String {
+    if py_check(m).is_err() {
+        return "raise RuntimeError('unsupported Swift worker unit')\n".into();
+    }
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared.find("def main() -> None:").expect("worker main")..];
+    let (main, _) = main.split_once("\ndef call(").expect("worker call");
+    let name = &m.exports[0].name;
+    include_str!("py_worker/swift_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace("__EXPORT__", name)
+        .replace("__PY_NAME__", &crate::py_worker::py_name(name))
+}
+
 /// The Clang module the wrapper imports: the C declarations of the dispatcher, and the library
 /// to link.
 pub fn native_module(m: &Manifest) -> String {
@@ -646,6 +762,35 @@ const DRIVER_BENCH: &str = r#"
 /// `{"i": n, "skip": true}` for arguments that do not convert). `rust` is the build with the
 /// wrapper, whose errors carry the port's type name.
 pub fn driver(m: &Manifest, rust: bool) -> String {
+    let worker = m.kind == crate::bridge::Kind::PyWorker;
+    let replay = worker && rust;
+    let extra_imports = if replay {
+        "#if canImport(Darwin)\nimport Darwin\n#else\nimport Glibc\n#endif\n"
+    } else {
+        ""
+    };
+    let bootstrap = if replay {
+        "_ = signal(SIGPIPE, SIG_IGN)\n    defer { closeScoreWorker() }\n    "
+    } else {
+        ""
+    };
+    let classify = if worker {
+        let failure = if replay {
+            "if let f = e as? SwiftPortFailure { return [(\"failure\", .string(f.kind)), (\"error\", .string(f.message))] }"
+        } else {
+            ""
+        };
+        include_str!("py_worker/swift_errors.inc").replace("__TRANSPORT_FAILURE__", failure)
+    } else {
+        String::new()
+    };
+    let thrown = if worker {
+        "line.append(contentsOf: raWorkerError(e))"
+    } else {
+        "let (message, type) = raErrorFields(e)\n            \
+         line.append((\"error\", .string(message)))\n            \
+         line.append((\"error_type\", .string(type)))"
+    };
     let bench = DRIVER_BENCH.trim_matches('\n');
     let mut arms = String::new();
     for (f, sig, _) in signatures(m) {
@@ -655,6 +800,11 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
             "    case {}:",
             serde_json::Value::from(f.name.clone())
         );
+        if worker {
+            // Missing and undefined are not literal nil. The recorder always
+            // supplies an explicit max; compiled callers can omit it.
+            arms.push_str("        guard a.count == 2, case .int = a[1] else { return .badInput }\n        switch a[0] { case .int, .null: break; default: return .badInput }\n");
+        }
         if !names.is_empty() {
             let decls: Vec<String> = sig
                 .params
@@ -691,7 +841,7 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
         };
         let _ = writeln!(arms, "        {line}");
     }
-    let rust_error = if rust {
+    let rust_error = if rust && !worker {
         format!(
             "    if let e = e as? {} {{ return (e.message, e.typeName) }}\n",
             error_type(m)
@@ -701,7 +851,7 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
     };
     format!(
         "// The python-anything driver for `{unit}`, generated: runs recorded cases.\n\n\
-         import Foundation\n\n\
+         import Foundation\n{extra_imports}\n\
          {codec}\n\
          fileprivate enum RAOutcome {{\n    case ok(RAJSON)\n    case thrown(Error)\n    case badInput\n}}\n\n\
          fileprivate func raArg(_ a: [RAJSON], _ i: Int) -> RAJSON {{\n    \
@@ -713,7 +863,7 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
          var type = String(reflecting: Swift.type(of: e))\n    \
          if type.hasPrefix(\"{DRIVER_MODULE}.\") {{ type.removeFirst(\"{DRIVER_MODULE}.\".count) }}\n    \
          return (String(describing: e), type)\n}}\n\n\
-         fileprivate func raCase(_ name: String, _ a: [RAJSON]) -> RAOutcome {{\n    \
+         {classify}fileprivate func raCase(_ name: String, _ a: [RAJSON]) -> RAOutcome {{\n    \
          switch name {{\n{arms}    default:\n        return .badInput\n    }}\n}}\n\n\
          fileprivate func raAppend(_ path: String, _ text: String) {{\n    \
          guard let handle = FileHandle(forWritingAtPath: path) else {{ return }}\n    \
@@ -721,7 +871,7 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
          handle.write(text.data(using: .utf8)!)\n    \
          handle.closeFile()\n}}\n\n\
          fileprivate func raMain() throws {{\n    \
-         let argv = CommandLine.arguments\n    \
+         {bootstrap}let argv = CommandLine.arguments\n    \
          let input = String(decoding: FileManager.default.contents(atPath: argv[1]) ?? Data(), as: UTF8.self)\n    \
          var parser = RAParser(input)\n    \
          guard case .array(let cases) = try parser.parse() else {{ throw RAJSONError(\"the cases are not a JSON array\") }}\n    \
@@ -740,9 +890,7 @@ pub fn driver(m: &Manifest, rust: bool) -> String {
          switch raCase(name, args) {{\n        \
          case .ok(let v): line.append((\"ok\", v))\n        \
          case .thrown(let e):\n            \
-         let (message, type) = raErrorFields(e)\n            \
-         line.append((\"error\", .string(message)))\n            \
-         line.append((\"error_type\", .string(type)))\n        \
+         {thrown}\n        \
          case .badInput: line.append((\"skip\", .bool(true)))\n        }}\n        \
          raAppend(argv[2], raText(.object(line)) + \"\\n\")\n    }}\n}}\n\n\
          try raMain()\n",

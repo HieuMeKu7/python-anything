@@ -18,8 +18,11 @@ trailing `error` can opt in with `--kind py-worker`; use
 to Python. Supported Ruby module functions, typed PHP functions and scalar
 PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
 PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).
+For the [Swift scores example](python-anything/worker.md#swift-scores) on
+64-bit Unix, request `--kind py-worker` to check one throwing function with
+an optional integer, a labelled maximum and a typed enum payload.
 The following table describes **native Rust targets**, including the defaults
-for C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell.
+for C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.
 
 | Language | Unit | Bridge | Recorded and replayed by |
 | --- | --- | --- | --- |
@@ -124,7 +127,7 @@ start-up of a new `pwsh` or `powershell.exe` per command (0.24 to 0.45 s for
 `pwsh -NoProfile -c 1` on the same M4), which no port fixes: keep one shell open and send it the
 commands (see the [FAQ](faq.md)).
 
-For Swift, `analyze` reads SwiftPM packages (`Package.swift` and its `.package(url:)`
+For native Swift ports, `analyze` reads SwiftPM packages (`Package.swift` and its `.package(url:)`
 dependencies, mapped to crates), resolves `import` to the package's targets, sets aside files that
 import SwiftUI, UIKit or AppKit as UI, and flags what Swift does differently: traps on `Int`
 overflow, `!` and out-of-range indices, strings counted and compared by grapheme cluster, and the

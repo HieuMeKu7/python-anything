@@ -37,6 +37,7 @@ fn historical_templates_match_their_port_and_nothing_else() {
             crate::lang::Lang::Java,
             crate::lang::Lang::Kotlin,
             crate::lang::Lang::C,
+            crate::lang::Lang::Swift,
             crate::lang::Lang::Csharp,
         ] {
             let mut other = m.clone();
@@ -213,6 +214,7 @@ fn a_php_worker_pins_its_wrapper_and_rejects_other_loaders() {
         py_worker::GO_LOADER.to_owned(),
         py_worker::JVM_TRANSPORT.to_owned(),
         crate::codegen_kotlin::TRANSPORT.to_owned(),
+        crate::codegen_swift::wrapper_path(&pinned),
         crate::codegen_c::PY_WRAPPER.to_owned(),
         crate::codegen_csharp::PY_WRAPPER.to_owned(),
     ] {
@@ -339,6 +341,22 @@ fn c_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
     .unwrap();
     assert!(crate::codegen_c::py_manifest_reason(&m).is_none());
     check_compiled_adapter(dir, m, crate::codegen_c::PY_WRAPPER, "stale C worker");
+}
+
+#[cfg(all(unix, target_pointer_width = "64"))]
+#[test]
+fn swift_rejects_recertified_wrapper_or_worker_on_stage_and_gate() {
+    let dir = crate::app::temp_dir("swift-runtime").unwrap();
+    let unit = "Sources/Scores/Scores.swift";
+    let source = include_str!("../../tests/fixtures/lib/swift/Sources/Scores/Scores.swift");
+    let m: Manifest = serde_json::from_value(serde_json::json!({
+        "schema":crate::bridge::SCHEMA,"root":dir,"unit":unit,
+        "language":"swift","kind":"py-worker","crate_name":"scores-py",
+        "exports":crate::lang::swift::exports(unit,source)
+    }))
+    .unwrap();
+    crate::codegen_swift::py_check(&m).unwrap();
+    check_compiled_adapter(dir, m, "swift/ScoresPy.swift", "stale Swift worker");
 }
 
 #[cfg(unix)]

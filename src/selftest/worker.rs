@@ -33,6 +33,7 @@ pub(super) fn suite(lang: Lang) -> Option<&'static Suite> {
         Lang::Csharp => Some(&super::csharp::SUITE),
         Lang::Go => Some(&super::go::SUITE),
         Lang::Ruby => Some(&super::ruby::SUITE),
+        Lang::Swift => Some(&super::swift::SUITE),
         Lang::Java => Some(&super::java::SUITE),
         Lang::Kotlin => Some(&super::kotlin::SUITE),
         Lang::Php => Some(&super::php::SUITE),

@@ -13,7 +13,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
 
-use crate::bridge::Manifest;
+use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 use crate::ts::discover::FileKind;
 
@@ -301,6 +301,152 @@ pub fn build(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
     Ok(target)
 }
 
+/// Both source and replay pass the actual bound arguments. The compiled
+/// Swift default is tested by a real Swift caller, never inferred here.
+pub(crate) fn worker_args_valid(args: &[Value]) -> bool {
+    args.len() == 2 && (args[0].is_null() || args[0].is_i64()) && args[1].is_i64()
+}
+
+pub(crate) fn worker_args(count: usize, salt: u64) -> Vec<Value> {
+    let mut rng = crate::harness::Rng::new(0x5357_4946_5436_3400 ^ salt.rotate_left(1));
+    let word = |r: &mut crate::harness::Rng| {
+        i64::from_le_bytes(std::array::from_fn(|_| r.below(256) as u8))
+    };
+    (0..count)
+        .map(|_| {
+            let n = (rng.below(8) != 0).then(|| word(&mut rng));
+            json!([n, word(&mut rng)])
+        })
+        .collect()
+}
+
+pub(crate) fn worker_edges() -> Vec<Vec<Value>> {
+    let mut edges = vec![vec![Value::Null, json!(100)]];
+    for n in [
+        i64::MIN,
+        -(1_i64 << 53) - 1,
+        -1,
+        0,
+        1,
+        100,
+        101,
+        (1_i64 << 53) + 1,
+        i64::MAX,
+    ] {
+        edges.push(vec![json!(n), json!(n)]);
+        edges.push(vec![json!(n), json!(0)]);
+        if let Some(limit) = n.checked_sub(1) {
+            edges.push(vec![json!(n), json!(limit)]);
+        }
+    }
+    edges
+}
+
+fn worker_fields(fields: &Map<String, Value>) -> bool {
+    if fields.len() == 1 {
+        return fields.get("ok").is_some_and(Value::is_i64);
+    }
+    if fields.len() != 2 || fields.get("error_type").and_then(Value::as_str) != Some("ScoreError") {
+        return false;
+    }
+    let Some(message) = fields.get("error").and_then(Value::as_str) else {
+        return false;
+    };
+    message == "missing"
+        || message
+            .strip_prefix("tooHigh(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(|s| s.parse::<i64>().is_ok_and(|n| n.to_string() == s))
+}
+
+/// Accept only provenance emitted by the recorder, a test capture or fuzz.
+fn provenance(from: &Value) -> bool {
+    let Some(fields) = from.as_object() else {
+        return false;
+    };
+    let key = |k: &str| fields.get(k);
+    let positive = |k: &str| key(k).and_then(Value::as_u64).is_some_and(|n| n > 0);
+    let text = |k: &str| key(k).is_some_and(Value::is_string);
+    match key("source").and_then(Value::as_str) {
+        Some("inputs" | "shadow") => {
+            positive("line") && (fields.len() == 2 || (fields.len() == 3 && text("file")))
+        }
+        Some("fuzz") => {
+            fields.len() == 3 && key("seed").is_some_and(Value::is_u64) && positive("round")
+        }
+        Some("tests") => fields.keys().all(|k| match k.as_str() {
+            "source" => true,
+            "test" | "file" => text(k),
+            "line" => positive(k),
+            _ => false,
+        }),
+        Some("generated") => fields.len() == 1,
+        _ => false,
+    }
+}
+
+fn worker_call(m: &Manifest, case: &Value) -> Result<Value> {
+    anyhow::ensure!(
+        m.exports.len() == 1
+            && case["fn"].as_str() == Some(m.exports[0].name.as_str())
+            && case["args"]
+                .as_array()
+                .is_some_and(|args| worker_args_valid(args))
+            && case.get("kwargs").is_none(),
+        "invalid Swift worker arguments"
+    );
+    if let Some(from) = case.get(crate::recording::FROM) {
+        anyhow::ensure!(provenance(from), "invalid Swift worker provenance");
+    }
+    // Never forward a result, a label or provenance to either driver.
+    Ok(json!({"fn":case["fn"],"args":case["args"]}))
+}
+
+pub(crate) fn worker_observation(m: &Manifest, case: &Value) -> Result<Value> {
+    let call = worker_call(m, case)?;
+    let mut fields = case
+        .as_object()
+        .context("invalid Swift worker case")?
+        .clone();
+    for key in ["fn", "args", crate::recording::FROM] {
+        fields.shift_remove(key);
+    }
+    anyhow::ensure!(
+        worker_fields(&fields),
+        "unsupported Swift worker observation (including source traps)"
+    );
+    Ok(call)
+}
+
+fn worker_inputs(m: &Manifest, cases: &[Value]) -> Result<Vec<Value>> {
+    crate::codegen_swift::py_check(m)?;
+    anyhow::ensure!(!cases.is_empty(), "no Swift worker cases");
+    cases
+        .iter()
+        .map(|case| worker_observation(m, case))
+        .collect()
+}
+
+fn worker_diff(dir: &Path, m: &Manifest, cases: &[Value]) -> Result<Vec<Ran>> {
+    use crate::py_worker::{WORKER, stage};
+    let inputs = worker_inputs(m, cases)?;
+    crate::py_worker::ensure_built(dir, m)?;
+    let staged = stage(dir, m)?;
+    let result = (|| -> Result<Vec<Ran>> {
+        let driver = prepare(&staged, m, true)?;
+        let worker = staged.join(WORKER).canonicalize()?;
+        run_driver(
+            &driver.exe,
+            &inputs,
+            "Swift driver (Python replay)",
+            None,
+            Route::Replay(&worker),
+        )
+    })();
+    let _ = std::fs::remove_dir_all(staged);
+    result
+}
+
 struct Driver {
     dir: PathBuf,
     exe: PathBuf,
@@ -327,6 +473,13 @@ fn swift_wrapper(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
 
 /// Compiles the driver, with the originals or with the wrapper over the Rust library.
 fn prepare(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Driver> {
+    if m.kind == Kind::PyWorker {
+        crate::codegen_swift::py_check(m)?;
+        anyhow::ensure!(
+            cfg!(all(unix, target_pointer_width = "64")),
+            "Swift worker requires a 64-bit Unix host"
+        );
+    }
     let dir = crate::app::temp_dir(if rust { "swift-rust" } else { "swift-original" })?;
     let exe = dir.join(if cfg!(windows) {
         "driver.exe"
@@ -347,7 +500,10 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool, driver: &Driver) -> Resul
     // The modules built for this one compile: dropped once the link below is done.
     let mut modules: Option<Modules> = None;
     let mut archives: Vec<PathBuf> = Vec::new();
-    if rust {
+    if rust && m.kind == Kind::PyWorker {
+        // Only a fresh staged wrapper and the driver; no source targets or native libraries.
+        cmd.arg(swift_wrapper(crate_dir, m)?);
+    } else if rust {
         let wrapper = swift_wrapper(crate_dir, m)?;
         let swift = swift_dir(crate_dir).canonicalize()?;
         cmd.arg(wrapper)
@@ -379,7 +535,9 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool, driver: &Driver) -> Resul
     cmd.args(&archives);
     let outcome = run(
         &mut cmd,
-        if rust {
+        if rust && m.kind == Kind::PyWorker {
+            "swiftc (driver with the Python wrapper)"
+        } else if rust {
             "swiftc (driver with the Rust wrapper)"
         } else {
             "swiftc (driver with the original)"
@@ -420,6 +578,51 @@ fn trap_message(status: ExitStatus, stderr: &str) -> String {
 /// Runs the driver over `cases`, again from the next case each time one stops it or runs past
 /// the time limit.
 fn run_cases(exe: &Path, cases: &[Value], what: &str, sandbox: Option<&Path>) -> Result<Vec<Ran>> {
+    run_driver(exe, cases, what, sandbox, Route::Native)
+}
+
+enum Route<'a> {
+    Native,
+    Source,
+    Replay(&'a Path),
+}
+
+/// A stopped driver is a trap only for the native path. On the worker path,
+/// both sides must complete, answer each input once in order and exit cleanly.
+fn worker_rows(written: &str, count: usize, replay: bool) -> Result<Vec<Ran>> {
+    let mut rows = Vec::with_capacity(count);
+    for (i, line) in written.lines().enumerate() {
+        let mut fields: Map<String, Value> = serde_json::from_str(line)?;
+        anyhow::ensure!(
+            fields.shift_remove("i") == Some(json!(i)),
+            "invalid Swift worker result index"
+        );
+        anyhow::ensure!(
+            worker_fields(&fields)
+                || (replay
+                    && fields.len() == 2
+                    && fields.get("failure").is_some_and(Value::is_string)
+                    && fields.get("error").is_some_and(Value::is_string)),
+            "unsupported Swift worker result"
+        );
+        rows.push(Ran::Fields(fields));
+    }
+    anyhow::ensure!(
+        count != 0 && rows.len() == count,
+        "incomplete Swift worker run"
+    );
+    Ok(rows)
+}
+
+fn run_driver(
+    exe: &Path,
+    cases: &[Value],
+    what: &str,
+    sandbox: Option<&Path>,
+    route: Route<'_>,
+) -> Result<Vec<Ran>> {
+    let strict = !matches!(route, Route::Native);
+    anyhow::ensure!(!strict || !cases.is_empty(), "no Swift worker inputs");
     let timeout = crate::harness::case_timeout();
     let mut results: Vec<Option<Ran>> = (0..cases.len()).map(|_| None).collect();
     let mut start = 0;
@@ -440,6 +643,21 @@ fn run_cases(exe: &Path, cases: &[Value], what: &str, sandbox: Option<&Path>) ->
             .arg(&part)
             .env("PYTHON_ANYTHING_PROGRESS", &progress)
             .env("SWIFT_DETERMINISTIC_HASHING", "1");
+        if let Route::Replay(worker) = route {
+            let py = crate::harness_py::python()?;
+            let interpreter = if Path::new(&py).is_absolute() {
+                PathBuf::from(py)
+            } else {
+                crate::process::find_on_path(
+                    &py,
+                    &std::env::var_os("PATH").unwrap_or_default(),
+                    None,
+                )
+                .context("cannot find Python for Swift worker")?
+            };
+            cmd.env("PYTHON_ANYTHING_PYTHON", interpreter)
+                .env("PYTHON_ANYTHING_SWIFT_WORKER", worker);
+        }
         let scratch = crate::harness::scratch_cwd(&mut cmd)?;
         if let Some(read_only) = sandbox {
             cmd = crate::process::Sandbox {
@@ -450,8 +668,13 @@ fn run_cases(exe: &Path, cases: &[Value], what: &str, sandbox: Option<&Path>) ->
             }
             .wrap(&cmd, true)?;
         }
+        let stdout = io_dir.join("swift-stdout");
         cmd.stdin(Stdio::null())
-            .stdout(Stdio::null())
+            .stdout(if strict {
+                Stdio::from(std::fs::File::create(&stdout)?)
+            } else {
+                Stdio::null()
+            })
             .stderr(std::fs::File::create(&stderr_path)?);
         #[cfg(unix)]
         {
@@ -494,7 +717,14 @@ fn run_cases(exe: &Path, cases: &[Value], what: &str, sandbox: Option<&Path>) ->
         let written = std::fs::read_to_string(&part).unwrap_or_default();
         let last_started = started();
         let stderr = std::fs::read_to_string(&stderr_path).unwrap_or_default();
+        let printed = strict && !std::fs::metadata(stdout).is_ok_and(|f| f.len() == 0);
         let _ = std::fs::remove_dir_all(&run_dir);
+        if strict {
+            let status = status.context("Swift worker driver timed out")?;
+            succeeded(what, status, stderr.as_bytes())?;
+            anyhow::ensure!(!printed, "Swift worker cannot compare stdout");
+            return worker_rows(&written, cases.len(), matches!(route, Route::Replay(_)));
+        }
         for line in written.lines() {
             let Ok(Value::Object(mut fields)) = crate::harness::parse_deep(line) else {
                 continue;
@@ -571,10 +801,32 @@ pub fn record(
     cases: &[Value],
     sandbox: Option<&Path>,
 ) -> Result<PathBuf> {
+    let bound = if m.kind == Kind::PyWorker {
+        crate::codegen_swift::py_check(m)?;
+        anyhow::ensure!(!cases.is_empty(), "no Swift worker cases");
+        Some(
+            cases
+                .iter()
+                .map(|case| worker_call(m, case))
+                .collect::<Result<Vec<_>>>()?,
+        )
+    } else {
+        None
+    };
     let driver = prepare(crate_dir, m, false)?;
     let work = crate_dir.join(WORK_DIR);
     std::fs::create_dir_all(&work)?;
-    let ran = run_cases(&driver.exe, cases, "Swift driver (record)", sandbox)?;
+    let ran = if let Some(inputs) = bound {
+        run_driver(
+            &driver.exe,
+            &inputs,
+            "Swift driver (worker source)",
+            sandbox,
+            Route::Source,
+        )?
+    } else {
+        run_cases(&driver.exe, cases, "Swift driver (record)", sandbox)?
+    };
     let mut lines = String::new();
     let mut timed_out = Vec::new();
     let mut dropped = Vec::new();
@@ -693,6 +945,12 @@ fn other_case(expected: &Map<String, Value>, actual: &Map<String, Value>) -> Opt
     serde_json::to_value(at).ok()
 }
 
+// ScoreError carries an associated integer, not optional message wording.
+// Even --no-messages must compare that payload, and never accept a trap.
+fn worker_same(expected: &Map<String, Value>, actual: &Map<String, Value>) -> bool {
+    worker_fields(expected) && expected == actual
+}
+
 fn same(expected: &Map<String, Value>, actual: &Map<String, Value>, text: bool) -> bool {
     // DECISIONS M14 is about native traps, not failed calls to a worker.
     if expected.contains_key("failure") || actual.contains_key("failure") {
@@ -733,7 +991,8 @@ pub(crate) fn diff_from(
             crate_dir.display()
         );
     }
-    if built_file(crate_dir, m).is_none() {
+    let worker = m.kind == Kind::PyWorker;
+    if !worker && built_file(crate_dir, m).is_none() {
         bail!(
             "no built library in {} (run `python-anything build {}` first)",
             swift_dir(crate_dir).display(),
@@ -746,8 +1005,12 @@ pub(crate) fn diff_from(
         .map(crate::harness::parse_deep)
         .collect::<serde_json::Result<_>>()
         .with_context(|| format!("reading {}", path.display()))?;
-    let driver = prepare(crate_dir, m, true)?;
-    let ran = run_cases(&driver.exe, &cases, "Swift driver (diff)", None)?;
+    let ran = if worker {
+        worker_diff(crate_dir, m, &cases)?
+    } else {
+        let driver = prepare(crate_dir, m, true)?;
+        run_cases(&driver.exe, &cases, "Swift driver (diff)", None)?
+    };
     let mut outcome = DiffOutcome {
         total: cases.len(),
         ..Default::default()
@@ -779,7 +1042,12 @@ pub(crate) fn diff_from(
             actual.insert("error_type".into(), Value::from(plain));
         }
         let expected = expected(case);
-        if same(&expected, &actual, !m.no_messages) {
+        let agrees = if worker {
+            worker_same(&expected, &actual)
+        } else {
+            same(&expected, &actual, !m.no_messages)
+        };
+        if agrees {
             outcome.passed += 1;
         } else {
             outcome.failed += 1;
@@ -799,6 +1067,10 @@ pub(crate) fn diff_from(
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
+    anyhow::ensure!(
+        m.kind != Kind::PyWorker,
+        "Swift worker does not support native benchmarks"
+    );
     // Two runs of the same driver: once against the original, once through the Rust library, as the
     // C# and PHP harnesses do. The driver's third argument puts it in bench mode and names how long
     // to keep calling for (issue #1052).
@@ -1068,6 +1340,258 @@ mod tests {
         let path = root.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
+    }
+
+    const SWIFT_SCORE: &str = r#"public enum ScoreError: Error { case missing, tooHigh(Int) }
+public func checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int {
+    guard let n else { throw ScoreError.missing }
+    guard n <= limit else { throw ScoreError.tooHigh(n) }
+    return n
+}
+"#;
+
+    fn score_manifest(root: &Path, source: &str) -> Manifest {
+        let file = "Sources/Scores/Scores.swift";
+        let mut m = manifest(root, file, "checkedScore", "");
+        m.kind = Kind::PyWorker;
+        m.crate_name = "scores-py".into();
+        m.exports = crate::lang::swift::exports(file, source);
+        m.no_messages = true;
+        m
+    }
+
+    #[test]
+    fn swift_worker_validates_the_actual_static_shape() -> Result<()> {
+        use crate::codegen_swift as swift;
+        let root = Path::new(".");
+        let m = score_manifest(root, SWIFT_SCORE);
+        swift::py_check(&m)?;
+        assert_eq!(swift::wrapper_path(&m), "swift/ScoresPy.swift");
+        let wrapper = swift::py_wrapper(&m);
+        assert!(
+            wrapper.contains(
+                "public func checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int"
+            )
+        );
+        assert!(!wrapper.contains("Native\n"));
+        let source = swift::driver(&m, false);
+        let replay = swift::driver(&m, true);
+        assert!(source.contains("try checkedScore(p0, max: p1)"));
+        assert!(source.contains("a.count == 2"));
+        assert!(!source.contains("SwiftPortFailure"));
+        assert!(
+            replay.contains("SwiftPortFailure") && replay.contains("defer { closeScoreWorker() }")
+        );
+        for (before, after) in [
+            ("max limit:", "limit:"),
+            ("Int?", "Int"),
+            ("100", "101"),
+            ("throws ->", "async throws ->"),
+            ("-> Int", "-> UInt"),
+            ("public func", "func"),
+            ("Int?", "inout Int?"),
+        ] {
+            let bad = score_manifest(root, &SWIFT_SCORE.replace(before, after));
+            assert!(swift::py_check(&bad).is_err(), "{before} {after}");
+        }
+        let doubled = score_manifest(root, &SWIFT_SCORE.repeat(2));
+        assert!(swift::py_check(&doubled).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn swift_worker_generates_only_explicit_full_width_calls() {
+        let args = worker_args(64, 7);
+        assert_ne!(args, worker_args(64, 8));
+        assert!(
+            args.iter()
+                .all(|x| worker_args_valid(x.as_array().unwrap()))
+        );
+        let edges = worker_edges();
+        assert!(edges.iter().all(|a| worker_args_valid(a)));
+        for n in [
+            Value::Null,
+            json!(0),
+            json!((1_i64 << 53) + 1),
+            json!(i64::MIN),
+            json!(i64::MAX),
+        ] {
+            assert!(edges.iter().any(|a| a[0] == n));
+        }
+        assert!(!worker_args_valid(&[json!(1)]));
+        assert!(!worker_args_valid(&[json!(1), json!(1_u64 << 63)]));
+    }
+
+    #[test]
+    fn swift_worker_rejects_empty_stopped_or_malformed_runs() -> Result<()> {
+        let m = score_manifest(Path::new("."), SWIFT_SCORE);
+        let valid = json!({"fn":"checkedScore","args":[1,0],"error_type":"ScoreError","error":"tooHigh(1)"});
+        let inputs = worker_inputs(&m, std::slice::from_ref(&valid))?;
+        assert_eq!(inputs, [json!({"fn":"checkedScore","args":[1,0]})]);
+        assert!(worker_inputs(&m, &[]).is_err());
+        for from in [
+            json!({"source":"inputs","line":1,"file":"cases.txt"}),
+            json!({"source":"fuzz","round":1,"seed":7}),
+            json!({"source":"tests","test":"nil"}),
+        ] {
+            let mut tagged = valid.clone();
+            tagged[crate::recording::FROM] = from;
+            assert_eq!(worker_inputs(&m, &[tagged])?, inputs);
+        }
+        for from in [
+            json!(false),
+            json!({"source":"inputs","line":0}),
+            json!({"source":"inputs","line":1,"ok":1}),
+            json!({"source":"fuzz","seed":7,"round":"1"}),
+            json!({"source":"tests","test":null}),
+        ] {
+            let mut tagged = valid.clone();
+            tagged[crate::recording::FROM] = from;
+            assert!(worker_inputs(&m, &[tagged]).is_err());
+        }
+        let mut contradictory = valid.clone();
+        contradictory["ok"] = json!(1);
+        assert!(worker_inputs(&m, &[contradictory]).is_err());
+        for bad in [
+            json!({"fn":"checkedScore","args":[1,0],"error_type":"trap","error":"stopped"}),
+            json!({"fn":"checkedScore","args":[1,0],"error_type":"ScoreError","error":"tooHigh(01)"}),
+            json!({"fn":"checkedScore","args":[null],"ok":0}),
+            json!({"fn":"checkedScore","args":[1,null],"ok":1}),
+            json!({"fn":"checkedScore","args":[true,0],"ok":0}),
+            json!({"fn":"checkedScore","args":[1,0],"ok":false}),
+            json!({"fn":"checkedScore","args":[1,0],"ok":u64::MAX}),
+        ] {
+            assert!(worker_inputs(&m, &[bad]).is_err());
+        }
+        for invalid in [
+            "",
+            "not JSON",
+            r#"{"i":0,"skip":true}"#,
+            r#"{"i":1,"ok":1}"#,
+            r#"{"i":0,"error_type":"trap","error":"crash"}"#,
+            "{\"i\":0,\"ok\":1}\n{\"i\":0,\"ok\":1}\n",
+        ] {
+            assert!(worker_rows(invalid, 1, true).is_err(), "{invalid}");
+            assert!(worker_rows(invalid, 1, false).is_err(), "{invalid}");
+        }
+        assert!(
+            worker_rows(
+                r#"{"i":0,"failure":"exited","error":"worker exit"}"#,
+                1,
+                false
+            )
+            .is_err()
+        );
+        let wrong = json!({"error_type":"ScoreError","error":"tooHigh(0)"});
+        assert!(same(&expected(&valid), &expected(&wrong), false)); // existing native policy
+        assert!(!worker_same(&expected(&valid), &expected(&wrong)));
+        assert!(!worker_same(&trap_fields("a"), &trap_fields("b")));
+        Ok(())
+    }
+
+    #[test]
+    fn swift_worker_replays_signed_values_and_typed_throws_without_source() -> Result<()> {
+        use std::fs;
+        let compiler = swiftc();
+        for tools in [
+            &[compiler.as_str(), "swiftc"][..],
+            &["python3", "python"][..],
+        ] {
+            if !tools.iter().any(|name| crate::setup::on_path(name)) {
+                let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
+                anyhow::ensure!(
+                    !required.split(',').any(|name| tools.contains(&name.trim())),
+                    "missing required runtime: {tools:?}"
+                );
+                eprintln!("skipped: {tools:?} unavailable");
+                return Ok(());
+            }
+        }
+        let root = crate::app::temp_dir("swift-worker-source")?;
+        let dir = crate::app::temp_dir("swift-worker-port")?;
+        let mut m = score_manifest(&root, SWIFT_SCORE);
+        m.py_runtime = Some(crate::py_worker::runtime(&m));
+        write(&root, "Package.swift", "// swift-tools-version:5.9\n");
+        write(&root, &m.unit, SWIFT_SCORE);
+        let cases = [
+            json!([0, 100]),
+            json!([null, 100]),
+            json!([101, 100]),
+            json!([101, 101]),
+            json!([1, 0]),
+            json!([i64::MAX, i64::MAX]),
+            json!([i64::MIN, i64::MIN]),
+        ]
+        .map(|args| json!({"fn":"checkedScore","args":args}));
+        let path = record(&dir, &m, &cases, None)?;
+        let text = fs::read_to_string(&path)?;
+        let rows = text
+            .lines()
+            .map(serde_json::from_str::<Value>)
+            .collect::<serde_json::Result<Vec<_>>>()?;
+        assert_eq!(rows.len(), cases.len());
+        assert_eq!(rows[0]["ok"], 0);
+        assert_eq!(rows[1]["error"], "missing");
+        assert_eq!(rows[2]["error"], "tooHigh(101)");
+        assert_eq!(rows[4]["error"], "tooHigh(1)");
+        assert_eq!(rows[5]["ok"], i64::MAX);
+        assert_eq!(rows[6]["ok"], i64::MIN);
+        fs::remove_dir_all(&root)?;
+        for (file, body) in crate::py_worker::generated(&m) {
+            write(&dir, &file, &body);
+        }
+        let port = "scores_py/port.py";
+        write(
+            &dir,
+            port,
+            r#"import sys
+class ScoreError(Exception): pass
+def checked_score(n,limit):
+    assert sys.flags.isolated and sys.flags.no_site
+    if n is None: raise ScoreError("missing")
+    if n > limit: raise ScoreError("tooHigh",n)
+    return n
+"#,
+        );
+        let good = diff(&dir, &m)?;
+        assert_eq!((good.passed, good.failed), (7, 0), "{:?}", good.mismatches);
+
+        write(
+            &dir,
+            port,
+            r#"import os
+class ScoreError(Exception): pass
+def checked_score(n,limit):
+    if n is None: raise ScoreError("tooHigh",0)
+    if n == 0: return False
+    if n > limit: raise ScoreError("tooHigh",n-1)
+    if n == 101: raise ValueError("missing")
+    if n < 0: os._exit(0)
+    return n + 1
+"#,
+        );
+        let wrong = diff(&dir, &m)?;
+        assert_eq!(
+            (wrong.passed, wrong.failed),
+            (0, 7),
+            "{:?}",
+            wrong.mismatches
+        );
+        for (i, kind) in [(0, "bridge"), (3, "port"), (5, "bridge"), (6, "exited")] {
+            assert_eq!(wrong.mismatches[i]["actual"]["failure"], kind);
+        }
+        assert_eq!(wrong.mismatches[1]["actual"]["error"], "tooHigh(0)");
+        assert_eq!(wrong.mismatches[2]["actual"]["error"], "tooHigh(100)");
+        write(&dir, &crate::codegen_swift::wrapper_path(&m), "stale");
+        assert!(
+            diff(&dir, &m)
+                .unwrap_err()
+                .to_string()
+                .contains("stale Swift worker files")
+        );
+        assert_eq!(fs::read_to_string(path)?, text);
+        fs::remove_dir_all(dir)?;
+        Ok(())
     }
 
     #[test]

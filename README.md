@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported C, Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -108,6 +108,14 @@ request `--kind py-worker` on Unix. Try `python-anything selftest --lang c --str
 or follow the [C example](docs/python-anything/worker.md#fixed-width-c-integers).
 The port must wrap unsigned arithmetic explicitly. An out-of-range return
 is a failure, not a converted value. The native C ABI remains the default.
+
+## Check a Swift function that throws
+
+For the [Swift scores example](docs/python-anything/worker.md#swift-scores),
+use `--kind py-worker` on 64-bit Unix. The verifier distinguishes `nil` from
+zero and checks the integer inside `ScoreError.tooHigh`, even with
+`--no-messages`. A trap or a missing reply is a failure. Try
+`python-anything selftest --lang swift --strict`. Omit `--kind` for native FFI.
 
 ## Choose how to roll out a TS/JS Python port
 

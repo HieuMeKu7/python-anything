@@ -135,13 +135,16 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
         .iter()
         .map(|n| n["reason"].as_str().unwrap())
         .collect();
-    assert!(
-        not_run
-            .iter()
-            .any(|r| r.contains("no built-in original for Swift yet")
-                || r.contains("swiftc missing (Swift; no built-in original yet either)")),
-        "{not_run:?}"
-    );
+    // Swift is now exercised as well. It must either complete its good
+    // worker control or give a real toolchain/platform reason, never both.
+    let ran = report["rows"].as_array().unwrap().iter().any(|r| {
+        r["language"] == "Swift to Python" && r["id"] == "good-port" && r["status"] == "passed"
+    });
+    let missing = not_run.iter().any(|r| {
+        r.contains("Swift to Python")
+            && (r.contains("missing") || r.contains("requires a 64-bit Unix host"))
+    });
+    assert_ne!(ran, missing, "{report:#}");
     for (tool, language) in [("node", "TypeScript/JavaScript"), ("python3", "Python")] {
         if !langs.contains(&language) {
             assert!(
@@ -199,6 +202,7 @@ fn help_names_only_the_languages_with_a_built_in_original() {
         "php",
         "csharp",
         "powershell",
+        "swift",
     ] {
         assert!(
             help.split(|c: char| !c.is_ascii_alphabetic())
@@ -206,10 +210,6 @@ fn help_names_only_the_languages_with_a_built_in_original() {
             "`{language}` is missing from the selftest help: {help}"
         );
     }
-    assert!(
-        !help.contains("swift"),
-        "swift should not be offered by --lang: {help}"
-    );
 }
 
 #[test]
@@ -228,21 +228,40 @@ fn strict_fails_on_a_known_gap() {
 }
 
 #[test]
-fn an_unknown_bug_or_a_language_without_an_original_is_an_error() {
+fn an_unknown_bug_or_a_bug_for_another_language_is_an_error() {
     let out = selftest(&["--only", "no-such-bug"]);
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("no planted bug named `no-such-bug`"), "{err}");
     assert!(err.contains("hard-coded-table"), "{err}");
 
-    // Nothing ran is a failure that says why, not an empty pass.
-    let out = selftest(&["--lang", "swift"]);
+    let out = selftest(&["--lang", "swift", "--only", "hard-coded-table"]);
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("nothing ran"), "{err}");
     assert!(
-        err.contains("no built-in original for Swift yet (swiftc is on PATH)")
-            || err.contains("swiftc missing (Swift; no built-in original yet either)"),
+        err.contains("no planted bug named `hard-coded-table`"),
+        "{err}"
+    );
+    assert!(err.contains("wrong-payload"), "{err}");
+}
+
+#[cfg(all(unix, target_pointer_width = "64"))]
+#[test]
+fn a_missing_swift_compiler_is_not_an_empty_pass() {
+    let root = common::Scratch::new(
+        std::env::temp_dir().join(format!("ra-no-swift-{}", std::process::id())),
+    );
+    let out = common::cli()
+        .args(["selftest", "--lang", "swift", "--strict"])
+        .env("SWIFTC", root.join("nonexistent-swiftc"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("nothing ran")
+            && err.contains("swiftc")
+            && err.contains("missing (Swift to Python)"),
         "{err}"
     );
 }
