@@ -1,6 +1,7 @@
 //! Workspace selection and migration through the default TS -> py-worker bridge.
 mod common;
 
+use python_anything::walk::Canonical;
 use python_anything::{audit, bridge::PYTHON_DIR_MARKER, obligations, port_map, rules};
 use std::{fs, path::Path};
 
@@ -53,6 +54,8 @@ fn refresh_names_exported_classes() {
 #[test]
 fn a_python_workspace_reads_then_preserves_legacy_history() {
     let root = repo("migration");
+    // The APIs resolve the repository, but the input temp directory may be a symlink.
+    let resolved = root.canonical().unwrap();
     let older = audit::Entry {
         command: "enable".into(),
         ..Default::default()
@@ -62,7 +65,7 @@ fn a_python_workspace_reads_then_preserves_legacy_history() {
     let legacy = fs::read(root.join("rust/audit.jsonl")).unwrap();
     bridge(&root);
     let log = audit::read(&root).unwrap();
-    assert_eq!(log.file, root.join("rust/audit.jsonl"));
+    assert_eq!(log.file, resolved.join("rust/audit.jsonl"));
     assert_eq!(log.entries.as_slice(), std::slice::from_ref(&older));
     assert_eq!(rules::load(&root), ["Old rule"]);
     assert!(!root.join("python/audit.jsonl").exists());
@@ -72,11 +75,11 @@ fn a_python_workspace_reads_then_preserves_legacy_history() {
     };
     audit::append(&root, &newer).unwrap();
     let log = audit::read(&root).unwrap();
-    assert_eq!(log.file, root.join("python/audit.jsonl"));
+    assert_eq!(log.file, resolved.join("python/audit.jsonl"));
     assert_eq!(log.entries, [older, newer]);
     assert_eq!(fs::read(root.join("rust/audit.jsonl")).unwrap(), legacy);
     let rules = rules::add(&root.join("python/stats-py"), &["New rule".into()]).unwrap();
-    assert_eq!(rules.file, root.join("python/RULES.md"));
+    assert_eq!(rules.file, resolved.join("python/RULES.md"));
     assert_eq!(rules.rules, ["Old rule", "New rule"]);
     assert!(rules::section(&root).contains("python/RULES.md"));
 }
@@ -87,7 +90,11 @@ fn a_python_workspace_keeps_its_map_and_ledger_with_its_ports() {
     bridge(&root);
     let map = port_map::map(&root, &[]).unwrap();
     let path = port_map::write(&map, &root).unwrap();
-    assert_eq!(path, root.join("python/PORT_MAP.md"));
+    // Map keeps the OS canonical form, including the verbatim prefix on Windows.
+    assert_eq!(
+        path,
+        root.canonicalize().unwrap().join("python/PORT_MAP.md")
+    );
     let md = fs::read_to_string(path).unwrap();
     assert!(
         md.contains("a Python port") && md.contains("port.py"),
@@ -96,7 +103,7 @@ fn a_python_workspace_keeps_its_map_and_ledger_with_its_ports() {
     let ledger = obligations::ledger(&root, None).unwrap();
     assert_eq!(
         obligations::write(&root, &ledger).unwrap(),
-        root.join("python/OBLIGATIONS.json")
+        root.canonical().unwrap().join("python/OBLIGATIONS.json")
     );
     assert!(!root.join("rust").exists());
 }

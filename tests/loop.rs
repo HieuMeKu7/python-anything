@@ -2051,8 +2051,9 @@ fn python_required_optional_port_local_type_compiles() {
     )
     .unwrap();
     bridge::refresh(&dir).unwrap();
+    // A direct check doesn't claim the shared cache's textkit-rs name. Keep its build local.
     let output = Command::new("cargo")
-        .arg("check")
+        .args(["check", "--target-dir", "target"])
         .current_dir(&dir)
         .output()
         .unwrap();
@@ -2976,7 +2977,7 @@ fn c_bridge_string_helper_does_not_collide_with_source_names() {
     })
     .unwrap();
     let status = Command::new("cargo")
-        .args(["check", "--quiet"])
+        .args(["check", "--quiet", "--target-dir", "target"])
         .current_dir(&dir)
         .status()
         .unwrap();
