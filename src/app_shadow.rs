@@ -196,6 +196,7 @@ pub fn shadow(opts: &ShadowOptions) -> Result<ShadowOutcome> {
         Some(text) => (None, upstream_addr(text)?),
         None => {
             let launch = Launch {
+                original_only: true,
                 args: &http_config.args,
                 files: None,
                 pace: None,
@@ -219,6 +220,7 @@ pub fn shadow(opts: &ShadowOptions) -> Result<ShadowOutcome> {
     let files = http::snapshot_to(&repo, &http_config.fresh, &scratch.0.join("files"))?;
     let sinks = sinks_for(config.effects.as_ref());
     let launch = Launch {
+        original_only: false,
         args: &http_config.args,
         files: files.as_deref(),
         pace: None,

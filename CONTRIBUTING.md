@@ -91,6 +91,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/loop.rs`: bridge, record, diff and shadow per language, with stand-ins instead of builds.
   - `tests/py_worker.rs`: Python ports (`py-worker`): bridge, record, diff, a planted bug, and
     `gate` passing a real port and failing ports that run, table or read the original.
+  - `tests/py_shadow.rs`: Python worker shadow comparisons, guarded switching and rollback,
+    and whole-app HTTP replay and shadowing.
   - `tests/py_worker_review.rs`: the review's findings on `py-worker` as planted bugs `diff`
     must refuse (bridge errors, class effects, identity, Set keys), values the wrapper refuses by
     name (holes, typed arrays), instance release and a changed `worker.py` failing `gate`.

@@ -554,7 +554,7 @@ enum Cmd {
         command: Vec<String>,
     },
     /// Switch a ported unit on: one marked block in the original source files rebinds its
-    /// functions to the Rust module, for every caller (TS/JS, Python and PowerShell). `disable` removes it.
+    /// functions to the port, for every caller (TS/JS, Python and PowerShell). `disable` removes it.
     Enable {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -618,7 +618,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// 4. Generate a drop-in module that runs the original and Rust side by side.
+    /// 4. Generate a drop-in module that runs the original and the port side by side.
     Shadow {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -2872,12 +2872,17 @@ fn run() -> Result<ExitCode> {
                     say!("{} was already on; nothing changed", on.crate_name);
                 } else {
                     say!(
-                        "On: {} {} in Rust",
+                        "On: {} {} in {}",
                         on.functions.join(", "),
                         if on.functions.len() == 1 {
                             "runs"
                         } else {
                             "run"
+                        },
+                        if manifest.kind == bridge::Kind::PyWorker {
+                            "Python"
+                        } else {
+                            "Rust"
                         }
                     );
                 }
