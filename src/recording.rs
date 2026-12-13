@@ -1481,7 +1481,7 @@ pub struct VerifyOptions {
     pub runtime: bool,
 }
 
-/// Common top-level fields in `cases.jsonl`. Only opted-in workers add PowerShell pipeline or
+/// Common top-level fields in `cases.jsonl`. Only opted-in workers add checked C# values, PowerShell pipeline or
 /// Go tuple evidence (see `case_field`). The common set covers every recorder and
 /// version: a function case (`fn`, `args`, `kwargs`), a class scenario (`class`, `ctor`, `calls`,
 /// `results`, `state`), the outcome (`ok`, `error`, `error_type`, Go's `panic`, `sentinel` and
@@ -1534,8 +1534,13 @@ pub(crate) fn go_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::Go && m.kind == crate::bridge::Kind::PyWorker
 }
 
+pub(crate) fn csharp_worker(m: &Manifest) -> bool {
+    m.language == crate::lang::Lang::Csharp && m.kind == crate::bridge::Kind::PyWorker
+}
+
 pub(crate) fn case_field(name: &str, manifest: Option<&Manifest>) -> bool {
     CASE_FIELDS.contains(&name)
+        || (name == "cs_int" && manifest.is_some_and(csharp_worker))
         || (matches!(name, "ps_pipeline" | "ps_stream") && manifest.is_some_and(powershell_worker))
         || (matches!(name, "go_tuple" | "partial" | "go_error") && manifest.is_some_and(go_worker))
 }
@@ -1561,6 +1566,43 @@ fn unknown_field_for(case: &Value, manifest: Option<&Manifest>) -> Option<String
         }
     }
     None
+}
+
+/// C# binds an omitted default before the Python call. A JSON null remains
+/// a value, not an omitted argument. Never qualify old native evidence or a
+/// failed adapter as an application exception.
+fn csharp_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
+    if case["cs_int"].as_u64() != Some(1) || case["post"] != true {
+        return Some("C# worker requires fresh evidence; run python-anything record");
+    }
+    if case.as_object()?.keys().any(|k| {
+        !matches!(
+            k.as_str(),
+            "fn" | "args" | FROM | "cs_int" | "post" | "ok" | "error" | "error_type"
+        )
+    }) {
+        return Some("unexpected field in C# worker recording");
+    }
+    let Some(f) = m
+        .exports
+        .iter()
+        .find(|f| case["fn"].as_str() == Some(&f.name))
+    else {
+        return Some("unknown C# worker function");
+    };
+    if !case["args"]
+        .as_array()
+        .is_some_and(|args| crate::harness_csharp::worker_inputs(&f.params, args))
+    {
+        return Some("invalid C# worker arguments");
+    }
+    match (case.get("ok"), case.get("error"), case.get("error_type")) {
+        (Some(v), None, None) if crate::harness_csharp::int32(v, f.native_return.as_deref()) => {
+            None
+        }
+        (None, Some(Value::String(_)), Some(ty)) if *ty == "System.OverflowException" => None,
+        _ => Some("invalid C# worker result or exception"),
+    }
 }
 
 /// Only worker recordings supply every result slot. Native Go errors never
@@ -1664,6 +1706,9 @@ fn go_tuple_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
 pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     if let Some(field) = unknown_field_for(case, manifest) {
         return Some(unknown_field_message(&field));
+    }
+    if let Some(m) = manifest.filter(|m| csharp_worker(m)) {
+        return csharp_problem(case, m).map(str::to_owned);
     }
     if let Some(m) = manifest.filter(|m| go_worker(m)) {
         return go_tuple_problem(case, m).map(str::to_owned);
@@ -4077,6 +4122,66 @@ mod verify_tests {
             per_export: true,
             ..VerifyOptions::default()
         }
+    }
+
+    #[test]
+    fn csharp_worker_requires_bound_int32_evidence_and_distinct_outcomes() {
+        let (dir, mut m) = recorded("csharp-worker-rows");
+        m.exports = crate::lang::csharp::exports(
+            "Scores.cs",
+            include_str!("../tests/fixtures/lib/csharp/src/Scores.cs"),
+        );
+        let row = json!({"cs_int":1,"fn":"Add","args":[null],"ok":null,"post":true});
+        assert!(field_problem(&row, None).is_some());
+        m.kind = crate::bridge::Kind::PyWorker;
+        assert!(field_problem(&row, Some(&m)).is_some());
+        m.language = crate::lang::Lang::Csharp;
+        m.kind = crate::bridge::Kind::Ffi;
+        assert!(field_problem(&row, Some(&m)).is_some());
+        m.kind = crate::bridge::Kind::PyWorker;
+        let accepts = |c: &Value| field_problem(c, Some(&m)).is_none();
+        assert!(accepts(&row));
+        let err = json!({"cs_int":1,"fn":"Add","args":[i32::MAX,{"$undefined":true}],"error":"overflow","error_type":"System.OverflowException","post":true});
+        assert!(accepts(&err));
+        for key in ["fn", "cs_int", "args", "ok", "post"] {
+            let mut bad = row.clone();
+            bad.as_object_mut().unwrap().remove(key);
+            assert!(!accepts(&bad), "{bad}");
+        }
+        for (k, v) in [
+            ("post", json!(false)),
+            ("cs_int", json!(1.0)),
+            ("cs_int", json!(2)),
+            ("args", json!([])),
+            ("args", json!([null, null])),
+            ("args", json!([0, 0, 1])),
+            ("args", json!([{"$undefined":true}])),
+            ("args", json!([0,{"$undefined":false}])),
+            ("args", json!([false])),
+            ("args", json!([0.0])),
+            ("args", json!([2147483648_i64])),
+            ("ok", json!(true)),
+            ("ok", json!(0.0)),
+            ("ok", json!(-2147483649_i64)),
+            ("go_tuple", json!(1)),
+            ("kwargs", json!({})),
+            ("fn", json!("Other")),
+        ] {
+            let mut bad = row.clone();
+            bad[k] = v;
+            assert!(!accepts(&bad), "{bad}");
+        }
+        for (k, v) in [
+            ("error_type", json!("System.Exception")),
+            ("failure", json!("port")),
+            ("ok", Value::Null),
+            ("error", Value::Null),
+        ] {
+            let mut bad = err.clone();
+            bad[k] = v;
+            assert!(!accepts(&bad), "{bad}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

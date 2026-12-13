@@ -23,7 +23,7 @@ use crate::harness::{self, CASES, DiffOptions, RecordOptions};
 use crate::lang::Lang;
 
 /// Languages with a built-in original, in the order they run.
-const SUPPORTED: [Lang; 8] = [
+const SUPPORTED: [Lang; 9] = [
     Lang::Ts,
     Lang::Python,
     Lang::Go,
@@ -31,9 +31,11 @@ const SUPPORTED: [Lang; 8] = [
     Lang::Java,
     Lang::Kotlin,
     Lang::Php,
+    Lang::Csharp,
     Lang::Powershell,
 ];
 
+mod csharp;
 mod go;
 mod java;
 mod kotlin;
@@ -1382,7 +1384,7 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node and named pipes.
 fn py_missing(lang: Lang) -> Option<String> {
-    if cfg!(windows) && matches!(lang, Lang::Go | Lang::Java | Lang::Kotlin) {
+    if cfg!(windows) && matches!(lang, Lang::Go | Lang::Java | Lang::Kotlin | Lang::Csharp) {
         return Some(format!("{} to Python requires a Unix host", lang.name()));
     }
     let python = python();

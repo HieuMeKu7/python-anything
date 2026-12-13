@@ -1,6 +1,25 @@
 # C# ports
 
-The bridge is a JSON dispatcher over P/Invoke, in `<namespace>.Rust` classes with the original
+## Python verification on Unix (opt in)
+
+For pure, dependency-free, non-overloaded `public static` methods with
+`int` or `int?` parameters and results, request
+`bridge ROOT UNIT --kind py-worker`. Make a fresh `record`
+with `--messages`. Do not reuse native evidence. Implement `<package>/port.py`
+and run `build`, `diff` and `gate`. Check `selftest --lang csharp --strict`
+with the .NET SDK and Python gate tools installed.
+
+C# applies defaults first: use `None` for null, not omission. Do not
+substitute a default for an explicit zero. Match checked overflow with
+`raise OverflowError`; for the default host message, pass no arguments.
+Python must keep results in the signed 32-bit range. An out-of-range
+return, Boolean, float or other exception is a failure, not an application
+exception. By-reference parameters, async methods, Windows workers and
+automatic rollout are outside this subset.
+
+## Native Rust bridge (default)
+
+Without `--kind`, the bridge is a JSON dispatcher over P/Invoke, in `<namespace>.Rust` classes with the original
 `public static` methods (`Acme.Text.Slug.Slugify` becomes `Acme.Text.Rust.Slug.Slugify`). There is
 no `shadow` and no `--batch`: once `diff` passes, compile the generated `cs/` wrapper into the
 project and call the `.Rust` classes, or alias them with `using`. Each call costs about 1 to 3 µs,

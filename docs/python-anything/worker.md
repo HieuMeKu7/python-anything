@@ -276,3 +276,43 @@ source for the gate's fresh and perturbed calls. This subset does not support
 top-level functions, overloaded or defaulted methods, source exceptions,
 external dependencies, Android, Windows, shadow, switching or benchmarking.
 Omit `--kind` for the native JNI bridge.
+
+## Checked integer addition
+
+Use a Unix host with the .NET SDK (the Linux job pins 10.0.405), Python
+3.10+, ruff, pytest and mypy. Copy `src/` and `inputs.jsonl` from
+`tests/fixtures/lib/csharp/` to a new folder and run there:
+
+```sh
+python-anything bridge . src/Scores.cs --kind py-worker --out port
+python-anything record port --messages --inputs inputs.jsonl --count 20
+# Implement the generated port.py; see the fixture's ports/scores.py.
+python-anything build port
+python-anything diff port
+python-anything gate port
+python-anything selftest --lang csharp --strict
+```
+
+For `Add(int? n, int step = 1)`, the host applies defaults before calling
+`add(n: int | None, step: int) -> int | None`. The first argument is
+required. `Add(null)` returns null, `Add(0)` returns one, and `Add(0, 0)`
+returns zero. Omitting `step` (or using `{"$undefined":true}` in its slot)
+applies the default; an explicit null for `step` is invalid.
+
+The fixture uses `checked(n + step)`. Check the signed 32-bit range and
+raise the exact built-in `OverflowError` on overflow. A bare raise of that
+type requests the host's default `System.OverflowException` message. An
+explicit error text is compared with `--messages`. A different exception,
+Boolean, float or out-of-range result is a worker failure, not the checked
+exception. The bridge neither narrows integers nor inserts checked arithmetic.
+
+Worker recordings include `cs_int: 1` and `post: true`. Record the original
+again instead of reusing or editing native evidence. Replay builds a separate
+assembly with `cs/Wrapper.cs.in` and calls the staged worker over standard
+input and output. Keep the source for fresh and perturbed gate calls.
+
+Use only dependency-free, non-overloaded public static methods with scalar
+`int` or `int?` parameters and results, and simple integer or nullable null
+defaults. No by-reference arguments, async, other application exceptions,
+Windows hosts, shadow, automatic switching or benchmarking. Omit `--kind`
+for the native P/Invoke bridge.

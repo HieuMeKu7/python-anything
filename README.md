@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, Kotlin, PHP and PowerShell functions.
+> but writes pure Python for TS/JS and, on request, supported Go, Ruby, Java, Kotlin, PHP, C# and PowerShell functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, Kotlin, PHP or PowerShell.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Go, Ruby, Java, Kotlin, PHP, C# or PowerShell.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -91,6 +91,15 @@ For one pure `@JvmStatic` method on a Kotlin object, a Unix host can check
 addition wraps at 32 bits. Try `python-anything selftest --lang kotlin --strict`
 or follow the [Kotlin example](docs/python-anything/worker.md#kotlin-nullable-integers).
 The default bridge remains JNI.
+
+## Check a C# method that raises on overflow
+
+On Unix with the .NET SDK, use `--kind py-worker` for pure public static
+methods taking and returning `int` or `int?`. Preserve a zero argument even when
+the default is one. For `checked` addition, raise `OverflowError` rather than
+wrapping an out-of-range result. Try `python-anything selftest --lang csharp --strict`
+or follow the [C# example](docs/python-anything/worker.md#checked-integer-addition).
+Omitting `--kind` keeps the native P/Invoke bridge.
 
 ## Choose how to roll out a TS/JS Python port
 

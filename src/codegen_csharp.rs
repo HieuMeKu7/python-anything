@@ -1,6 +1,6 @@
-//! The C# side of the JSON bridge: a wrapper with the original classes and signatures under
-//! `<namespace>.Rust`, each method calling the Rust library through P/Invoke, and the driver that
-//! records the original and diffs the wrapper.
+//! C# JSON bridge and reflection driver. The native P/Invoke wrapper lives under
+//! `<namespace>.Rust`. A separate, explicitly selected worker wrapper forwards typed
+//! scalar calls to the staged Python process.
 
 use std::fmt::Write as _;
 
@@ -326,9 +326,208 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
     out
 }
 
+/// Keep this file out of the original project's .cs discovery and compile it
+/// explicitly in the isolated replay project.
+pub const PY_WRAPPER: &str = "cs/Wrapper.cs.in";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Original,
+    Rust,
+    WorkerSource,
+    Worker,
+}
+
+fn py_namespace(ns: &str) -> String {
+    if ns.is_empty() {
+        "PythonAnything.Worker".into()
+    } else {
+        format!("PythonAnything.Worker.{ns}")
+    }
+}
+
+fn worker_name(text: &str) -> bool {
+    text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+pub fn py_reason(f: &ExportedFn) -> Option<String> {
+    if let Some(reason) = &f.blocker {
+        return Some(reason.clone());
+    }
+    let (ns, class, method) = qualified(f);
+    if !worker_name(&class)
+        || !worker_name(&method)
+        || method != f.name
+        || (!ns.is_empty() && !ns.split('.').all(worker_name))
+    {
+        return Some("the C# worker needs a non-overloaded public static method".into());
+    }
+    if f.prints || !f.mutates.is_empty() || f.is_generator || f.is_async {
+        return Some("the C# worker cannot carry async, output or reference effects".into());
+    }
+    if !matches!(f.native_return.as_deref(), Some("int" | "int?")) {
+        return Some("the C# worker needs an int or int? result".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for p in &f.params {
+        let ty = p.native_type.as_deref();
+        if p.rest
+            || p.keyword_only
+            || p.optional != p.default.is_some()
+            || !worker_name(&p.name)
+            || !matches!(ty, Some("int" | "int?"))
+            || !names.insert(crate::py_worker::py_name(&p.name))
+        {
+            return Some(format!("unsupported C# worker parameter {}", p.name));
+        }
+        if p.default
+            .as_ref()
+            .is_some_and(|d| d.parse::<i32>().is_err() && !(ty == Some("int?") && d == "null"))
+        {
+            return Some(format!("unsupported C# worker default for {}", p.name));
+        }
+    }
+    None
+}
+
+pub fn py_manifest_reason(m: &Manifest) -> Option<String> {
+    if m.kind != crate::bridge::Kind::PyWorker
+        || m.language != crate::lang::Lang::Csharp
+        || !m.classes.is_empty()
+        || !m.batches.is_empty()
+    {
+        return Some("expected a C# worker manifest".into());
+    }
+    if cfg!(windows) || m.exports.is_empty() {
+        return Some("the C# worker needs a supported static method on a Unix host".into());
+    }
+    let mut names = std::collections::HashSet::new();
+    for f in &m.exports {
+        if let Some(reason) = py_reason(f) {
+            return Some(format!("{}: {reason}", f.name));
+        }
+        if m.js_only.iter().any(|other| other.name == f.name) {
+            return Some("ambiguous C# method".into());
+        }
+        if !names.insert(crate::py_worker::py_name(&f.name)) {
+            return Some("the C# worker needs distinct Python method names".into());
+        }
+    }
+    None
+}
+
+pub(crate) fn role_targets(m: &Manifest, role: Role) -> serde_json::Value {
+    if matches!(role, Role::Original | Role::Rust) {
+        return targets(m);
+    }
+    serde_json::Value::Object(
+        m.exports
+            .iter()
+            .map(|f| {
+                let (ns, class, method) = qualified(f);
+                let target = if role == Role::Worker {
+                    let ty = format!("{}.{class}", py_namespace(&ns));
+                    serde_json::json!({"worker": ty, "method": method})
+                } else {
+                    let ty = if ns.is_empty() {
+                        class
+                    } else {
+                        format!("{ns}.{class}")
+                    };
+                    serde_json::json!({"original": ty, "method": method})
+                };
+                (f.name.clone(), target)
+            })
+            .collect(),
+    )
+}
+
+pub fn py_worker(m: &Manifest) -> String {
+    let shared = include_str!("py_worker/worker.py");
+    let main = &shared[shared
+        .find("def main() -> None:")
+        .expect("shared worker entry point")..];
+    let (main, _) = main
+        .split_once("\ndef call(")
+        .expect("shared worker dispatch");
+    let functions: serde_json::Map<_, _> = m
+        .exports
+        .iter()
+        .map(|f| {
+            let types: Vec<_> = f
+                .params
+                .iter()
+                .map(|p| p.native_type.as_deref().unwrap_or("unsupported"))
+                .collect();
+            (
+                f.name.clone(),
+                serde_json::json!([
+                    crate::py_worker::py_name(&f.name),
+                    types,
+                    f.native_return.as_deref().unwrap_or("unsupported"),
+                ]),
+            )
+        })
+        .collect();
+    include_str!("py_worker/csharp_worker.py")
+        .replace("__SHARED_MAIN__", main.trim_end())
+        .replace("__PACKAGE__", &crate::py_worker::package(m))
+        .replace(
+            "__FUNCTIONS__",
+            &serde_json::Value::Object(functions).to_string(),
+        )
+}
+
+pub fn py_wrapper(m: &Manifest) -> String {
+    let mut exports = String::new();
+    for f in &m.exports {
+        let (ns, class, method) = qualified(f);
+        let ret = f.native_return.as_deref().unwrap_or("unsupported");
+        let nullable = ret == "int?";
+        let args: Vec<_> = f.params.iter().map(|p| p.name.as_str()).collect();
+        let suffix = if nullable {
+            ""
+        } else {
+            " ?? throw new global::PythonAnything.Transport.NoResult(\"bridge\", \"null Int32\")"
+        };
+        let _ = writeln!(
+            exports,
+            "namespace {}\n{{\n    public static partial class {class}\n    {{\n        public static {ret} {method}({}) =>\n            global::PythonAnything.Transport.Worker.Call(\"{}\", new int?[] {{ {} }}, {nullable}){suffix};\n    }}\n}}",
+            py_namespace(&ns),
+            param_list(f),
+            f.name,
+            args.join(", ")
+        );
+    }
+    include_str!("py_worker/csharp_wrapper.cs.in").replace("// EXPORTS", exports.trim_end())
+}
+
 pub fn driver() -> String {
+    role_driver(Role::Original)
+}
+
+pub(crate) fn role_driver(role: Role) -> String {
+    let (binding, entry, tag, verify) = match role {
+        Role::Original | Role::Rust => (NATIVE_ARGS, NATIVE_ENTRY, "", ""),
+        Role::WorkerSource | Role::Worker => (
+            WORKER_ARGS,
+            if role == Role::Worker {
+                WORKER_ENTRY
+            } else {
+                WORKER_SOURCE_ENTRY
+            },
+            "\n                                w.WriteNumber(\"cs_int\", 1);",
+            "\n                        if (!c.TryGetProperty(\"cs_int\", out var tag) || tag.GetRawText() != \"1\" || !c.GetProperty(\"post\").GetBoolean()) throw new InvalidOperationException(\"C# worker requires fresh evidence\");",
+        ),
+    };
+    let body = DRIVER_CS
+        .replace("// BINDING\n", binding)
+        .replace("// ENTRY\n", entry)
+        .replace("/* WORKER TAG */", tag)
+        .replace("/* REQUIRE TAG */", verify);
     format!(
-        "#nullable enable\n\nnamespace PythonAnything.Driver\n{{\n{}\n}}\n\n{DRIVER_CS}",
+        "#nullable enable\n\nnamespace PythonAnything.Driver\n{{\n{}\n}}\n\n{body}",
         codec("DriverCodec", "internal")
     )
 }
@@ -729,6 +928,120 @@ const CODEC_CS: &str = r#"    __VISIBILITY__ static class __CODEC__
     }
 "#;
 
+const NATIVE_ARGS: &str = r#"        private static object? Missing(ParameterInfo p)
+        {
+            if (p.HasDefaultValue && p.DefaultValue != null && p.DefaultValue != DBNull.Value)
+            {
+                return p.DefaultValue;
+            }
+            return p.ParameterType.IsValueType && Nullable.GetUnderlyingType(p.ParameterType) == null
+                ? Activator.CreateInstance(p.ParameterType)
+                : null;
+        }
+
+        private static object?[]? Arguments(MethodInfo m, JsonElement args)
+        {
+            var ps = m.GetParameters();
+            var given = new List<JsonElement>();
+            if (args.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var a in args.EnumerateArray())
+                {
+                    given.Add(a);
+                }
+            }
+            if (given.Count > ps.Length)
+            {
+                return null;
+            }
+            var out_ = new object?[ps.Length];
+            for (var i = 0; i < ps.Length; i++)
+            {
+                if (i >= given.Count || IsUndefined(given[i]))
+                {
+                    out_[i] = Missing(ps[i]);
+                    continue;
+                }
+                try
+                {
+                    out_[i] = Defined(given[i]).Deserialize(ps[i].ParameterType, DriverCodec.Options);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+            return out_;
+        }
+
+"#;
+
+const NATIVE_ENTRY: &str = r#"        public static int Main(string[] argv)
+        {
+            var mode = argv[0];
+            var side = argv.Length > 5 ? "rust" : "original";
+            if (argv.Length > 6)
+            {
+                var libName = argv[5];
+                var libPath = argv[6];
+                global::System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(
+                    typeof(Program).Assembly,
+                    (name, asm, path) => name == libName
+                        ? global::System.Runtime.InteropServices.NativeLibrary.Load(libPath)
+                        : IntPtr.Zero);
+            }
+"#;
+
+const WORKER_ARGS: &str = r#"        private static object?[]? Arguments(MethodInfo m, JsonElement args)
+        {
+            if (args.ValueKind != JsonValueKind.Array) return null;
+            var ps = m.GetParameters();
+            int count = args.GetArrayLength();
+            if (count > ps.Length) return null;
+            var values = new object?[ps.Length];
+            for (var i = 0; i < ps.Length; i++)
+            {
+                var p = ps[i];
+                if (p.ParameterType != typeof(int) && p.ParameterType != typeof(int?)) return null;
+                if (i >= count || IsUndefined(args[i]))
+                {
+                    if (!p.HasDefaultValue) return null;
+                    if (i < count && (args[i].GetProperty("$undefined").ValueKind != JsonValueKind.True ||
+                        global::System.Linq.Enumerable.Count(args[i].EnumerateObject()) != 1)) return null;
+                    values[i] = p.DefaultValue;
+                }
+                else if (args[i].ValueKind == JsonValueKind.Null && p.ParameterType == typeof(int?))
+                    values[i] = null;
+                else if (args[i].ValueKind == JsonValueKind.Number && args[i].TryGetInt32(out var n))
+                    values[i] = n;
+                else return null;
+            }
+            return values;
+        }
+"#;
+
+const WORKER_SOURCE_ENTRY: &str = r#"        public static int Main(string[] argv)
+        {
+            if (argv.Length != 6 || argv[0] != "record" || argv[5] != "worker-source")
+                throw new InvalidOperationException("expected the worker-source record role");
+            const string side = "original";
+            var mode = argv[0];
+"#;
+
+const WORKER_ENTRY: &str = r#"        public static int Main(string[] argv)
+        {
+            if (argv.Length != 6 || argv[0] != "diff" || argv[5] != "worker")
+                throw new InvalidOperationException("expected the worker diff role");
+            try { return RunWorker(argv); }
+            finally { global::PythonAnything.Transport.Worker.Close(); }
+        }
+
+        private static int RunWorker(string[] argv)
+        {
+            const string side = "worker";
+            var mode = argv[0];
+"#;
+
 const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
 {
     using global::System;
@@ -782,52 +1095,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
             return JsonValue.Create(e);
         }
 
-        private static object? Missing(ParameterInfo p)
-        {
-            if (p.HasDefaultValue && p.DefaultValue != null && p.DefaultValue != DBNull.Value)
-            {
-                return p.DefaultValue;
-            }
-            return p.ParameterType.IsValueType && Nullable.GetUnderlyingType(p.ParameterType) == null
-                ? Activator.CreateInstance(p.ParameterType)
-                : null;
-        }
-
-        private static object?[]? Arguments(MethodInfo m, JsonElement args)
-        {
-            var ps = m.GetParameters();
-            var given = new List<JsonElement>();
-            if (args.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var a in args.EnumerateArray())
-                {
-                    given.Add(a);
-                }
-            }
-            if (given.Count > ps.Length)
-            {
-                return null;
-            }
-            var out_ = new object?[ps.Length];
-            for (var i = 0; i < ps.Length; i++)
-            {
-                if (i >= given.Count || IsUndefined(given[i]))
-                {
-                    out_[i] = Missing(ps[i]);
-                    continue;
-                }
-                try
-                {
-                    out_[i] = Defined(given[i]).Deserialize(ps[i].ParameterType, DriverCodec.Options);
-                }
-                catch (Exception)
-                {
-                    return null;
-                }
-            }
-            return out_;
-        }
-
+// BINDING
         private static Result Call(MethodInfo m, object?[] args)
         {
             var result = new Result();
@@ -966,20 +1234,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
             SkipValidation = true,
         };
 
-        public static int Main(string[] argv)
-        {
-            var mode = argv[0];
-            var side = argv.Length > 5 ? "rust" : "original";
-            if (argv.Length > 6)
-            {
-                var libName = argv[5];
-                var libPath = argv[6];
-                global::System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(
-                    typeof(Program).Assembly,
-                    (name, asm, path) => name == libName
-                        ? global::System.Runtime.InteropServices.NativeLibrary.Load(libPath)
-                        : IntPtr.Zero);
-            }
+// ENTRY
             var asm = typeof(Program).Assembly;
             using var targetsDoc = JsonDocument.Parse(File.ReadAllText(argv[1]), DriverCodec.DocumentOptions);
             var targets = targetsDoc.RootElement;
@@ -1052,7 +1307,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
                                 WriteResult(w, r);
                                 // `post`: this line holds what the call changed and printed, so the
                                 // port is compared on both.
-                                w.WriteBoolean("post", true);
+                                w.WriteBoolean("post", true);/* WORKER TAG */
                                 if (r.ArgsAfter != null)
                                 {
                                     w.WritePropertyName("args_after");
@@ -1080,7 +1335,7 @@ const DRIVER_CS: &str = r#"namespace PythonAnything.Driver
                     var mismatches = new List<(JsonElement c, Result r)>();
                     foreach (var doc in lines)
                     {
-                        var c = doc.RootElement;
+                        var c = doc.RootElement;/* REQUIRE TAG */
                         total++;
                         var fn = c.GetProperty("fn").GetString()!;
                         var m = Method(asm, targets, fn, side);

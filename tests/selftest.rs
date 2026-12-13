@@ -196,6 +196,7 @@ fn help_names_only_the_languages_with_a_built_in_original() {
         "java",
         "kotlin",
         "php",
+        "csharp",
         "powershell",
     ] {
         assert!(
@@ -203,12 +204,10 @@ fn help_names_only_the_languages_with_a_built_in_original() {
             "`{language}` is missing from the selftest help: {help}"
         );
     }
-    for language in ["csharp", "swift"] {
-        assert!(
-            !help.contains(language),
-            "`{language}` should not be offered by --lang: {help}"
-        );
-    }
+    assert!(
+        !help.contains("swift"),
+        "swift should not be offered by --lang: {help}"
+    );
 }
 
 #[test]

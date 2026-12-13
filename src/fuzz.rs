@@ -990,7 +990,7 @@ pub(crate) fn from_generator(
 /// Why `gate` does not run the held-out check for this unit, `None` when it does. `fuzz` drives
 /// every language's record and diff drivers, and `gate` runs this check only on the paths run end
 /// to end against a real port (`tests/fuzz.rs`, `tests/held_out.rs`): TypeScript/JavaScript napi
-/// and py-worker, Ruby, PHP, PowerShell, Go, Java and Kotlin py-worker, and Python PyO3. Failing a gate on an
+/// and py-worker, Ruby, PHP, PowerShell, Go, Java, Kotlin and C# py-worker, and Python PyO3. Failing a gate on an
 /// untested path blocks ports for the wrong reason, so the others skip and say so.
 pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Option<String> {
     use crate::bridge::Kind;
@@ -999,7 +999,13 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
         (language, kind),
         (Lang::Ts, Kind::Napi | Kind::PyWorker)
             | (
-                Lang::Ruby | Lang::Php | Lang::Powershell | Lang::Go | Lang::Java | Lang::Kotlin,
+                Lang::Ruby
+                    | Lang::Php
+                    | Lang::Powershell
+                    | Lang::Go
+                    | Lang::Java
+                    | Lang::Kotlin
+                    | Lang::Csharp,
                 Kind::PyWorker
             )
             | (Lang::Python, Kind::Pyo3)
@@ -1008,7 +1014,7 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     }
     Some(format!(
         "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, \
-         plus Ruby, PHP, PowerShell, Go, Java and Kotlin py-worker ports, and this one is \
+         plus Ruby, PHP, PowerShell, Go, Java, Kotlin and C# py-worker ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -1240,6 +1246,7 @@ fn call_conforms(args: &[Value], params: &[Param], types: &[LocalType]) -> bool 
 struct Signatures {
     by_fn: HashMap<String, (Vec<Param>, Vec<LocalType>)>,
     boxed_kotlin: bool,
+    csharp_worker: bool,
 }
 
 impl Signatures {
@@ -1255,6 +1262,7 @@ impl Signatures {
         }
         Self {
             by_fn,
+            csharp_worker: crate::recording::csharp_worker(manifest),
             boxed_kotlin: manifest.kind == crate::bridge::Kind::PyWorker
                 && manifest.language == crate::lang::Lang::Kotlin,
         }
@@ -1263,6 +1271,12 @@ impl Signatures {
     /// Whether a call to `name` with `args` is within its signature. A function this does not
     /// know is not judged.
     fn allows(&self, name: &str, args: &[Value]) -> bool {
+        if self.csharp_worker {
+            return self
+                .by_fn
+                .get(name)
+                .is_some_and(|(params, _)| crate::harness_csharp::worker_inputs(params, args));
+        }
         if self.boxed_kotlin {
             return self.by_fn.contains_key(name) && crate::harness_kotlin::boxed(args);
         }
@@ -1406,8 +1420,10 @@ fn perturbed_cases(
             let Some(perturbed) = perturbed else {
                 continue;
             };
-            // Negating MIN_VALUE would leave Kotlin's signed 32-bit range.
-            if signatures.boxed_kotlin && !crate::harness_kotlin::boxed(&perturbed) {
+            // Negating the minimum signed Int32 would leave the declared range.
+            if (signatures.boxed_kotlin || signatures.csharp_worker)
+                && !signatures.allows(&f.name, &perturbed)
+            {
                 continue;
             }
             let mut case = serde_json::json!({ "fn": f.name, "module": module, "args": perturbed });

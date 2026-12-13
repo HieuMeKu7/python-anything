@@ -75,6 +75,11 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
                 .display(),
             kept_first(manifest)
         ),
+        Lang::Csharp if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a C# Python worker; verify with `diff` and \
+             `gate`. Keep the original assembly in place; {} is for verification only.",
+            crate_dir.join(crate::codegen_csharp::PY_WRAPPER).display()
+        ),
         Lang::Csharp => format!(
             "C# binds calls when it compiles, so there is no shadow module for C# yet; once `diff` \
              passes, compile {} into the project and call the {} classes (or alias \
