@@ -1285,7 +1285,7 @@ fn lift_strips_bridge_bindings_in_every_language() {
         python_anything::bridge::bridge(&python_anything::bridge::Options {
             root: &fixtures.join(fixture),
             unit,
-            kind: None,
+            kind: (lang == "ts").then_some(python_anything::bridge::Kind::Napi),
             out: Some(dir.clone()),
             name: None,
             force: false,

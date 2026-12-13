@@ -772,7 +772,7 @@ fn the_written_map_reads_as_progress_a_status_table_and_a_section_per_port() {
     bridge::bridge(&bridge::Options {
         root: &repo,
         unit: "packages/a/src/util.ts",
-        kind: None,
+        kind: Some(bridge::Kind::Napi),
         out: Some(crate_dir.clone()),
         name: None,
         force: false,

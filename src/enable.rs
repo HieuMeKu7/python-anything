@@ -640,6 +640,13 @@ pub fn supported(manifest: &Manifest) -> Result<()> {
     if is_supported(manifest) {
         return Ok(());
     }
+    if manifest.kind == Kind::PyWorker {
+        bail!(
+            "`enable` does not switch py-worker ports yet: that comes after milestone M3.5 hardens \
+             the checks (docs/python-anything/PLAN.md). Until then, check the port with `diff` and \
+             `gate`"
+        );
+    }
     let lang = manifest.language;
     // The Java and Kotlin shadow reads the JVM property, never `PYTHON_ANYTHING_MODE`, and a Ruby
     // shadow is required after the original files rather than imported in their place. Everything

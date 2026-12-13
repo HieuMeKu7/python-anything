@@ -1171,7 +1171,8 @@ mod tests {
         crate::bridge::bridge(&crate::bridge::Options {
             root: &root,
             unit: file,
-            kind: None,
+            kind: (file.ends_with(".ts") || file.ends_with(".js"))
+                .then_some(crate::bridge::Kind::Napi),
             out: Some(crate_dir.clone()),
             name: Some("orig-rs".into()),
             force: false,
