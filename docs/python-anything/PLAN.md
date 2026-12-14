@@ -15,8 +15,8 @@ a service into an existing Python codebase. Speed is not the reason. So every fe
 to make the port faster (profiling hot paths, batching, binary wires, allocators) is postponed. An optional
 slowdown budget checks regressions without using speed to rank what to port.
 
-Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use), whole
-apps (front door, wire, lift), packaging to PyPI and Android. Windows support here covers
+Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use),
+packaging to PyPI and Android. Windows support here covers
 the TS/JS-to-Python worker only, not the other M7 language adapters.
 
 ## 2. How to read the labels
@@ -178,7 +178,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `clean` | RETARGET | Remove only validated entries from the tool-owned shared venv cache. `--dry-run` previews, `--json` reports. No path argument, `--force` or Cargo target cleanup. |
 | `package` | RETARGET | Run gate and build one local pure-Python wheel from the port's `pyproject.toml`. No per-platform builds, downloads or publication. |
 | `app record` / `app replay` / `app drift` / `app shadow` | KEEP | Black-box CLI and HTTP recording; already language-neutral. |
-| `app front-door` / `app wire` / `app lift` | LATER | Generate a Rust binary today; a Python entry point later. |
+| `app front-door` / `app wire` / `app lift` | RETARGET | Python entry point for recorded CLIs and servers. Wire py-worker packages; gate and replay a standalone copy before lift. Native libraries stay Rust. |
 | `mcp` | RENAME | Tool names and descriptions. |
 | `setup` | RENAME | Registers `python-anything mcp` and the skill. |
 | `map` | RENAME | `python/PORT_MAP.md`. |
@@ -252,9 +252,9 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `explain.rs` | 662 | RENAME | Embeds docs; text follows the docs. |
 | `explore.rs` | 3093 | KEEP | |
 | `from_tests.rs` | 1914 | KEEP | |
-| `front_door.rs` | 2101 | LATER | |
-| `front_door_http.rs` | 998 | LATER | |
-| `front_door_journal.rs.in` | 209 | LATER | |
+| `front_door.rs` | 2101 | RETARGET | Python dispatch in `front_door/python.rs`. |
+| `front_door_http.rs` | 998 | RETARGET | Share route checks; stdlib HTTP for the Python target. |
+| `front_door_journal.rs.in` | 209 | KEEP | Keep the journal format across both targets. |
 | `fuzz.rs` | 2423 | KEEP | Held-out and fuzz are limited to napi and PyO3 today; add `py-worker` to that list. |
 | `gate.rs` | 8012 | RETARGET | Section 6. |
 | `gate_settings.rs` | 471 | KEEP | Drop the `anneal` key. |
@@ -276,7 +276,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `js_sort.rs` | 499 | KEEP | Test-only; the reference for `pyjs` sort. |
 | `known_failures.rs` | 824 | KEEP | |
 | `library.rs` | 533 | LATER | |
-| `lift.rs` | 3615 | LATER | |
+| `lift.rs` | 3615 | RETARGET | Python stage and replay in `lift/python.rs`. |
 | `lift_fresh_cases.rs.in`, `lift_fresh_cases_v1.rs.in` | 387 | LATER | |
 | `mcp.rs` | 4958 | RENAME | |
 | `mcp_prompts.rs` | 250 | RETARGET | The playbooks tell an agent how to write Rust; rewrite for Python. |
@@ -304,7 +304,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `stdlib_copies.rs` | 635 | RETARGET | Section 6. |
 | `tolerance.rs` | 419 | KEEP | |
 | `walk.rs` | 508 | KEEP | |
-| `whole_app.rs` | 944 | LATER | |
+| `whole_app.rs` | 944 | KEEP | Retain native library discovery. |
 | `wire.rs` | 1372 | LATER | Binary wire for Go and Java, a speed feature. |
 
 ### `src/ts/` (TypeScript/JavaScript source plugin)
@@ -579,8 +579,12 @@ examples, no unresolved questions, and Python syntax and placeholder checks. See
 stable package inputs, then writes one `py3-none-any` wheel. The integration test installs
 it offline and imports the port from an isolated environment.
 
-**Later, by decision:** whole apps (front door as a Python entry
-point, `wire`, `lift`); Python as a source.
+**Whole apps.** [Python 3.10+ CLI and loopback HTTP entry points](whole-apps.md)
+reuse `rust/app-cases` without rewriting the recording. Wire commands or routes to py-worker
+ports behind kill switches. Lift requires settled obligations, fresh unit gates and complete
+zero-fallback replays of both the mixed app and its standalone Python copy.
+
+**Later, by decision:** Python as a source.
 
 **By decision, usage-based `profile`:** rank units in a trusted original Node workload by
 observed calls. This optional step does not reorder `go` or write recordings.

@@ -735,6 +735,7 @@ fn is_python_program(program: &str) -> bool {
         })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_case(
     command: &[String],
     repo: &Path,
@@ -743,10 +744,11 @@ fn run_case(
     effects: Option<&crate::effects::EffectsConfig>,
     base: Option<&Path>,
     sandboxed: bool,
+    fallback: FallbackMode,
 ) -> Result<Run> {
     let sandbox = temp_dir("run")?;
     let result = run_in(
-        command, repo, case, timeout, &sandbox, effects, base, sandboxed,
+        command, repo, case, timeout, &sandbox, effects, base, sandboxed, fallback,
     );
     let _ = std::fs::remove_dir_all(&sandbox);
     result
@@ -762,6 +764,7 @@ fn run_in(
     effects: Option<&crate::effects::EffectsConfig>,
     base: Option<&Path>,
     sandboxed: bool,
+    fallback: FallbackMode,
 ) -> Result<Run> {
     let work = sandbox.join("cwd");
     std::fs::create_dir_all(&work)?;
@@ -930,7 +933,11 @@ fn run_in(
         .filter(|rel| !present.contains(*rel))
         .cloned()
         .collect();
-    let fallback = std::fs::metadata(&log).ok().map(|m| m.len() > 0);
+    let fallback = if fallback == FallbackMode::Optional {
+        std::fs::metadata(&log).ok().map(|m| m.len() > 0)
+    } else {
+        Some(fallback_step(&log, 0)?)
+    };
     let effects = sinks.map(|s| redact(s.take(&work, repo)));
     Ok(Run {
         stdout: redact(stdout),
@@ -3498,6 +3505,7 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
             effects,
             base,
             opts.sandbox,
+            FallbackMode::Optional,
         )?;
         let two = run_case(
             &config.run,
@@ -3507,6 +3515,7 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
             effects,
             base,
             opts.sandbox,
+            FallbackMode::Optional,
         )?;
         Ok((one, two))
     };
@@ -4694,8 +4703,16 @@ fn check(
     base: Option<&Path>,
     entry: Option<&CaseEntry>,
     recorded: bool,
+    fallback: FallbackMode,
 ) -> Result<(Vec<Problem>, Option<bool>)> {
-    let run = run_case(command, repo, &spec.case, timeout, effects, base, false)?;
+    let run = run_case(
+        command, repo, &spec.case, timeout, effects, base, false, fallback,
+    );
+    let run = if fallback == FallbackMode::Optional {
+        run?
+    } else {
+        run.with_context(|| format!("running front door case {}", spec.name))?
+    };
     // A case `app record` wrote reads wildcards only where it made them; a legacy or hand-written
     // case reads them everywhere, as it always did.
     let wild_in = |field: &str| wild_in(entry, field);
@@ -5194,6 +5211,79 @@ pub fn replay(opts: &ReplayOptions) -> Result<ReplayOutcome> {
     write_report(replay_unwritten(opts)?)
 }
 
+/// Arbitrary builds need not report fallbacks. Generated Python doors must
+/// report even when no fallback ran and append exactly one ASCII "1\n" per fallback.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FallbackMode {
+    Optional,
+    FrontDoor,
+    Lift,
+}
+
+/// Count a strict front door's fallback markers. Do not treat a missing, unreadable,
+/// truncated or malformed log as a successful handoff to Python.
+pub(crate) fn fallback_count(log: &Path) -> Result<usize> {
+    use std::io::Read;
+    let meta = std::fs::symlink_metadata(log).context("front door did not report its fallbacks")?;
+    ensure!(
+        meta.is_file(),
+        "front door fallback log is not a regular file"
+    );
+    let mut file = std::fs::File::open(log).context("reading front door fallback log")?;
+    let count = usize::try_from(meta.len() / 2).context("front door fallback log is too large")?;
+    let mut buf = [0u8; 8192];
+    let mut left = meta.len();
+    ensure!(
+        left.is_multiple_of(2),
+        "incomplete front door fallback marker"
+    );
+    while left > 0 {
+        let n = left.min(buf.len() as u64) as usize;
+        file.read_exact(&mut buf[..n])
+            .context("incomplete front door fallback log")?;
+        ensure!(
+            buf[..n].as_chunks::<2>().0.iter().all(|m| m == b"1\n"),
+            "invalid front door fallback marker"
+        );
+        left -= n as u64;
+    }
+    ensure!(
+        file.read(&mut buf[..1])? == 0,
+        "front door fallback log changed while reading"
+    );
+    Ok(count)
+}
+
+/// Each CLI invocation gets its own log; HTTP requests share the server's
+/// append-only log. One case may use the original once, or not at all.
+pub(crate) fn fallback_step(log: &Path, before: usize) -> Result<bool> {
+    match fallback_count(log)?.checked_sub(before) {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        _ => bail!("front door fallback log shrank or recorded multiple fallbacks for one case"),
+    }
+}
+
+/// Only generated Python front doors opt in. Missing telemetry is a setup
+/// error; ordinary mismatches and skipped cases stay visible in the report.
+pub(crate) fn replay_front_door(
+    opts: &ReplayOptions,
+    reject_ready_fallback: bool,
+) -> Result<ReplayOutcome> {
+    ensure!(
+        opts.build.is_some() && opts.case.is_none(),
+        "front door verification needs an explicit build and all recorded cases"
+    );
+    let mode = if reject_ready_fallback {
+        FallbackMode::Lift
+    } else {
+        FallbackMode::FrontDoor
+    };
+    let outcome = replay_cases(opts, mode)?;
+    ensure!(outcome.total > 0, "front door replay ran no cases");
+    write_report(grouped(outcome))
+}
+
 /// `replay` with `--redact`: the report is only ever written as shapes.
 pub fn replay_redacted(opts: &ReplayOptions) -> Result<ReplayOutcome> {
     redacted(replay_unwritten(opts)?)
@@ -5220,7 +5310,7 @@ pub(crate) fn grouped(mut outcome: ReplayOutcome) -> ReplayOutcome {
 
 /// `replay` without writing the report, for a caller that must leave the last one in place.
 pub(crate) fn replay_unwritten(opts: &ReplayOptions) -> Result<ReplayOutcome> {
-    replay_cases(opts).map(grouped)
+    replay_cases(opts, FallbackMode::Optional).map(grouped)
 }
 
 fn check_library_options(opts: &ReplayOptions, name: &str) -> Result<()> {
@@ -5237,7 +5327,7 @@ fn check_library_options(opts: &ReplayOptions, name: &str) -> Result<()> {
     Ok(())
 }
 
-fn replay_cases(opts: &ReplayOptions) -> Result<ReplayOutcome> {
+fn replay_cases(opts: &ReplayOptions, fallback: FallbackMode) -> Result<ReplayOutcome> {
     check_timeout(opts.timeout_secs)?;
     let repo = crate::walk::resolve_root(opts.repo)?;
     let dir = cases_dir(&repo);
@@ -5286,7 +5376,7 @@ fn replay_cases(opts: &ReplayOptions) -> Result<ReplayOutcome> {
     );
     if config.http.is_some() {
         return crate::http::replay(
-            &repo, &config, &norm, &command, opts.port, opts.case, timeout,
+            &repo, &config, &norm, &command, opts.port, opts.case, timeout, fallback,
         );
     }
     let specs = only_case(load_specs_or(&dir, &record)?, opts.case, |s| &s.name)?;
@@ -5374,6 +5464,7 @@ fn replay_cases(opts: &ReplayOptions) -> Result<ReplayOutcome> {
             base.as_deref(),
             entry,
             entry.is_some() || config.recorded.contains(&spec.name),
+            fallback,
         )
     };
     let results: Vec<Result<_>> = if effects.is_some_and(crate::effects::EffectsConfig::serial) {
@@ -5502,6 +5593,66 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn front_door_needs_one_valid_fallback_log_per_case() {
+        let dir = temp_dir("front-door-log").unwrap();
+        let log = dir.join("fallback.log");
+        assert!(fallback_step(&log, 0).is_err());
+        assert!(fallback_step(&dir, 0).is_err());
+        std::fs::write(&log, b"").unwrap();
+        assert!(!fallback_step(&log, 0).unwrap());
+        std::fs::write(&log, b"1\n").unwrap();
+        assert!(fallback_step(&log, 0).unwrap());
+        assert!(!fallback_step(&log, 1).unwrap());
+        assert!(fallback_step(&log, 2).is_err());
+        for bad in [b"1".as_slice(), b"0\n", b"1\n1\n", b"\xff\n"] {
+            std::fs::write(&log, bad).unwrap();
+            assert!(fallback_step(&log, 0).is_err());
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn front_door_refuses_partial_reports_even_when_outputs_match() {
+        let repo = temp_dir("front-door-partial").unwrap();
+        let dir = cases_dir(&repo);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["first", "second"] {
+            std::fs::write(
+                dir.join(format!("{name}.toml")),
+                format!("args = ['{name}']\n"),
+            )
+            .unwrap();
+        }
+        let script = repo.join("build.sh");
+        std::fs::write(
+            &script,
+            "if [ \"$1\" = first ]; then : > \"$PYTHON_ANYTHING_FALLBACK_LOG\"; fi\n",
+        )
+        .unwrap();
+        let opts = ReplayOptions {
+            repo: &repo,
+            build: Some("/bin/sh build.sh"),
+            case: None,
+            port: None,
+            timeout_secs: None,
+        };
+        // Other builds have always been allowed to omit fallback telemetry.
+        let legacy = replay(&opts).unwrap();
+        assert_eq!((legacy.passed, legacy.total), (2, 2));
+        for lifting in [false, true] {
+            let err = replay_front_door(&opts, lifting).unwrap_err();
+            assert!(format!("{err:#}").contains("second"), "{err:#}");
+        }
+        std::fs::write(&script,
+            ": > \"$PYTHON_ANYTHING_FALLBACK_LOG\"\nif [ \"$1\" = second ]; then printf '1\\n' >> \"$PYTHON_ANYTHING_FALLBACK_LOG\"; fi\n").unwrap();
+        let mixed = replay_front_door(&opts, false).unwrap();
+        assert_eq!((mixed.passed, mixed.total), (2, 2));
+        assert_eq!(mixed.fallback.unwrap().names, ["second"]);
+        std::fs::remove_dir_all(repo).unwrap();
+    }
 
     #[test]
     fn replay_only_suggests_build_when_recorded_cases_exist() {
@@ -6452,6 +6603,7 @@ mod tests {
                 None,
                 None,
                 false,
+                FallbackMode::Optional,
             )
         });
         canceller.join().unwrap();
@@ -6508,6 +6660,7 @@ mod tests {
             None,
             None,
             false,
+            FallbackMode::Optional,
         );
         canceller.join().unwrap();
         drop(call);
@@ -6540,6 +6693,7 @@ mod tests {
                 None,
                 None,
                 false,
+                FallbackMode::Optional,
             )
             .unwrap();
             assert!(start.elapsed() < Duration::from_secs(3), "{script}");
@@ -6564,6 +6718,7 @@ mod tests {
             None,
             None,
             false,
+            FallbackMode::Optional,
         )
         .unwrap();
         assert!(
@@ -6595,6 +6750,7 @@ mod tests {
             None,
             None,
             false,
+            FallbackMode::Optional,
         )
         .unwrap();
         assert!(

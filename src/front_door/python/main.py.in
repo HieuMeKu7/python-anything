@@ -1,0 +1,67 @@
+"""Generated Python entry point. Put application-specific code in units/."""
+import importlib
+import importlib.util
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+if sys.version_info < (3, 10):
+    raise SystemExit("Python 3.10+ required")
+sys.dont_write_bytecode = True
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+sys.stderr.reconfigure(encoding="utf-8", newline="\n")
+APP = Path(__file__).resolve().parent
+sys.path.insert(0, str(APP))
+STATE = json.loads((APP / "python-anything.json").read_text(encoding="utf-8"))
+# A server must report before listening. A CLI reports zero only after
+# the handler returns a valid exit code, never on an unhandled exception
+# (which might otherwise look like an expected status-only failure).
+LOG = os.environ.get("PYTHON_ANYTHING_FALLBACK_LOG")
+if LOG and STATE.get("kind") == "http":
+    with open(LOG, "ab"):
+        pass
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+IMPORT_LOCK = threading.RLock()
+
+
+def handle(unit, *args):
+    name = unit["name"]
+    glue_name = "_glue_" + name
+    with IMPORT_LOCK:
+        if glue_name not in sys.modules:
+            package = ROOT / unit["path"] / name
+            load(name, package / "__init__.py")
+            load(glue_name, APP / "units" / (name + ".py"))
+        port = importlib.import_module(name + ".port")
+    return sys.modules[glue_name].handle(port, *args)
+
+
+def selected(argv):
+    # Root-only apps accept arbitrary positional arguments. With explicit
+    # subcommands, unknown words must not silently reach the root handler.
+    key = STATE["name"]
+    if STATE["commands"] and argv and not argv[0].startswith("-"):
+        key = argv[0]
+        if key not in STATE["commands"]:
+            return None, key
+    return next((u for u in STATE["units"] if key in u["commands"]), None), key
+
+
+def exit_with(code):
+    if type(code) is not int or not 0 <= code <= 255:
+        raise TypeError("CLI glue must return an integer exit code from 0 to 255")
+    if LOG:
+        with open(LOG, "ab"):
+            pass
+    raise SystemExit(code)

@@ -16,7 +16,7 @@ diff: loop diff_before_build diff_missing_folder missing_crate float_files error
 gate: held_out selftest end_state known_failures py_worker py_worker_review windows_worker c_worker go_worker ruby_worker ruby_worker_transport java_worker kotlin_worker csharp_worker php_worker powershell_worker swift_worker
 fuzz: fuzz explore held_out
 switch: switch py_shadow audit package package_wheel card report
-app: app app_fresh app_stale http effects mime library app_error_text
+app: app app_python app_fresh app_stale http effects mime library app_error_text
 obligations: obligations*
 cli: cli_help json_output clean delivery doctor rules spec port_map workspace profile profile_hotpath tools
 docs: skill plugin cli_help tools types_doc risks_doc printers_doc

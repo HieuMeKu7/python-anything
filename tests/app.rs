@@ -1928,7 +1928,7 @@ fn a_front_door_with_no_commands_names_the_root_command() {
         String::from_utf8_lossy(&record.stderr)
     );
     let out = common::cli()
-        .args(["app", "front-door", ".", "--no-check"])
+        .args(["app", "front-door", ".", "--target", "rust", "--no-check"])
         .current_dir(&repo)
         .output()
         .unwrap();

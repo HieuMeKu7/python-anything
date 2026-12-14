@@ -283,6 +283,10 @@ jobs:
           }
       - name: Verify the spec-first Python CLI on Windows
         run: cargo test --locked --test spec python_cli_spec_
+      - name: Verify mixed Python front doors and CLI error handling on Windows
+        env:
+          PYTHON_ANYTHING_REQUIRE: node,python
+        run: cargo test --locked --test app_python cli_
       - name: Test Windows command parsing
         run: cargo test --locked --lib app::tests::shell_words
       - name: Run the debug CLI (1 MB main-thread stack)

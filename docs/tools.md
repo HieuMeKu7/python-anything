@@ -313,7 +313,7 @@ Runs gofmt for generated Go modules.
 
 Tool `map` · CLI `python-anything map`
 
-Port map of a repository: each unit of the original with the crate that ports it, its ported functions and those kept in the original, its cases and last diff, the whole app's glue (Rust only, or still handing cases to the original), the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as python/PORT_MAP.md or rust/PORT_MAP.md.
+Port map of a repository: each unit of the original with the crate that ports it, its ported functions and those kept in the original, its cases and last diff, the whole app's Python or Rust glue, the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as python/PORT_MAP.md or rust/PORT_MAP.md.
 
 Read-only.
 
@@ -454,7 +454,7 @@ Runs the original's code or commands.
 
 Tool `app_replay` · CLI `python-anything app replay`
 
-Replay `<repo>/rust/app-cases/` against a build (the original, the front door, the final Rust binary): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (rust/app-cases/replay-report.md).
+Replay `<repo>/rust/app-cases/` against a build (the original, the front door, the standalone Python or Rust app): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (rust/app-cases/replay-report.md).
 
 Runs the original's code or commands.
 
@@ -467,17 +467,18 @@ Runs the original's code or commands.
 | `case` | string |  | Replay this case by name (a library: only this unit). HTTP flow cases also execute and check all earlier cases to restore their state. |
 | `redact` | boolean |  | Write the report and return mismatches as shapes only (no outputs, arguments or request paths). |
 
-## Scaffold Rust front door
+## Scaffold an app front door
 
 Tool `app_front_door` · CLI `python-anything app front-door`
 
-Scaffold `<repo>/rust/app`, the Rust entry point for a CLI, server or library (wiring recorded effects too): for a CLI, a clap parser for the recorded commands and flags, every command running the original with the same argv, stdin and env (each fallback counted); for a server, an axum app that starts the original on a port of its own and proxies every route no unit answers; for a library, a Rust crate re-exporting each wired unit's port. Builds it and replays the cases: 100% passed at 100% fallback. A CLI or server needs app_record first; a library does not. Never overwrites rust/app.
+Create a Python 3.10+ entry point at python/app/main.py for recorded commands or HTTP routes. It forwards to the original until wired, counting each fallback, and replays unless check is false. A CLI or server needs app_record first; a library does not. Libraries always use the native Rust crate; target rust keeps the existing clap and axum backends.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
+| `target` | string |  | Default: python for a recorded CLI or server; rust for a library. |
 | `check` | boolean |  | Build and replay (default true). |
 | `library` | boolean |  | Treat the repository as a library even if it has a main: the front door is a Rust crate with the public API, re-exporting each wired unit's port. Found by default when there is no main and no server. |
 | `commands` | string[] |  | Explicit CLI subcommands (skips command inference from recorded cases). |
@@ -486,14 +487,14 @@ Runs the original's code or commands.
 
 Tool `app_wire` · CLI `python-anything app wire`
 
-After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (`src/units/<unit>.rs`, yours to write: parse args, call `<crate>::port`, print what the original prints), regenerates the routing with a kill switch `PYTHON_ANYTHING_UNIT_<NAME>=original`, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.
+Gate a port, wire commands or routes behind PYTHON_ANYTHING_UNIT_<NAME>=original, and create glue once. For Python write handle(port, command, args) or handle(port, route, params, request) in the returned glue file and run again to replay. Rust doors take Rust crates.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
-| `unit` | string | yes | Unit crate folder, its name under rust/, or the unit id it was bridged from. |
+| `unit` | string | yes | Port folder, its name under python/ or rust/, or the unit id it was bridged from. |
 | `commands` | string[] |  | Commands the unit answers; kept from the last wire when omitted. |
 | `routes` | string[] |  | Servers: routes the unit answers, axum syntax: "GET /users/{id}", "/path" for any method, "*" for everything else; kept from the last wire when omitted. |
 | `skip_gate` | boolean |  | Do not run gate on the unit first. |
@@ -556,11 +557,11 @@ Read the fallback journals a generated front door wrote (set PYTHON_ANYTHING_FAL
 | `write` | boolean |  | Store the entries outside the registry in python/obligations-fallbacks.jsonl or rust/obligations-fallbacks.jsonl. |
 | `inputs` | string |  | File to create with the `app_record` inputs lines for the entries outside the registry and the ones a case would cover: absolute, or relative to the server's working directory; the folder must exist and the file must not. |
 
-## Lift to pure Rust app
+## Lift to a standalone app
 
 Tool `app_lift` · CLI `python-anything app lift`
 
-Make rust/app a pure Rust app. Refuses (and lists the blockers it found) unless replay passes with fallback rate 0, every unit passes gate and the obligations are settled: a refusal that includes the obligations is an error with code `obligations_open`, and `obligations_check` says what to do about each one. A failure before the checks (no front door, crate not found, a gate error) is a plain `failed` error that says nothing of the obligations: call `obligations_check` to see them. Then, on a copy first: removes the fallback and kill switches, turns each unit into a plain library (no cdylib, bindings or generated wrappers), adds a trycmd test running rust/app-cases on cargo test, checks fmt/clippy/tests, DECISIONS.md targets and assets, and replays the pure binary. Never touches the original.
+Check each port with gate, the complete replay with zero fallback, and the obligations (obligations_open on refusal; see obligations_check). Stage and replay a standalone Python entry point and bundled packages before replacing python/app. Native doors retain the Rust lift checklist. Never alters the original program.
 
 May overwrite files, runs the original's code or commands.
 
@@ -579,7 +580,7 @@ Runs the original's code or commands.
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
-| `build` | string |  | Build to check; defaults to rust/app, built with cargo, when it exists. |
+| `build` | string |  | Build to check; defaults to python/app/main.py or a Cargo build of rust/app when present. |
 | `timeout` | integer |  | Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed). |
 
 ## Start a new app

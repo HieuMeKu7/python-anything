@@ -1,0 +1,24 @@
+
+from _original import fallback, journal, run
+
+ROOT = APP.parent.parent
+CONFIG = json.loads((APP / "_original.json").read_text(encoding="utf-8"))
+if STATE.get("kind") == "http":
+    import _proxy
+    import _server
+
+    _server.serve(STATE, handle, _proxy.start(CONFIG, ROOT, fallback, journal))
+else:
+    argv = sys.argv[1:]
+    unit, command = selected(argv)
+    data = None
+    if (unit is not None and os.environ.get("PYTHON_ANYTHING_MODE") != "old"
+            and os.environ.get(unit["switch"]) != "original"):
+        result = handle(unit, command, argv.copy())
+        if isinstance(result, tuple) and len(result) == 2 and result[0] is NotImplemented:
+            data = result[1]  # glue already read stdin
+            if not isinstance(data, bytes):
+                raise TypeError("fallback needs the original stdin as bytes")
+        elif result is not NotImplemented:
+            exit_with(result)
+    exit_with(run(ROOT, CONFIG["run"], argv, data))

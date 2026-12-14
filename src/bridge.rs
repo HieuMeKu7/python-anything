@@ -2750,7 +2750,7 @@ pub const PYTHON_DIR_MARKER: &str = ".python-anything-ports";
 /// own `python/` folder. The folder is ours when it holds [`PYTHON_DIR_MARKER`], when it does not
 /// exist yet, or when everything in it is a port (a folder with a manifest), from before the
 /// marker. Anything else is refused, with `--out` as the way through. Writes the marker.
-fn claim_python_dir(dir: &Path) -> Result<()> {
+pub(crate) fn claim_python_dir(dir: &Path) -> Result<()> {
     let marker = dir.join(PYTHON_DIR_MARKER);
     if marker.is_file() {
         return Ok(());

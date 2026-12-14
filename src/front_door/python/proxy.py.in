@@ -1,0 +1,189 @@
+"""Start one original on a private port; use only that peer for unported requests."""
+
+import atexit
+import errno
+import http.client
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from contextlib import closing, suppress
+
+_HOP = {
+    "connection",
+    "keep-alive",
+    "proxy-connection",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+}
+
+
+def _headers(items):
+    banned = _HOP.union(
+        token.strip().lower()
+        for name, value in items
+        if name.lower() == "connection"
+        for token in value.split(",")
+    )
+    return [(name, value) for name, value in items if name.lower() not in banned]
+
+
+def _port():
+    for _ in range(16):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+            if str(port) == os.getenv("PORT", "8080"):
+                continue
+            if socket.has_ipv6:
+                try:
+                    with socket.socket(socket.AF_INET6) as v6:
+                        v6.bind(("::1", port))
+                except OSError as error:
+                    if error.errno == errno.EADDRINUSE:
+                        continue
+            return port
+    raise RuntimeError("no free loopback port for the recorded server")
+
+
+def _wait(child, port, config):
+    deadline = time.monotonic() + config.get("ready_secs", 60)
+    ready = config.get("ready_request")
+    while time.monotonic() < deadline:
+        for host in ("127.0.0.1", "::1"):
+            if child.poll() is not None:
+                raise RuntimeError(
+                    f"original exited before listening ({child.returncode})"
+                )
+            left = min(1, deadline - time.monotonic())
+            if left <= 0:
+                break
+            try:
+                with closing(
+                    http.client.HTTPConnection(host, port, timeout=left)
+                ) as conn:
+                    if ready:
+                        method, _, path = ready.rpartition(" ")
+                        conn.request(method or "GET", path)
+                        with conn.getresponse() as response:
+                            if not 200 <= response.status < 300:
+                                continue
+                    else:
+                        conn.connect()
+                    if child.poll() is None:
+                        return host
+            except (OSError, http.client.HTTPException):
+                pass
+        time.sleep(0.05)
+    raise RuntimeError("original did not become ready in time")
+
+
+class _Stream:
+    def __init__(self, connection, response):
+        self.connection = connection
+        self.response = response
+
+    def __iter__(self):
+        while block := self.response.read1(65536):
+            yield block
+
+    def close(self):
+        self.response.close()
+        self.connection.close()
+
+
+def start(config, root, fallback, journal):
+    http_config = config["http"]
+    if http_config.get("port"):
+        raise ValueError("the original needs a dynamic PORT")
+    port = _port()
+
+    def resolve(word):
+        word = word.replace("{port}", str(port))
+        path = root / word
+        if not word.startswith("-") and (
+            path.is_file() or (("/" in word or "\\" in word) and path.exists())
+        ):
+            return str(path)
+        return word
+
+    # Replay already supplied --arg, substituting the *front* port. Only
+    # re-expand those arguments when they match the saved invocation.
+    args = sys.argv[1:]
+    saved = http_config.get("args", [])
+    if [arg.replace("{port}", os.getenv("PORT", "8080")) for arg in saved] == args:
+        args = [arg.replace("{port}", str(port)) for arg in saved]
+    env = dict(os.environ, PORT=str(port), PYTHON_ANYTHING_MODE="old")
+    env.pop("PYTHON_ANYTHING_FALLBACK_LOG", None)
+    env.pop("PYTHON_ANYTHING_FALLBACK_JOURNAL", None)
+
+    # A signal may arrive inside Popen, after the child exists but before
+    # its handle is returned. Defer exit until cleanup is registered.
+    starting, interrupted = True, False
+
+    def interrupt(*_):
+        nonlocal interrupted
+        if not starting:
+            raise SystemExit(1)
+        interrupted = True
+
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGINT, interrupt)
+    child = subprocess.Popen(
+        [resolve(word) for word in config["run"]] + args,
+        cwd=None if http_config.get("fresh") else root,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        start_new_session=os.name == "posix",
+    )
+
+    def stop():
+        with suppress(ProcessLookupError):
+            if os.name == "posix":
+                os.killpg(child.pid, signal.SIGKILL)
+            else:
+                child.kill()
+        child.wait(timeout=3)
+
+    atexit.register(stop)
+    starting = False
+    if interrupted:
+        raise SystemExit(1)
+    host = _wait(child, port, http_config)
+
+    def proxy(request):
+        fallback()
+        method, path = request["method"], request["path"]
+        body = request["body"]
+        row = {"v": 1, "kind": "http", "method": method, "path": path}
+        conn = http.client.HTTPConnection(host, port, timeout=60)
+        try:
+            if child.poll() is not None:
+                raise OSError("original exited")
+            conn.putrequest(method, path, skip_accept_encoding=True)
+            for name, value in _headers(request["headers"].items()):
+                if name not in {"host", "content-length"}:
+                    conn.putheader(name, value)
+            if body or "content-length" in request["headers"]:
+                conn.putheader("Content-Length", str(len(body)))
+            conn.putheader("Connection", "close")
+            conn.endheaders(body)
+            answer = conn.getresponse()
+        except (OSError, ValueError, http.client.HTTPException):
+            conn.close()
+            journal(row, body)
+            return 502, {}, b"front door: the original did not answer"
+        row["status"] = answer.status
+        journal(row, body)
+        headers = _headers(answer.getheaders())
+        if answer.chunked:
+            headers = [(k, v) for k, v in headers if k.lower() != "content-length"]
+        return answer.status, headers, _Stream(conn, answer)
+
+    return proxy

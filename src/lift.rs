@@ -19,6 +19,8 @@ use crate::front_door::{self, APP_DIR, AppKind, MAIN_RS, STATE_FILE, State};
 use crate::front_door_http as http_door;
 use crate::gate::{self, Check};
 
+mod python;
+
 const BINDING_DEPS: [&str; 9] = [
     "napi",
     "napi-derive",
@@ -1746,7 +1748,12 @@ fn relative_to(repo: &Path, paths: &[PathBuf]) -> Vec<String> {
 /// Lifts the app and, when it did, appends the lift to the repository's audit log.
 pub fn lift(opts: &LiftOptions) -> Result<LiftOutcome> {
     let outcome = lift_app_dir(opts)?;
-    if crate::audit::lifted(opts.repo, &outcome) {
+    if crate::audit::lifted(opts.repo, &outcome)
+        && !outcome
+            .binary
+            .as_deref()
+            .is_some_and(|p| p.ends_with("python/app/main.py"))
+    {
         Journal::finish(opts.repo);
     }
     Ok(outcome)
@@ -1755,6 +1762,9 @@ pub fn lift(opts: &LiftOptions) -> Result<LiftOutcome> {
 fn lift_app_dir(opts: &LiftOptions) -> Result<LiftOutcome> {
     let repo = crate::walk::resolve_root(opts.repo)?;
     let _lock = front_door::WireLock::take(&repo)?;
+    if front_door::python::active(&repo)? {
+        return python::lift(&repo, opts.repo);
+    }
     if let Some(mut journal) = Journal::load(&repo)? {
         let binary = commit(&repo, &mut journal)?;
         let state = State::load(&repo)?;

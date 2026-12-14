@@ -20,8 +20,8 @@ mod flow;
 use flow::{Bindings, Flow};
 
 use crate::app::{
-    self, Config, Failure, Fallback, Normalizers, Problem, RecordOptions, RecordOutcome,
-    ReplayOutcome,
+    self, Config, Failure, Fallback, FallbackMode, Normalizers, Problem, RecordOptions,
+    RecordOutcome, ReplayOutcome,
 };
 
 pub const HTTP_DIR: &str = "http";
@@ -1252,6 +1252,20 @@ pub(crate) fn start_ephemeral(
     unreachable!("loop always returns on attempt 4 or earlier")
 }
 
+/// Readiness probes are not recorded cases. A mixed door may proxy those
+/// probes, but a lift must not depend on the original even for readiness.
+fn initial_fallbacks(log: &Path, mode: FallbackMode, has_probe: bool) -> Result<Option<usize>> {
+    if mode == FallbackMode::Optional {
+        return Ok(None);
+    }
+    let count = app::fallback_count(log)?;
+    ensure!(
+        count == 0 || (mode == FallbackMode::FrontDoor && has_probe),
+        "the front door fell back to the original during startup or readiness"
+    );
+    Ok(Some(count))
+}
+
 /// Starts the server once and sends every request in order.
 fn run_all(
     command: &[String],
@@ -1260,6 +1274,7 @@ fn run_all(
     fixed_port: Option<u16>,
     reqs: &[(&str, &Req, Option<&Flow>)],
     timeout: Duration,
+    fallback: FallbackMode,
 ) -> Result<Vec<Answer>> {
     let mut names = BTreeSet::new();
     for (name, req, flow) in reqs {
@@ -1275,6 +1290,7 @@ fn run_all(
         None => start_ephemeral(command, launch, repo, free_port)?,
     };
     let mut out = Vec::new();
+    let mut markers = initial_fallbacks(&server.log, fallback, launch.ready_request.is_some())?;
     for (name, req, flow) in reqs {
         let resolved;
         let req = if flow.is_some() {
@@ -1285,7 +1301,7 @@ fn run_all(
         } else {
             *req
         };
-        let before = server.fallbacks().unwrap_or(0);
+        let before = markers.unwrap_or_else(|| server.fallbacks().unwrap_or(0));
         let mut resp = send_within(server.addr, req, timeout);
         if let Some(flow) = flow {
             let answer = resp
@@ -1307,7 +1323,14 @@ fn run_all(
         if let Some(pace) = launch.pace {
             std::thread::sleep(pace);
         }
-        let fell_back = server.fallbacks().map(|after| after > before);
+        let fell_back = if let Some(count) = &mut markers {
+            let used = app::fallback_step(&server.log, before)
+                .with_context(|| format!("checking fallback for HTTP case {name}"))?;
+            *count += usize::from(used);
+            Some(used)
+        } else {
+            server.fallbacks().map(|after| after > before)
+        };
         let effects = server.sinks.as_ref().map(|s| s.take(&server.cwd, repo));
         out.push((resp, fell_back, effects, req.path.clone()));
     }
@@ -2150,8 +2173,24 @@ pub(crate) fn record(
         ready_request: http.ready_request.as_deref(),
         sandbox: opts.sandbox,
     };
-    let one = run_all(&config.run, &launch, repo, fixed, &reqs, timeout)?;
-    let two = run_all(&config.run, &launch, repo, fixed, &reqs, timeout)?;
+    let one = run_all(
+        &config.run,
+        &launch,
+        repo,
+        fixed,
+        &reqs,
+        timeout,
+        FallbackMode::Optional,
+    )?;
+    let two = run_all(
+        &config.run,
+        &launch,
+        repo,
+        fixed,
+        &reqs,
+        timeout,
+        FallbackMode::Optional,
+    )?;
 
     let dir = cases.join(HTTP_DIR);
     let mut outcome = RecordOutcome {
@@ -2729,6 +2768,7 @@ fn load_specs(dir: &Path, record: &str) -> Result<Vec<Spec>> {
     Ok(specs)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn replay(
     repo: &Path,
     config: &Config,
@@ -2737,6 +2777,7 @@ pub(crate) fn replay(
     port: Option<u16>,
     case: Option<&str>,
     timeout: Duration,
+    fallback: FallbackMode,
 ) -> Result<ReplayOutcome> {
     let dir = app::cases_dir(repo);
     // A recording whose every `.toml` is gone has no specs at all, and `load_specs` refuses an
@@ -2775,7 +2816,7 @@ pub(crate) fn replay(
         ready_request: http.ready_request.as_deref(),
         sandbox: false,
     };
-    let answers = run_all(command, &launch, repo, fixed_port, &reqs, timeout)?;
+    let answers = run_all(command, &launch, repo, fixed_port, &reqs, timeout, fallback)?;
     let repo_forms = app::repo_forms(repo);
     let mut outcome = ReplayOutcome {
         build: command.to_vec(),
@@ -3065,6 +3106,35 @@ fn skipped_curl_warning(lines: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn front_door_fallback_readiness_never_counts_as_a_case_or_passes_lift() {
+        let dir = app::temp_dir("http-front-door").unwrap();
+        let log = dir.join("fallback.log");
+        assert!(
+            initial_fallbacks(&log, FallbackMode::Optional, true)
+                .unwrap()
+                .is_none()
+        );
+        assert!(initial_fallbacks(&log, FallbackMode::FrontDoor, true).is_err());
+        std::fs::write(&log, b"1\n1\n").unwrap();
+        assert!(initial_fallbacks(&log, FallbackMode::Lift, true).is_err());
+        assert!(initial_fallbacks(&log, FallbackMode::FrontDoor, false).is_err());
+        let probes = initial_fallbacks(&log, FallbackMode::FrontDoor, true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(probes, 2);
+        assert!(!app::fallback_step(&log, probes).unwrap());
+        std::fs::write(&log, b"1\n1\n1\n").unwrap();
+        assert!(app::fallback_step(&log, probes).unwrap());
+        std::fs::write(&log, b"").unwrap();
+        assert!(app::fallback_step(&log, probes).is_err());
+        assert_eq!(
+            initial_fallbacks(&log, FallbackMode::Lift, true).unwrap(),
+            Some(0)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn content_types_compare_as_media_types() {
