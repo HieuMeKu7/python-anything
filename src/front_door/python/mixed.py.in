@@ -4,10 +4,25 @@ from _original import fallback, journal, run
 ROOT = APP.parent.parent
 CONFIG = json.loads((APP / "_original.json").read_text(encoding="utf-8"))
 if STATE.get("kind") == "http":
+    # Temporary macOS fixture diagnostic; do not ship on main.
+    tracing = os.environ.pop("PYTHON_ANYTHING_TEST_HTTP_TRACE", "") == "1"
+    if tracing:
+        import faulthandler
+        import time
+
+        started = time.monotonic()
+        faulthandler.dump_traceback_later(6)
+        print("HTTP startup: imports", file=sys.stderr, flush=True)
+
     import _proxy
     import _server
 
-    _server.serve(STATE, handle, _proxy.start(CONFIG, ROOT, fallback, journal))
+    if tracing:
+        print(f"HTTP startup: proxy +{time.monotonic() - started:.3f}s", file=sys.stderr, flush=True)
+    proxy = _proxy.start(CONFIG, ROOT, fallback, journal)
+    if tracing:
+        print(f"HTTP startup: serve +{time.monotonic() - started:.3f}s", file=sys.stderr, flush=True)
+    _server.serve(STATE, handle, proxy)
 else:
     argv = sys.argv[1:]
     unit, command = selected(argv)

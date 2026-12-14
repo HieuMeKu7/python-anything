@@ -41,7 +41,11 @@ const GLUE: &str = r#"def handle(port, route, params, request):
 "#;
 
 fn run(repo: &Path, args: &[&str]) -> Value {
-    let result = common::cli().current_dir(repo).args(args).output().unwrap();
+    let mut cmd = common::cli();
+    if cfg!(target_os = "macos") && args == ["app", "front-door", ".", "--json"] {
+        cmd.env("PYTHON_ANYTHING_TEST_HTTP_TRACE", "1");
+    }
+    let result = cmd.current_dir(repo).args(args).output().unwrap();
     assert!(result.status.success(), "{args:?}: {result:?}");
     if args.contains(&"--json") {
         serde_json::from_slice(&result.stdout).unwrap()
