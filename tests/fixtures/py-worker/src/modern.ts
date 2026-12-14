@@ -24,3 +24,9 @@ export async function twice(n: number): Promise<number> {
 export function draw(n: number): number[] {
   return [n, Date.now(), Math.random(), Math.random()];
 }
+
+// A lazy iterator stays in JS even when the adjacent functions are ported.
+export function* sequence(n: number): Generator<number> {
+  yield n;
+  yield n + 1;
+}

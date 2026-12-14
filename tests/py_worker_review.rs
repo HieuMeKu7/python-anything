@@ -803,6 +803,41 @@ fn modern_values_and_async_pass_diff_and_gate_and_wrong_ports_do_not() {
         std::env::temp_dir().join(format!("python-anything-modern-{}", std::process::id())),
     );
     let dir = modern(&root, include_str!("fixtures/py-worker/src/modern.ts")).unwrap();
+    let manifest = bridge::Manifest::load(&dir).unwrap();
+    assert!(
+        manifest
+            .js_only
+            .iter()
+            .any(|e| e.name == "sequence" && e.reason.contains("lazy iterator"))
+    );
+    assert!(!manifest.exports.iter().any(|e| e.name == "sequence"));
+    python_anything::shadow::shadow(&dir, Some(&root.join("mirror.ts"))).unwrap();
+    let probe = std::process::Command::new("node")
+        .current_dir(&*root)
+        .args([
+            "--input-type=module",
+            "-e",
+            r#"
+import assert from 'node:assert/strict'
+import * as original from './src/modern.ts'
+import * as mirror from './mirror.ts'
+import worker from './port/index.cjs'
+assert.equal(mirror.sequence, original.sequence)
+assert.equal('sequence' in worker, false)
+const it = mirror.sequence(7)
+assert.deepEqual(it.next(), { value: 7, done: false })
+assert.deepEqual(it.return(42), { value: 42, done: true })
+assert.equal(it.next().done, true)
+assert.equal(mirror.shadowStats.calls, 0)
+"#,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        probe.status.success(),
+        "{}",
+        String::from_utf8_lossy(&probe.stderr)
+    );
     let port = dir.join("modern_py/port.py");
     let stub = std::fs::read_to_string(&port).unwrap();
     for hint in [
@@ -849,6 +884,12 @@ fn modern_values_and_async_pass_diff_and_gate_and_wrong_ports_do_not() {
             gate.passed && gate.checks.iter().any(|c| c.name == "held-out" && c.passed),
             "{:#?}",
             gate.checks
+        );
+        // An empty or skipped held-out run also has a passing status.
+        let held = gate.checks.iter().find(|c| c.name == "held-out").unwrap();
+        assert!(
+            held.detail.contains("inputs match the original"),
+            "{held:?}"
         );
     }
 
