@@ -367,12 +367,10 @@ enum Cmd {
         #[arg(long = "node-arg", allow_hyphen_values = true)]
         node_args: Vec<String>,
     },
-    /// 3d. Time the recorded cases on the original and on Rust, bridge included, with the port
-    /// alone and the crossing apart, and the machine's load and Node version.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// 3d. Time recorded cases on the original and port, bridge included. Enforce
+    /// TS/JS Python slowdown budgets from gate-settings.json or --max-slowdown.
     Bench {
-        /// Crate folder made by `bridge`.
+        /// Port folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
         crate_dir: PathBuf,
         /// Minimum measured time per function and side, in milliseconds.
@@ -387,18 +385,22 @@ enum Cmd {
         /// Extra arguments for node, e.g. `--node-arg=--import=tsx`.
         #[arg(long = "node-arg", allow_hyphen_values = true)]
         node_args: Vec<String>,
-        /// Say per function which dominates (the original, the port alone or the crossing) and
-        /// what to do about it.
+        /// Explain each comparison. Only native ports time the crossing separately.
         #[arg(long)]
         explain: bool,
-        /// Count the port's heap allocations per call and, for TS/JS, the original's calls into
+        /// Count native heap allocations per call and, for TS/JS, the original's calls into
         /// regex, Date, JSON, Intl and locale functions per call.
         #[arg(long)]
         counts: bool,
-        /// Count the port's instructions per call with valgrind's callgrind (Linux).
+        /// Count native instructions per call with valgrind's callgrind (Linux).
         #[arg(long)]
         instructions: bool,
-        /// Time the original alone, before there is a port (TS/JS; nothing is built).
+        /// Cap Python time / original time per function or class scenario.
+        /// Positive finite factor; cannot relax configured limits. With budgets,
+        /// --json returns rows and budget (exit 1 if over budget or not measured).
+        #[arg(long, value_name = "FACTOR", conflicts_with = "baseline")]
+        max_slowdown: Option<f64>,
+        /// Time the original alone (TS/JS). Does not check or save budgets.
         #[arg(long)]
         baseline: bool,
     },
@@ -2658,19 +2660,23 @@ fn run() -> Result<ExitCode> {
             counts,
             instructions,
             baseline,
+            max_slowdown,
         } => {
-            let report = python_anything::bench::run(&python_anything::bench::Options {
-                bench: harness::BenchOptions {
-                    crate_dir: &crate_dir,
-                    min_ms,
-                    resolve_from: resolve_from.as_deref(),
-                    node_args: &node_args,
+            let report = python_anything::bench::run_with_budget(
+                &python_anything::bench::Options {
+                    bench: harness::BenchOptions {
+                        crate_dir: &crate_dir,
+                        min_ms,
+                        resolve_from: resolve_from.as_deref(),
+                        node_args: &node_args,
+                    },
+                    explain,
+                    counts,
+                    instructions,
+                    baseline,
                 },
-                explain,
-                counts,
-                instructions,
-                baseline,
-            })?;
+                max_slowdown,
+            )?;
             let runtime = bridge::Manifest::load(&crate_dir)
                 .ok()
                 .and_then(|m| python_anything::recording::runtime_mismatch(&crate_dir, &m));
@@ -2684,6 +2690,8 @@ fn run() -> Result<ExitCode> {
                 }
                 if baseline {
                     say!("{}", serde_json::to_string_pretty(&report.baseline)?);
+                } else if report.budget.is_some() {
+                    say!("{}", serde_json::to_string_pretty(&report)?);
                 } else {
                     say!("{}", serde_json::to_string_pretty(&report.rows)?);
                 }
@@ -2698,6 +2706,16 @@ fn run() -> Result<ExitCode> {
                     for line in python_anything::bench::baseline_lines(&report.baseline, &crate_dir)
                     {
                         say!("{line}");
+                    }
+                } else if report.worker {
+                    for line in python_anything::bench::target_table(&report.rows, true) {
+                        say!("{line}");
+                    }
+                    if let Some(budget) = &report.budget {
+                        say!("{}", budget.check.detail);
+                        if let Some(fix) = &budget.check.fix {
+                            say!("Next: {fix}");
+                        }
                     }
                 } else {
                     for line in python_anything::bench::table_lines(&report.rows) {
@@ -2720,6 +2738,9 @@ fn run() -> Result<ExitCode> {
                         say!("{line}");
                     }
                 }
+            }
+            if report.budget.is_some_and(|budget| !budget.check.passed) {
+                return Ok(ExitCode::FAILURE);
             }
         }
         Cmd::Profile {

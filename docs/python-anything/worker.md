@@ -46,6 +46,16 @@ not native timing. Use `shadow` to compare calls before rollout. Only when ready
 from the project root. A marked Python workspace keeps its history under `python/`
 and reads older files from `rust/` while migrating.
 
+## Optional slowdown budget (TS/JS only)
+
+After `build` and `diff`, run `python-anything bench . --max-slowdown 5` to require **each**
+function or class scenario to take at most five times the original's time, including the
+Python bridge. Choose a limit for the actual workload. For a persistent budget, put
+`{"budgets":{"*":{"max_times_original":5}}}` in the port's `gate-settings.json`. Run
+`bench` before `gate`: a configured limit requires current measurements. Check
+`budget.passed` and `budget.exports` with `bench --json`. Without a budget, the JSON
+is still an array of rows. `--baseline` times the original alone and cannot check a limit.
+
 ## Ruby module functions
 
 Ruby is opt-in; omit `--kind` to keep the native magnus extension. The Python

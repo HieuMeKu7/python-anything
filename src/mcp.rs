@@ -313,6 +313,7 @@ fn tool_result(name: &str, mut value: Value) -> Value {
 fn verdict_failed(name: &str, value: &Value) -> Option<bool> {
     Some(match name {
         "gate" => return value["passed"].as_bool().map(|passed| !passed),
+        "bench" => return value["budget"]["passed"].as_bool().map(|passed| !passed),
         "diff" => {
             value["failed"].as_u64().is_some_and(|n| n > 0)
                 || value["batches"].as_array().is_some_and(|batches| {
@@ -1188,15 +1189,16 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "bench",
-            "description": "Time the recorded cases on the original and on the built Rust module, bridge included; speedup below 1 means the port is slower as its callers call it. Each row also has the port timed alone from Rust (`port_ns`) and the crossing (`crossing_ns`), so a slow port is told from a costly crossing. Returns the rows, the machine (load average and cores; for TS/JS the Node version against the project's engines.node, with `busy` and `node_matches`), notes, and a verdict with advice: ship, keep the slower functions, speed up the port, or port a bigger unit.",
+            "description": "Time recorded cases on the original and port, bridge included. TS/JS Python workers check gate-settings.json budgets and any max_slowdown per export, with isError on over-budget or unmeasured work. In rows, rust_ns is the port time (also for Python) and speedup is original_ns / rust_ns. Only native targets separate the port and crossing times and give speed advice.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "resolve_from": { "type": "string", "description": "Resolve npm packages the original imports from this folder's node_modules." },
+                "max_slowdown": { "type": "number", "exclusiveMinimum": 0, "description": "One-run cap on Python time / original time for each TS/JS function or class scenario. Cannot relax configured budgets or be used with baseline." },
                 "min_ms": { "type": "integer", "description": "Minimum measured time per function and side, in milliseconds (default 200)." },
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
-                "explain": { "type": "boolean", "description": "Say per function which dominates (the original, the port alone or the crossing) and what to do about it." },
-                "counts": { "type": "boolean", "description": "Count the port's heap allocations per call and, for TS/JS, the original's calls into regex, Date, JSON, Intl and locale functions per call." },
-                "instructions": { "type": "boolean", "description": "Count the port's instructions per call with valgrind's callgrind (Linux)." },
+                "explain": { "type": "boolean", "description": "Explain each comparison. Only native ports time the crossing separately." },
+                "counts": { "type": "boolean", "description": "Count native heap allocations per call and, for TS/JS, the original's calls into regex, Date, JSON, Intl and locale functions per call." },
+                "instructions": { "type": "boolean", "description": "Count native instructions per call with valgrind's callgrind (Linux)." },
                 "baseline": { "type": "boolean", "description": "Time the original alone, before there is a port (TS/JS; nothing is built)." },
             }, "required": ["crate"] },
         },
@@ -2091,20 +2093,25 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             let crate_dir = path("crate")?;
             let resolve_from = opt_path("resolve_from")?;
             let node_args = strings("node_args")?;
-            let report = crate::bench::run(&crate::bench::Options {
-                bench: harness::BenchOptions {
-                    crate_dir: &crate_dir,
-                    min_ms,
-                    resolve_from: resolve_from.as_deref(),
-                    node_args: &node_args,
+            let report = crate::bench::run_with_budget(
+                &crate::bench::Options {
+                    bench: harness::BenchOptions {
+                        crate_dir: &crate_dir,
+                        min_ms,
+                        resolve_from: resolve_from.as_deref(),
+                        node_args: &node_args,
+                    },
+                    explain: opt_bool(args, "explain")?.unwrap_or(false),
+                    counts: opt_bool(args, "counts")?.unwrap_or(false),
+                    instructions: opt_bool(args, "instructions")?.unwrap_or(false),
+                    baseline: opt_bool(args, "baseline")?.unwrap_or(false),
                 },
-                explain: opt_bool(args, "explain")?.unwrap_or(false),
-                counts: opt_bool(args, "counts")?.unwrap_or(false),
-                instructions: opt_bool(args, "instructions")?.unwrap_or(false),
-                baseline: opt_bool(args, "baseline")?.unwrap_or(false),
-            })?;
+                args.get("max_slowdown")
+                    .map(|v| v.as_f64().context("max_slowdown must be a number"))
+                    .transpose()?,
+            )?;
             let mut value = serde_json::to_value(&report)?;
-            if report.baseline.is_empty() {
+            if report.baseline.is_empty() && !report.worker {
                 let lang = bridge::Manifest::load(&crate_dir)
                     .map(|m| m.language)
                     .unwrap_or_default();
@@ -2592,6 +2599,14 @@ mod tests {
 
     #[test]
     fn a_verdict_that_says_no_is_an_error_result() {
+        assert_eq!(
+            tool_result("bench", json!({"budget":{"passed":false}}))["isError"],
+            true
+        );
+        assert_eq!(
+            tool_result("bench", json!({"budget":{"passed":true}}))["isError"],
+            false
+        );
         let gate_fail = tool_result(
             "gate",
             json!({ "passed": false, "checks": [{ "name": "behavior", "passed": false }] }),
