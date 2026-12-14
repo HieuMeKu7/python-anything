@@ -1142,11 +1142,12 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "profile",
-            "description": "Run a real workload (a command: node or python3 script, `go test -bench`, java, ruby) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, and which loops to batch (`bridge` with `batch`). Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in Rust.",
+            "description": "Run a trusted Node command in the repository with the original enabled, not in a sandbox. Rank analyzed TS/JS units by observed function calls, including internal calls, not time (profile@2). Only calls in executed source files count; no source-map guesses. No calls or a failed run is an error. Set timing for the legacy native time profile (profile@1) instead.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root." },
-                "command": { "type": "array", "items": { "type": "string" }, "description": "The workload, run in root: [\"node\", \"bench.mjs\"]." },
-                "lang": { "type": "string", "enum": ["ts", "python", "go", "java", "ruby"], "description": "Detected from the repository when omitted." },
+                "command": { "type": "array", "items": { "type": "string" }, "description": "The workload, run in root: [\"node\", \"workload.mjs\"]." },
+                "lang": { "type": "string", "enum": ["ts", "python", "go", "java", "ruby"], "description": "Detected when omitted; only ts supports call counts." },
+                "timing": { "type": "boolean", "description": "Use the legacy timing profiler instead (Node, Python, go test, Java or Ruby)." },
             }, "required": ["root", "command"] },
         },
         {
@@ -1903,7 +1904,12 @@ fn call(name: &str, args: &Value) -> Result<Value> {
             let command = strings("command")?;
             anyhow::ensure!(!command.is_empty(), "missing `command`");
             let lang = lang_arg(args)?;
-            serde_json::to_value(crate::profile::profile(&path("root")?, &command, lang)?)?
+            let root = path("root")?;
+            if opt_bool(args, "timing")?.unwrap_or_default() {
+                serde_json::to_value(crate::profile::profile(&root, &command, lang)?)?
+            } else {
+                serde_json::to_value(crate::profile::usage::profile(&root, &command, lang)?)?
+            }
         }
         "build" => {
             let crate_dir = path("crate")?;

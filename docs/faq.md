@@ -60,9 +60,9 @@ runs both and returns the original's result while you build confidence).
 
 **Is Rust always faster?** No, and python-anything says so. A small function called once per item
 is often slower in Rust, because each call crosses a bridge; V8, the JVM and Go run such functions
-in nanoseconds. `profile` finds the loop around it, `--batch` moves the whole loop, and `bench`
+in nanoseconds. `profile --timing` finds the loop around it, `--batch` moves the whole loop, and `bench`
 gives a verdict before you ship. Code already compiled by numba, Cython or JAX runs as machine
-code too: `profile` and `analyze` flag it, since porting it buys little speed.
+code too: `profile --timing` and `analyze` flag it, since porting it buys little speed.
 
 **Can I point it at all my tools and get them all in Rust?** Not in one step. `go` moves the one
 function that takes the time in a command you run, and stops there; run it again for the next
@@ -80,7 +80,7 @@ it would run.
 Shell scripts (bash) are not a supported language. PowerShell modules and scripts are: their
 functions can be bridged, recorded and switched on like any other unit, but that pays off only for
 functions whose own logic is slow, since each call into Rust costs about 0.1 ms or more of
-PowerShell-side encoding. `profile` does not run PowerShell workloads yet, but for Node and Python
+PowerShell-side encoding. `profile --timing` does not run PowerShell workloads yet, but for Node and Python
 workloads it already reports the time spent waiting on child processes, by call site
 ([issue #208](https://github.com/erkamyaman/rust-anything/issues/208)). That wait covers start-up
 and the child's own work together; it does not tell the two apart. The code around the calls
@@ -162,7 +162,7 @@ installs each one:
 | `kotlinc` | Kotlin units, and `record`/`diff` on a host JVM |
 | Android NDK, `adb`, `d8`, `kotlinc` and the three Rust Android targets | `build`/`record`/`diff --profile android` |
 | `wasm32-unknown-unknown` and the matching `wasm-bindgen` CLI | `bridge --kind wasm`, and the wasm demo |
-| A Node that allows `--cpu-prof` in `NODE_OPTIONS` (22.23 and 24 do, 22.14 does not) | `profile` through `npx` or `npm run` (22.6+ runs everything else, `profile -- node ...` included) |
+| A Node that allows `--cpu-prof` in `NODE_OPTIONS` (22.23 and 24 do, 22.14 does not) | `profile --timing` through `npx` or `npm run` (22.6+ runs everything else, `profile --timing -- node ...` included) |
 | PHP 8+ with the FFI extension (`ext-ffi`) | PHP units (record, diff and the generated `php/` wrapper), and the PHP whole-app path |
 | The .NET SDK (`dotnet`) | C# units (record, diff and the generated `cs/` wrapper), and the C# whole-app path |
 | PowerShell 7.4+ (`pwsh`) | PowerShell units (record, diff and the generated `pwsh` driver) |

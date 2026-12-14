@@ -46,6 +46,10 @@ For a trusted port, `python-anything package python/text-py` runs gate again and
 pinned `_pyjs`. [Install the wheel locally](docs/packaging.md#pure-python-py-worker)
 without the worker, Node or the original project. Nothing is published.
 
+To choose a TS/JS unit by use, run `python-anything profile . --json -- node workload.mjs`
+with a trusted workload. It ranks analyzed units by observed function calls in the original,
+not CPU time. [How counts work](docs/python-anything/profile.md) explains what is included.
+
 ## Check a Ruby module function
 
 Use Ruby 3+, Python 3.10+ and the same Python gate tools. Request
@@ -292,7 +296,7 @@ Shopify did not use Python Anything. It is the same approach, packaged for your 
 | --- | --- |
 | `python-anything go -- <workload>` | Profile a workload and prepare a port. Add `--agent` to run an agent through verification and benchmarking. |
 | `python-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
-| `python-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
+| `python-anything profile <repo> -- node workload.mjs` | TS/JS units by observed calls. Add `--timing` before `--` for the legacy native timing report |
 | `python-anything bridge <repo> <unit>` | Rust crate with bindings for one unit, stubs in `src/port.rs` |
 | `python-anything record <crate>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
 | `python-anything explore <crate>` | Every state a class reaches, each by its shortest call sequence (`--dot` draws the graph) |
