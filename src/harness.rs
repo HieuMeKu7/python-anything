@@ -2210,6 +2210,37 @@ fn time_functions(opts: &BenchOptions, manifest: &Manifest, counts: bool) -> Res
     )?)?)
 }
 
+/// Only a TS/JS port uses both the Node driver and the Python interpreter.
+/// Resolve the same command as build before moving Node into its empty cwd.
+/// The guard outlives the driver: a watchdog kill bypasses Node's exit hook.
+fn js_worker_scratch(
+    cmd: &mut Command,
+    manifest: &Manifest,
+    load_port: bool,
+) -> Result<Option<Scratch>> {
+    if !load_port || manifest.kind != Kind::PyWorker || manifest.language != crate::lang::Lang::Ts {
+        return Ok(None);
+    }
+    let selected = crate::harness_py::python()?;
+    let python = if Path::new(&selected).is_absolute() {
+        PathBuf::from(selected)
+    } else {
+        let paths = std::env::var_os("PATH").context("no PATH for the TS/JS Python worker")?;
+        crate::process::find_on_path(&selected, &paths, None)
+            .filter(|path| path.is_absolute())
+            .context("cannot find the Python interpreter for the TS/JS worker")?
+    };
+    cmd.env(crate::harness_py::PYTHON_ENV, python);
+    let scratch = scratch_cwd(cmd)?;
+    if let Some(dir) = &scratch {
+        cmd.env(
+            "PYTHON_ANYTHING_TS_STAGE_ROOT",
+            std::path::absolute(dir.path())?,
+        );
+    }
+    Ok(scratch)
+}
+
 fn run_bench_js(
     opts: &BenchOptions,
     manifest: &Manifest,
@@ -2293,6 +2324,7 @@ fn run_bench_js(
     if let Some(dir) = opts.resolve_from {
         cmd.env("PYTHON_ANYTHING_RESOLVE_FROM", dir);
     }
+    let _worker = js_worker_scratch(&mut cmd, manifest, native.is_some())?;
     run(&mut cmd, "node")?;
     std::fs::read_to_string(&out)
         .with_context(|| format!("the bench driver wrote no timings to {}", out.display()))
@@ -3091,6 +3123,7 @@ fn run_diff_driver(
         // original's side: an enabled unit there is switched off by its own `UNIT` variable.
         cmd.env("PYTHON_ANYTHING_MODE", "new");
     }
+    let _worker = js_worker_scratch(&mut cmd, manifest, opts.module.is_none())?;
     match limit {
         None => watched(&mut cmd, &work, &cases, "node")?,
         Some(limit) => {

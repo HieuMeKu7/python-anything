@@ -34,11 +34,12 @@ fn cli(root: &Path, args: &[&str]) {
     run(common::cli().current_dir(root).args(args), 0);
 }
 
-fn report(root: &Path, args: &[&str], code: i32) -> Value {
-    let text = run(
-        common::cli().current_dir(root).args(args).arg("--json"),
-        code,
-    );
+fn report(root: &Path, args: &[&str], code: i32, python: Option<&Path>) -> Value {
+    let mut cmd = common::cli();
+    if let Some(exe) = python {
+        cmd.env("PYTHON_ANYTHING_PYTHON", exe);
+    }
+    let text = run(cmd.current_dir(root).args(args).arg("--json"), code);
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"))
 }
 
@@ -114,7 +115,12 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
     }));
 
     // Baseline only: the target is still an unimplemented stub.
-    let baseline = report(&root, &["bench", "port", "--baseline", "--min-ms", "1"], 0);
+    let baseline = report(
+        &root,
+        &["bench", "port", "--baseline", "--min-ms", "1"],
+        0,
+        Some(Path::new("missing/python.exe")),
+    );
     assert_eq!(baseline[0]["cases"], total);
     assert!(baseline[0]["original_ns"].as_f64().unwrap() > 0.);
     assert!(baseline[0].get("rust_ns").is_none());
@@ -125,11 +131,33 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
         "def sum(n: float, m: float) -> float:\n    return n + m\n",
     )
     .unwrap();
-    cli(&root, &["build", "port"]);
-    let diff = report(&root, &["diff", "port"], 0);
+    // The CLI resolves this against the caller, not the empty driver cwd
+    // or the worker stage. Use native path separators, including on Windows.
+    let venv = Path::new("Chọn Python");
+    run(
+        Command::new(common::python().unwrap())
+            .current_dir(&root)
+            .args(["-I", "-m", "venv", "--without-pip"])
+            .arg(venv),
+        0,
+    );
+    let selected = if cfg!(windows) {
+        venv.join("Scripts").join("python.exe")
+    } else {
+        venv.join("bin").join("python")
+    };
+    run(
+        common::cli()
+            .current_dir(&root)
+            .env("PYTHON_ANYTHING_PYTHON", &selected)
+            .args(["build", "port"]),
+        0,
+    );
+    let diff = report(&root, &["diff", "port"], 0, Some(&selected));
     assert_eq!(diff["passed"], total, "{diff:#}");
     assert_eq!(diff["failed"], 0);
-    let gate = report(&root, &["gate", "port", "--held-out-seed", "7"], 0);
+    // The original interpreter has the required gate tools, unlike the empty venv.
+    let gate = report(&root, &["gate", "port", "--held-out-seed", "7"], 0, None);
     assert_eq!(gate["passed"], true, "{gate:#}");
     assert_eq!(gate["behavior"], json!({"matched":total, "total":total}));
     for field in ["dropped", "unchecked_messages", "known_diffs"] {
@@ -163,7 +191,14 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
     );
 
     // Legacy JSON names are public, even for a Python worker. No speed threshold.
-    let bench = || report(&root, &["bench", "port", "--min-ms", "1"], 0);
+    let bench = || {
+        report(
+            &root,
+            &["bench", "port", "--min-ms", "1"],
+            0,
+            Some(&selected),
+        )
+    };
     let good = bench();
     assert_eq!(good[0]["fn"], "sum");
     assert_eq!(good[0]["cases"], total);
@@ -180,7 +215,7 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
     )
     .unwrap();
     cli(&root, &["build", "port"]);
-    let wrong = report(&root, &["diff", "port"], 1);
+    let wrong = report(&root, &["diff", "port"], 1, None);
     assert!(wrong["failed"].as_u64().unwrap() > 0, "{wrong:#}");
     assert!(
         wrong["mismatches"]
@@ -194,6 +229,45 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
         "{wrong:#}"
     );
     assert_eq!(bench()[0]["failing"], true);
+
+    // The Rust watchdog stops Node without letting its exit hook run.
+    // Capture the live stage from inside Python before it blocks.
+    let marker = root.join("watchdog-stage");
+    fs::write(
+        &port,
+        r#"import os, time
+
+def sum(n: float, m: float) -> float:
+    with open(os.environ["PA_TEST_STAGE"], "w", encoding="utf-8") as f:
+        f.write(os.getcwd())
+    time.sleep(60)
+    return n + m
+"#,
+    )
+    .unwrap();
+    let stopped = python_anything::process::output(
+        common::cli()
+            .current_dir(&root)
+            .env("PA_TEST_STAGE", &marker)
+            .env("PYTHON_ANYTHING_CASE_TIMEOUT", "3")
+            .env("PYTHON_ANYTHING_CALL_MS", "60000")
+            .args(["diff", "port"]),
+        Duration::from_secs(30),
+    )
+    .unwrap();
+    let error = stopped.stderr_text();
+    assert_eq!(stopped.status.code(), Some(2), "{error}");
+    assert!(error.contains("and diff was stopped"), "{error}");
+    let stage = fs::read_to_string(marker).unwrap();
+    let stage = Path::new(&stage);
+    assert!(
+        stage
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("py-port-")
+    );
+    assert!(!stage.try_exists().unwrap(), "leaked stage: {stage:?}");
     assert_eq!(fs::read_to_string(proof).unwrap(), cases);
     assert_eq!(fs::read(meta).unwrap(), provenance);
 }
@@ -338,7 +412,7 @@ console.log('missing passed')
         r#"
 const assert = require('node:assert/strict')
 const mod = require('./port/index.cjs')
-assert.throws(() => mod.echo('ok'), { failure: 'start' })
+assert.throws(() => mod.echo('ok'), { failure: 'start', message: /did not start within 1\.5s/ })
 console.log('start passed')
 "#,
         &[("PYTHON_ANYTHING_START_MS", "1500")],

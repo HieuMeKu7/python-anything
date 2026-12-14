@@ -198,7 +198,9 @@ const start = () => {
   const state = new Int32Array(new SharedArrayBuffer(8))
   const wk = { port: port1, state, id: 0, generation: ++generation }
   try {
-    wk.stage = fs.mkdtempSync(path.join(os.tmpdir(), 'py-port-'))
+    // The CLI owns this scratch directory even if its watchdog kills Node.
+    const root = process.env.PYTHON_ANYTHING_TS_STAGE_ROOT || os.tmpdir()
+    wk.stage = fs.mkdtempSync(path.join(root, 'py-port-'))
     stage(wk.stage)
     const deadline = performance.now() + START_MS
     wk.thread = new threads.Worker(__filename, {
