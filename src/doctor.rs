@@ -1143,7 +1143,9 @@ fn runtime_check(
         (Some(b), _) => b.to_string(),
     };
     if r.name == "node" && status == Status::Ok && version.is_some_and(|v| v.0 < 24) {
-        detail.push_str("; works, but `profile` through `npx` or `npm run` may need Node 24");
+        detail.push_str(
+            "; works, but `profile --timing` through `npx` or `npm run` may need Node 24",
+        );
     }
     if r.name == "ruby" && status == Status::Outdated {
         detail.push_str("; magnus/rb-sys extensions do not build on Ruby 2");
@@ -1409,7 +1411,7 @@ fn jfr_check(found: Option<PathBuf>, java_home: Option<PathBuf>, platform: Platf
         (Some(path), _) => (
             Status::Ok,
             format!(
-                "{}; `profile` reads Java recordings with it",
+                "{}; `profile --timing` reads Java recordings with it",
                 path.display()
             ),
             None,
@@ -1417,14 +1419,15 @@ fn jfr_check(found: Option<PathBuf>, java_home: Option<PathBuf>, platform: Platf
         (None, Some(path)) => (
             Status::Ok,
             format!(
-                "not on PATH; `profile` uses {}, in the JDK `/usr/libexec/java_home` names",
+                "not on PATH; `profile --timing` uses {}, in the JDK `/usr/libexec/java_home` names",
                 path.display()
             ),
             None,
         ),
         (None, None) => (
             Status::Missing,
-            "`jfr` not found (it comes with the JDK); `profile` on Java needs it".to_string(),
+            "`jfr` not found (it comes with the JDK); `profile --timing` on Java needs it"
+                .to_string(),
             RUNTIMES
                 .iter()
                 .find(|r| r.name == "javac")
@@ -2274,7 +2277,8 @@ mod tests {
         let home = jfr_check(None, Some(jdk.clone()), Platform::MacOs);
         assert_eq!(home.status, Status::Ok);
         assert!(
-            home.detail.starts_with("not on PATH; `profile` uses ")
+            home.detail
+                .starts_with("not on PATH; `profile --timing` uses ")
                 && home.detail.contains(&jdk.display().to_string()),
             "{}",
             home.detail

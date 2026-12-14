@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 pub fn schema(command: &str) -> String {
     match command {
         "analyze" => crate::analyze::SCHEMA,
-        "profile" => crate::profile::SCHEMA,
+        "profile" => crate::profile::usage::SCHEMA,
         "obligations" => crate::obligations::SCHEMA,
         "evidence" => crate::obligations::evidence::EVIDENCE_SCHEMA,
         "standing" => crate::obligations::standing::STANDING_SCHEMA,
