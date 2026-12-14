@@ -253,7 +253,7 @@ Runs the original's code or commands.
 
 Tool `bench` · CLI `python-anything bench`
 
-Time the recorded cases on the original and on the built Rust module, bridge included; speedup below 1 means the port is slower as its callers call it. Each row also has the port timed alone from Rust (`port_ns`) and the crossing (`crossing_ns`), so a slow port is told from a costly crossing. Returns the rows, the machine (load average and cores; for TS/JS the Node version against the project's engines.node, with `busy` and `node_matches`), notes, and a verdict with advice: ship, keep the slower functions, speed up the port, or port a bigger unit.
+Time recorded cases on the original and port, bridge included. TS/JS Python workers check gate-settings.json budgets and any max_slowdown per export, with isError on over-budget or unmeasured work. In rows, rust_ns is the port time (also for Python) and speedup is original_ns / rust_ns. Only native targets separate the port and crossing times and give speed advice.
 
 Runs the original's code or commands.
 
@@ -261,11 +261,12 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `resolve_from` | string |  | Resolve npm packages the original imports from this folder's node_modules. |
+| `max_slowdown` | number |  | One-run cap on Python time / original time for each TS/JS function or class scenario. Cannot relax configured budgets or be used with baseline. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
-| `explain` | boolean |  | Say per function which dominates (the original, the port alone or the crossing) and what to do about it. |
-| `counts` | boolean |  | Count the port's heap allocations per call and, for TS/JS, the original's calls into regex, Date, JSON, Intl and locale functions per call. |
-| `instructions` | boolean |  | Count the port's instructions per call with valgrind's callgrind (Linux). |
+| `explain` | boolean |  | Explain each comparison. Only native ports time the crossing separately. |
+| `counts` | boolean |  | Count native heap allocations per call and, for TS/JS, the original's calls into regex, Date, JSON, Intl and locale functions per call. |
+| `instructions` | boolean |  | Count native instructions per call with valgrind's callgrind (Linux). |
 | `baseline` | boolean |  | Time the original alone, before there is a port (TS/JS; nothing is built). |
 
 ## Fuzz port against original

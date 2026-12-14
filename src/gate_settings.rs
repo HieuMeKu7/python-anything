@@ -18,6 +18,9 @@ use crate::gate::Check;
 use crate::harness::BenchRow;
 use crate::state::Stamp;
 
+pub(crate) mod worker;
+pub use worker::BudgetReport;
+
 pub const FILE: &str = "gate-settings.json";
 /// The rows the last `bench` printed, stamped with the port version it timed.
 pub const LAST_BENCH: &str = ".python-anything/last-bench.json";
@@ -39,7 +42,7 @@ pub struct Settings {
     pub anneal: crate::anneal::Mode,
 }
 
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Budget {
     /// The port may take at most this many times the original's time per call, bridge included.
@@ -52,12 +55,24 @@ impl Settings {
     /// The crate's settings, `None` without a file. A field it does not know is an error, so a
     /// misspelled budget is never skipped.
     pub fn load(crate_dir: &Path) -> Result<Option<Settings>> {
+        Self::read(crate_dir, false)
+    }
+
+    fn read(crate_dir: &Path, strict: bool) -> Result<Option<Settings>> {
         let path = crate_dir.join(FILE);
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            return Ok(None);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(_) if !strict => return Ok(None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !path.is_symlink() => {
+                return Ok(None);
+            }
+            Err(e) => return Err(e).with_context(|| format!("reading {FILE}")),
         };
         let settings: Settings =
             serde_json::from_str(&text).with_context(|| format!("reading {FILE}"))?;
+        if strict && !settings.budgets.is_empty() {
+            worker::validate_limits(&text)?;
+        }
         for (name, budget) in &settings.budgets {
             for (field, value) in [
                 ("max_times_original", budget.max_times_original),
@@ -106,8 +121,12 @@ fn check(passed: bool, detail: String, fix: Option<String>) -> Option<Check> {
 }
 
 /// The `budgets` check: `None` without budgets. It reads the last `bench` of this port version
-/// and never runs one; without such a run it passes and says so.
+/// and never runs one. Python budgets require a current measurement; for native
+/// targets a missing run remains advisory.
 pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
+    if manifest.kind == crate::bridge::Kind::PyWorker {
+        return worker::gate(crate_dir, manifest);
+    }
     let settings = match Settings::load(crate_dir) {
         Ok(Some(settings)) if !settings.budgets.is_empty() => settings,
         Ok(_) => return None,

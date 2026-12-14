@@ -1,9 +1,35 @@
 ---
 title: Bench
-description: bench times the recorded cases on the original and on the Rust, bridge included, and gives a verdict. Rust is not always faster.
+description: Measure the original and port with the bridge included. Check an optional slowdown limit for TS/JS ports in Python.
 ---
 
 # Bench
+
+## Python slowdown budgets
+
+For a TS/JS unit ported to Python, run this after recording, implementing and replaying the port:
+
+```sh
+python-anything bench python/text-py --max-slowdown 5 --json
+```
+
+The example allows **up to five times the original time** for each function or class,
+including the bridge. A class measurement covers a whole scenario (construction and calls).
+A fast export cannot cancel a slow one. Choose the limit for your own workload. Each side
+runs complete passes after warmup for at least `--min-ms` milliseconds (default 200).
+
+- For a persistent policy, set [budgets in gate-settings.json](/docs/concepts/gate#budgets).
+  The flag adds a ceiling for this run only. It cannot relax a configured limit.
+- A budgeted run prints `rows`, `budget.passed` and `budget.exports` in JSON. Each export
+  shows its limit, measured `slowdown` (Python / original) if valid and any problem.
+  Exit 1 means a limit failed or a required timing was missing, invalid or did not
+  match the recording. Exit 2 means the options, setup or measurement failed.
+- Without a budget, JSON stays an array of timing rows. The historical key `rust_ns`
+  means time through the port, even for Python. `speedup` is the inverse of slowdown.
+- `--baseline` runs the original alone, skips budgets and cannot be used with
+  `--max-slowdown`. A baseline never substitutes for a measured comparison.
+
+## Native targets
 
 ```sh
 python-anything bench <crate>

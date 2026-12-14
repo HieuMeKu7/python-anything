@@ -26,6 +26,10 @@ pub struct Options<'a> {
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub machine: Machine,
+    #[serde(skip)]
+    pub worker: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub budget: Option<crate::gate_settings::BudgetReport>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<BenchRow>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -37,6 +41,21 @@ pub struct Report {
 }
 
 pub fn run(opts: &Options) -> Result<Report> {
+    run_with_budget(opts, None)
+}
+
+/// A command-line cap is a one-run constraint, never a change to gate policy.
+pub fn run_with_budget(opts: &Options, max_slowdown: Option<f64>) -> Result<Report> {
+    if let Some(cap) = max_slowdown {
+        anyhow::ensure!(
+            cap.is_finite() && cap > 0.0,
+            "--max-slowdown must be a finite number above 0"
+        );
+        anyhow::ensure!(
+            !opts.baseline,
+            "--max-slowdown needs a port; omit --baseline"
+        );
+    }
     let crate_dir = std::path::absolute(opts.bench.crate_dir)?;
     let manifest = Manifest::load(&crate_dir).ok();
     let machine = machine(manifest.as_ref());
@@ -56,29 +75,43 @@ pub fn run(opts: &Options) -> Result<Report> {
         }
         return Ok(Report {
             machine,
+            worker: false,
+            budget: None,
             rows: Vec::new(),
             baseline,
             notes,
             explain: Vec::new(),
         });
     }
-    let mut rows = crate::harness::bench_with(&opts.bench, opts.counts)?;
+    let (mut rows, budget) = crate::harness::bench_checked(&opts.bench, opts.counts, max_slowdown)?;
     let manifest = Manifest::load(&crate_dir)?;
-    notes.extend(port_alone(
-        &crate_dir,
-        &manifest,
-        opts.bench.min_ms,
-        &mut rows,
-        opts.counts,
-        opts.instructions,
-    ));
+    let worker = manifest.kind == crate::bridge::Kind::PyWorker;
+    if worker {
+        notes.push(
+            "Python timings include the bridge. A class call is a whole recorded scenario.".into(),
+        );
+        if opts.counts || opts.instructions {
+            notes.push("Allocation and instruction counts are native-only.".into());
+        }
+    } else {
+        notes.extend(port_alone(
+            &crate_dir,
+            &manifest,
+            opts.bench.min_ms,
+            &mut rows,
+            opts.counts,
+            opts.instructions,
+        ));
+    }
     let explain = if opts.explain {
-        explain_lines(&rows, manifest.language)
+        explain_target(&rows, manifest.language, worker)
     } else {
         Vec::new()
     };
     Ok(Report {
         machine,
+        worker,
+        budget,
         rows,
         baseline: Vec::new(),
         notes,
@@ -675,6 +708,10 @@ pub fn callgrind_total(text: &str) -> Option<f64> {
 }
 
 pub fn explain_lines(rows: &[BenchRow], lang: Lang) -> Vec<String> {
+    explain_target(rows, lang, false)
+}
+
+fn explain_target(rows: &[BenchRow], lang: Lang, worker: bool) -> Vec<String> {
     let mut lines = Vec::new();
     for r in rows {
         let o = r.original_ns;
@@ -738,8 +775,9 @@ pub fn explain_lines(rows: &[BenchRow], lang: Lang) -> Vec<String> {
                 .collect();
             let _ = write!(
                 line,
-                " The original makes, per call: {} (the port has to do that work in Rust).",
-                calls.join(", ")
+                " The original makes, per call: {} (the port has to do that work in {}).",
+                calls.join(", "),
+                if worker { "Python" } else { "Rust" }
             );
         }
         lines.push(line);
@@ -748,17 +786,46 @@ pub fn explain_lines(rows: &[BenchRow], lang: Lang) -> Vec<String> {
 }
 
 pub fn table_lines(rows: &[BenchRow]) -> Vec<String> {
+    target_table(rows, false)
+}
+
+pub fn target_table(rows: &[BenchRow], worker: bool) -> Vec<String> {
     let opt = |v: Option<f64>| v.map_or_else(|| "-".to_string(), |v| format!("{v:.0}"));
-    let mut lines = vec![format!(
-        "{:<24} {:>6} {:>12} {:>12} {:>12} {:>12} {:>12}",
-        "function", "cases", "orig ns/call", "port alone", "crossing", "Rust ns/call", "speedup"
-    )];
+    let mut lines = vec![if worker {
+        format!(
+            "{:<24} {:>6} {:>12} {:>14} {:>12}",
+            "export", "cases", "orig ns/call", "Python ns/call", "Python/orig"
+        )
+    } else {
+        format!(
+            "{:<24} {:>6} {:>12} {:>12} {:>12} {:>12} {:>12}",
+            "function",
+            "cases",
+            "orig ns/call",
+            "port alone",
+            "crossing",
+            "Rust ns/call",
+            "speedup"
+        )
+    }];
     for r in rows {
         let mark = if r.failing {
             "  cases do not match"
         } else {
             ""
         };
+        if worker {
+            let ratio = if r.failing {
+                "not compared".into()
+            } else {
+                format!("{:.3}x", r.rust_ns / r.original_ns)
+            };
+            lines.push(format!(
+                "{:<24} {:>6} {:>12.1} {:>14.1} {ratio:>12}{mark}",
+                r.name, r.cases, r.original_ns, r.rust_ns
+            ));
+            continue;
+        }
         lines.push(format!(
             "{:<24} {:>6} {:>12.0} {:>12} {:>12} {:>12.0} {:>12}{mark}",
             r.name,

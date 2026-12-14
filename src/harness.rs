@@ -2074,6 +2074,16 @@ pub fn bench(opts: &BenchOptions) -> Result<Vec<BenchRow>> {
 }
 
 pub fn bench_with(opts: &BenchOptions, counts: bool) -> Result<Vec<BenchRow>> {
+    bench_checked(opts, counts, None).map(|(rows, _)| rows)
+}
+
+/// Keep the recording lock through measurement, comparison, budget evaluation and saving.
+/// Never read a previous run to decide whether this run passed.
+pub(crate) fn bench_checked(
+    opts: &BenchOptions,
+    counts: bool,
+    max_slowdown: Option<f64>,
+) -> Result<(Vec<BenchRow>, Option<crate::gate_settings::BudgetReport>)> {
     if opts.min_ms == 0 {
         bail!("`--min-ms` must be at least 1");
     }
@@ -2097,6 +2107,20 @@ pub fn bench_with(opts: &BenchOptions, counts: bool) -> Result<Vec<BenchRow>> {
         ..*opts
     };
     let manifest = manifest?;
+    let limits = crate::gate_settings::worker::Limits::load(&crate_dir, &manifest, max_slowdown)?;
+    let worker = manifest.kind == Kind::PyWorker && manifest.language == crate::lang::Lang::Ts;
+    let provenance = worker
+        .then(|| crate::gate_settings::worker::provenance(&crate_dir))
+        .flatten();
+    if worker {
+        // An interrupted or unsuccessful new measurement must not leave a previous
+        // passing measurement in place for gate.
+        clear_bench_timings(&crate_dir.join(crate::gate_settings::LAST_BENCH))?;
+        crate::gate::check_worker_files(&crate_dir, &manifest)?;
+        if limits.is_some() {
+            crate::gate_settings::worker::verify_recording(&crate_dir, &manifest)?;
+        }
+    }
     check_recorded(&crate_dir.join(CASES))?;
     let mut rows = time_functions(opts, &manifest, counts)?;
     let diff = DiffOptions {
@@ -2111,13 +2135,29 @@ pub fn bench_with(opts: &BenchOptions, counts: bool) -> Result<Vec<BenchRow>> {
         .with_context(|| format!("reading {}", cases_path.display()))?;
     // `diff_exact` and `settle`, not `diff_full`: a bench is not a change to the port, so it adds
     // nothing to the match trend.
-    let outcome = settle(&diff, diff_exact(&diff)?)?;
+    let exact = diff_exact(&diff)?;
+    // Known differences (including a quick exception) aren't timings of the
+    // same work. Keep the strict verdict in worker rows even if a budget is
+    // added only later, when gate reads the saved measurements.
+    let outcome = if worker { exact } else { settle(&diff, exact)? };
     let counts = counts_from_cases_text(&cases_path, &cases, &outcome)?;
     for row in &mut rows {
-        row.failing = failing(&row.name, &outcome, &counts);
+        row.failing |= failing(&row.name, &outcome, &counts);
     }
-    crate::gate_settings::save_bench(&crate_dir, stamp, &rows);
-    Ok(rows)
+    if worker {
+        anyhow::ensure!(
+            stamp.port == crate::state::port_version(&crate_dir)
+                && provenance == crate::gate_settings::worker::provenance(&crate_dir),
+            "port or recording changed during bench; rerun bench"
+        );
+    }
+    let budget = limits.map(|limits| limits.evaluate(&crate_dir, &rows, &counts));
+    if worker {
+        crate::gate_settings::worker::save(&crate_dir, &stamp, &rows, provenance);
+    } else {
+        crate::gate_settings::save_bench(&crate_dir, stamp, &rows);
+    }
+    Ok((rows, budget))
 }
 
 fn failing(row: &str, outcome: &DiffOutcome, counts: &BTreeMap<String, (usize, usize)>) -> bool {
@@ -2291,6 +2331,7 @@ fn run_bench_js(
             "functions": modules,
             "classes": class_modules,
             "asyncFunctions": async_functions,
+            "worker": native.is_some() && manifest.kind == Kind::PyWorker,
         }))?,
     )?;
     let script = work.join("bench.mjs");
@@ -5568,7 +5609,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const [modulesPath, nativePath, casesPath, outPath, minMs] = process.argv.slice(2)
-const { functions: modules, classes: classModules, asyncFunctions } = JSON.parse(readFileSync(modulesPath, 'utf8'))
+const { functions: modules, classes: classModules, asyncFunctions, worker } = JSON.parse(readFileSync(modulesPath, 'utf8'))
 const baseline = nativePath === '-'
 const loaded = baseline ? {} : await import(pathToFileURL(nativePath).href)
 const native = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
@@ -5630,13 +5671,17 @@ for (const c of cases.filter(c => c.class)) {
 }
 for (const c of cases.filter(c => !c.class)) {
   if (!byFn.has(c.fn)) byFn.set(c.fn, [])
-  byFn.get(c.fn).push(c.args.map(dec))
+  byFn.get(c.fn).push(c.args)
 }
+// Application exceptions count as calls. A transport/worker failure during
+// timing must not pass just because the subsequent replay in a fresh process works.
+let workerFailed = false
+const caught = e => { if (worker && e?.failure) workerFailed = true }
 // Time whole passes over the cases until `minMs` has passed; errors count as calls.
 const time = (fn, argsList) => {
   const pass = () => {
     for (const args of argsList) {
-      try { fn(...args) } catch {}
+      try { fn(...args) } catch (e) { caught(e) }
     }
   }
   pass()
@@ -5648,7 +5693,7 @@ const time = (fn, argsList) => {
 const timeAsync = async (fn, argsList) => {
   const pass = async () => {
     for (const args of argsList) {
-      try { await fn(...args) } catch {}
+      try { await fn(...args) } catch (e) { caught(e) }
     }
   }
   await pass()
@@ -5658,20 +5703,44 @@ const timeAsync = async (fn, argsList) => {
   return (performance.now() - start) * 1e6 / (passes * argsList.length)
 }
 const rows = []
-for (const [name, argsList] of byFn) {
+for (const [name, encoded] of byFn) {
+  const decode = () => encoded.map(args => args.map(dec))
+  const argsList = decode()
   const original = (await import(pathToFileURL(modules[name]).href))[name]
   const rust = native[name]
   if (typeof original !== 'function' || (!baseline && typeof rust !== 'function')) continue
   const isAsync = asyncFunctions.includes(name)
   const timer = isAsync ? timeAsync : time
-  const originalNs = await timer(original, argsList)
+  // On mutable inputs, prepare fresh arguments for each side and each pass,
+  // outside the clock. Otherwise the port gets the original's mutated data.
+  const mutable = worker && argsList.some(args => args.some(a => a !== null && typeof a === 'object'))
+  const measure = async fn => {
+    if (!mutable) return timer(fn, argsList)
+    const pass = async args => {
+      for (const a of args) {
+        try { isAsync ? await fn(...a) : fn(...a) } catch (e) { caught(e) }
+      }
+    }
+    await pass(decode())
+    let elapsed = 0, passes = 0
+    do {
+      const args = decode()
+      const start = performance.now()
+      await pass(args)
+      elapsed += performance.now() - start
+      passes++
+    } while (elapsed < Number(minMs))
+    return elapsed * 1e6 / (passes * argsList.length)
+  }
+  const originalNs = await measure(original)
   const calls = counting ? { original_calls: await countCalls(original, argsList, isAsync) } : {}
   if (baseline) {
     rows.push({ fn: name, cases: argsList.length, original_ns: originalNs, ...calls })
     continue
   }
-  const rustNs = await timer(rust, argsList)
-  rows.push({ fn: name, cases: argsList.length, original_ns: originalNs, rust_ns: rustNs, speedup: originalNs / rustNs, ...calls })
+  workerFailed = false // Only worker failures, not custom fields thrown by the original.
+  const rustNs = await measure(rust)
+  rows.push({ fn: name, cases: argsList.length, original_ns: originalNs, rust_ns: rustNs, speedup: originalNs / rustNs, failing: workerFailed, ...calls })
 }
 // Classes: time whole scenarios (construct, then every call).
 const play = (Class, list) => () => {
@@ -5679,9 +5748,9 @@ const play = (Class, list) => () => {
     try {
       const instance = new Class(...c.ctor.map(dec))
       for (const call of c.calls) {
-        try { instance[call.method](...call.args.map(dec)) } catch {}
+        try { instance[call.method](...call.args.map(dec)) } catch (e) { caught(e) }
       }
-    } catch {}
+    } catch (e) { caught(e) }
   }
 }
 for (const [name, list] of scenarios) {
@@ -5700,8 +5769,9 @@ for (const [name, list] of scenarios) {
     rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs })
     continue
   }
+  workerFailed = false
   const rustNs = timeAll(play(rust, list))
-  rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs, rust_ns: rustNs, speedup: originalNs / rustNs })
+  rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs, rust_ns: rustNs, speedup: originalNs / rustNs, failing: workerFailed })
 }
 writeFileSync(outPath, JSON.stringify(rows))
 "#;
