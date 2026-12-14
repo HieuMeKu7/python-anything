@@ -15,8 +15,7 @@ a service into an existing Python codebase. Speed is not the reason. So every fe
 to make the port faster (profiling hot paths, batching, binary wires, allocators) is postponed. An optional
 slowdown budget checks regressions without using speed to rank what to port.
 
-Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use),
-packaging to PyPI and Android. Windows support here covers
+Out of scope for v1: packaging to PyPI and Android. Windows support here covers
 the TS/JS-to-Python worker only, not the other M7 language adapters.
 
 ## 2. How to read the labels
@@ -584,7 +583,19 @@ reuse `rust/app-cases` without rewriting the recording. Wire commands or routes 
 ports behind kill switches. Lift requires settled obligations, fresh unit gates and complete
 zero-fallback replays of both the mixed app and its standalone Python copy.
 
-**Later, by decision:** Python as a source.
+**Python as a source: implementation plan.** Use this opt-in path to replace a trusted
+Python unit with an independent, pure Python implementation. Keep PyO3 as the default.
+
+1. Add explicit `bridge --kind py-worker` for annotated, synchronous, module-level functions
+   in one Python file. Start with positional calls and a bounded set of scalar and container
+   types. Refuse unsupported signatures and observations rather than guessing conversions.
+2. Record the original in a separate interpreter. Replay the same calls in a pinned,
+   isolated worker that imports the new package, never the original. Compare types as well as
+   values, and exception classes separately from their messages. Treat protocol errors as
+   infrastructure failures, not as matching exceptions.
+3. Verify through the CLI: unchanged evidence, fresh held-out calls, gate and selftest,
+   deliberate wrong implementations and native regressions. Document the supported subset;
+   do not imply arbitrary Python, side effects or application switching are covered.
 
 **By decision, usage-based `profile`:** rank units in a trusted original Node workload by
 observed calls. This optional step does not reorder `go` or write recordings.
