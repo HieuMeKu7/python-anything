@@ -32,7 +32,7 @@ Omit `--kind` for the JNI bridge. The measurements below are for Rust, not Pytho
 | Needs | JDK 17+ (`javac` and `java`) |
 | Status | Verified on JDK 21 behind a facade: 4,492/4,492 (226 throw), gate passes |
 
-Batches are `new FnBatch(items)`; close them when done. `profile` uses JFR.
+Batches are `new FnBatch(items)`; close them when done. `profile --timing` uses JFR.
 
 ## What a port has to get right
 

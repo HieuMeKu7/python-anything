@@ -177,15 +177,16 @@ Runs the built port against recorded cases.
 
 Tool `profile` · CLI `python-anything profile`
 
-Run a real workload (a command: node or python3 script, `go test -bench`, java, ruby) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, and which loops to batch (`bridge` with `batch`). Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in Rust.
+Run a trusted Node command in the repository with the original enabled, not in a sandbox. Rank analyzed TS/JS units by observed function calls, including internal calls, not time (profile@2). Only calls in executed source files count; no source-map guesses. No calls or a failed run is an error. Set timing for the legacy native time profile (profile@1) instead.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
-| `command` | string[] | yes | The workload, run in root: ["node", "bench.mjs"]. |
-| `lang` | string |  | Detected from the repository when omitted. |
+| `command` | string[] | yes | The workload, run in root: ["node", "workload.mjs"]. |
+| `lang` | string |  | Detected when omitted; only ts supports call counts. |
+| `timing` | boolean |  | Use the legacy timing profiler instead (Node, Python, go test, Java or Ruby). |
 
 ## Port and verify the next unit
 
