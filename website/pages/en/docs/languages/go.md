@@ -18,7 +18,8 @@ Return all integer result slots even when the final error is non-nil. Use
 `None` for nil or the exact exported sentinel name for an error, not its text.
 Native recordings cannot prove these properties. Use Go, Python 3.10+, ruff,
 pytest and mypy. The worker does not need cgo or support automatic switching,
-shadowing, wrapped errors, panic emulation or Windows transport.
+shadowing, wrapped errors or panic emulation. On Windows, check that
+`go env GOOS` reports `windows`.
 
 ## Native Rust bridge (default)
 

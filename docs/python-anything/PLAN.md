@@ -193,7 +193,8 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 
 ## 5. Modules in `src/`
 
-Line counts are from `wc -l`. Totals for all `.rs` under `src/` (236k lines):
+Line counts and shares are from the original `wc -l` inventory (236k lines of Rust under
+`src/`), not a recount after M7. The M7 labels below reflect the merged worker adapters.
 
 | Label | Lines | Share |
 | --- | --- | --- |
@@ -231,17 +232,17 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `codegen.rs` | 3604 | RETARGET | Section 6. |
 | `codegen_batch.rs` | 1269 | LATER | |
 | `codegen_batch_native.rs` | 1843 | LATER | |
-| `codegen_c.rs` | 1232 | LATER | C source: retarget when C is added. |
-| `codegen_csharp.rs` | 1525 | LATER | Same, for C#. |
+| `codegen_c.rs` | 1232 | RETARGET | Wrapper for `int32_t` and `uint32_t` functions. |
+| `codegen_csharp.rs` | 1525 | RETARGET | Public static methods with `int` or `int?` arguments and results. |
 | `codegen_ffi.rs` | 554 | RETARGET | Its JSON dispatcher is the model for `worker.py` (D2). |
-| `codegen_go.rs` | 3305 | LATER | Go wrapper over the worker when Go is added. |
-| `codegen_java.rs` | 3092 | LATER | |
-| `codegen_kotlin.rs` | 11 | LATER | |
-| `codegen_php.rs` | 1239 | LATER | |
-| `codegen_powershell.rs` | 705 | LATER | |
+| `codegen_go.rs` | 3305 | RETARGET | `int64` inputs and results with an optional trailing `error`. |
+| `codegen_java.rs` | 3092 | RETARGET | Public static methods taking one non-null `String` and returning primitive `int`. |
+| `codegen_kotlin.rs` | 11 | RETARGET | One `@JvmStatic` object method with signature `(Int?) -> Int?`. |
+| `codegen_php.rs` | 1239 | RETARGET | Typed top-level functions with scalars, lists or string-keyed maps. |
+| `codegen_powershell.rs` | 705 | RETARGET | Scalar `.ps1` functions with ordered success-stream output. |
 | `codegen_py.rs` | 3445 | KEEP | Native PyO3 stays the default. The explicit Python source worker uses `py_worker/python.rs`. |
-| `codegen_ruby.rs` | 1903 | LATER | |
-| `codegen_swift.rs` | 1098 | LATER | |
+| `codegen_ruby.rs` | 1903 | RETARGET | Module functions with positional and keyword arguments. |
+| `codegen_swift.rs` | 1098 | RETARGET | One `(_: Int?, max: Int = 100) throws -> Int` function with `ScoreError`. |
 | `codegen_tswire.rs` | 1117 | LATER | Binary wire, a speed feature. |
 | `crates.rs` + `crates.toml` | 477 + 1395 | RETARGET | Section 6. |
 | `delivery.rs` | 1272 | KEEP | |
@@ -261,16 +262,16 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `gate_settings.rs` | 471 | KEEP | Drop the `anneal` key. |
 | `go.rs` | 2140 | LATER | |
 | `harness.rs` | 7826 | RETARGET | Section 6. |
-| `harness_c.rs` | 1097 | LATER | Record half works now; diff half when C is added. |
-| `harness_csharp.rs` | 435 | LATER | Same. |
-| `harness_go.rs` | 333 | LATER | Same. |
-| `harness_java.rs` | 381 | LATER | Same. |
-| `harness_kotlin.rs` | 412 | LATER | Same. |
-| `harness_php.rs` | 367 | LATER | Same. |
-| `harness_powershell.rs` | 441 | LATER | Same. |
+| `harness_c.rs` | 1097 | RETARGET | Check each scalar result before narrowing; a crash is not a result. |
+| `harness_csharp.rs` | 435 | RETARGET | Use separate assemblies for the original and worker; check overflow. |
+| `harness_go.rs` | 333 | RETARGET | Check all result slots, including partial results and sentinel identity. |
+| `harness_java.rs` | 381 | RETARGET | Replay UTF-16 code units and distinguish declared errors from worker failures. |
+| `harness_kotlin.rs` | 412 | RETARGET | Replay the boxed signature without the original jar; distinguish null from zero. |
+| `harness_php.rs` | 367 | RETARGET | Replay through the staged wrapper; check scalar types, key order and exceptions. |
+| `harness_powershell.rs` | 441 | RETARGET | Compare `ps_stream` as well as the scalar result. |
 | `harness_py.rs` | 1553 | RETARGET | Section 6: its `DRIVER_PY` codec is the base of `worker.py`. |
-| `harness_ruby.rs` | 470 | LATER | Same as the other languages. |
-| `harness_swift.rs` | 1161 | LATER | |
+| `harness_ruby.rs` | 470 | RETARGET | Replay through the Ruby wrapper and distinguish `ArgumentError` from worker failures. |
+| `harness_swift.rs` | 1161 | RETARGET | Require both arguments; compare the `ScoreError` case and its payload. |
 | `http.rs` | 4535 | KEEP | |
 | `http_flow.rs` | 259 | KEEP | |
 | `js_number.rs` | 121 | KEEP | Test-only; the reference for `pyjs` number printing. |
@@ -321,7 +322,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | Module | Label | Note |
 | --- | --- | --- |
 | `lang/mod.rs`, `lang/syntax.rs`, `lang/effects.rs` | KEEP | |
-| `lang/c.rs`, `csharp.rs`, `go.rs`, `java.rs`, `kotlin.rs`, `php.rs`, `powershell.rs`, `ruby.rs`, `swift.rs`, `python.rs` | KEEP | Their exports and types land in the same TS-like type dialect, which is what the Python stub generator reads. Each plugin's package-to-crate table moves with `crates.toml`. They are only reachable once that language's codegen and harness are retargeted. |
+| `lang/c.rs`, `csharp.rs`, `go.rs`, `java.rs`, `kotlin.rs`, `php.rs`, `powershell.rs`, `ruby.rs`, `swift.rs`, `python.rs` | KEEP | Their exports and types land in the same TS-like type dialect, which is what the Python stub generator reads. Each plugin's package-to-crate table moves with `crates.toml`. For the supported signatures, use `--kind py-worker` (see the [worker guide](worker.md)). |
 
 ### `src/obligations/` (43.6k lines)
 
@@ -351,9 +352,10 @@ errors re-thrown as their JS class). `parse_port()` reads `port.py` signatures i
 Cargo.toml writing and dependency handling go away.
 
 **`codegen_ffi.rs`.** The Rust dispatcher it generates becomes the reference for `worker.py`'s
-protocol (D2). When Go, Ruby or Java are added, their wrappers (in `codegen_go.rs` and friends)
-switch from calling a C symbol to writing a JSON line to the worker. Decode `ok`, intentional
-`error` and typed `failure`; old `panic` replies are historical failures, not application errors.
+protocol (D2). The M7 `codegen_*.rs` modules generate wrappers and Python workers for the
+supported signatures. The matching `harness_*.rs` modules record the original and replay
+against the worker. Native bridges remain the default. Distinguish `ok`, intentional `error`
+and typed `failure`; old `panic` replies are historical failures, not application errors.
 
 **`harness.rs`.** Case generation, `record_cases`, recording safety, secrets checks and the JS
 drivers stay. `build`, `ensure_built`, `stale_build` and the wasm and linker helpers become

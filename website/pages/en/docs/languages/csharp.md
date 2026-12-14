@@ -19,8 +19,8 @@ Keep null distinct from zero. The host binds omitted arguments, so an
 explicit zero must stay zero. When the C# source uses `checked` addition,
 raise `OverflowError` for signed 32-bit overflow instead of wrapping or
 returning an out-of-range value. This subset excludes overloads, external
-packages, by-reference arguments, other application exceptions, Windows
-hosts and automatic switching.
+packages, by-reference arguments, other application exceptions and automatic
+switching.
 
 ## Native Rust bridge (default)
 
@@ -44,4 +44,4 @@ python-anything app front-door .
 
 Public static methods bridge through P/Invoke; the ones that cannot cross stay in C# with the reason.
 
-The Linux job requires the .NET SDK for native and Python worker tests. Windows workers are not supported. [Kotlin](/docs/languages/kotlin), [PowerShell](/docs/languages/powershell) and [Swift](/docs/languages/swift) have their own pages; open an issue (or upvote one) for a language that is missing.
+The Linux job requires the .NET SDK for native and Python worker tests. The Windows job tests the Python worker with .NET SDK 10 or newer. [Kotlin](/docs/languages/kotlin), [PowerShell](/docs/languages/powershell) and [Swift](/docs/languages/swift) have their own pages; open an issue (or upvote one) for a language that is missing.

@@ -19,7 +19,8 @@ one result of either type. For an unsigned increment, use
 rejects Booleans, floats and values outside the declared range rather than
 narrowing them. A crash or missing response is not a valid result. Record
 new cases; do not reuse native evidence. No pointers, buffers, plain `int`,
-Windows workers, deployment or automatic switching in this subset.
+deployment or automatic switching in this subset. On Windows, use x64 Python
+and MinGW-w64 GCC. Each case runs in a fresh process instead of using `fork`.
 
 ## Native Rust bridge (default)
 

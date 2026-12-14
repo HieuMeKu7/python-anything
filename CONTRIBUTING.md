@@ -22,15 +22,15 @@ skip a part whose runtime is missing, so install the ones you touch:
 | --- | --- |
 | TypeScript/JavaScript | Node 24 (22.6+ works except for `profile`) |
 | Python | Python 3.10+ |
-| C | `cc` and Python 3.10+ with ctypes and fork; for the Python worker, C11, ruff, pytest and mypy |
-| Go | Go 1.22+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
+| C | Python 3.10+ with `ctypes`; native: `cc` and `fork`; Python worker: C11 (`cc` and `fork` on Unix, x64 MinGW-w64 GCC and x64 Python on Windows), ruff, pytest and mypy |
+| Go | Go 1.22+; for the Python worker, Python 3.10+, ruff, pytest and mypy |
 | Ruby | Ruby 3.x; the Python worker also needs Python 3.10+, ruff, pytest and mypy |
-| Java | JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
-| Kotlin | `kotlinc` and a JDK 17+; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
+| Java | JDK 17+; for the Python worker, Python 3.10+, ruff, pytest and mypy |
+| Kotlin | `kotlinc` and a JDK 17+; for the Python worker, Python 3.10+, ruff, pytest and mypy. On Windows set `KOTLIN_HOME` or put the compiler's `bin` on `PATH` |
 | PHP | 64-bit PHP 8+ CLI; FFI for native ports, or `proc_open`, Python 3.10+, ruff, pytest and mypy for the Python worker |
-| C# | the .NET SDK; for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
-| PowerShell | PowerShell 7.4+ (`pwsh`); for the Python worker, Unix, Python 3.10+, ruff, pytest and mypy |
-| Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`); for the Python worker, 64-bit Unix, Python 3.10+, ruff, pytest and mypy |
+| C# | the .NET SDK; for the Python worker, SDK 10+ on Windows, Python 3.10+, ruff, pytest and mypy |
+| PowerShell | PowerShell 7.4+ (`pwsh`); for the Python worker, Python 3.10+, ruff, pytest and mypy |
+| Swift | Xcode or a Swift 5.9+ toolchain (`swiftc`); for the Python worker, 64-bit Unix or [Windows x64 with Swift 6.4.3](docs/python-anything/worker.md#swift-scores), Python 3.10+, ruff, pytest and mypy |
 | wasm bridges | `rustup target add wasm32-unknown-unknown` and the matching `wasm-bindgen-cli` |
 
 ```sh

@@ -28,7 +28,8 @@ ranks analyzed TS/JS units by observed calls from a trusted Node workload.
 - **The checks**: `gate`'s held-out step, cheat guard and import walk were Verified on the Maskito
   port; `selftest` plants wrong TS/JS and Python ports and requires each to be refused.
 - **Not measured yet**: the skill in agent runs, and Kotlin, PowerShell and Swift on a real
-  project. Not in CI: the Android tests. Swift runs in the macOS job only. Ubuntu also requires PHP, Kotlin and C#.
+  project. Not in CI: the Android tests. The Swift worker runs on Ubuntu, macOS and
+  Windows x64. Ubuntu also requires PHP, Kotlin and C#.
 
 Read one language only: `python-anything explain status <lang>` (`ts`, `python`, `go`, `ruby`,
 `java`, `kotlin`, `c`, `php`, `csharp`, `powershell`, `swift`) prints this summary, that
@@ -234,14 +235,15 @@ fails the job. Ubuntu also requires PHP 8+ CLI, runs the native suite with FFI, 
 tests the opt-in PHP Python worker without FFI (`tests/php_worker.rs`). The worker
 requires `proc_open`, 64-bit PHP and Python gate tools. The Ubuntu PowerShell job
 also requires the opt-in Python worker tests (`tests/powershell_worker.rs`) with
-fresh success-stream recordings and strict mypy. The Windows job exercises
-the native P/Invoke path only. No CI job installs
+fresh success-stream recordings and strict mypy. On Windows, separate jobs test
+PowerShell's native P/Invoke bridge and the Python worker. No CI job installs
 the Android NDK or an Android device, so the Android tests skip and run only on a machine that has
 them: that row is **not in CI**.
 The macOS job also requires `swiftc` for native tests (GitHub's images ship Xcode). A test that skips without its tool says so in the test log, but
-the run still passes: a green CI run covers only the tools the job requires. The Windows job runs only the
-`app::tests::shell_words` unit tests and the `analyze`, `diff_missing_folder`, `doctor` and `native`
-suites; the rest of `cargo test` runs on Ubuntu and macOS.
+the run still passes: a green CI run covers only the tools the job requires. The Windows job
+runs selected suites, not all of `cargo test`. It requires the TS/JS and Python source workers,
+the nine opt-in M7 workers and all seven `app_python` tests, including HTTP replay and lift.
+These checks are separate from the native Rust bridges in `tests/native.rs`.
 `crates/js-compat` has its own job on Ubuntu with Node 24 required: its unit tests and
 `tests/node_oracle.rs`, which compares the regex engine, strings, numbers, `sort`, `Math.round` and
 `Date` in 7 zones with that Node on about 29,000 generated cases (0 differences on macOS arm64,

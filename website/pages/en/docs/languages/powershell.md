@@ -17,8 +17,8 @@ Return a list of emissions: `[]` is silence, `[None]` is one null, `[[1, 2]]`
 is one array and `[1, 2]` is two items. Old native recordings do not preserve
 these distinctions. Record anew without editing them. Test the verifier with
 `python-anything selftest --lang powershell --strict`. This worker does not
-handle modules, pipeline input, other output streams, automatic switching,
-shadowing or Windows transport.
+handle modules, pipeline input, other output streams, automatic switching
+or shadowing. On Windows, use `pwsh` 7.4+ rather than Windows PowerShell 5.1.
 
 ## Native Rust bridge (default)
 

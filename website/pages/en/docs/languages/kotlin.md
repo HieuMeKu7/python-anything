@@ -19,7 +19,8 @@ Both JVM positions are boxed. Keep an explicit null distinct from zero;
 an increment at `Int.MAX_VALUE` must wrap to `Int.MIN_VALUE`. The port
 performs the wrap. The worker rejects Booleans, floats and integers outside
 the signed range. Overloads, defaults, top-level functions, source exceptions,
-Android, Windows and automatic rollout are outside this subset.
+Android and automatic rollout are outside this subset. On Windows, set
+`KOTLIN_HOME` to the compiler distribution or put its `bin` on `PATH`.
 
 ## Native Rust bridge (default)
 
