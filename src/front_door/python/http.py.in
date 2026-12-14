@@ -6,6 +6,7 @@ import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import unquote
 
 # One capture per segment, with optional literal prefix/suffix and doubled braces.
@@ -181,6 +182,12 @@ class _Server(ThreadingHTTPServer):
     def __init__(self, address, handler):
         self.slots = threading.BoundedSemaphore(32)
         super().__init__(address, handler)
+
+    def server_bind(self):
+        # HTTPServer does a reverse lookup between bind and listen. This
+        # loopback-only server needs only the numeric address and actual port.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, address):
         if self.slots.acquire(blocking=False):
