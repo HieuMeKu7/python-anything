@@ -20,9 +20,10 @@ are refused by name instead of passed on changed. Untested inputs can still beha
 
 ## Python quickstart for TS/JS
 
-Needs Rust (to build the CLI), Node 22.6+, Python 3.10+ and `mkfifo` (Linux or macOS); `gate` also
-uses ruff, pytest and mypy. Nothing is published to crates.io, npm or PyPI; build it from this
-repository:
+Use Rust to build the CLI, Node 22.6+ and Python 3.10+. The TS/JS worker runs on Windows,
+Linux and macOS. For older ports that use `mkfifo`, see the [worker guide](docs/python-anything/worker.md).
+`gate` also uses ruff, pytest and mypy. Nothing is published to crates.io, npm or PyPI; build it
+from this repository:
 
 ```sh
 cargo install --git https://github.com/HieuMeKu7/python-anything

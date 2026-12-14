@@ -18,9 +18,18 @@ python-anything gate .
 python-anything report .
 ```
 
-Use Node 22.6+ with TypeScript support, Python 3.10+ and POSIX FIFOs. Install ruff, pytest
-and mypy in the selected Python environment (`PYTHON_ANYTHING_PYTHON`). Use the same
-interpreter for local checks. Preserve `async def` and class state, including mutations.
+Use Node 22.6+ with TypeScript support and Python 3.10+. Install ruff, pytest and mypy
+in the selected environment. To pick an interpreter, set `PYTHON_ANYTHING_PYTHON` to the
+absolute path of its executable. Use the same interpreter for local checks.
+
+On Windows, Linux and macOS, new TS/JS ports use protocol 5. A Node worker thread
+exchanges JSON lines with one persistent Python process over standard input and output.
+Sync calls stay synchronous. Older TS/JS ports (protocols 2–4) still need Unix FIFOs.
+To move one to Windows, review the change, run `python-anything refresh .` in the port,
+then rerun `build`, `diff` and `gate` against the original recording. Other source languages
+keep their own host requirements and protocol 4.
+
+Preserve `async def` and class state, including mutations.
 `number` maps to `float`; use the bundled `_pyjs` for JS-specific values, including
 `pyjs.UNDEFINED` (not `None`), typed errors, UTF-16 string offsets, dates, typed arrays
 and the supported RegExp subset. A worker failure is not an intentional JS error.
@@ -73,6 +82,7 @@ answers or runtime pins to pass a check.
 ## Typed PHP functions
 
 Use a 64-bit PHP 8+ CLI with `proc_open`, Python 3.10+, ruff, pytest and mypy.
+The PHP worker launcher requires Unix paths; it does not support Windows.
 The PHP wrapper calls an isolated Python worker over standard input and output;
 it needs neither Node, `mkfifo` nor PHP FFI. Omitting `--kind` still selects
 the native FFI bridge.

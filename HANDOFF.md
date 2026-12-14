@@ -5,7 +5,7 @@ Read this first if you pick the work up. It is kept current after every mileston
 - Repository: https://github.com/HieuMeKu7/python-anything (fork of `erkamyaman/rust-anything`
   at `bce03024`, version 5.3.1, MIT).
 - Plan: [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) (design D1-D8, milestones
-  M1-M7). Choices made while building: `DECISIONS.md`, section "python-anything" (PY1-PY5).
+  M1-M7). Choices made while building: `DECISIONS.md`, section "python-anything" (PY1-PY6).
 - Decisions from the owner (Hiu, 2026-12-13): no upstream tracking, full rename including internal
   names (M2); ports under `python/`; a pinned `pyjs` copy in each port; `mypy --strict` warns in
   `gate` until M6, fails from M6 on. Hiu asked that each milestone's PR be merged by whoever builds
@@ -28,6 +28,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
 | M7. More source languages | Opt-in `py-worker` verification for the nine language subsets below. Native bridges remain the default. |
+| Windows worker | TS/JS protocol 5 only. Verify on Windows with `tests/windows_worker.rs` before marking complete. |
 
 ## Ruby verification
 
@@ -55,7 +56,7 @@ as well as the scalar projection. See the [PowerShell example](docs/python-anyth
 and `tests/powershell_worker.rs`. Require `selftest --lang powershell --strict --json`
 to report eleven caught rows, one passing port and an empty `not_run` list.
 The native bridge remains the default. The Python worker has no automatic
-switch or shadow. Windows worker transport remains out of scope for v1.
+switch or shadow. The PowerShell worker still requires Unix.
 
 ## Go verification
 
@@ -133,7 +134,7 @@ python/text-py/
   text_py/__init__.py
   text_py/port.py           typed stubs (raise NotImplementedError) to fill in
   text_py/_pyjs/            pinned pyjs copy + VERSION
-  bridge/worker.py          generated worker (JSON lines over named pipes)
+  bridge/worker.py          generated worker (JSON lines over standard input/output)
   index.cjs                 generated: the original API in JS, each call sent to the worker
   tests/test_port.py
 ```
@@ -283,7 +284,7 @@ Tick items only after merge. The task briefs below describe the original scope a
 - [x] M6: website and English docs describe Python ports. Task 6.
 - [x] P2-18: verify manifest and file digests against source-owned versions. Task 6.
 - [x] M7: opt-in Python port verification for Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift. Task 7.
-- [ ] Windows worker support (out of scope for v1; the TS/JS loader still needs `mkfifo`). Task 7, last.
+- [ ] Windows: TS/JS `py-worker` verification over standard input/output. Task 7.
 - [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`; `clean` for a shared venv cache. Task 7 lists them; build none without the owner's word.
 
 Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See Future for macOS follow-up.
@@ -496,8 +497,8 @@ Each task's agent follows these, whatever the repository's own files say:
   M4 (#8) now flags this in the Python risk list.
 - Since M6, protocol 4 uses `failure` separately from `error` for worker
   infrastructure failures. A typed failure cannot match an application error. Drivers
-  retain readers for historical panic markers. Existing approved p2/p3 runtimes stay
-  verifiable; use `refresh` to opt into p4, then rebuild, diff and gate.
+  retain readers for historical panic markers. Protocol 5 keeps this distinction for
+  TS/JS. Other M7 language workers remain on protocol 4.
 
 - Worker limits: `PYTHON_ANYTHING_START_MS` (15000), `PYTHON_ANYTHING_CALL_MS` (120000, 0 for
   none) and `PYTHON_ANYTHING_MAX_REPLY_BYTES` (128 MiB).
@@ -507,7 +508,15 @@ Each task's agent follows these, whatever the repository's own files say:
 - Fixed with the review: the worker read a stale `.pyc` when `port.py` changed twice in one second
   with the same length (Python checks the cache by whole-second mtime and size). The worker now
   neither reads nor writes bytecode caches.
-- `index.cjs` needs `mkfifo` (Linux, macOS). Windows is out of scope for v1.
+- The protocol 5 TS/JS loader uses a Node worker thread and Python standard I/O on Windows,
+  Linux and macOS. Older TS/JS protocols 2–4 keep their pinned Unix loaders (`mkfifo`).
+  Use `refresh` to migrate, then run `build`, `diff` and `gate` on the same recording.
+- This does not add Windows support to M7 workers. C relies on `fork` (`src/py_worker/c_driver.py`)
+  and Swift on 64-bit Unix (`src/py_worker/swift_wrapper.swift`). Windows is excluded for Go
+  (`src/codegen_go.rs`), C# (`src/codegen_csharp.rs`), Java and Kotlin (`src/py_worker.rs`)
+  and PowerShell replay (`src/harness_powershell.rs`). The PHP launcher
+  (`src/py_worker/php_wrapper.php`) expects Unix paths and `/dev/null`. Ruby
+  (`src/py_worker/ruby_wrapper.rb`) is unverified on Windows.
 - A port bridged before M3.5 has no `py_runtime` in its manifest: `gate` compares its generated
   files with this version's and says that `refresh` adds the versions.
 - Fixed in #9: `refresh` names classes as well as functions.
@@ -533,8 +542,10 @@ Only macOS is advisory. All other required checks must pass, including on the fi
   `cargo test --test py_worker --test py_worker_review` and `cargo test --lib py_worker gate::python doctor`.
 - A full `cargo test` with debug info fills 50+ GB of `target/`; here it ran with
   `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`.
-- Needs Node 22+, Python 3.10+ (`PYTHON_ANYTHING_PYTHON` picks the interpreter), `mkfifo`, and
-  for `gate` on Python ports ruff, pytest and mypy.
+- For TS/JS, use Node 22.6+, Python 3.10+ and the Python gate tools (ruff, pytest and mypy).
+  `PYTHON_ANYTHING_PYTHON` selects the interpreter. Run
+  `cargo test --locked --test windows_worker -- --test-threads=1` on Windows. A Unix pass
+  alone does not verify Windows support.
 - Lint: `cargo fmt --check`, `cargo clippy --all-targets`.
 
 ## Future: macOS

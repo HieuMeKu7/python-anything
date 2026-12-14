@@ -260,6 +260,27 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: Swatinem/rust-cache@v2
+      - name: Require Windows TS/JS worker and Python gate tools
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node -e "require('node:worker_threads'); console.log(process.platform, process.version); if (process.platform !== 'win32' || !process.version.startsWith('v24.')) process.exit(1)"
+          python -I -S -c "import os, sys; print(sys.executable, sys.version); assert os.name == 'nt' and sys.version_info[:2] == (3, 13)"
+          python -m pip install ruff==0.17.7 pytest==9.2.0 mypy==2.4.1
+          ruff --version
+          python -m pytest --version
+          python -I -m mypy --version
+      - name: Verify TS/JS ports with the Windows Python worker
+        shell: pwsh
+        env:
+          PYTHON_ANYTHING_REQUIRE: node,python,ruff,pytest,mypy
+        run: |
+          cargo test --locked --test windows_worker -- --test-threads=1 --format=pretty --color=never |
+            Tee-Object -Variable results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($results -match '^test result: ok\. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;')) {
+            throw 'Expected all four Windows worker tests to pass.'
+          }
       - name: Test Windows command parsing
         run: cargo test --locked --lib app::tests::shell_words
       - name: Run the debug CLI (1 MB main-thread stack)

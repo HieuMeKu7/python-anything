@@ -51,7 +51,7 @@ fn port_py(shout_body: &str, error: &str) -> String {
 
 #[test]
 fn a_python_port_records_diffs_and_catches_a_planted_bug() {
-    if !common::have("node") || common::python().is_none() || !common::have("mkfifo") {
+    if !common::have("node") || common::python().is_none() {
         return;
     }
     let root = project("round-trip");
@@ -166,11 +166,7 @@ fn failed(dir: &Path) -> Vec<&'static str> {
 /// real port.
 #[test]
 fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
-    if !common::have("node")
-        || common::python().is_none()
-        || !common::have("mkfifo")
-        || !common::python_gate_tools()
-    {
+    if !common::have("node") || common::python().is_none() || !common::python_gate_tools() {
         return;
     }
     let root = project("gate");
@@ -331,11 +327,7 @@ fn gate_passes_a_real_python_port_and_fails_ones_that_repeat_the_original() {
 /// fails `diff`.
 #[test]
 fn values_effects_and_classes_pass_diff_and_gate() {
-    if !common::have("node")
-        || common::python().is_none()
-        || !common::have("mkfifo")
-        || !common::python_gate_tools()
-    {
+    if !common::have("node") || common::python().is_none() || !common::python_gate_tools() {
         return;
     }
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
@@ -538,7 +530,7 @@ fn dependency_probe_requires_the_right_provider_version_and_working_import() {
 /// and name the failing check in machine-readable CLI output.
 #[test]
 fn strict_types_are_required_even_when_behavior_matches() {
-    if !common::have("node") || !common::have("mkfifo") || !common::python_gate_tools() {
+    if !common::have("node") || !common::python_gate_tools() {
         return;
     }
     let root = project("mypy");

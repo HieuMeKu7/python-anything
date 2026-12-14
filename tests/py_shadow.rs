@@ -10,7 +10,7 @@ use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 fn ready() -> bool {
-    common::have("node") && common::python().is_some() && common::have("mkfifo")
+    common::have("node") && common::python().is_some()
 }
 
 fn ok(out: Output) -> String {

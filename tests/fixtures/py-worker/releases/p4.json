@@ -1,0 +1,56 @@
+{
+  "schema": "python-anything/bridge@1",
+  "root": ".",
+  "unit": "src/bucket.ts",
+  "kind": "py-worker",
+  "crate_name": "custom-math",
+  "exports": [
+    {
+      "name": "changeValues",
+      "file": "src/bucket.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "values",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "mutates": [
+        "values"
+      ],
+      "returns": "Promise<void>",
+      "is_async": true
+    }
+  ],
+  "classes": [
+    {
+      "name": "Bucket",
+      "file": "src/bucket.ts",
+      "line": 5,
+      "constructor": [],
+      "methods": [
+        {
+          "name": "dropLast",
+          "file": "src/bucket.ts",
+          "line": 6,
+          "params": [],
+          "returns": "void",
+          "is_async": false
+        }
+      ],
+      "blocker": null
+    }
+  ],
+  "py_runtime": {
+    "protocol": 4,
+    "pyjs": "0.4.0",
+    "digests": {
+      "bridge/worker.py": "483cde9bc792373c02cb849c5f15aeeb213947df707c7f353e6e317880af36df",
+      "index.cjs": "d4def2c2840bfeafdb942b675940ef5006049506c020391eae7e5684de8f4955",
+      "custom_math/_pyjs/__init__.py": "39142048c2c89978c23655b9d09fb55433aff9246e9297c2e327333bb9ab053a",
+      "custom_math/_pyjs/VERSION": "40b8eb4000a913a7791090535f291d3d369874162a89ef3c9e3d4e887a1b9e79"
+    }
+  }
+}

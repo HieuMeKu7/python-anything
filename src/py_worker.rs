@@ -2,7 +2,8 @@
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
-//! language. JS uses named pipes; Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift use standard I/O without Node.
+//! language. JS uses a Node worker thread to pump standard I/O for synchronous callers.
+//! The other source adapters use standard I/O without Node.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -29,7 +30,13 @@ pub const PYJS_VERSION: &str = "0.4.0";
 /// ready line first, and replies name a failure kind (`failure`).
 /// 3: typed-array bytes, RegExp lastIndex and per-request case identifiers.
 /// 4: failures carry a kind separately from error text, including in JS observations.
-pub const PROTOCOL: u32 = 4;
+/// 5: JS uses a dedicated thread to drive the worker over standard I/O, including on Windows.
+pub const PROTOCOL: u32 = 5;
+
+/// Existing non-JS adapters retain their unchanged version-4 bytes and pins.
+pub(crate) fn protocol(m: &Manifest) -> u32 {
+    if m.language == Lang::Ts { PROTOCOL } else { 4 }
+}
 
 /// What a port's generated files were written with (`python-anything.json`, `py_runtime`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +51,7 @@ pub struct Runtime {
 /// The [`Runtime`] this version of the tool writes for `m`.
 pub fn runtime(m: &Manifest) -> Runtime {
     Runtime {
-        protocol: PROTOCOL,
+        protocol: protocol(m),
         pyjs: PYJS_VERSION.into(),
         digests: generated(m)
             .into_iter()
@@ -150,7 +157,8 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
         .or_else(|| c.methods.iter().find_map(|f| function_reason(f, true)))
 }
 
-/// These source runtimes bind arguments before sending a call over standard I/O.
+/// Source adapters that bind arguments before sending them over standard I/O.
+/// TS/JS uses the JS codec, not these adapters, even though it also uses stdio since P5.
 pub(crate) fn stdio(language: Lang) -> bool {
     matches!(
         language,
@@ -1018,8 +1026,9 @@ pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshe
             || "no recorded version".to_string(),
             |b| format!("pyjs {} and protocol {}", b.pyjs, b.protocol),
         );
+        let current = protocol(&m);
         notes.push(format!(
-            "the port now runs pyjs {PYJS_VERSION} and protocol {PROTOCOL} (was {was}): \
+            "the port now runs pyjs {PYJS_VERSION} and protocol {current} (was {was}): \
              run `python-anything diff` again before you trust it"
         ));
     }
@@ -1194,7 +1203,14 @@ pub fn build(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
                 String::from_utf8_lossy(&output.stderr).trim()
             )
         })?;
-    if (stdio(manifest.language)
+    // A P5 ping is a single, correlated response from a cleanly exited worker.
+    // Historical JS workers retain their original ping format.
+    let strict_ping = stdio(manifest.language)
+        || manifest
+            .py_runtime
+            .as_ref()
+            .is_some_and(|p| p.protocol >= 5);
+    if (strict_ping
         && (!output.status.success()
             || text.lines().count() != 1
             || reply.get("id") != Some(&serde_json::json!(0))))
