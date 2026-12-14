@@ -349,6 +349,16 @@ pub fn lifted(repo: &Path, outcome: &LiftOutcome) -> bool {
     }
     let entry = Entry {
         command: "app lift".into(),
+        target: outcome
+            .binary
+            .as_deref()
+            .filter(|p| p.ends_with("python/app/main.py"))
+            .map(|_| "python".into()),
+        crate_dir: outcome
+            .binary
+            .as_deref()
+            .filter(|p| p.ends_with("python/app/main.py"))
+            .map(|_| "python/app".into()),
         change: "lift".into(),
         units: outcome.units.clone(),
         cases: outcome.replay.as_ref().map(|r| Count {
@@ -417,7 +427,12 @@ pub fn summary(e: &Entry) -> String {
             s
         }
         "lift" => format!(
-            "lifted to pure Rust ({})",
+            "lifted to pure {} ({})",
+            if e.target.as_deref() == Some("python") {
+                "Python"
+            } else {
+                "Rust"
+            },
             crate::report::count(e.units.len(), "unit")
         ),
         other => other.to_string(),

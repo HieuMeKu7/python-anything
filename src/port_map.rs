@@ -430,16 +430,28 @@ fn manifests(dir: &Path) -> Vec<PathBuf> {
 }
 
 fn glue(root: &Path) -> Vec<Glue> {
-    let units = root.join(APP_DIR).join("src/units");
+    let python = crate::front_door::python::active(root).unwrap_or(false);
+    let (folder, ext) = if python {
+        ("python/app/units".to_string(), "py")
+    } else {
+        (format!("{APP_DIR}/src/units"), "rs")
+    };
+    let units = root.join(&folder);
     let Ok(entries) = std::fs::read_dir(&units) else {
         return Vec::new();
     };
     let mut glue: Vec<Glue> = entries
         .filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|x| x == "rs") && e.file_name() != "mod.rs")
+        .filter(|e| e.path().extension().is_some_and(|x| x == ext) && e.file_name() != "mod.rs")
         .map(|e| Glue {
-            file: format!("{APP_DIR}/src/units/{}", e.file_name().to_string_lossy()),
-            falls_back: std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains("original::")),
+            file: format!("{folder}/{}", e.file_name().to_string_lossy()),
+            falls_back: std::fs::read_to_string(e.path()).is_ok_and(|t| {
+                t.contains(if python {
+                    "NotImplemented"
+                } else {
+                    "original::"
+                })
+            }),
         })
         .collect();
     glue.sort_by(|a, b| a.file.cmp(&b.file));
@@ -623,10 +635,11 @@ fn render(out: &mut String, map: &PortMap, repo: &Path, written: bool) -> std::f
                 out,
                 "| `{}` | {} |",
                 g.file,
-                if g.falls_back {
-                    "Rust, handing some cases to the original"
-                } else {
-                    "Rust only"
+                match (g.file.ends_with(".py"), g.falls_back) {
+                    (true, true) => "Python glue with a placeholder or explicit fallback",
+                    (true, false) => "Python glue",
+                    (false, true) => "Rust, handing some cases to the original",
+                    (false, false) => "Rust only",
                 }
             )?;
         }

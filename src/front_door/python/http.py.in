@@ -1,0 +1,218 @@
+"""Loopback HTTP entry point. Only an unwired route or explicit switch can fall back."""
+
+import os
+import re
+import signal
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
+
+# One capture per segment, with optional literal prefix/suffix and doubled braces.
+_SEGMENT = re.compile(r"((?:{{|}}|[^{}])*)(?:{(\*?[^{}*/]+)}((?:{{|}}|[^{}])*))?")
+_MAX_BODY = 64 * 1024 * 1024
+
+
+def _compile(route):
+    method, _, path = route.rpartition(" ")
+    if path == "*":
+        return (), "", None, []
+    if not path.startswith("/") or "?" in path or any(c.isspace() for c in path):
+        raise ValueError(f"invalid route: {route}")
+    rank, patterns, names = [], [], []
+    parts = path.split("/")
+    for index, part in enumerate(parts):
+        match = _SEGMENT.fullmatch(part)
+        if not match:
+            raise ValueError(f"invalid route segment in {route}")
+        prefix, name, suffix = match.groups("")
+        prefix = prefix.replace("{{", "{").replace("}}", "}")
+        suffix = suffix.replace("{{", "{").replace("}}", "}")
+        capture = ""
+        if name:
+            rest = name.startswith("*")
+            name = name.removeprefix("*")
+            if name in names or (rest and (index != len(parts) - 1 or suffix)):
+                raise ValueError(f"invalid parameter in {route}")
+            names.append(name)
+            capture = "(.+)" if rest else "([^/]+)"
+        patterns.append(re.escape(prefix) + capture + re.escape(suffix))
+        rank.append((not name, len(prefix), len(suffix), capture == "([^/]+)"))
+    return tuple(rank), method, re.compile("/".join(patterns)), names
+
+
+def validate(routes: list[str]) -> None:
+    for route in routes:
+        _compile(route)
+
+
+def _decode(value):
+    try:
+        return unquote(value, errors="strict")
+    except UnicodeDecodeError:
+        return value
+
+
+def _router(state, handle, proxy):
+    # Select the most specific path first; a missing method on that path goes
+    # to the catch-all, not to a less specific path. HEAD can also use GET.
+    paths, catch = {}, None
+    for unit in state["units"]:
+        for route in unit.get("routes", []):
+            rank, method, pattern, names = _compile(route)
+            if pattern is None:
+                catch = unit, route
+            else:
+                paths.setdefault((rank, pattern), {})[method] = unit, route, names
+    paths = sorted(paths.items(), key=lambda item: item[0][0], reverse=True)
+
+    def dispatch(request):
+        method = request["method"]
+        path = request["path"].partition("?")[0]
+        selected, params, missing = catch, {}, 404
+        for (_, pattern), choices in paths:
+            match = pattern.fullmatch(path)
+            if match:
+                entry = choices.get(method) or choices.get("")
+                if not entry and method == "HEAD":
+                    entry = choices.get("GET")
+                if entry:
+                    unit, route, names = entry
+                    selected = unit, route
+                    params = dict(zip(names, map(_decode, match.groups())))
+                missing = 405
+                break
+        if proxy is not None and (
+            not selected
+            or os.getenv("PYTHON_ANYTHING_MODE") == "old"
+            or os.getenv(selected[0]["switch"]) == "original"
+        ):
+            return proxy(request)
+        if not selected:
+            return missing, {}, b""
+        unit, route = selected
+        return handle(unit, route, params, request)
+
+    return dispatch
+
+
+class _Handler(BaseHTTPRequestHandler):
+    timeout = 60
+    disable_nagle_algorithm = True
+
+    def log_message(self, *_):
+        pass  # Neither request paths nor headers belong in console logs.
+
+    def __getattr__(self, name):
+        if name.startswith("do_"):
+            return self._request
+        raise AttributeError(name)
+
+    def _request(self):
+        # BaseHTTPRequestHandler shortens a leading //; routing must see it verbatim.
+        path = self.requestline.split()[1]
+        if not path.startswith("/") or self.headers.defects:
+            return self.send_error(400)
+        # Recorded replay uses a known byte length, never a transfer coding.
+        if "Transfer-Encoding" in self.headers:
+            return self.send_error(501)
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        if len(lengths) != 1 or not re.fullmatch("[0-9]{1,18}", lengths[0]):
+            return self.send_error(400)
+        size = int(lengths[0])
+        if size > _MAX_BODY:
+            return self.send_error(413)
+        body = self.rfile.read(size)
+        if len(body) != size:
+            return self.send_error(400)
+        request = {
+            "method": self.command,
+            "path": path,
+            "headers": {key.lower(): val for key, val in self.headers.items()},
+            "body": body,
+        }
+        try:
+            status, headers, answer = self.server.dispatch(request)
+        except Exception:  # noqa: BLE001 - isolate a failed user handler
+            # Neither retry through the original nor synthesize a 500: it
+            # could match an error case recorded with status-only comparison.
+            self.close_connection = True
+            return
+        stream = not isinstance(answer, bytes)
+        try:
+            items = list(headers.items()) if isinstance(headers, dict) else headers
+            for key, value in items:
+                if not re.fullmatch(r"[!#$%&'*+.^_~|0-9A-Za-z-]+", key) or re.search(
+                    r"[\r\n]", value
+                ):
+                    self.close_connection = True
+                    return
+            self.send_response_only(int(status))
+            for key, value in items:
+                if (
+                    key.lower()
+                    not in {
+                        "connection",
+                        "transfer-encoding",
+                        "content-length",
+                    }
+                    or key.lower() == "content-length"
+                    and (stream or self.command == "HEAD")
+                ):
+                    self.send_header(key, value)
+            no_body = status < 200 or status in (204, 304)
+            if not stream and not no_body and self.command != "HEAD":
+                self.send_header("Content-Length", str(len(answer)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if not no_body and self.command != "HEAD":
+                if stream:
+                    for block in answer:
+                        self.wfile.write(block)
+                else:
+                    self.wfile.write(answer)
+        finally:
+            if stream:
+                answer.close()
+
+
+class _Server(ThreadingHTTPServer):
+    # Limit in-flight requests and give open responses a bounded drain on shutdown.
+    def __init__(self, address, handler):
+        self.slots = threading.BoundedSemaphore(32)
+        super().__init__(address, handler)
+
+    def process_request(self, request, address):
+        if self.slots.acquire(blocking=False):
+            super().process_request(request, address)
+        else:
+            self.shutdown_request(request)
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def drain(self):
+        deadline = time.monotonic() + 3
+        for _ in range(32):
+            if not self.slots.acquire(timeout=max(0, deadline - time.monotonic())):
+                break
+
+
+def serve(state, handle, proxy):
+    dispatch = _router(state, handle, None if state.get("lifted") else proxy)
+    stopping = threading.Event()
+
+    def stop(*_):
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    with _Server(("127.0.0.1", int(os.getenv("PORT", "8080"))), _Handler) as server:
+        server.dispatch = dispatch
+        server.timeout = 0.1
+        while not stopping.is_set():
+            server.handle_request()
+        server.drain()

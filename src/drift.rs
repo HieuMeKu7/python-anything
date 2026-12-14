@@ -82,6 +82,9 @@ pub fn drift(opts: &DriftOptions) -> Result<DriftOutcome> {
     };
     let build = match opts.build {
         Some(b) => Some(b.to_string()),
+        None if crate::front_door::python::active(&repo)? => Some(
+            crate::front_door::python::command(&repo.join(crate::front_door::python::DIR))?,
+        ),
         None => {
             let app_dir = repo.join(crate::front_door::APP_DIR);
             if app_dir.join("Cargo.toml").is_file() {

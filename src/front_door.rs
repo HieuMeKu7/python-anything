@@ -14,6 +14,8 @@ use toml_edit::{DocumentMut, InlineTable, value};
 use crate::app::{self, ReplayOptions, ReplayOutcome};
 use crate::front_door_http as http_door;
 
+pub mod python;
+
 pub const APP_DIR: &str = "rust/app";
 pub const STATE_FILE: &str = "python-anything.json";
 pub const KILL_SWITCH_PREFIX: &str = "PYTHON_ANYTHING_UNIT_";
@@ -1355,6 +1357,9 @@ pub fn wire(opts: &WireOptions) -> Result<WireOutcome> {
 
 fn wire_unit(opts: &WireOptions) -> Result<WireOutcome> {
     let repo = crate::walk::resolve_root(opts.repo)?;
+    if python::active(&repo)? {
+        return python::wire(&repo, opts);
+    }
     refuse_unrecorded(&repo, opts.repo)?;
     let mut state = State::load(&repo)?;
     ensure!(

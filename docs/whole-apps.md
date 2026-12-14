@@ -1,6 +1,8 @@
 # Port a whole app
 
-Port a whole CLI, server or library, unit by unit, until it is pure Rust. Back to the [README](../README.md).
+For recorded CLIs and servers the default is [a Python entry point](python-anything/whole-apps.md).
+This guide covers the **Rust target**: use `app front-door --target rust` for a CLI or server.
+Libraries use Rust by default. Back to the [README](../README.md).
 
 ## Port a whole app
 
@@ -188,7 +190,7 @@ python-anything app replay . --build "target/release/mytool"
 Then move the entry point to Rust and hand it commands one unit at a time:
 
 ```sh
-python-anything app front-door .                            # rust/app: every command runs the original
+python-anything app front-door . --target rust              # rust/app: every command runs the original
 python-anything app wire . textkit --command upper          # after textkit-rs passes gate
 # write the glue in rust/app/src/units/textkit.rs, then:
 python-anything app wire . textkit                          # 100% again, lower fallback rate
@@ -256,7 +258,7 @@ port):
 ```sh
 python-anything app record . --http -- node server.js
 python-anything app replay .
-python-anything app front-door .                                    # axum: every route proxied
+python-anything app front-door . --target rust                      # axum: every route proxied
 python-anything app wire . api --route 'GET /users/{id}' --route '*'
 python-anything app lift .
 ```

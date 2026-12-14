@@ -138,7 +138,12 @@ fn bullets(faults: &[String]) -> String {
 /// The kind of the application in the repository `root`, read from the front door's state under
 /// the repository's file guard. Without a front door there is nothing to journal.
 pub(super) fn app_kind(root: &Path) -> Result<AppKind> {
-    let rel = format!("{APP_DIR}/{STATE_FILE}");
+    let door = if crate::front_door::python::active(root)? {
+        crate::front_door::python::DIR
+    } else {
+        APP_DIR
+    };
+    let rel = format!("{door}/{STATE_FILE}");
     match open(root, &rel) {
         Opened::Absent => {
             let dir = crate::app::cli_path(root.join(APP_DIR));

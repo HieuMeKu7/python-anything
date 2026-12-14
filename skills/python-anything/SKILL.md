@@ -55,6 +55,10 @@ Never implement an unsupported value as a guessed substitute.
 `python-anything new` starts the app with a spec, the user approves its cases, and `spec check`
 decides when it is done.
 
+**Port a whole CLI or server to Python**: read [whole-app.md](whole-app.md). Use
+`python-anything app front-door <repo>` after recording, wire one gated py-worker at a time,
+and check both matches and fallback counts. Keep the user's decisions in the user's hands.
+
 **Everything below is rust-anything's Rust workflow**, kept as it was: TS/JS with `--kind napi` or
 `wasm`, every other source language and whole-app ports.
 

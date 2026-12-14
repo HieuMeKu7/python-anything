@@ -208,7 +208,7 @@ The two calls above exercised every line of the TypeScript function. Replace `"a
 
 ## Results
 
-A Rust front door can send a request back to the original program. That request can still match the recording. **Rust only** counts runs completed without that fallback.
+A Rust or Python front door can send a request back to the original program. That request can still match the recording. **Rust only** counts runs completed without that fallback.
 
 | Project | Recorded matches | Rust only | Fallback to original |
 | --- | ---: | ---: | ---: |
@@ -254,9 +254,9 @@ For a single unit, `bridge` creates the Rust crate and its bindings. Run `record
   </picture>
 </p>
 
-For a CLI or server, `app record` captures real interactions. Include the side effects you care about, such as [webhooks, mail or database changes](docs/whole-apps.md#side-effects-email-webhooks-and-databases). `app front-door` lets Rust handle some requests and forward the rest. Use `app replay` to track both matches and fallbacks as you migrate each route.
+For a CLI or server, `app record` captures real interactions. Include the side effects you care about, such as [webhooks, mail or database changes](docs/whole-apps.md#side-effects-email-webhooks-and-databases). `app front-door` creates a Python 3.10+ entry point that forwards to the original until you wire a command or route. Use `--target rust` for a native door; libraries keep their Rust crate. Use `app replay` to track both matches and fallbacks as you migrate each route.
 
-Run `python-anything obligations . --check` to find gaps and review any proposed waivers. Once replay passes with zero fallbacks and each unit passes its gate, `app lift` can produce a standalone Rust app. [Whole-app guide](docs/whole-apps.md) · [Rollout and rollback](docs/rollout.md) · [Limits of verification](docs/how-it-works.md#what-it-cant-catch)
+Run `python-anything obligations . --check` to find gaps and review any proposed waivers. Once replay passes with zero fallbacks and each unit passes its gate, `app lift` checks a standalone copy before replacing the mixed front door. [Python CLI and HTTP guide](docs/python-anything/whole-apps.md) · [Whole-app guide](docs/whole-apps.md) · [Rollout and rollback](docs/rollout.md) · [Limits of verification](docs/how-it-works.md#what-it-cant-catch)
 
 ## How Shopify did it
 

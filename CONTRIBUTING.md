@@ -106,6 +106,7 @@ container. While you work, and when a port you are making needs a fix in python-
     original, while the pure rest is bridged.
   - `tests/app.rs` and `tests/http.rs`: whole-app record, replay, front door and lift, for CLIs and
     servers.
+  - `tests/app_python.rs`: Python CLI and HTTP entry points, fallback, wiring and standalone lift.
   - `tests/app_fresh.rs`: `app record --fresh`, where each case starts from a snapshot of a project
     folder.
   - `tests/app_stale.rs`: re-recording replaces the case set; a hand-written case is kept and

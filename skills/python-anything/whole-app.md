@@ -1,4 +1,22 @@
-# Whole app to a pure Rust app
+# Port a whole app
+
+## Python CLI or HTTP server (default)
+
+Record the original with `python-anything app record`. Keep `rust/app-cases` unchanged.
+`python-anything app front-door <repo>` writes `python/app/main.py`. Expect a full replay
+with every case still falling back. For each gated py-worker, run `python-anything app wire
+<repo> <port> --command <name>` or use `--route` for a server. Write only the returned glue
+file: `handle(port, command, args)` returns an integer exit code (args include the command);
+`handle(port, route, params, request)` returns status, headers and body bytes. Rerun wire;
+check for a full replay with fewer fallbacks. Use the reported switch for rollback.
+
+Apply the [rules](#rules) below to both workspaces. Only the user can waive or attest;
+never bind cases for them. Check `python-anything obligations <repo> --check`. After every
+case is handled in Python, `python-anything app lift <repo>` gates the ports again and checks
+that the standalone app replays every case without fallback. Ship the entire `python/app`
+folder, not just `main.py`. Only run code you trust. A library still uses the Rust workflow.
+
+## Whole app to a pure Rust app
 
 The goal: a standalone Rust app that does what the original does, with the original kept only as
 reference. The app stays runnable at every step: a Rust **front door** owns the entry point early
@@ -167,7 +185,7 @@ original:
 - **Library**: a Rust crate with the public API; the original package keeps its callers and
   reaches each unit's Rust through the unit's shadow drop-in.
 
-`python-anything app front-door <repo>` scaffolds it and replays it: for a CLI a clap parser from
+`python-anything app front-door <repo> --target rust` scaffolds it and replays it: for a CLI a clap parser from
 the recorded commands and flags, for a server an axum app that starts the original on a port of
 its own and proxies to it, for a library (no `main`, no server, or `--library`) a library crate
 that lists every unit's exports. `replay` against the front door must match 100% before any unit

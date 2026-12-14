@@ -1,0 +1,80 @@
+"""Only in a mixed front door. The original runs with inherited streams and no shell."""
+import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+
+def fallback():
+    path = os.environ.get("PYTHON_ANYTHING_FALLBACK_LOG")
+    if path:
+        with open(path, "ab") as log:
+            log.write(b"1\n")
+
+
+def fnv(data):
+    value = 0xcbf29ce484222325
+    for byte in data:
+        value = ((value ^ byte) * 0x100000001b3) & 0xffffffffffffffff
+    return f"{value:016x}"
+
+
+def journal(row, body=None):
+    """Same bounded v1 records as obligations fallbacks; never log payloads."""
+    path = os.environ.get("PYTHON_ANYTHING_FALLBACK_JOURNAL")
+    if not path:
+        return
+    try:
+        if body or (row["kind"] == "cli" and body is not None):
+            field = "body" if row["kind"] == "http" else "stdin"
+            row = {**row, field + "_bytes": len(body), field + "_fnv": fnv(body)}
+        line = json.dumps(row, separators=(",", ":"), ensure_ascii=False).encode()
+        if len(line) > 65536:
+            line = json.dumps(dict(v=1, kind="skipped", bytes=len(line), fnv=fnv(line))).encode()
+        flags = os.O_CREAT | os.O_APPEND | os.O_WRONLY | getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags, 0o600), "ab", buffering=0) as out:
+            info = os.fstat(out.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size >= 1048576:
+                return
+            if any(os.path.samestat(info, os.fstat(fd)) for fd in (1, 2)):
+                return
+            out.write(line + b"\n")
+    except (OSError, ValueError):
+        pass  # an optional diagnostic must not change the program's answer
+
+
+def resolve(root, word):
+    if word.startswith("-"):
+        return word
+    base = os.environ.get("PYTHON_ANYTHING_ORIGINAL_BASE")
+    if base and word.startswith("node_modules/") and (Path(base) / word).exists():
+        return str(Path(base) / word)
+    path = root / word
+    if ("/" in word or "\\" in word or path.is_file()) and path.exists():
+        return str(path)
+    return word
+
+
+def run(root, command, args, data):
+    fallback()
+    env = dict(os.environ, PYTHON_ANYTHING_MODE="old")
+    env.pop("PYTHON_ANYTHING_FALLBACK_JOURNAL", None)
+    env.pop("PYTHON_ANYTHING_FALLBACK_LOG", None)
+    cmd = [resolve(root, word) for word in command]
+    if os.name == "nt" and Path(cmd[0]).stem.lower() in ("python", "python3", "py"):
+        env.setdefault("PYTHONIOENCODING", "utf-8")
+    try:
+        code = subprocess.run(cmd + args, input=data, env=env).returncode
+        code = (128 - code if code < 0 else code) & 255
+    except OSError as error:
+        print(f"front door: cannot run the original: {error}", file=sys.stderr)
+        code = 127
+    safe_args = [os.fsencode(a).decode("utf-8", "replace") for a in args]
+    row = dict(v=1, kind="cli", args=safe_args, status=code)
+    if safe_args != args:
+        row["lossy"] = True
+    journal(row, data)
+    return code

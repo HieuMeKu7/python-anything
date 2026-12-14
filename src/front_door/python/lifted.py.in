@@ -1,0 +1,13 @@
+
+ROOT = APP
+if STATE.get("kind") == "http":
+    import _server
+
+    _server.serve(STATE, handle, None)
+else:
+    argv = sys.argv[1:]
+    unit, command = selected(argv)
+    if unit is None:
+        print("unknown command:", command, file=sys.stderr)
+        raise SystemExit(2)
+    exit_with(handle(unit, command, argv))

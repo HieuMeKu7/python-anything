@@ -282,8 +282,10 @@ fn tool_result(name: &str, mut value: Value) -> Value {
             "verdict".into(),
             json!(if failed {
                 "fail"
-            } else if name == "go"
-                && object.get("stage").and_then(Value::as_str) == Some("waiting_for_port")
+            } else if (name == "go"
+                && object.get("stage").and_then(Value::as_str) == Some("waiting_for_port"))
+                || (name == "app_wire"
+                    && object.get("glue_pending").and_then(Value::as_bool) == Some(true))
             {
                 // Nothing was checked yet: the port is still to be written.
                 "pending"
@@ -955,7 +957,7 @@ const TOOL_META: &[ToolMeta] = &[
     meta("app_replay", "Replay app cases", [false, false, true, true]),
     meta(
         "app_front_door",
-        "Scaffold Rust front door",
+        "Scaffold an app front door",
         [false, false, false, true],
     ),
     meta("app_wire", "Wire unit into app", [false, false, true, true]),
@@ -980,7 +982,7 @@ const TOOL_META: &[ToolMeta] = &[
     ),
     meta(
         "app_lift",
-        "Lift to pure Rust app",
+        "Lift to a standalone app",
         [false, true, false, true],
     ),
     meta("app_drift", "Check app drift", [false, false, true, true]),
@@ -1235,7 +1237,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "map",
-            "description": "Port map of a repository: each unit of the original with the crate that ports it, its ported functions and those kept in the original, its cases and last diff, the whole app's glue (Rust only, or still handing cases to the original), the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as python/PORT_MAP.md or rust/PORT_MAP.md.",
+            "description": "Port map of a repository: each unit of the original with the crate that ports it, its ported functions and those kept in the original, its cases and last diff, the whole app's Python or Rust glue, the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log (`last_change`). Read-only; the CLI's `map --write` saves it as python/PORT_MAP.md or rust/PORT_MAP.md.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root, or a crate folder made by `bridge`." },
                 "crates": { "type": "array", "items": { "type": "string" }, "description": "Folders with crates kept outside the repository." }
@@ -1338,7 +1340,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "app_replay",
-            "description": "Replay `<repo>/rust/app-cases/` against a build (the original, the front door, the final Rust binary): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (rust/app-cases/replay-report.md).",
+            "description": "Replay `<repo>/rust/app-cases/` against a build (the original, the front door, the standalone Python or Rust app): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (rust/app-cases/replay-report.md).",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
                 "build": { "type": "string", "description": "Command line of the build to test; the original when omitted." },
@@ -1350,9 +1352,10 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "app_front_door",
-            "description": "Scaffold `<repo>/rust/app`, the Rust entry point for a CLI, server or library (wiring recorded effects too): for a CLI, a clap parser for the recorded commands and flags, every command running the original with the same argv, stdin and env (each fallback counted); for a server, an axum app that starts the original on a port of its own and proxies every route no unit answers; for a library, a Rust crate re-exporting each wired unit's port. Builds it and replays the cases: 100% passed at 100% fallback. A CLI or server needs app_record first; a library does not. Never overwrites rust/app.",
+            "description": "Create a Python 3.10+ entry point at python/app/main.py for recorded commands or HTTP routes. It forwards to the original until wired, counting each fallback, and replays unless check is false. A CLI or server needs app_record first; a library does not. Libraries always use the native Rust crate; target rust keeps the existing clap and axum backends.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
+                "target": { "type": "string", "enum": ["python", "rust"], "description": "Default: python for a recorded CLI or server; rust for a library." },
                 "check": { "type": "boolean", "description": "Build and replay (default true)." },
                 "library": { "type": "boolean", "description": "Treat the repository as a library even if it has a main: the front door is a Rust crate with the public API, re-exporting each wired unit's port. Found by default when there is no main and no server." },
                 "commands": { "type": "array", "items": { "type": "string" }, "description": "Explicit CLI subcommands (skips command inference from recorded cases)." },
@@ -1360,10 +1363,10 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "app_wire",
-            "description": "After a unit passes gate, hand its commands to its port.rs: adds the unit crate to rust/app as a library, writes a glue stub (`src/units/<unit>.rs`, yours to write: parse args, call `<crate>::port`, print what the original prints), regenerates the routing with a kill switch `PYTHON_ANYTHING_UNIT_<NAME>=original`, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.",
+            "description": "Gate a port, wire commands or routes behind PYTHON_ANYTHING_UNIT_<NAME>=original, and create glue once. For Python write handle(port, command, args) or handle(port, route, params, request) in the returned glue file and run again to replay. Rust doors take Rust crates.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
-                "unit": { "type": "string", "description": "Unit crate folder, its name under rust/, or the unit id it was bridged from." },
+                "unit": { "type": "string", "description": "Port folder, its name under python/ or rust/, or the unit id it was bridged from." },
                 "commands": { "type": "array", "items": { "type": "string" }, "description": "Commands the unit answers; kept from the last wire when omitted." },
                 "routes": { "type": "array", "items": { "type": "string" }, "description": "Servers: routes the unit answers, axum syntax: \"GET /users/{id}\", \"/path\" for any method, \"*\" for everything else; kept from the last wire when omitted." },
                 "skip_gate": { "type": "boolean", "description": "Do not run gate on the unit first." },
@@ -1411,7 +1414,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "app_lift",
-            "description": "Make rust/app a pure Rust app. Refuses (and lists the blockers it found) unless replay passes with fallback rate 0, every unit passes gate and the obligations are settled: a refusal that includes the obligations is an error with code `obligations_open`, and `obligations_check` says what to do about each one. A failure before the checks (no front door, crate not found, a gate error) is a plain `failed` error that says nothing of the obligations: call `obligations_check` to see them. Then, on a copy first: removes the fallback and kill switches, turns each unit into a plain library (no cdylib, bindings or generated wrappers), adds a trycmd test running rust/app-cases on cargo test, checks fmt/clippy/tests, DECISIONS.md targets and assets, and replays the pure binary. Never touches the original.",
+            "description": "Check each port with gate, the complete replay with zero fallback, and the obligations (obligations_open on refusal; see obligations_check). Stage and replay a standalone Python entry point and bundled packages before replacing python/app. Native doors retain the Rust lift checklist. Never alters the original program.",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
             }, "required": ["repo"] },
@@ -1421,7 +1424,7 @@ fn tool_schemas() -> Value {
             "description": "Check that the recording still describes the original and the port still matches: replays the original against rust/app-cases (cases it no longer matches changed upstream, listed in `changed`; cases whose recording was edited, skipped or removed are listed apart in `recording`), lists examples in its docs that no case records (`new`), and replays the build (`failing`, each with a verdict: \"original changed, port still old\" or \"port regression\"). Writes rust/app-cases/drift-report.md and leaves replay-report.md as it was. For CLIs and servers; for units, `map` lists every port whose original changed (`changed_upstream`).",
             "inputSchema": { "type": "object", "properties": {
                 "repo": { "type": "string", "description": "Repository root." },
-                "build": { "type": "string", "description": "Build to check; defaults to rust/app, built with cargo, when it exists." },
+                "build": { "type": "string", "description": "Build to check; defaults to python/app/main.py or a Cargo build of rust/app when present." },
                 "timeout": { "type": "integer", "description": "Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed)." },
             }, "required": ["repo"] },
         },
@@ -2454,7 +2457,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
         "app_front_door" => {
             let repo = path("repo")?;
             let commands = strings("commands")?;
-            serde_json::to_value(front_door::front_door_as(
+            serde_json::to_value(front_door::python::create(
                 &front_door::FrontDoorOptions {
                     repo: &repo,
                     library: opt_bool(args, "library")?.unwrap_or(false),
@@ -2462,6 +2465,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                     commands: &commands,
                 },
                 "commands",
+                opt_string(args, "target")?.as_deref(),
             )?)?
         }
         "app_wire" => {
@@ -2715,6 +2719,9 @@ mod tests {
         let waiting = tool_result("go", json!({ "stage": "waiting_for_port" }));
         assert_eq!(waiting["isError"], false);
         assert_eq!(waiting["structuredContent"]["verdict"], "pending");
+        let stub = tool_result("app_wire", json!({ "glue_pending": true, "replay": null }));
+        assert_eq!(stub["isError"], false);
+        assert_eq!(stub["structuredContent"]["verdict"], "pending");
         // A tool with no verdict adds none.
         let log = tool_result("log", json!({ "entries": [] }));
         assert_eq!(log["isError"], false);
@@ -4522,7 +4529,11 @@ mod tests {
         let text = whole["result"]["messages"][0]["content"]["text"]
             .as_str()
             .unwrap();
-        assert!(text.contains("/repo") && text.contains("# Whole app to a pure Rust app"));
+        assert!(
+            text.contains("/repo")
+                && text.contains("## Python CLI or HTTP server (default)")
+                && text.contains("## Whole app to a pure Rust app")
+        );
         // The opening instruction: the port is done only with an empty registry and a passed
         // lift.
         let opening = text.split("Follow this guide").next().unwrap();

@@ -1240,14 +1240,13 @@ enum AppCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Scaffold `<repo>/rust/app`, the Rust entry point for a CLI, server or library. A CLI gets
-    /// a clap parser for the recorded commands and flags, every command running the original
-    /// until a unit is wired; a server gets an axum app that starts the original and proxies
-    /// every route no unit answers; a library gets a crate re-exporting each wired unit's port.
-    /// Builds it and replays the cases (100% passed, 100% fallback).
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Create the entry point for a CLI, server or library. Recorded commands and routes
+    /// use Python 3.10+ in python/app/main.py, forwarding to the original until wired.
+    /// --target rust retains clap and axum; a library gets a crate in rust/app.
     FrontDoor {
+        /// Target for a recorded app. Libraries support rust only.
+        #[arg(long, value_parser = ["python", "rust"])]
+        target: Option<String>,
         /// Repository root.
         #[arg(default_value = ".")]
         repo: PathBuf,
@@ -1265,15 +1264,13 @@ enum AppCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Hand commands to a unit's `port.rs` (after it passes gate): adds the crate to `rust/app`,
-    /// a glue file to write once, the routing and a kill switch
-    /// (`PYTHON_ANYTHING_UNIT_<NAME>=original`), then builds and replays.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Gate a port and route commands or HTTP requests to it. Write the generated
+    /// glue once, then rerun to replay. PYTHON_ANYTHING_UNIT_<NAME>=original
+    /// sends that unit back to the original until lift. Rust doors take Rust crates.
     Wire {
         /// Repository root.
         repo: PathBuf,
-        /// Unit crate: its folder, its name under `rust/`, or the unit id it was bridged from.
+        /// Port folder, name under python/ or rust/, or original unit id.
         unit: String,
         /// A command the unit answers. Repeatable; kept from the last wire when omitted.
         #[arg(long = "command")]
@@ -1292,18 +1289,16 @@ enum AppCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Make `rust/app` a pure Rust app, once replay passes with fallback rate 0 and every unit
-    /// passes gate: removes the fallback and the kill switches, turns the units into plain
-    /// libraries, runs the lift checklist and replays the pure binary. Checked on a copy first;
-    /// the original stays in place. It also refuses while something the original offers is
+    /// Remove fallback after every unit passes gate and all recorded cases pass
+    /// without fallback. Check a standalone copy before replacing python/app;
+    /// Rust front doors retain the Rust checklist. Leaves the original in place.
+    /// Refuses while something the original offers is
     /// undecided: an obligation no recorded case exercises that nobody waived, a family that is
     /// not complete and that nobody attested (or whose attestation no longer matches), an
     /// expected output file with a `...` line that matches any number of lines, or invalid
     /// obligations files. Each line names the command that unblocks it
     /// (`python-anything obligations waive`, `python-anything obligations attest`), and
     /// `python-anything obligations <repo> --check` lists them all.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
     Lift {
         /// Repository root.
         #[arg(default_value = ".")]
@@ -1320,7 +1315,7 @@ enum AppCmd {
         /// Repository root.
         #[arg(default_value = ".")]
         repo: PathBuf,
-        /// Build to check; defaults to rust/app, built with cargo, when it exists.
+        /// Build to check; defaults to python/app/main.py or a Cargo build of rust/app when present.
         #[arg(long)]
         build: Option<String>,
         /// Seconds before a run is killed (default: the one saved by `app record`, 30 seconds
@@ -3777,27 +3772,40 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
             }
         }
         AppCmd::FrontDoor {
+            target,
             repo,
             no_check,
             library,
             commands,
             json,
         } => {
-            let outcome = front_door::front_door(&front_door::FrontDoorOptions {
-                repo: &repo,
-                library,
-                check: !no_check,
-                commands: &commands,
-            })?;
+            let outcome = front_door::python::create(
+                &front_door::FrontDoorOptions {
+                    repo: &repo,
+                    library,
+                    check: !no_check,
+                    commands: &commands,
+                },
+                "--command",
+                target.as_deref(),
+            )?;
             // With no recorded command, `app wire` routes the root under the app's own name, the
             // one the front door's state keeps (not always the binary's).
             let root = (outcome.api.is_empty()
                 && outcome.routes.is_empty()
                 && outcome.commands.is_empty())
             .then(|| {
-                front_door::State::load(&repo)
-                    .map(|s| s.name)
-                    .unwrap_or_else(|_| outcome.binary.clone())
+                if outcome.dir.ends_with(front_door::python::DIR) {
+                    app::Config::load(&repo)
+                        .ok()
+                        .flatten()
+                        .map(|c| c.name)
+                        .unwrap_or_default()
+                } else {
+                    front_door::State::load(&repo)
+                        .map(|s| s.name)
+                        .unwrap_or_else(|_| outcome.binary.clone())
+                }
             });
             if json {
                 say!("{}", serde_json::to_string_pretty(&outcome)?);
@@ -3805,7 +3813,9 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
                 say!(
                     "Created {} ({} `{}`), {}",
                     outcome.dir.display(),
-                    if outcome.api.is_empty() {
+                    if outcome.dir.ends_with(front_door::python::DIR) {
+                        "Python entry point"
+                    } else if outcome.api.is_empty() {
                         "binary"
                     } else {
                         "crate"
@@ -3957,9 +3967,19 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
                     }
                 }
                 if outcome.lifted {
+                    let python = outcome
+                        .binary
+                        .as_deref()
+                        .is_some_and(|p| p.ends_with("python/app/main.py"));
                     say!(
-                        "Lifted: {} is a pure Rust app ({}). Removed {} generated files; the original is untouched.",
-                        repo.join(front_door::APP_DIR).display(),
+                        "Lifted: {} is a pure {} app ({}). Removed {} generated files; the original is untouched.",
+                        repo.join(if python {
+                            front_door::python::DIR
+                        } else {
+                            front_door::APP_DIR
+                        })
+                        .display(),
+                        if python { "Python" } else { "Rust" },
                         outcome
                             .binary
                             .as_ref()

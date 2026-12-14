@@ -26,8 +26,8 @@ pub fn list() -> Value {
         },
         {
             "name": "port_whole_app",
-            "title": "Port a whole app to Rust",
-            "description": "Rewrite a whole app (CLI, server or library) as a pure Rust app: grill the decisions, record the app, front door, port every unit, lift.",
+            "title": "Port a whole app",
+            "description": "Port a recorded CLI or server to Python, or retain the native Rust workflow for libraries or an explicit Rust target.",
             "arguments": [
                 { "name": "path", "description": "Repository root.", "required": true },
             ],
@@ -70,9 +70,9 @@ pub fn get(name: &str, arguments: &Value) -> Result<Value, String> {
         }
         // port_whole_app: the name was checked above.
         _ => (
-            "Port a whole app to Rust",
+            "Port a whole app",
             format!(
-                "Rewrite the app at {path} as a pure Rust app with python-anything, keeping the \
+                "Port the app at {path} with python-anything (Python for a CLI or server, Rust for a library or on request), keeping the \
                  original only as reference. The port is done only when \
                  `python-anything obligations {} --check` lists nothing (the obligations_check \
                  tool says the same) and `app lift` has passed: passing every recorded case is \
