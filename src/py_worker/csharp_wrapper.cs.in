@@ -108,6 +108,10 @@ namespace PythonAnything.Transport
             };
             foreach (var arg in new[] { "-I", "-S", worker, "--stdio" }) start.ArgumentList.Add(arg);
             start.Environment.Clear();
+            if (OperatingSystem.IsWindows())
+                foreach (string key in new[] { "SystemRoot", "TEMP", "TMP" })
+                    if (Environment.GetEnvironmentVariable(key) is string inherited)
+                        start.Environment[key] = inherited;
             child = Process.Start(start) ?? throw new NoResult("start", "Python did not start");
             _ = child.StandardError.BaseStream.CopyToAsync(Stream.Null);
             var ready = Frame(timer.Token);

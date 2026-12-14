@@ -15,6 +15,7 @@ end
 module __BRIDGE__
   ROOT = File.expand_path("..", __dir__)
   WORKER = File.join(ROOT, "bridge", "worker.py")
+  WINDOWS = File::ALT_SEPARATOR == "\\"
   LOCK = Mutex.new
   FAILURE = PythonAnythingRubyWorkerFailure
   @sequence = 0
@@ -96,9 +97,11 @@ module __BRIDGE__
       raise FAILURE.new("protocol", "invalid reply limit") unless @bound.positive?
 
       # The harness resolves the selected interpreter before changing directory.
-      python = ENV.fetch("PYTHON_ANYTHING_PYTHON", "python3")
+      python = ENV.fetch("PYTHON_ANYTHING_PYTHON", WINDOWS ? "python" : "python3")
       child_in, @writer = IO.pipe
       @reader, child_out = IO.pipe
+      # Byte counts and JSON Lines delimiters must not depend on CRT text mode.
+      [child_in, @writer, @reader, child_out].each(&:binmode)
       @owner = Process.pid
       @pid = Process.spawn([python, python], "-I", "-S", WORKER, "--stdio",
                            in: child_in, out: child_out, err: File::NULL, chdir: ROOT, close_others: true)
@@ -153,6 +156,7 @@ module __BRIDGE__
 
           reply = JSON.parse(text)
           raise FAILURE.new("protocol", "expected an object") unless reply.is_a?(Hash)
+          remaining(limit) # A reply parsed after the deadline cannot succeed.
           return reply
         end
       end
@@ -164,10 +168,16 @@ module __BRIDGE__
       frame = (JSON.generate(request) + "\n").b
       offset = 0
       while offset < frame.bytesize
-        left = remaining(limit)
+        remaining(limit)
         n = @writer.write_nonblock(frame.byteslice(offset, 65_536), exception: false)
-        if n == :wait_writable
-          IO.select(nil, [@writer], nil, left)
+        if n == :wait_writable || n.zero?
+          # Windows select treats non-socket writes as ready even for a full pipe.
+          # Yield between nonblocking retries without resetting the call deadline.
+          if WINDOWS
+            sleep(limit ? [remaining(limit), 0.005].min : 0.005)
+          else
+            IO.select(nil, [@writer], nil, remaining(limit))
+          end
         else
           offset += n
         end

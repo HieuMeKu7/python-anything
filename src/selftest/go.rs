@@ -11,7 +11,7 @@ pub(super) const SUITE: Suite = Suite {
     unit: "arithmetic/arithmetic.go",
     original: include_str!("../../tests/fixtures/lib/go/arithmetic/arithmetic.go"),
     inputs: include_str!("../../tests/fixtures/lib/go/inputs.jsonl"),
-    runtime: "Go 1.21+ on Unix",
+    runtime: "Go 1.21+",
     probe: &["version"],
     good: include_str!("../../tests/fixtures/lib/go/ports/arithmetic.py"),
     trials: TRIALS,

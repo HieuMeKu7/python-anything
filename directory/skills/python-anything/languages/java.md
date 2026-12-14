@@ -1,19 +1,20 @@
 # Java ports
 
-## Python verification on Unix (opt in)
+## Python verification (opt in)
 
 Use `bridge ROOT UNIT --kind py-worker` for pure `public static` methods of one
 public class taking a non-null `String` and returning primitive `int`. Use JDK
-17+ and the Python gate tools. Record with `--messages`, implement
-`<package>/port.py`, then run `build`, `diff` and `gate`. Check the verifier
-with `selftest --lang java --strict`. Keep overloads in Java.
+17+ with `java` and `javac` (JDK 21 for the Windows job) and the Python gate
+tools. Record with `--messages`, implement `<package>/port.py`, then run
+`build`, `diff` and `gate`. Check the verifier with `selftest --lang java --strict`.
+Keep overloads in Java.
 
 For Java offsets and lengths, count UTF-16 units, not Python code points.
 Use `text.encode("utf-16-le", "surrogatepass")` to keep lone halves. Return
 an exact signed 32-bit integer, not a Boolean or float. For an intentional
 `java.lang.IllegalArgumentException`, raise precisely the port's
 `IllegalArgumentException`, not `ValueError`. Other exception types, nulls,
-generics, external jars, Android, Windows, automatic switching, shadow and
+generics, external jars, Android, automatic switching, shadow and
 benchmarking are not supported by this worker.
 
 ## Native Rust bridge (default)

@@ -1,25 +1,25 @@
 ## Languages
 
 For pure Python, see the [worker guide](python-anything/worker.md).
-For pure functions using only `int32_t` and `uint32_t`, opt in on Unix
+For pure functions using only `int32_t` and `uint32_t`, opt in on Unix or Windows
 with `--kind py-worker`. The [C example](python-anything/worker.md#fixed-width-c-integers)
 checks both signed and unsigned results before narrowing.
-On Unix, pure public static Java methods taking one non-null `String` and
+Pure public static Java methods taking one non-null `String` and
 returning primitive `int` can opt in with `--kind py-worker`; see the
 [Java example](python-anything/worker.md#java-text-methods).
 For one Kotlin object method marked `@JvmStatic`, the
 [Kotlin example](python-anything/worker.md#kotlin-nullable-integers)
-checks `(Int?) -> Int?` on Unix with the same opt-in flag.
-On Unix, pure public static C# methods with `int` and `int?` parameters and results
+checks `(Int?) -> Int?` with the same opt-in flag.
+Pure public static C# methods with `int` and `int?` parameters and results
 can opt in too. See [checked C# addition](python-anything/worker.md#checked-integer-addition).
-On Unix, pure Go functions with `int64` arguments and results and an optional
+Pure Go functions with `int64` arguments and results and an optional
 trailing `error` can opt in with `--kind py-worker`; use
 [fresh result tuples](python-anything/worker.md#go-result-tuples). TS/JS defaults
 to Python. Supported Ruby module functions, typed PHP functions and scalar
-PowerShell `.ps1` functions on Unix require explicit `--kind py-worker`.
+PowerShell `.ps1` functions require explicit `--kind py-worker`.
 PowerShell workers need [fresh pipeline recordings](python-anything/worker.md#powershell-success-streams).
 For the [Swift scores example](python-anything/worker.md#swift-scores) on
-64-bit Unix, request `--kind py-worker` to check one throwing function with
+64-bit Unix or Windows, request `--kind py-worker` to check one throwing function with
 an optional integer, a labelled maximum and a typed enum payload.
 The following table describes **native Rust targets**, including the defaults
 for C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.

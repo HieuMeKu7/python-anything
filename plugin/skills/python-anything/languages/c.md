@@ -1,19 +1,21 @@
 # C ports
 
-## Python verification on Unix (opt in)
+## Python verification (opt in)
 
 For a pure C function with one to eight `int32_t` or `uint32_t` arguments
 and an `int32_t` or `uint32_t` result, request `bridge ROOT UNIT --kind py-worker`.
 Make a fresh recording; do not reuse native or crash evidence. Implement
 `<package>/port.py`, then run `build`, `diff` and `gate`. Check the verifier
-with `selftest --lang c --strict`. Use C11 `cc` and Python with `ctypes`,
-`fork`, ruff, pytest and mypy.
+with `selftest --lang c --strict`. Use Python with `ctypes`, ruff, pytest and
+mypy. On Unix, use C11 `cc` and Python with `fork`. On Windows, use x64 Python
+and MinGW-w64 `gcc` targeting `x86_64-w64-mingw32`. Each case loads its DLL
+in a fresh Python child. The native Rust C ABI route still requires Unix.
 
 Return an exact Python `int` in the declared range. Model unsigned arithmetic
 explicitly: `bump(UINT32_MAX)` returns zero after masking to 32 bits.
 A failed call, Boolean, float or out-of-range result is not a valid zero.
 Avoid undefined signed overflow. Plain `int`, pointers, buffers, mutation,
-printing, Windows and automatic switching are outside this subset.
+printing and automatic switching are outside this subset.
 
 ## Native Rust bridge (default)
 

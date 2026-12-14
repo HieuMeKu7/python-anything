@@ -1369,16 +1369,8 @@ fn scratch_dir() -> Result<PathBuf> {
 
 /// Python gate tools are shared. Only the TS worker uses Node.
 fn py_missing(lang: Lang) -> Option<String> {
-    if lang == Lang::Swift && !cfg!(all(unix, target_pointer_width = "64")) {
-        return Some("Swift to Python requires a 64-bit Unix host".into());
-    }
-    if cfg!(windows)
-        && matches!(
-            lang,
-            Lang::C | Lang::Go | Lang::Java | Lang::Kotlin | Lang::Csharp
-        )
-    {
-        return Some(format!("{} to Python requires a Unix host", lang.name()));
+    if lang == Lang::Swift && !cfg!(all(any(unix, windows), target_pointer_width = "64")) {
+        return Some("Swift to Python requires a 64-bit Unix or Windows host".into());
     }
     let python = python();
     let module = |name: &str| {
@@ -1392,12 +1384,18 @@ fn py_missing(lang: Lang) -> Option<String> {
     let (label, source) = if let Some(suite) = suite {
         let ready = if lang == Lang::Java {
             java::jdk(suite.probe)
+        } else if lang == Lang::Kotlin {
+            java::jdk(&["--version"]) && crate::harness_kotlin::worker_compiler_ready()
         } else {
-            (lang != Lang::Kotlin || java::jdk(&["--version"]))
-                && std::process::Command::new(tool(lang))
-                    .args(suite.probe)
-                    .output()
-                    .is_ok_and(|o| o.status.success())
+            let program = if lang == Lang::C {
+                crate::harness_c::worker_compiler().to_owned()
+            } else {
+                tool(lang)
+            };
+            std::process::Command::new(program)
+                .args(suite.probe)
+                .output()
+                .is_ok_and(|o| o.status.success())
         };
         (suite.label, vec![(suite.runtime, ready)])
     } else {

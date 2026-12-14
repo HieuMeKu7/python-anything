@@ -1,21 +1,21 @@
 # C# ports
 
-## Python verification on Unix (opt in)
+## Python verification (opt in)
 
 For pure, dependency-free, non-overloaded `public static` methods with
 `int` or `int?` parameters and results, request
 `bridge ROOT UNIT --kind py-worker`. Make a fresh `record`
 with `--messages`. Do not reuse native evidence. Implement `<package>/port.py`
 and run `build`, `diff` and `gate`. Check `selftest --lang csharp --strict`
-with the .NET SDK and Python gate tools installed.
+with the .NET SDK (10+ on Windows) and Python gate tools installed.
 
 C# applies defaults first: use `None` for null, not omission. Do not
 substitute a default for an explicit zero. Match checked overflow with
 `raise OverflowError`; for the default host message, pass no arguments.
 Python must keep results in the signed 32-bit range. An out-of-range
 return, Boolean, float or other exception is a failure, not an application
-exception. By-reference parameters, async methods, Windows workers and
-automatic rollout are outside this subset.
+exception. By-reference parameters, async methods and automatic rollout
+are outside this subset.
 
 ## Native Rust bridge (default)
 

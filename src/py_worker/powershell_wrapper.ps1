@@ -1,4 +1,4 @@
-# Generated worker wrapper for pwsh 7 on Unix. One JSON line per exchange;
+# Generated worker wrapper for pwsh 7.4+. One JSON line per exchange;
 # one response list per success pipeline, never implicitly flattened.
 $script:__BRIDGE__ = @{
     Path = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../bridge/worker.py'))

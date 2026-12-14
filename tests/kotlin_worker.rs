@@ -1,14 +1,12 @@
 //! Kotlin Int? requires a real null or a signed Integer, including in result position.
-#![cfg(unix)]
 mod common;
 
+use common::worker_cli as cli;
 use python_anything::bridge::{Kind, Manifest};
 use python_anything::py_worker::{digest, package};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const UNIT: &str = "units/IntStep.kt";
 const LOADER: &str = "kotlin/units/IntStep.java";
@@ -30,39 +28,29 @@ fn project(name: &str) -> common::Scratch {
 }
 
 fn ready() -> bool {
-    common::have("java")
+    let have = common::have("java")
         && common::have("javac")
-        && common::have("kotlinc")
-        && common::python_gate_tools()
-}
-
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|d| d.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
+        && if cfg!(windows) {
+            python_anything::harness_kotlin::worker_compiler_ready()
+        } else {
+            common::have("kotlinc")
+        }
+        && common::python_gate_tools();
+    assert!(
+        !cfg!(windows) || have,
+        "Windows Kotlin worker tests require kotlinc, the JDK and Python gate tools"
+    );
+    have
 }
 
 fn runtime_tools(root: &Path) {
-    let bin = root.join(".tools");
-    fs::create_dir(&bin).unwrap();
-    // The official kotlinc launcher is a Bash script. Keep its path helpers,
-    // but no Rust compiler, Node, named pipe tools, Gradle or Maven.
-    for tool in [
-        "java", "javac", "kotlinc", "ruff", "bash", "uname", "readlink", "basename", "dirname",
-    ] {
-        symlink(find(tool), bin.join(tool)).unwrap();
-    }
-}
-
-fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root);
-    if root.join(".tools").is_dir() {
-        cmd.env("PATH", root.join(".tools"))
-            .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
-    }
-    cmd
+    // On Unix the official kotlinc launcher needs Bash and these path helpers.
+    common::worker_tools(
+        root,
+        &[
+            "java", "javac", "kotlinc", "ruff", "bash", "uname", "readlink", "basename", "dirname",
+        ],
+    );
 }
 
 fn run(root: &Path, args: &[&str]) -> String {
@@ -235,7 +223,7 @@ fn kotlin_replays_boxed_null_zero_and_signed_wrap_with_nonempty_held_out_inputs(
     if !ready() {
         return;
     }
-    let root = project("oracle");
+    let root = project("oracle with spaces");
     runtime_tools(&root);
     let implementation = bridge(&root);
     let port = root.join("port");

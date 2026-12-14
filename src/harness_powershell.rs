@@ -238,9 +238,6 @@ pub(crate) fn diff_from(
         );
     }
     if m.kind == Kind::PyWorker {
-        if cfg!(windows) {
-            bail!("the PowerShell Python worker is not yet verified for Windows");
-        }
         for f in &m.exports {
             if let Some(why) = crate::codegen_powershell::py_reason(f) {
                 bail!("unsupported PowerShell worker export {}: {why}", f.name);
@@ -382,7 +379,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn power_shell_worker_needs_the_real_pipeline_not_just_the_flattened_value() {
         use crate::codegen_powershell as ps;

@@ -257,25 +257,18 @@ fn effective_env(cmd: &Command, key: &str) -> Option<std::ffi::OsString> {
     }
 }
 
-/// Matches `std::process::Command`'s executable check: exact file path, plus `.exe` on Windows
-/// when no extension is given (Rust does not expand `PATHEXT` for `Command::spawn`).
-#[cfg(windows)]
-fn file_exists_as_executable(path: &Path) -> bool {
+/// Resolve the file, not just a stem: a non-Rust launcher may require the
+/// literal interpreter path. Like Command, never expand arbitrary PATHEXT.
+fn executable_path(path: PathBuf) -> Option<PathBuf> {
     if path.is_file() {
-        return true;
+        return Some(path);
     }
+    #[cfg(windows)]
     if path.extension().is_none() {
-        let mut with_exe = path.as_os_str().to_os_string();
-        with_exe.push(".exe");
-        return Path::new(&with_exe).is_file();
+        let exe = path.with_extension("exe");
+        return exe.is_file().then_some(exe);
     }
-    false
-}
-
-/// Matches `std::process::Command`'s executable check on non-Windows platforms.
-#[cfg(not(windows))]
-fn file_exists_as_executable(path: &Path) -> bool {
-    path.is_file()
+    None
 }
 
 /// Whether `cmd`'s executable exists at its explicit path or on `cmd`'s effective `PATH`.
@@ -300,7 +293,7 @@ fn find_program(cmd: &Command) -> Option<PathBuf> {
         } else {
             base?.join(path)
         };
-        return file_exists_as_executable(&path).then_some(path);
+        return executable_path(path);
     }
     let paths = effective_env(cmd, "PATH")?;
     // On Unix, `Command::spawn` changes into `current_dir` before searching `PATH`; on Windows,
@@ -318,7 +311,7 @@ fn find_program(cmd: &Command) -> Option<PathBuf> {
 /// when `base` is `None`. The single `PATH` lookup: `find_program` and `setup::on_path` both come
 /// through here, so "is it on `PATH`" cannot drift from "would `spawn` find it".
 ///
-/// `file_exists_as_executable` models the name resolution only; it does not check the execute
+/// `executable_path` models the name resolution only; it does not check the execute
 /// bit, so a non-runnable candidate still counts as found (and `spawn` then fails with `EACCES`
 /// rather than `ENOENT`).
 pub(crate) fn find_on_path(program: &OsStr, paths: &OsStr, base: Option<&Path>) -> Option<PathBuf> {
@@ -334,7 +327,7 @@ pub(crate) fn find_on_path(program: &OsStr, paths: &OsStr, base: Option<&Path>) 
             dir
         };
         let path = resolved.join(program);
-        file_exists_as_executable(&path).then_some(path)
+        executable_path(path)
     })
 }
 
@@ -1346,6 +1339,10 @@ mod tests {
         };
         std::fs::write(bin.join(name), "").unwrap();
 
+        assert_eq!(
+            find_on_path(std::ffi::OsStr::new("fake-rel-tool"), bin.as_os_str(), None),
+            Some(bin.join(name))
+        );
         let mut cmd = Command::new("fake-rel-tool");
         cmd.current_dir(&dir).env("PATH", "bin");
         let err = spawn_error(

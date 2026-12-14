@@ -247,6 +247,57 @@ fn isolated(program: &str) -> Command {
     cmd
 }
 
+// The Windows distribution ships a batch script, not kotlinc.exe. Invoke
+// the same preloader directly so source and output paths never go through
+// cmd.exe. Only the original is compiled this way; replay never loads these jars.
+fn worker_compiler() -> Result<Command> {
+    if !cfg!(windows) {
+        return Ok(isolated("kotlinc"));
+    }
+    let home = match std::env::var_os("KOTLIN_HOME") {
+        Some(path) => PathBuf::from(path),
+        None => crate::process::find_on_path(
+            std::ffi::OsStr::new("kotlinc.bat"),
+            &std::env::var_os("PATH").unwrap_or_default(),
+            None,
+        )
+        .and_then(|p| p.parent()?.parent().map(Path::to_path_buf))
+        .context(
+            "set KOTLIN_HOME to the Kotlin compiler distribution or put its bin directory on PATH",
+        )?,
+    };
+    anyhow::ensure!(
+        home.is_absolute() && !home.to_string_lossy().contains(';'),
+        "KOTLIN_HOME must be an absolute directory without a classpath separator: {}",
+        home.display()
+    );
+    let preloader = home.join("lib/kotlin-preloader.jar");
+    let compiler = home.join("lib/kotlin-compiler.jar");
+    for jar in [&preloader, &compiler] {
+        anyhow::ensure!(
+            jar.is_file(),
+            "missing {}; set KOTLIN_HOME to the Kotlin compiler distribution",
+            jar.display()
+        );
+    }
+    let mut cmd = isolated("java");
+    cmd.args(["-Xmx512M", "-Xms128M", "-cp"])
+        .arg(preloader)
+        .args(["org.jetbrains.kotlin.preloading.Preloader", "-cp"])
+        .arg(compiler)
+        .arg("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+    Ok(cmd)
+}
+
+/// Probe the same compiler the worker will use to record its original.
+pub fn worker_compiler_ready() -> bool {
+    worker_compiler().is_ok_and(|mut cmd| {
+        cmd.arg("-version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+    })
+}
+
 /// The shared type dialect spells Kotlin Int? as int | undefined. Neither
 /// omitted arguments nor JavaScript markers are legal at this boxed JVM boundary.
 /// Salted probes need fresh words beyond the fixed integer trap list.
@@ -273,7 +324,6 @@ fn worker_command(
     replay: bool,
 ) -> Result<Command> {
     use crate::codegen_kotlin as kt;
-    anyhow::ensure!(!cfg!(windows), "the Kotlin worker needs a Unix host");
     kt::py_check(m)?;
     anyhow::ensure!(
         matches!((mode, replay), ("record", false) | ("diff", true)),
@@ -321,7 +371,7 @@ fn worker_command(
         );
         let jar = classes.join("original.jar");
         run(
-            isolated("kotlinc")
+            worker_compiler()?
                 .arg("-include-runtime")
                 .arg("-d")
                 .arg(&jar)
@@ -598,7 +648,6 @@ object IntStep {
         assert!(kt::py_check(&m).is_err());
     }
 
-    #[cfg(unix)]
     #[test]
     fn kotlin_worker_replays_null_zero_and_wrapped_int_without_the_original_jar() -> Result<()> {
         use crate::codegen_kotlin as kt;
@@ -610,7 +659,10 @@ object IntStep {
             &["javac"][..],
             &["python3", "python"][..],
         ] {
-            if !tools.iter().any(|name| crate::setup::on_path(name)) {
+            if !tools.iter().any(|name| match *name {
+                "kotlinc" if cfg!(windows) => worker_compiler_ready(),
+                name => crate::setup::on_path(name),
+            }) {
                 let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
                 anyhow::ensure!(
                     !required.split(',').any(|name| tools.contains(&name.trim())),

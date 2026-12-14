@@ -59,6 +59,13 @@ and the exact class and arguments of built-in exceptions. The default remains
 PyO3; the Python worker does not switch callers. See the
 [example and limits](docs/python-anything/worker.md#python-source-verify-an-independent-replacement).
 
+## Check a supported unit on Windows
+
+Use the native Windows toolchain for the source language and the Python gate
+tools above. The examples below verify the same limited signatures on Windows
+as on Unix. They do not switch callers or change the native Rust defaults.
+See the [worker guide](docs/python-anything/worker.md) for runtime requirements.
+
 ## Check a Ruby module function
 
 Use Ruby 3+, Python 3.10+ and the same Python gate tools. Request
@@ -73,13 +80,14 @@ This first slice verifies supported functions; it does not switch callers. See t
 For a typed top-level function, use
 `python-anything bridge . src/totals.php --kind py-worker`. This verifies the
 Python port without switching callers. You need 64-bit PHP 8+ CLI with
-`proc_open`, Python 3.10+ and the Python gate tools. PHP FFI is only needed
+`proc_open`, Python 3.10+ and the Python gate tools. Windows also needs local
+loopback streams. PHP FFI is only needed
 for the native default. Try `python-anything selftest --lang php --strict`
 or follow the [PHP example](docs/python-anything/worker.md#typed-php-functions).
 
 ## Check a PowerShell success pipeline
 
-On Unix with PowerShell 7.4+ and the Python gate tools, use
+With PowerShell 7.4+ and the Python gate tools, use
 `python-anything bridge . lib/Labels.ps1 --kind py-worker` for supported
 functions with typed scalar inputs. Make a **fresh** recording: a native
 recording cannot distinguish no output from one null. This path verifies
@@ -88,7 +96,7 @@ or follow the [PowerShell example](docs/python-anything/worker.md#powershell-suc
 
 ## Check Go results and error identity
 
-On Unix, request `--kind py-worker` for pure exported Go functions taking
+Request `--kind py-worker` for pure exported Go functions taking
 and returning `int64` values, with an optional trailing error. Make a fresh
 recording: the worker checks result slots even when the error is non-nil.
 Try `python-anything selftest --lang go --strict` or follow the
@@ -97,7 +105,7 @@ The default bridge remains native cgo.
 
 ## Check Java text methods
 
-On Unix, use `--kind py-worker` for pure public static Java methods that
+Use `--kind py-worker` for pure public static Java methods that
 take one non-null `String` and return `int`. Java counts UTF-16 code units:
 😀 has length two. Try `python-anything selftest --lang java --strict`
 or follow the [Java example](docs/python-anything/worker.md#java-text-methods).
@@ -105,7 +113,7 @@ Omit `--kind` to keep the native JNI bridge.
 
 ## Check a Kotlin nullable integer
 
-For one pure `@JvmStatic` method on a Kotlin object, a Unix host can check
+For one pure `@JvmStatic` method on a Kotlin object, check
 `(Int?) -> Int?` with `--kind py-worker`. An explicit null is not zero, and
 addition wraps at 32 bits. Try `python-anything selftest --lang kotlin --strict`
 or follow the [Kotlin example](docs/python-anything/worker.md#kotlin-nullable-integers).
@@ -113,7 +121,7 @@ The default bridge remains JNI.
 
 ## Check a C# method that raises on overflow
 
-On Unix with the .NET SDK, use `--kind py-worker` for pure public static
+With the .NET SDK, use `--kind py-worker` for pure public static
 methods taking and returning `int` or `int?`. Preserve a zero argument even when
 the default is one. For `checked` addition, raise `OverflowError` rather than
 wrapping an out-of-range result. Try `python-anything selftest --lang csharp --strict`
@@ -123,7 +131,8 @@ Omitting `--kind` keeps the native P/Invoke bridge.
 ## Check a fixed-width C function
 
 For pure C functions with `int32_t` or `uint32_t` parameters and results,
-request `--kind py-worker` on Unix. Try `python-anything selftest --lang c --strict`
+request `--kind py-worker` (on Windows, use x64 MinGW-w64 GCC).
+Try `python-anything selftest --lang c --strict`
 or follow the [C example](docs/python-anything/worker.md#fixed-width-c-integers).
 The port must wrap unsigned arithmetic explicitly. An out-of-range return
 is a failure, not a converted value. The native C ABI remains the default.
@@ -131,7 +140,7 @@ is a failure, not a converted value. The native C ABI remains the default.
 ## Check a Swift function that throws
 
 For the [Swift scores example](docs/python-anything/worker.md#swift-scores),
-use `--kind py-worker` on 64-bit Unix. The verifier distinguishes `nil` from
+use `--kind py-worker` on 64-bit Unix or Windows. The verifier distinguishes `nil` from
 zero and checks the integer inside `ScoreError.tooHigh`, even with
 `--no-messages`. A trap or a missing reply is a failure. Try
 `python-anything selftest --lang swift --strict`. Omit `--kind` for native FFI.

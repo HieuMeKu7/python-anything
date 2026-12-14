@@ -10,7 +10,7 @@ pub(super) const SUITE: Suite = Suite {
     unit: "units/TextUnits.java",
     original: include_str!("../../tests/fixtures/lib/java/units/TextUnits.java"),
     inputs: include_str!("../../tests/fixtures/lib/java/inputs.jsonl"),
-    runtime: "JDK 17+ (java and javac) on Unix",
+    runtime: "JDK 17+ (java and javac)",
     probe: &["--version"],
     good: include_str!("../../tests/fixtures/lib/java/ports/text_units.py"),
     trials: TRIALS,

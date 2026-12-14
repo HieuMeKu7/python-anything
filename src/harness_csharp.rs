@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::bridge::{Kind, Manifest};
 use crate::codegen_csharp::Role;
 use crate::harness::{BenchRow, CASES, DiffOutcome};
+use crate::walk::Canonical;
 
 const WORK_DIR: &str = ".python-anything";
 
@@ -129,7 +130,7 @@ fn prepare(crate_dir: &Path, m: &Manifest, role: Role) -> Result<Driver> {
             vec![
                 crate_dir
                     .join(crate::codegen_csharp::PY_WRAPPER)
-                    .canonicalize()?,
+                    .canonical()?,
             ],
             None,
         )
@@ -235,7 +236,7 @@ fn driver_command(
         };
         cmd.arg("worker").env("PYTHON_ANYTHING_PYTHON", python).env(
             "PYTHON_ANYTHING_CSHARP_WORKER",
-            crate_dir.join(crate::py_worker::WORKER).canonicalize()?,
+            crate_dir.join(crate::py_worker::WORKER).canonical()?,
         );
     } else if driver.role == Role::WorkerSource {
         cmd.arg("worker-source");

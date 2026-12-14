@@ -1,14 +1,13 @@
 //! Record with the real checked C# method; replay against a separate Python adapter.
-#![cfg(unix)]
 mod common;
+
+use common::worker_cli as cli;
 
 use python_anything::bridge::{Kind, Manifest};
 use python_anything::py_worker::{digest, package};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const UNIT: &str = "src/Scores.cs";
 const LOADER: &str = "cs/Wrapper.cs.in";
@@ -31,31 +30,8 @@ fn ready() -> bool {
     common::have("dotnet") && common::python_gate_tools()
 }
 
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|d| d.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
-}
-
 fn runtime_tools(root: &Path) {
-    let bin = root.join(".tools");
-    fs::create_dir(&bin).unwrap();
-    // No Cargo, Node or named pipe tools. The .NET SDK must compile and
-    // run both drivers without resolving any third-party packages.
-    for tool in ["dotnet", "ruff"] {
-        symlink(find(tool), bin.join(tool)).unwrap();
-    }
-}
-
-fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root);
-    if root.join(".tools").is_dir() {
-        cmd.env("PATH", root.join(".tools"))
-            .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
-    }
-    cmd
+    common::worker_tools(root, &["dotnet", "ruff"]);
 }
 
 fn run(root: &Path, args: &[&str]) -> String {

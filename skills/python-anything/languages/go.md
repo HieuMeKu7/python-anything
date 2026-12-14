@@ -1,19 +1,20 @@
 # Go ports
 
-## Python verification on Unix (opt in)
+## Python verification (opt in)
 
 For exported pure functions with `int64` inputs and results and an optional
 trailing `error`, use `bridge ROOT UNIT --kind py-worker` inside a standalone Go
 module. Record afresh; native cases lack partial result slots and error identity.
 Implement `<package>/port.py`, then run `build`, `diff` and `gate`. Check
-`selftest --lang go --strict` with Go and Python gate tools.
+`selftest --lang go --strict` with Go 1.21+ and Python gate tools. On Windows,
+check that `go env GOOS` reports `windows`. The worker sets `CGO_ENABLED=0`.
 
 Return an exact integer for one infallible result, otherwise a tuple. Keep
 every partial result even on error. The last slot for `error` is `None` or the
 name of the direct exported sentinel, never a message or Python exception.
 Use integer division truncating toward zero, not floats. No cgo, automatic
 switch, shadow or benchmark. Methods, generics, references, dynamic or wrapped
-errors, panic parity and Windows worker transport are outside this subset.
+errors and panic parity are outside this subset.
 
 ## Native Rust bridge (default)
 

@@ -160,8 +160,36 @@ pub fn py_wrapper(m: &Manifest) -> String {
     if py_check(m).is_err() {
         return "// Unsupported Swift worker.\n".into();
     }
-    let wrapper =
-        include_str!("py_worker/swift_wrapper.swift").replace("__EXPORT__", &m.exports[0].name);
+    // The shared template owns the frame parser and all typed outcomes.
+    // Keep the Unix expansion byte-for-byte stable for already pinned ports.
+    let (imports, io, python, worker, env) = if cfg!(windows) {
+        (
+            "import Dispatch\nimport WinSDK",
+            include_str!("py_worker/swift_windows.inc"),
+            "absolute(python)",
+            "absolute(worker)",
+            r#"env.filter { ["SYSTEMROOT", "WINDIR", "TEMP", "TMP"].contains($0.key.uppercased()) }"#,
+        )
+    } else {
+        (
+            "#if canImport(Darwin)\nimport Darwin\n#else\nimport Glibc\n#endif",
+            include_str!("py_worker/swift_unix.inc"),
+            r#"python.hasPrefix("/")"#,
+            r#"worker.hasPrefix("/")"#,
+            "[:]",
+        )
+    };
+    let (read, write) = io
+        .split_once("// MARK: Write\n")
+        .expect("Swift pipe transport");
+    let wrapper = include_str!("py_worker/swift_wrapper.swift")
+        .replace("__IMPORTS__", imports)
+        .replace("__READ__\n", read)
+        .replace("__WRITE__\n", write)
+        .replace("__PYTHON_PATH__", python)
+        .replace("__WORKER_PATH__", worker)
+        .replace("__ENV__", env)
+        .replace("__EXPORT__", &m.exports[0].name);
     format!("{}\n{wrapper}", codec())
 }
 
@@ -764,12 +792,14 @@ const DRIVER_BENCH: &str = r#"
 pub fn driver(m: &Manifest, rust: bool) -> String {
     let worker = m.kind == crate::bridge::Kind::PyWorker;
     let replay = worker && rust;
-    let extra_imports = if replay {
+    let extra_imports = if replay && !cfg!(windows) {
         "#if canImport(Darwin)\nimport Darwin\n#else\nimport Glibc\n#endif\n"
     } else {
         ""
     };
-    let bootstrap = if replay {
+    let bootstrap = if replay && cfg!(windows) {
+        "defer { closeScoreWorker() }\n    "
+    } else if replay {
         "_ = signal(SIGPIPE, SIG_IGN)\n    defer { closeScoreWorker() }\n    "
     } else {
         ""

@@ -10,7 +10,7 @@ pub(super) const SUITE: Suite = Suite {
     unit: "units/IntStep.kt",
     original: include_str!("../../tests/fixtures/lib/kotlin/units/IntStep.kt"),
     inputs: include_str!("../../tests/fixtures/lib/kotlin/inputs.jsonl"),
-    runtime: "kotlinc and JDK 17+ (java and javac) on Unix",
+    runtime: "kotlinc and JDK 17+ (java and javac)",
     probe: &["-version"],
     good: include_str!("../../tests/fixtures/lib/kotlin/ports/int_step.py"),
     trials: TRIALS,

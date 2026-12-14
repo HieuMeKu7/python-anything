@@ -1597,8 +1597,8 @@ pub fn py_manifest_reason(m: &Manifest) -> Option<String> {
     if m.no_messages {
         return Some("Go worker errors require exact messages; record with --messages".into());
     }
-    if cfg!(windows) || m.exports.is_empty() || package_name(m) == "main" {
-        return Some("the Go worker needs a non-main package on a Unix host".into());
+    if m.exports.is_empty() || package_name(m) == "main" {
+        return Some("the Go worker needs a non-main package".into());
     }
     let mut names = std::collections::HashSet::new();
     for f in &m.exports {

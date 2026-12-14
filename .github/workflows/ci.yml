@@ -287,16 +287,143 @@ jobs:
         run: cargo test --locked --test python_worker -- --test-threads=1
       - name: Verify the spec-first Python CLI on Windows
         run: cargo test --locked --test spec python_cli_spec_
-      - name: Verify mixed Python front doors and CLI error handling on Windows
+      - name: Verify all seven Python whole-app tests (CLI, HTTP and lifts)
         env:
-          PYTHON_ANYTHING_REQUIRE: node,python
-        run: cargo test --locked --test app_python cli_
+          PYTHON_ANYTHING_REQUIRE: node,python,ruff,pytest,mypy
+        shell: pwsh
+        run: |
+          cargo test --locked --test app_python -- --test-threads=1 --format=pretty --color=never |
+            Tee-Object -Variable results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($results -match '^test result: ok\. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;')) {
+            throw 'Expected the complete app_python target, including both HTTP tests.'
+          }
       - name: Test Windows command parsing
         run: cargo test --locked --lib app::tests::shell_words
       - name: Run the debug CLI (1 MB main-thread stack)
         run: cargo test --locked --test analyze --test diff_missing_folder --test doctor --test cli_help --test clean
       - name: Run native bridge integration tests
         run: cargo test --locked --test native -- --nocapture
+      - name: Require native Windows M7 runtimes
+        if: '!cancelled()'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $IsWindows -or $PSVersionTable.PSVersion -lt [version]'7.4') { throw 'Need Windows and PowerShell 7.4+' }
+          ruby -e 'puts RUBY_DESCRIPTION; abort unless /mingw|mswin/ =~ RUBY_PLATFORM'
+          php -n --version
+          php -n -r 'exit(PHP_OS_FAMILY === "Windows" && PHP_VERSION_ID >= 80000 && PHP_INT_SIZE === 8 && function_exists("proc_open") && function_exists("stream_select") && function_exists("stream_socket_server") && function_exists("stream_socket_accept") ? 0 : 1);'
+          go version
+          if ((go env GOOS) -ne 'windows') { throw 'Need native Windows Go' }
+          java --version
+          javac --version
+          dotnet --info
+          if ([int]((dotnet --version).Split('.')[0]) -lt 10) { throw 'Need .NET SDK 10+' }
+          where.exe gcc
+          gcc -v
+          if ((gcc -dumpmachine) -ne 'x86_64-w64-mingw32') { throw 'Need x64 MinGW GCC' }
+      - name: Install the same verified Kotlin JVM compiler as Linux
+        if: '!cancelled()'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'kotlin-2.5.0'
+          $zip = Join-Path $env:RUNNER_TEMP 'kotlin-compiler-2.5.0.zip'
+          Invoke-WebRequest 'https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27') {
+            throw 'Kotlin compiler checksum mismatch'
+          }
+          Expand-Archive $zip -DestinationPath $dir
+          $compiler = Join-Path $dir 'kotlinc'
+          "KOTLIN_HOME=$compiler" >> $env:GITHUB_ENV
+          (Join-Path $compiler 'bin') >> $env:GITHUB_PATH
+      - name: Exercise native Windows M7 ports and strict self-tests
+        if: '!cancelled()'
+        shell: pwsh
+        env:
+          PYTHON_ANYTHING_REQUIRE: node,python,ruff,pytest,mypy,ruby,php,pwsh,go,java,javac,kotlinc,dotnet,gcc
+        run: |
+          # Check each complete target, not just exit codes: a cfg(unix) file also exits 0.
+          $counts = [ordered]@{
+            ruby_worker = 4
+            ruby_worker_transport = 3
+            php_worker = 4
+            powershell_worker = 3
+            go_worker = 3
+            java_worker = 3
+            kotlin_worker = 3
+            csharp_worker = 5
+            c_worker = 7
+          }
+          $failed = @()
+          foreach ($suite in $counts.Keys) {
+            Write-Host "::group::$suite"
+            cargo test --locked --test $suite -- --test-threads=1 --format=pretty --color=never |
+              Tee-Object -Variable results
+            $count = $counts[$suite]
+            if ($LASTEXITCODE -ne 0 -or -not ($results -match "^test result: ok\. $count passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;")) {
+              $failed += $suite
+            }
+            Write-Host '::endgroup::'
+          }
+          if ($failed.Count -gt 0) { throw "Missing or failing Windows worker tests: $failed" }
+      - name: Verify Windows path resolution and isolated replay controls
+        if: '!cancelled()'
+        shell: pwsh
+        env:
+          PYTHON_ANYTHING_REQUIRE: python,php,pwsh,go,java,javac,kotlinc,dotnet,gcc
+        run: |
+          $tests = @(
+            'process::tests::relative_path_entry_resolves_against_child_cwd',
+            'harness_php::tests::php_worker_cannot_count_a_transport_failure_as_a_recorded_exception',
+            'harness_powershell::tests::power_shell_worker_needs_the_real_pipeline_not_just_the_flattened_value',
+            'harness_go::tests::go_worker_checks_every_slot_identity_and_failure_kind',
+            'harness_java::tests::java_worker_replays_utf16_and_keeps_worker_failures_distinct',
+            'harness_kotlin::tests::kotlin_worker_replays_null_zero_and_wrapped_int_without_the_original_jar',
+            'harness_c::tests::scalar_worker_compares_before_narrowing_never_through_the_original'
+          )
+          cargo test --locked --lib -- --exact --test-threads=1 --format=pretty --color=never @tests |
+            Tee-Object -Variable results
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($results -match "^test result: ok\. $($tests.Count) passed; 0 failed; 0 ignored;")) {
+            throw 'Missing native Windows control tests.'
+          }
+
+      - name: Verify Swift to Python on native x64 Windows
+        shell: pwsh
+        if: '!cancelled()'
+        env:
+          PYTHON_ANYTHING_REQUIRE: swiftc,python,ruff,pytest,mypy
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Pin the x64 Swift.org installer to the Microsoft WinGet manifest.
+          $installer = Join-Path $env:RUNNER_TEMP 'swift-6.4.3.exe'
+          curl.exe --fail --location --silent --show-error --retry 3 https://download.swift.org/swift-6.4.3-release/windows10/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-windows10.exe -o $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne 'A4F1369833F77DE28DBAC998C8DEBE1C1D6044410DC6380238AE61A0D7CE5F77') {
+            throw 'Swift installer checksum mismatch'
+          }
+          $install = Start-Process -FilePath $installer -ArgumentList '/quiet','/norestart' -Wait -PassThru
+          if ($install.ExitCode -notin 0,3010) { throw "Swift installer exited $($install.ExitCode)" }
+          foreach ($scope in 'Machine','User') {
+            foreach ($key in 'SDKROOT','DEVELOPER_DIR','TOOLCHAINS') {
+              $value = [Environment]::GetEnvironmentVariable($key, $scope)
+              if ($value) { Set-Item Env:$key $value }
+            }
+            $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', $scope)
+          }
+          $env:SWIFTC = (Get-Command swiftc.exe).Source
+          $version = & $env:SWIFTC --version
+          $version
+          if (($version -join ' ') -notmatch 'Swift version 6\.4\.3\b.*x86_64-.*windows') { throw 'Wrong Swift compiler' }
+          $source = Join-Path $env:RUNNER_TEMP 'FoundationSmoke.swift'
+          $program = Join-Path $env:RUNNER_TEMP 'FoundationSmoke.exe'
+          @('import Foundation','print(ProcessInfo.processInfo.operatingSystemVersionString)') | Set-Content -Encoding utf8NoBOM $source
+          & $env:SWIFTC $source -o $program
+          & $program
+          cargo test --locked --test swift_worker -- --test-threads=1 --format=pretty --color=never |
+            Tee-Object -Variable results
+          if (-not ($results -match '^test result: ok\. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;')) {
+            throw 'Expected all eight Swift worker tests to pass.'
+          }
 
   # PowerShell units end to end (bridge, record, diff, gate, enable) under pwsh 7.4+.
   powershell:

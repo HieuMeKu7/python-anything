@@ -11,7 +11,7 @@ pub(super) const SUITE: Suite = Suite {
     unit: "src/Scores.cs",
     original: include_str!("../../tests/fixtures/lib/csharp/src/Scores.cs"),
     inputs: include_str!("../../tests/fixtures/lib/csharp/inputs.jsonl"),
-    runtime: "the .NET SDK (dotnet) on Unix",
+    runtime: "the .NET SDK (dotnet)",
     probe: &["--version"],
     good: include_str!("../../tests/fixtures/lib/csharp/ports/scores.py"),
     trials: TRIALS,

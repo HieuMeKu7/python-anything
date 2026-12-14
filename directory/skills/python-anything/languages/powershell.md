@@ -1,6 +1,6 @@
 # PowerShell ports
 
-## Python verification on Unix (opt in)
+## Python verification (opt in)
 
 For a simple `.ps1` function with typed scalar inputs, use `bridge ROOT UNIT --kind py-worker`
 and record afresh with `--messages`. Native cases do not preserve success-stream
@@ -10,8 +10,8 @@ for one null, `[[1, 2]]` for one array, `[1, 2]` for two integers. Keep property
 order and test case-insensitive comparisons. Use `ValueError` for
 `System.InvalidOperationException`. Implement `<package>/port.py`, then run
 `build`, `diff` and `gate`. Check `selftest --lang powershell --strict` with
-PowerShell 7.4+ and Python gate tools. No modules, pipeline input, other
-streams, automatic switch, shadow or Windows worker.
+PowerShell 7.4+ (`pwsh`) and Python gate tools. Do not use Windows PowerShell
+5.1. No modules, pipeline input, other streams, automatic switch or shadow.
 
 ## Native Rust bridge (default)
 
