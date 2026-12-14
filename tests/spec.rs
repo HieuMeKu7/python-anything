@@ -18,14 +18,12 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-const GREETER: &str = r#"fn main() {
-    let name = std::env::args().nth(1).unwrap_or_default();
-    if name.is_empty() {
-        eprintln!("usage: greet <name>");
-        std::process::exit(2);
-    }
-    println!("Hello, {name}!");
-}
+const GREETER: &str = r#"import sys
+
+if len(sys.argv) == 1:
+    print("usage: greet <name>", file=sys.stderr)
+    sys.exit(2)
+print(f"Hello, {sys.argv[1]}!")
 "#;
 
 fn standing(outcome: &spec::CheckOutcome, case: &str) -> (Standing, bool) {
@@ -53,7 +51,7 @@ fn a_new_app_is_done_only_when_every_approved_case_passes_unchanged() {
     assert!(!stub_next.contains("1 of 1 approved cases"), "{stub_next}");
     assert!(stub_next.contains("the approved case fails"), "{stub_next}");
 
-    write(&app.join("src/main.rs"), GREETER);
+    write(&app.join("src/main.py"), GREETER);
     let written = spec::check(&app, None).unwrap();
     assert!(written.done, "{}", spec::text(&written));
     assert_eq!((written.approved.passed, written.approved.total), (1, 1));
@@ -163,6 +161,15 @@ fn a_new_app_is_done_only_when_every_approved_case_passes_unchanged() {
 #[test]
 fn the_cli_starts_an_app_once_and_check_fails_until_done() {
     let root = temp("cli");
+    let help = common::cli().arg("--help").output().unwrap();
+    let text = String::from_utf8_lossy(&help.stdout);
+    for cmd in ["new", "spec"] {
+        assert!(
+            text.lines()
+                .any(|line| line.split_whitespace().next() == Some(cmd)),
+            "{text}"
+        );
+    }
     let app = root.join("tool");
     let made = common::cli().arg("new").arg(&app).output().unwrap();
     assert!(made.status.success());
@@ -208,7 +215,7 @@ fn the_cli_check_names_a_spec_md_it_cannot_read_instead_of_calling_the_app_done(
     let root = temp("unreadable");
     let app = root.join("greet");
     spec::new_app(&app, None).unwrap();
-    write(&app.join("src/main.rs"), GREETER);
+    write(&app.join("src/main.py"), GREETER);
     spec::approve(&app, &[]).unwrap();
     let check = |json: bool| {
         let mut cmd = common::cli();
@@ -288,12 +295,12 @@ fn new_quotes_a_folder_with_a_space_in_its_next_step() {
 }
 
 #[test]
-fn a_name_cargo_would_refuse_is_refused_before_any_file_is_written() {
+fn an_invalid_project_name_is_refused_before_any_file_is_written() {
     let root = temp("name");
     let dir = root.join("2fast");
     let from_folder = spec::new_app(&dir, None).unwrap_err().to_string();
     assert!(from_folder.contains("(pass --name)"), "{from_folder}");
-    assert!(!dir.join("Cargo.toml").exists());
+    assert!(!dir.join("pyproject.toml").exists());
     let from_flag = spec::new_app(&dir, Some("2fast")).unwrap_err().to_string();
     assert!(from_flag.contains("--name 2fast"), "{from_flag}");
     assert!(!from_flag.contains("pass --name"), "{from_flag}");
@@ -301,9 +308,14 @@ fn a_name_cargo_would_refuse_is_refused_before_any_file_is_written() {
 }
 
 #[test]
-fn new_rejects_cargo_reserved_binary_names_before_writing() {
+fn new_rejects_invalid_names_before_writing_and_drops_cargo_restrictions() {
     let root = temp("reserved-bin");
     for name in ["deps", "examples", "build", "incremental"] {
+        let app = root.join(name);
+        spec::new_app(&app, None).unwrap();
+        assert!(app.join("src/main.py").is_file());
+    }
+    for name in ["bad-", "bad_", "two words", "bad.name"] {
         let dir = root.join(name);
         for explicit_name in [None, Some(name)] {
             let error = spec::new_app(&dir, explicit_name).unwrap_err().to_string();
@@ -351,7 +363,7 @@ fn the_mcp_new_tool_in_an_empty_folder_names_the_app_after_it() {
     assert_eq!(sub["isError"], false, "{sub}");
     assert_eq!(sub["structuredContent"]["name"], "sub-app", "{sub}");
     assert_eq!(sub["structuredContent"]["dir"], "sub-app", "{sub}");
-    assert!(root.join("sub-app").join("Cargo.toml").is_file());
+    assert!(root.join("sub-app").join("pyproject.toml").is_file());
 
     let renamed = root.join("2fast");
     std::fs::create_dir(&renamed).unwrap();
@@ -381,8 +393,11 @@ fn the_mcp_new_tool_in_an_empty_folder_names_the_app_after_it() {
         assert_eq!(made["isError"], false, "{dir}: {made}");
         assert_eq!(made["structuredContent"]["name"], folder, "{made}");
         assert_eq!(made["structuredContent"]["dir"], dir, "{made}");
-        let cargo = std::fs::read_to_string(app.join("Cargo.toml")).unwrap();
-        assert!(cargo.contains(&format!("name = \"{folder}\"")), "{cargo}");
+        let project = std::fs::read_to_string(app.join("pyproject.toml")).unwrap();
+        assert!(
+            project.contains(&format!("name = \"{folder}\"")),
+            "{project}"
+        );
     }
 }
 
@@ -496,7 +511,7 @@ fn one_draft_case_reads_singular_and_two_drafts_keep_the_plural() {
     let root = temp("draft-count");
     let app = root.join("greet");
     spec::new_app(&app, None).unwrap();
-    write(&app.join("src/main.rs"), SIMPLE_HELLO);
+    write(&app.join("src/main.py"), SIMPLE_HELLO);
     spec::approve(&app, &[]).unwrap();
 
     copy_case(&app, "hello", "bye");
@@ -524,15 +539,12 @@ fn one_draft_case_reads_singular_and_two_drafts_keep_the_plural() {
     );
 }
 
-const SIMPLE_HELLO: &str = r#"fn main() {
-    println!("Hello, world!");
-}
-"#;
+const SIMPLE_HELLO: &str = "print('Hello, world!')\n";
 
 fn app_with_hello_and_no_name(root: &Path, name: &str, app_src: &str) -> std::path::PathBuf {
     let app = root.join(name);
     spec::new_app(&app, None).unwrap();
-    write(&app.join("src/main.rs"), app_src);
+    write(&app.join("src/main.py"), app_src);
     write(
         &app.join(spec::CASES).join("hello.toml"),
         "bin.name = \"greet\"\nargs = []\nstatus.code = 0\nfs.sandbox = true\n",
@@ -562,7 +574,7 @@ fn failed_count_reads_fails_for_one_failure_and_fail_for_more() {
     );
     assert_eq!(one.approved.total, 2);
 
-    let both_fail = app_with_hello_and_no_name(&root, "both-fail", "fn main() {}\n");
+    let both_fail = app_with_hello_and_no_name(&root, "both-fail", "pass\n");
     let two = spec::check(&both_fail, None).unwrap();
     let two_next = two.next.as_deref().unwrap();
     assert!(
@@ -581,7 +593,7 @@ fn a_changed_case_that_still_passes_is_not_reported_as_failing() {
     let root = temp("changed-passing");
     let app = root.join("greet");
     spec::new_app(&app, None).unwrap();
-    write(&app.join("src/main.rs"), SIMPLE_HELLO);
+    write(&app.join("src/main.py"), SIMPLE_HELLO);
     write(
         &app.join(spec::CASES).join("hello.toml"),
         "bin.name = \"greet\"\nargs = []\nstatus.code = 0\nfs.sandbox = true\n",
@@ -615,7 +627,7 @@ fn a_failing_stdout_is_named_by_where_it_differs_not_by_a_matching_line() {
     let root = temp("failing-at");
     let app = root.join("greet");
     spec::new_app(&app, None).unwrap();
-    write(&app.join("src/main.rs"), SIMPLE_HELLO);
+    write(&app.join("src/main.py"), SIMPLE_HELLO);
     write(
         &app.join(spec::CASES).join("hello.toml"),
         "bin.name = \"greet\"
@@ -689,4 +701,202 @@ fn the_cli_approve_shows_each_argument_unambiguously() {
         "{stdout}"
     );
     assert!(stdout.contains("Approved hello: world\n"), "{stdout}");
+}
+
+/// Run the public entry point, including paths with spaces, Unicode and quotes.
+#[test]
+fn python_cli_spec_runs_approved_examples_and_rejects_false_successes() {
+    let Some(python) = common::python() else {
+        return;
+    };
+    let root = temp("python-cli");
+    let app = root.join("Hiếu's tool");
+    let invoke = |args: &[&str], code: i32| {
+        let out = common::cli()
+            .args(args)
+            .arg(&app)
+            .arg("--json")
+            .env("PYTHON_ANYTHING_PYTHON", python)
+            .env("PYTHONPATH", root.as_os_str())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    let made = invoke(&["new", "--name", "hi-tool"], 0);
+    assert_eq!(made["name"], "hi-tool");
+    assert!(!app.join("Cargo.toml").exists() && !app.join("src/main.rs").exists());
+    let entry = app.join("src/main.py");
+    let initial = std::fs::read(&entry).unwrap();
+    invoke(&["new", "--name", "other"], 2);
+    assert_eq!(std::fs::read(&entry).unwrap(), initial);
+    assert!(!app.join(spec::APPROVED).exists());
+    let check = ["spec", "check"];
+    assert_eq!(invoke(&check, 1)["cases"][0]["standing"], "draft");
+    let approve = ["spec", "approve"];
+    invoke(&approve, 0);
+    let stub = invoke(&check, 1);
+    assert_eq!(stub["approved"]["passed"], 0);
+    assert_eq!(stub["checks"][1]["passed"], false);
+
+    let cases = app.join(spec::CASES);
+    write(
+        &cases.join("input.toml"),
+        "args = [\"Đẹp thật\"]\nstatus.code = 3\n",
+    );
+    write(&cases.join("input.stdin"), "xin chào\n");
+    write(&cases.join("input.stderr"), "xin chào, Đẹp thật!\n");
+    write(
+        &cases.join("input.in/hello.py"),
+        "raise RuntimeError('cwd leaked')\n",
+    );
+    write(
+        &root.join("hello.py"),
+        "raise RuntimeError('PYTHONPATH leaked')\n",
+    );
+    write(
+        &app.join("src/hello.py"),
+        "def name(arg):\n    return f'{arg}!'\n",
+    );
+    write(
+        &entry,
+        r#"import sys
+from hello import name
+assert sys.flags.isolated and sys.flags.no_site
+if sys.argv[1] == "world":
+    print("Hello,", name(sys.argv[1]))
+else:
+    print(input() + ",", name(sys.argv[1]), file=sys.stderr)
+    sys.exit(3)
+"#,
+    );
+    assert_eq!(invoke(&check, 1)["approved"]["passed"], 1);
+    invoke(&["spec", "approve", "--case", "input"], 0);
+    assert_eq!(
+        invoke(&["spec", "check", "--case", "input"], 1)["done"],
+        false
+    );
+    let done = invoke(&check, 0);
+    assert_eq!(done["done"], true);
+    assert_eq!(done["approved"]["passed"], 2);
+    assert!(!app.join("target").exists() && !app.join("src/__pycache__").exists());
+    let approved = std::fs::read(app.join(spec::APPROVED)).unwrap();
+    write(&cases.join("input.stderr"), "different\n");
+    let changed = invoke(&check, 1);
+    assert_eq!(changed["cases"][1]["standing"], "changed");
+    assert_eq!(changed["failures"][0]["problems"][0]["field"], "stderr");
+    assert_eq!(std::fs::read(app.join(spec::APPROVED)).unwrap(), approved);
+    write(&cases.join("input.stderr"), "xin chào, Đẹp thật!\n");
+    write(
+        &app.join("src/untested.py"),
+        "def unfinished():\n    raise NotImplementedError\n",
+    );
+    assert_eq!(invoke(&check, 1)["approved"]["passed"], 2);
+    write(
+        &app.join("src/untested.py"),
+        "# raise NotImplementedError\n",
+    );
+    assert_eq!(invoke(&check, 0)["done"], true);
+    // The application may not edit a case back to its approved bytes after
+    // replay loaded the modified expectation and thereby count a stale pass.
+    write(&cases.join("hello.stdout"), "changed\n");
+    write(
+        &entry,
+        r#"from pathlib import Path
+(Path(__file__).parents[1] / "spec/cases/hello.stdout").write_bytes(b"Hello, world!\n")
+print("changed")
+"#,
+    );
+    let edited = invoke(&["spec", "check", "--case", "hello"], 2);
+    assert!(
+        edited["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("changed during spec check"),
+        "{edited}"
+    );
+    std::fs::remove_file(&entry).unwrap();
+    write(&app.join("Cargo.toml"), "not a manifest");
+    let missing = invoke(&check, 1);
+    assert!(
+        missing["checks"][0]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("src/main.py"),
+        "{missing}"
+    );
+}
+
+#[test]
+fn python_cli_spec_never_counts_a_broken_interpreter_or_syntax_error_as_an_expected_exit() {
+    let root = temp("python-exit");
+    let app = root.join("tool");
+    spec::new_app(&app, None).unwrap();
+    let cases = app.join(spec::CASES);
+    write(&cases.join("hello.toml"), "status.code = 1\n");
+    std::fs::remove_file(cases.join("hello.stdout")).unwrap();
+    spec::approve(&app, &[]).unwrap();
+    let check = |interpreter: &Path| {
+        let out = common::cli()
+            .args(["spec", "check", "--json"])
+            .arg(&app)
+            .env("PYTHON_ANYTHING_PYTHON", interpreter)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(json["done"], false);
+        assert_eq!(json["checks"][0]["name"], "build");
+        assert_eq!(json["approved"]["passed"], 0);
+    };
+    write(&app.join("src/main.py"), "raise SystemExit(1)\n");
+    check(&app.join("missing-interpreter"));
+    if let Some(python) = common::python() {
+        write(&app.join("src/main.py"), "if broken syntax:\n");
+        check(Path::new(python));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn python_cli_spec_refuses_redirected_approvals_and_scaffold() {
+    let root = temp("python-links");
+    let actual = root.join("actual");
+    std::fs::create_dir(&actual).unwrap();
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&actual, &link).unwrap();
+    assert!(spec::new_app(&link, None).is_err());
+    assert_eq!(actual.read_dir().unwrap().count(), 0);
+    spec::new_app(&actual, None).unwrap();
+    let other = root.join("unrelated");
+    write(&other, "keep me");
+    std::os::unix::fs::symlink(&other, actual.join(spec::APPROVED)).unwrap();
+    assert!(spec::approve(&actual, &[]).is_err());
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "keep me");
+}
+
+#[test]
+fn legacy_rust_spec_still_checks_the_original_binary() {
+    let root = temp("legacy");
+    let app = root.join("legacy");
+    let cases = app.join(spec::CASES);
+    let config = python_anything::app::Config::new("legacy");
+    write(
+        &cases.join(python_anything::app::CONFIG_FILE),
+        &serde_json::to_string(&config).unwrap(),
+    );
+    write(&cases.join("hello.toml"), "args = []\nstatus.code = 0\n");
+    write(&cases.join("hello.stdout"), "legacy\n");
+    write(
+        &app.join("Cargo.toml"),
+        "[package]\nname = \"legacy\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    );
+    write(
+        &app.join("src/main.rs"),
+        "fn main() {\n    println!(\"legacy\");\n}\n",
+    );
+    spec::approve(&app, &[]).unwrap();
+    let outcome = spec::check(&app, None).unwrap();
+    assert!(outcome.done, "{}", spec::text(&outcome));
+    assert!(outcome.checks.iter().any(|c| c.name == "clippy"));
 }

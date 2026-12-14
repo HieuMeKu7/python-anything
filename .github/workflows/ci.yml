@@ -281,6 +281,8 @@ jobs:
           if (-not ($results -match '^test result: ok\. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;')) {
             throw 'Expected all four Windows worker tests to pass.'
           }
+      - name: Verify the spec-first Python CLI on Windows
+        run: cargo test --locked --test spec python_cli_spec_
       - name: Test Windows command parsing
         run: cargo test --locked --lib app::tests::shell_words
       - name: Run the debug CLI (1 MB main-thread stack)

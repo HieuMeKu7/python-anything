@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -8,6 +9,8 @@ use sha2::{Digest, Sha256};
 use crate::app::{self, Failure, ReplayOptions};
 use crate::gate::Check;
 use crate::recording::Trend;
+
+mod python;
 
 pub const CASES: &str = "spec/cases";
 pub const SPEC: &str = "spec/SPEC.md";
@@ -28,7 +31,27 @@ fn ensure_new_app(dir: &Path) -> Result<PathBuf> {
         dir.display(),
         app::CONFIG_FILE
     );
+    // Approval writes must stay in this project; the case digest walks nested input folders.
+    regular_tree(&dir.join("spec"))?;
     Ok(dir)
+}
+
+fn regular_tree(path: &Path) -> Result<()> {
+    let kind = path.symlink_metadata()?.file_type();
+    if kind.is_dir() {
+        for entry in
+            std::fs::read_dir(path).with_context(|| format!("reading {}", path.display()))?
+        {
+            regular_tree(&entry?.path())?;
+        }
+    } else {
+        ensure!(
+            kind.is_file(),
+            "{}: expected a regular file, not a link or special file",
+            path.display()
+        );
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]
@@ -38,14 +61,15 @@ pub struct NewOutcome {
     pub files: Vec<String>,
 }
 
-fn crate_name(name: &str, from_flag: bool) -> Result<String> {
+fn app_name(name: &str, from_flag: bool) -> Result<String> {
     let ok = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && name.ends_with(|c: char| c.is_ascii_alphanumeric())
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     ensure!(
         ok,
-        "{} is not a crate name: use letters, digits, `-` and `_`, starting with a letter{}",
+        "{} is not an app name: use letters, digits, `-` and `_`, starting with a letter and ending with a letter or digit{}",
         if from_flag {
             format!("`--name {name}`")
         } else {
@@ -53,18 +77,14 @@ fn crate_name(name: &str, from_flag: bool) -> Result<String> {
         },
         if from_flag { "" } else { " (pass --name)" }
     );
-    ensure!(
-        !["deps", "examples", "build", "incremental"].contains(&name),
-        "`{name}` conflicts with Cargo's build directory names (pass a different --name)"
-    );
     Ok(name.to_string())
 }
 
-/// The crate name a folder gives by default: its own name, read from the absolute path as the
+/// The app name a folder gives by default: its own name, read from the absolute path as the
 /// CLI reads it, so `.` and `./` name the folder they stand for.
 fn folder_name(dir: &Path) -> Result<String> {
     let dir = std::path::absolute(dir).with_context(|| format!("resolving {}", dir.display()))?;
-    crate_name(
+    app_name(
         &dir.file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
@@ -73,7 +93,9 @@ fn folder_name(dir: &Path) -> Result<String> {
 }
 
 pub fn new_app(dir: &Path, name: Option<&str>) -> Result<NewOutcome> {
-    if dir.exists() {
+    ensure!(!dir.is_symlink(), "{} is a link", dir.display());
+    let exists = dir.try_exists()?;
+    if exists {
         ensure!(dir.is_dir(), "{} is a file", dir.display());
         let has_files = std::fs::read_dir(dir)
             .with_context(|| format!("reading {}", dir.display()))?
@@ -86,27 +108,31 @@ pub fn new_app(dir: &Path, name: Option<&str>) -> Result<NewOutcome> {
         );
     }
     let name = match name {
-        Some(n) => crate_name(n, true)?,
+        Some(n) => app_name(n, true)?,
         None => folder_name(dir)?,
     };
-    let config = serde_json::to_string_pretty(&app::Config::new(&name))? + "\n";
+    let mut config = app::Config::new(&name);
+    // Pin the target in the approved bytes. A missing Python entry point must never
+    // silently switch the check to Cargo, or the other way around.
+    config.schema = python::SCHEMA.into();
+    let config = serde_json::to_string_pretty(&config)? + "\n";
     let files: Vec<(String, String)> = vec![
         (
-            "Cargo.toml".into(),
-            crate::bridge::own_workspace(
-                dir,
-                &format!(
-                    "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n"
-                ),
+            "pyproject.toml".into(),
+            format!(
+                "[project]\nname = \"{name}\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\ndependencies = []\n"
             ),
         ),
         (
-            "src/main.rs".into(),
+            python::ENTRY.into(),
             format!(
-                "fn main() {{\n    eprintln!(\"{name}: not written yet, see spec/SPEC.md\");\n    std::process::exit(1);\n}}\n"
+                "if __name__ == \"__main__\":\n    raise NotImplementedError(\"{name}: see spec/SPEC.md\")\n"
             ),
         ),
-        (".gitignore".into(), "/target\n".into()),
+        (
+            ".gitignore".into(),
+            "/.python-anything/\n__pycache__/\n*.pyc\n".into(),
+        ),
         (SPEC.into(), spec_template(&name)),
         (
             RULES.into(),
@@ -123,13 +149,23 @@ pub fn new_app(dir: &Path, name: Option<&str>) -> Result<NewOutcome> {
         ),
         (format!("{CASES}/hello.stdout"), "Hello, world!\n".into()),
     ];
-    for (path, text) in &files {
-        let path = dir.join(path);
-        if let Some(parent) = path.parent() {
+    if !exists {
+        if let Some(parent) = dir.parent() {
             std::fs::create_dir_all(parent)
                 .with_context(|| format!("creating {}", parent.display()))?;
         }
-        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        // Do not populate an existing project if the destination appeared since preflight.
+        std::fs::create_dir(dir).with_context(|| format!("creating {}", dir.display()))?;
+    }
+    for folder in ["src", "spec", CASES] {
+        let path = dir.join(folder);
+        std::fs::create_dir(&path).with_context(|| format!("creating {}", path.display()))?;
+    }
+    for (path, text) in &files {
+        let path = dir.join(path);
+        std::fs::File::create_new(&path)
+            .and_then(|mut file| file.write_all(text.as_bytes()))
+            .with_context(|| format!("writing {}", path.display()))?;
     }
     Ok(NewOutcome {
         dir: dir.to_path_buf(),
@@ -157,7 +193,7 @@ fn spec_template(name: &str) -> String {
     )
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
 struct Approvals {
     schema: String,
     cases: BTreeMap<String, Approval>,
@@ -347,8 +383,11 @@ pub fn approve(dir: &Path, cases: &[String]) -> Result<ApproveOutcome> {
         });
     }
     let file = dir.join(APPROVED);
-    write_whole(&file, &(serde_json::to_string_pretty(&approvals)? + "\n"))
-        .with_context(|| format!("writing {}", file.display()))?;
+    crate::setup::replace_bytes(
+        &file,
+        (serde_json::to_string_pretty(&approvals)? + "\n").as_bytes(),
+    )
+    .with_context(|| format!("writing {}", file.display()))?;
     Ok(ApproveOutcome {
         schema: crate::state::schema("spec-approve"),
         file,
@@ -356,27 +395,6 @@ pub fn approve(dir: &Path, cases: &[String]) -> Result<ApproveOutcome> {
         unchanged,
         forgotten,
     })
-}
-
-/// `path` holding all of `text`, or still holding what it had.
-///
-/// Writing in place empties the file first: an approve stopped between that and the write (Ctrl-C,
-/// a CI timeout, a full disk) leaves `spec/approved.json` empty, [`load_approvals`] reads an empty
-/// file as a parse error rather than as no approvals, and every later `spec approve` and `spec
-/// check` fails on `parsing …: EOF while parsing a value at line 1 column 0` — the approvals the
-/// user made are gone and nothing says so. The copy is renamed over `path` instead, as `state`
-/// writes `last-gate.json` and `gate` writes `tests.json`.
-fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".{}.{seq}.tmp", std::process::id()));
-    let tmp = path.with_file_name(name);
-    std::fs::write(&tmp, text)
-        .and_then(|()| std::fs::rename(&tmp, path))
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(&tmp);
-        })
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -439,8 +457,12 @@ fn questions_in(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn source_version(dir: &Path) -> String {
-    let mut files = vec![dir.join("Cargo.toml")];
+fn source_version(dir: &Path, python: bool) -> String {
+    let mut files = vec![dir.join(if python {
+        "pyproject.toml"
+    } else {
+        "Cargo.toml"
+    })];
     files_in(&dir.join("src"), &mut files);
     let mut h = Sha256::new();
     for f in files {
@@ -680,29 +702,55 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
     let shown = dir.display().to_string();
     let dir = ensure_new_app(dir)?;
     let cases_dir = dir.join(CASES);
-    let names: Vec<String> = app::case_previews(&cases_dir)?
-        .into_iter()
-        .map(|p| p.name)
-        .collect();
+    // Hash the examples we are about to run. A case might edit its own files
+    // back to approved bytes after replay loaded an unapproved expectation.
+    let snapshot = || -> Result<BTreeMap<String, String>> {
+        app::case_previews(&cases_dir)?
+            .into_iter()
+            .map(|p| {
+                let hash = case_hash(&cases_dir, &p.name)?;
+                Ok((p.name, hash))
+            })
+            .collect()
+    };
+    let before = snapshot()?;
+    let names: Vec<_> = before.keys().cloned().collect();
     let names = match case {
         Some(c) => pick(&names, &[c.to_string()])?,
         None => names,
     };
+    let config = app::Config::load(&dir)?.context("missing spec config")?;
+    let python = match config.schema.as_str() {
+        python::SCHEMA => true,
+        app::SCHEMA => false, // Projects created by the legacy Rust scaffold.
+        other => bail!("unknown spec config schema {other}"),
+    };
+    let approvals = load_approvals(&dir)?;
+    let open = read_open_questions(&dir)?;
     let target = dir.join("target");
     let mut checks = Vec::new();
     let mut failures = Vec::new();
-    // Set when cargo itself could not start (not on PATH): the build line and `next` say so.
     let mut build_fix = None;
-    let built = match crate::front_door::cargo_build(&dir, Some(&target)) {
+    let build = if python {
+        python::command(&dir, &config, &mut checks)
+    } else {
+        crate::front_door::cargo_build(&dir, Some(&target))
+            .map(|exe| app::shell_quote(&exe.to_string_lossy()))
+    };
+    let built = match build {
         Ok(_) if names.is_empty() => true,
-        Ok(exe) => {
+        Ok(command) => {
             let replay = app::replay_unwritten(&ReplayOptions {
                 repo: &dir,
-                build: Some(&app::shell_quote(&exe.to_string_lossy())),
+                build: Some(&command),
                 timeout_secs: None,
                 port: None,
                 case,
             })?;
+            ensure!(
+                replay.total == names.len() && replay.passed + replay.failures.len() == names.len(),
+                "spec replay did not check every selected case"
+            );
             failures = replay.failures;
             true
         }
@@ -718,22 +766,35 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
         }
     };
     let failing: BTreeSet<&str> = failures.iter().map(|f| f.case.as_str()).collect();
-    let approvals = load_approvals(&dir)?;
+    regular_tree(&dir.join("spec"))?;
+    ensure!(
+        before == snapshot()?
+            && load_approvals(&dir)? == approvals
+            && read_open_questions(&dir)? == open,
+        "the examples, approvals or open questions changed during spec check"
+    );
+    if python && built {
+        regular_tree(&dir.join("src"))?;
+        ensure!(
+            !dir.join(".python-anything").is_symlink() && !dir.join(python::HISTORY).is_symlink(),
+            "the spec history must not be a link"
+        );
+    }
     let cases: Vec<CaseResult> = names
         .iter()
         .map(|name| {
             let standing = match approvals.cases.get(name) {
-                Some(a) if a.hash == case_hash(&cases_dir, name)? => Standing::Approved,
+                Some(a) if a.hash == before[name] => Standing::Approved,
                 Some(_) => Standing::Changed,
                 None => Standing::Draft,
             };
-            Ok(CaseResult {
+            CaseResult {
                 name: name.clone(),
                 standing,
                 passed: built && !failing.contains(name.as_str()),
-            })
+            }
         })
-        .collect::<Result<Vec<CaseResult>>>()?;
+        .collect();
     let removed: Vec<String> = if case.is_none() {
         approvals
             .cases
@@ -745,17 +806,19 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
         Vec::new()
     };
     let approved = count(&cases);
-    checks.extend(crate::gate::rust_checks(&dir, &target));
-    checks.push(placeholders_check(&dir));
+    if !python {
+        checks.extend(crate::gate::rust_checks(&dir, &target));
+        checks.push(placeholders_check(&dir));
+    }
+    let history = if python { python::HISTORY } else { HISTORY };
     let trend = (built && case.is_none() && approved.total > 0).then(|| {
         crate::recording::track_in(
-            &dir.join(HISTORY),
-            &source_version(&dir),
+            &dir.join(history),
+            &source_version(&dir, python),
             approved.passed,
             approved.total,
         )
     });
-    let open = read_open_questions(&dir)?;
     let names_of = |standing: Standing| -> Vec<&str> {
         cases
             .iter()
@@ -872,11 +935,10 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
     } else {
         None
     };
-    let app_name = app::Config::load(&dir)?.map_or_else(|| "app".to_string(), |c| c.name);
     Ok(CheckOutcome {
         schema: crate::state::schema("spec-check"),
         at: crate::state::now(),
-        app: app_name,
+        app: config.name,
         done: next.is_none(),
         approved,
         cases,
