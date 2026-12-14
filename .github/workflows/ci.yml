@@ -171,9 +171,49 @@ jobs:
           if os.waitstatus_to_exitcode(status) != 0:
               raise SystemExit("C11 scalar fork probe failed")
           PY
+      - name: Select Swift 6.4.3 for native and Python verification
+        run: |
+          # Reuse the exact hosted release. Verify the Swift 6.x release key
+          # on downloads if an Ubuntu image changes its bundled compiler.
+          if swiftc --version 2>/dev/null | grep -Fxq 'Swift version 6.4.3 (swift-6.4.3-RELEASE)'; then
+            echo "SWIFTC=$(command -v swiftc)" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          version=$(grep '^VERSION_ID=' /etc/os-release | cut -d= -f2 | tr -d '"')
+          case "$(uname -m)/$version" in
+            x86_64/24.04|x86_64/26.04) ;;
+            *) echo "Unsupported Swift 6.4.3 image: $version" >&2; exit 1 ;;
+          esac
+          work="$RUNNER_TEMP/swift-6.4.3"
+          mkdir -p "$work"
+          cd "$work"
+          target="swift-6.4.3-RELEASE-ubuntu$version"
+          base="https://download.swift.org/swift-6.4.3-release/ubuntu${version/./}/swift-6.4.3-RELEASE"
+          for file in "$target.tar.gz" "$target.tar.gz.sig"; do
+            curl --fail --location --silent --show-error --retry 3 "$base/$file" --output "$file"
+          done
+          curl --fail --location --silent --show-error --retry 3 \
+            https://swift.org/keys/release-key-swift-6.x.asc --output release.asc
+          mkdir -m 700 keys
+          gpg --homedir "$work/keys" --batch --import release.asc
+          gpg --homedir "$work/keys" --batch --status-fd 1 \
+            --verify "$target.tar.gz.sig" "$target.tar.gz" > signature.status
+          grep -Fq '[GNUPG:] VALIDSIG 52BB7E3DE28A71BE22EC05FFEF80A866B47A981F ' signature.status
+          tar -xzf "$target.tar.gz"
+          echo "$work/$target/usr/bin" >> "$GITHUB_PATH"
+          echo "SWIFTC=$work/$target/usr/bin/swiftc" >> "$GITHUB_ENV"
+      - name: Require the pinned Swift compiler and compiled default arguments
+        run: |
+          test "$(command -v swiftc)" = "$SWIFTC"
+          swiftc --version | grep -Fx 'Swift version 6.4.3 (swift-6.4.3-RELEASE)'
+          fixture=tests/fixtures/lib/swift
+          swiftc -j 1 "$fixture/Sources/Scores/Scores.swift" "$fixture/defaults/main.swift" \
+            -o "$RUNNER_TEMP/compiled-defaults"
+          "$RUNNER_TEMP/compiled-defaults" > "$RUNNER_TEMP/defaults.out"
+          printf '100\ntooHigh(101)\nmissing\n' | diff -u - "$RUNNER_TEMP/defaults.out"
       - name: Test Python workers, language selftests and recording isolation
         env:
-          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc,dotnet,cc
+          PYTHON_ANYTHING_REQUIRE: node,cargo,python3,mkfifo,ruff,pytest,mypy,ruby,php,go,java,javac,kotlinc,dotnet,cc,swiftc
         run: cargo test --locked
 
   # crates/js-compat: its own tests, and its oracle against Node 24.

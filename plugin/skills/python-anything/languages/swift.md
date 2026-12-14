@@ -1,5 +1,19 @@
 # Swift ports
 
+## Python verification
+
+Use `bridge . Sources/Scores/Scores.swift --kind py-worker` on 64-bit Unix
+only for the tested shape: one public `checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int`
+and `ScoreError.missing` or `ScoreError.tooHigh(Int)`. Record both arguments
+explicitly. Keep `nil` as `None`, zero as zero and signed Int values exact.
+Define `ScoreError(Exception)` in `port.py`; raise `ScoreError("missing")` or
+`ScoreError("tooHigh", n)`. The associated integer always matters, even with
+`--no-messages`. A trap, malformed result or worker exit fails verification.
+Compiled defaults are a separate check. Run `selftest --lang swift --strict`.
+Do not deploy or automatically switch the Python verification wrapper.
+
+## Native FFI (default)
+
 A unit is a Swift file's top-level functions (not methods, not functions in an `extension`). The
 bridge is a JSON dispatcher over the C ABI: a generated `swift/<Crate>.swift` redeclares each
 function with its original labels, defaults and `throws`, and reaches Rust through the C module in
@@ -15,7 +29,7 @@ Swift. Needs `swiftc` (Xcode or a Swift 5.9+ toolchain).
 - **Errors**: Swift throws values, and `record` keeps `String(describing: error)` and the error's
   type name: `ScoreError.outOfRange(150)` is recorded as `outOfRange(150)` of type `ScoreError`.
   Return the same text: `Err(format!("ScoreError: outOfRange({n})"))`. `diff` compares the type
-  and the text (`record --no-messages` compares the type only). The wrapper throws `<Crate>Error` with `typeName` and `message`, so code that
+  and the text (`record --no-messages` compares the type and enum case only). The wrapper throws `<Crate>Error` with `typeName` and `message`, so code that
   catches `ScoreError` itself must catch that instead.
 - **Traps**: Swift stops the program on `Int` overflow, `!` on `nil`, an index out of range,
   `Int(x)` of a `Double` out of range and division by zero; `record` keeps such a case as a trap

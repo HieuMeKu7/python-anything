@@ -176,7 +176,7 @@ prints what to use instead.
 | PHP | yes | yes (`php -S` front door) | native JSON dispatcher over `ext-ffi`, opt-in Python for typed functions | yes (FFI only for native) | no | no | no (SPX or Xdebug) | no |
 | C# | yes | yes (ASP.NET) | native P/Invoke or opt-in Python for scalar int/int? methods on Unix | yes (`dotnet` on PATH) | no | no | no (`dotnet-trace`) | no |
 | C++ | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
-| Swift | yes | yes (any program: `app record`/`app replay`) | JSON dispatcher over the C ABI (module map) | yes (`swiftc` on PATH) | no | no | no (Instruments) | no |
+| Swift | yes | yes (any program: `app record`/`app replay`) | native C ABI by default; opt-in Swift scores worker on 64-bit Unix | yes (`swiftc` on PATH) | no | no | no (Instruments) | no |
 | Dart | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 | PowerShell | yes | yes (any program: `app record`/`app replay`) | native P/Invoke, opt-in Python for typed scalar functions on Unix | yes (`pwsh` 7.4+) | no | native only | no (`Measure-Command`; start-up first) | no |
 | CUDA | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
@@ -199,6 +199,11 @@ CMake is read only as part of C project discovery. Requested in #200, where the 
 
 ## Where the tests run
 
+Ubuntu requires Swift 6.4.3. If the runner lacks that release, the job
+verifies the Swift 6.x signing key and archive signature before installing it.
+`tests/swift_worker.rs` covers the throwing scores fixture only, including
+typed payloads, separate compiled defaults and rejection of source traps.
+Native Swift still uses its own FFI and trap comparison in `tests/swift.rs`.
 Ubuntu requires `cc` and probes the C11 compiler, `ctypes` and `fork`.
 The C Python worker test (`tests/c_worker.rs`) checks signed and unsigned
 ranges, rejects native evidence and compares held-out calls.
@@ -225,9 +230,7 @@ fresh success-stream recordings and strict mypy. The Windows job exercises
 the native P/Invoke path only. No CI job installs
 the Android NDK or an Android device, so the Android tests skip and run only on a machine that has
 them: that row is **not in CI**.
-`tests/swift.rs` runs wherever `swiftc` is on PATH (GitHub's macOS images ship Xcode) and the
-macOS job lists `swiftc` among the tools it requires, so a missing Swift fails the job instead of
-skipping the test; it has been run on macOS arm64 only. A test that skips without its tool says so in the test log, but
+The macOS job also requires `swiftc` for native tests (GitHub's images ship Xcode). A test that skips without its tool says so in the test log, but
 the run still passes: a green CI run covers only the tools the job requires. The Windows job runs only the
 `app::tests::shell_words` unit tests and the `analyze`, `diff_missing_folder`, `doctor` and `native`
 suites; the rest of `cargo test` runs on Ubuntu and macOS.

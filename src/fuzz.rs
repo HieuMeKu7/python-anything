@@ -990,7 +990,7 @@ pub(crate) fn from_generator(
 /// Why `gate` does not run the held-out check for this unit, `None` when it does. `fuzz` drives
 /// every language's record and diff drivers, and `gate` runs this check only on the paths run end
 /// to end against a real port (`tests/fuzz.rs`, `tests/held_out.rs`): TypeScript/JavaScript napi
-/// and py-worker, Ruby, PHP, PowerShell, Go, Java, Kotlin, C# and C py-worker, and Python PyO3. Failing a gate on an
+/// and py-worker, Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift py-worker, and Python PyO3. Failing a gate on an
 /// untested path blocks ports for the wrong reason, so the others skip and say so.
 pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Option<String> {
     use crate::bridge::Kind;
@@ -1006,7 +1006,8 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
                     | Lang::Java
                     | Lang::Kotlin
                     | Lang::Csharp
-                    | Lang::C,
+                    | Lang::C
+                    | Lang::Swift,
                 Kind::PyWorker
             )
             | (Lang::Python, Kind::Pyo3)
@@ -1015,7 +1016,7 @@ pub fn unsupported(language: crate::lang::Lang, kind: crate::bridge::Kind) -> Op
     }
     Some(format!(
         "fuzz is only tested for TypeScript/JavaScript napi and py-worker ports and Python PyO3 ports, \
-         plus Ruby, PHP, PowerShell, Go, Java, Kotlin, C# and C py-worker ports, and this one is \
+         plus Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift py-worker ports, and this one is \
          {} ({}); the recorded cases are the only inputs checked",
         language.name(),
         kind.label(),
@@ -1247,6 +1248,7 @@ fn call_conforms(args: &[Value], params: &[Param], types: &[LocalType]) -> bool 
 struct Signatures {
     by_fn: HashMap<String, (Vec<Param>, Vec<LocalType>)>,
     boxed_kotlin: bool,
+    swift_worker: bool,
     c_worker: bool,
     csharp_worker: bool,
 }
@@ -1264,6 +1266,7 @@ impl Signatures {
         }
         Self {
             by_fn,
+            swift_worker: crate::recording::swift_worker(manifest),
             c_worker: crate::recording::c_worker(manifest),
             csharp_worker: crate::recording::csharp_worker(manifest),
             boxed_kotlin: manifest.kind == crate::bridge::Kind::PyWorker
@@ -1274,6 +1277,9 @@ impl Signatures {
     /// Whether a call to `name` with `args` is within its signature. A function this does not
     /// know is not judged.
     fn allows(&self, name: &str, args: &[Value]) -> bool {
+        if self.swift_worker {
+            return self.by_fn.contains_key(name) && crate::harness_swift::worker_args_valid(args);
+        }
         if self.c_worker {
             return self
                 .by_fn
@@ -1430,7 +1436,10 @@ fn perturbed_cases(
                 continue;
             };
             // Preserve fixed-width integer domains, including unsigned C arguments.
-            if (signatures.boxed_kotlin || signatures.csharp_worker || signatures.c_worker)
+            if (signatures.boxed_kotlin
+                || signatures.csharp_worker
+                || signatures.c_worker
+                || signatures.swift_worker)
                 && !signatures.allows(&f.name, &perturbed)
             {
                 continue;

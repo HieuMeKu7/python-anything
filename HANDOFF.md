@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin, C# and C candidates, Swift pending (task 7) |
+| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin, C#, C and Swift candidates (task 7) |
 
 ## Ruby verification
 
@@ -111,6 +111,16 @@ and `tests/c_worker.rs`. Require `selftest --lang c --strict --json` to
 report eleven caught rows, one passing port and an empty `not_run` list.
 The worker is a per-case verification adapter, not an embedded library.
 Omitting `--kind` keeps the native C ABI.
+
+## Swift verification candidate
+
+Use the [scores fixture](docs/python-anything/worker.md#swift-scores) on
+64-bit Unix. Run `selftest --lang swift --strict --json` and require twelve
+caught rows, one passing port and an empty `not_run` list. `tests/swift_worker.rs`
+also checks the Swift default in separately compiled calls and compares
+typed enum payloads under `--no-messages`. A missing reply, source trap or
+worker exit cannot count as an enum. Native FFI remains the default, with
+its own trap policy. The Python path verifies behavior without switching callers.
 
 ## What works
 

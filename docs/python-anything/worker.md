@@ -353,3 +353,55 @@ perturbed calls. The adapter is for verification, not a deployable library.
 No pointers, buffers, mutable state, printed output, plain `int`, variadic
 functions, Windows workers, shadow, automatic switching or benchmarking in
 this subset. Omit `--kind` for the native C ABI bridge.
+
+## Swift scores
+
+Use a 64-bit Unix system with `swiftc`, Python 3.10+, ruff, pytest and
+mypy. Ubuntu CI uses Swift 6.4.3. Copy `Package.swift`, `Sources/` and
+`inputs.jsonl` from `tests/fixtures/lib/swift/` to a fresh folder. Run there:
+
+```sh
+python-anything bridge . Sources/Scores/Scores.swift --kind py-worker --name scores-py --out port
+python-anything record port --inputs inputs.jsonl --count 20 --messages
+# Implement port/scores_py/port.py as below.
+python-anything build port
+python-anything diff port
+python-anything gate port --held-out-seed 7
+python-anything selftest --lang swift --strict
+```
+
+The supported shape is one public top-level function, as in
+`checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int`. Use a
+concrete exception class in the port itself. The worker treats only the
+two declared enum cases as application outcomes:
+
+```python
+class ScoreError(Exception):
+    pass
+
+
+def checked_score(n: int | None, limit: int = 100) -> int:
+    if n is None:
+        raise ScoreError("missing")
+    if n > limit:
+        raise ScoreError("tooHigh", n)
+    return n
+```
+
+Every recorded call must supply **both** arguments: `[null, 100]` throws
+`missing`, `[0, 100]` returns zero, and `[101, 100]` throws `tooHigh(101)`.
+An explicit zero maximum stays zero. The compiled Swift wrapper preserves
+the default maximum of 100. Separate compiled calls check that default;
+the recorder never treats an omitted argument as evidence for it.
+
+Values and associated integers must fit a signed 64-bit Swift `Int`.
+Even `record --no-messages` cannot make `tooHigh(100)` match `tooHigh(101)`.
+Malformed payloads, unrelated errors, Booleans, printed output, missing
+replies and process exits fail. A trap in the source is not a recording
+for a Python worker. Native Swift FFI remains the default and keeps its
+separate rule for matching traps.
+
+Replay compiles the generated Swift wrapper, not the original library.
+This is a verification path, not an automatic switch, shadow, benchmark
+or distribution target. It does not cover overloads, methods, generics,
+async functions, arbitrary enums or Windows.

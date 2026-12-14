@@ -1534,6 +1534,10 @@ pub(crate) fn go_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::Go && m.kind == crate::bridge::Kind::PyWorker
 }
 
+pub(crate) fn swift_worker(m: &Manifest) -> bool {
+    m.language == crate::lang::Lang::Swift && m.kind == crate::bridge::Kind::PyWorker
+}
+
 pub(crate) fn c_worker(m: &Manifest) -> bool {
     m.language == crate::lang::Lang::C && m.kind == crate::bridge::Kind::PyWorker
 }
@@ -1743,6 +1747,11 @@ fn go_tuple_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
 pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     if let Some(field) = unknown_field_for(case, manifest) {
         return Some(unknown_field_message(&field));
+    }
+    if let Some(m) = manifest.filter(|m| swift_worker(m)) {
+        return crate::harness_swift::worker_observation(m, case)
+            .err()
+            .map(|e| e.to_string());
     }
     if let Some(m) = manifest.filter(|m| c_worker(m)) {
         return c_problem(case, m).map(str::to_owned);
@@ -2229,10 +2238,14 @@ impl Loosening {
         let m = Manifest::load(crate_dir).ok();
         let messages = m.as_ref().is_some_and(|m| m.messages);
         let by_class = m.as_ref().is_some_and(|m| {
-            m.language != crate::lang::Lang::C && (!by_text(m.language) || m.no_messages)
+            !swift_worker(m)
+                && m.language != crate::lang::Lang::C
+                && (!by_text(m.language) || m.no_messages)
         });
         let by_text_now = m.as_ref().is_some_and(|m| {
-            matches!(m.language, crate::lang::Lang::Go | crate::lang::Lang::Swift) && !m.no_messages
+            swift_worker(m)
+                || (matches!(m.language, crate::lang::Lang::Go | crate::lang::Lang::Swift)
+                    && !m.no_messages)
         });
         Self {
             float_tolerance: m.as_ref().and_then(|m| m.float_tolerance),

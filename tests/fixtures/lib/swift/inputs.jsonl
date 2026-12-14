@@ -1,0 +1,11 @@
+{"fn":"checkedScore","args":[0,100]}
+{"fn":"checkedScore","args":[null,100]}
+{"fn":"checkedScore","args":[101,100]}
+{"fn":"checkedScore","args":[101,101]}
+{"fn":"checkedScore","args":[1,0]}
+{"fn":"checkedScore","args":[9007199254740993,9223372036854775807]}
+{"fn":"checkedScore","args":[-9007199254740993,-9007199254740993]}
+{"fn":"checkedScore","args":[-9223372036854775808,-9223372036854775808]}
+{"fn":"checkedScore","args":[9223372036854775807,9223372036854775807]}
+{"fn":"checkedScore","args":[9223372036854775807,9223372036854775806]}
+{"fn":"checkedScore","args":[-2,-3]}

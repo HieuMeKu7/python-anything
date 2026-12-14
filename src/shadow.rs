@@ -67,6 +67,13 @@ pub(crate) fn manual_switch_advice(crate_dir: &Path, manifest: &Manifest) -> Opt
                 .display(),
             kept_first(manifest)
         ),
+        Lang::Swift if manifest.kind == crate::bridge::Kind::PyWorker => format!(
+            "there is no automatic switch or shadow for a Swift Python worker; verify with `diff` and \
+             `gate`. Keep the original target in place; {} is for verification only.",
+            crate_dir
+                .join(crate::codegen_swift::wrapper_path(manifest))
+                .display()
+        ),
         Lang::Swift => format!(
             "Swift binds calls when it compiles, so there is no shadow module for Swift yet; once \
              `diff` passes, compile {} into the target in place of the original file{}",
