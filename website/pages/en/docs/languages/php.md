@@ -45,4 +45,6 @@ reference (`int &$n`) is bridged too: the port takes it as `&mut`, and `diff` co
 after the call. Functions using objects, variadics, callables or generators stay in PHP with the
 reason.
 
-CI installs PHP only on macOS, so the PHP tests run in CI there and skip on Linux and Windows.
+Ubuntu tests native PHP FFI and the Python worker separately. Windows tests
+the worker with `proc_open` and an authenticated loopback connection; this
+does not require or test PHP FFI.

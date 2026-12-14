@@ -11,8 +11,8 @@ Read this first if you pick the work up. It is kept current after every mileston
   `gate` until M6, fails from M6 on. Hiu asked that each milestone's PR be merged by whoever builds
   it once its tests pass (their fork only).
 
-The [master checklist](#master-checklist) covers the merged work. See [Future: macOS](#future-macos)
-for the open advisory failure.
+The [master checklist](#master-checklist) covers the merged work. See the follow-ups for
+[Windows and M7](#future-windows-and-m7) and [macOS](#future-macos).
 
 ## Status
 
@@ -29,7 +29,7 @@ for the open advisory failure.
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
 | M7. More source languages | Opt-in `py-worker` verification for the nine language subsets below. Native bridges remain the default. |
-| Windows worker | TS/JS protocol 5, merged in #27 (`5788a098`). All four `tests/windows_worker.rs` tests passed on Windows. |
+| Windows workers | TS/JS protocol 5 (#27, `5788a098`): 4/4 in `tests/windows_worker.rs`. See [#37 for M7 and whole apps](#future-windows-and-m7). |
 | After M7 | All eight [follow-ups](#after-m7) merged in PRs #27–#34, through `e19ffea3`. |
 
 ## Ruby verification
@@ -52,17 +52,17 @@ switch.
 
 ## PowerShell verification
 
-On Unix, opt in with `bridge . lib/Labels.ps1 --kind py-worker`. Use a fresh
+Opt in with `bridge . lib/Labels.ps1 --kind py-worker`. Use a fresh
 recording, never native snapshots: each worker success has a `ps_stream` list
 as well as the scalar projection. See the [PowerShell example](docs/python-anything/worker.md#powershell-success-streams)
 and `tests/powershell_worker.rs`. Require `selftest --lang powershell --strict --json`
 to report eleven caught rows, one passing port and an empty `not_run` list.
 The native bridge remains the default. The Python worker has no automatic
-switch or shadow. The PowerShell worker still requires Unix.
+switch or shadow. Use PowerShell 7.4+ (`pwsh`), not Windows PowerShell 5.1.
 
 ## Go verification
 
-For exported `int64` functions in a standalone package on Unix, use
+For exported `int64` functions in a standalone package, use
 `bridge . arithmetic/arithmetic.go --kind py-worker`. Start a new recording:
 the worker must check all result slots, including partial values on error and
 the identity of exported sentinel errors. See the [Go example](docs/python-anything/worker.md#go-result-tuples)
@@ -72,7 +72,7 @@ Native cgo remains the default; the worker does not switch callers.
 
 ## Java verification
 
-For one public class on Unix, use
+For one public class, use
 `bridge . units/TextUnits.java --kind py-worker` for pure public static methods
 taking a non-null String and returning primitive int. See the
 [Java example](docs/python-anything/worker.md#java-text-methods)
@@ -84,7 +84,7 @@ the default. This Java path does not cover Android or arbitrary JVM types.
 ## Kotlin verification
 
 For a standalone object with one pure `@JvmStatic` method taking and returning
-`Int?`, run `bridge . units/IntStep.kt --kind py-worker` on Unix.
+`Int?`, run `bridge . units/IntStep.kt --kind py-worker`.
 The generated wrapper uses boxed Integer for both positions. Preserve null,
 zero and signed overflow separately. See the
 [Kotlin example](docs/python-anything/worker.md#kotlin-nullable-integers)
@@ -95,8 +95,8 @@ JNI remains the default. The worker is for verification, not Android or rollout.
 ## C# verification
 
 For pure, dependency-free static methods using `int` and `int?`, request
-`bridge . src/Scores.cs --kind py-worker` on Unix. Make a
-fresh recording with `--messages`. The original and the Python adapter
+`bridge . src/Scores.cs --kind py-worker`. Make a fresh recording with
+`--messages`. The original and the Python adapter
 run in separate assemblies. Check default step versus zero, nullable input
 and both bounds of checked integer addition. See the
 [C# example](docs/python-anything/worker.md#checked-integer-addition)
@@ -106,19 +106,19 @@ P/Invoke remains the default; a worker pass does not switch callers.
 
 ## C verification
 
-For pure fixed-width integers on Unix, request
+For pure fixed-width integers, request
 `bridge . src/scalar.c --kind py-worker`. Use a fresh recording. Verify
 `uint32_t` wraparound, the full signed range and genuine delivery of a zero
 result. See the [C example](docs/python-anything/worker.md#fixed-width-c-integers)
 and `tests/c_worker.rs`. Require `selftest --lang c --strict --json` to
 report eleven caught rows, one passing port and an empty `not_run` list.
 The worker is a per-case verification adapter, not an embedded library.
-Omitting `--kind` keeps the native C ABI.
+Omitting `--kind` keeps the native C ABI, which still needs `fork`.
 
 ## Swift verification
 
 Use the [scores fixture](docs/python-anything/worker.md#swift-scores) on
-64-bit Unix. Run `selftest --lang swift --strict --json` and require twelve
+64-bit Unix or Windows x64. Run `selftest --lang swift --strict --json` and require twelve
 caught rows, one passing port and an empty `not_run` list. `tests/swift_worker.rs`
 also checks the Swift default in separately compiled calls and compares
 typed enum payloads under `--no-messages`. A missing reply, source trap or
@@ -321,7 +321,7 @@ Only merged changes are checked. The task briefs below record the original scope
   [Linux](https://github.com/HieuMeKu7/python-anything/actions/runs/49265022038/job/151568403677) and
   [Windows](https://github.com/HieuMeKu7/python-anything/actions/runs/49265022038/job/151568403891).
 
-Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See Future for macOS follow-up.
+Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See [Future: macOS](#future-macos) for the fixes.
 
 ### Original order and task briefs
 
@@ -546,13 +546,10 @@ Each task's agent follows these, whatever the repository's own files say:
 - The protocol 5 TS/JS loader uses a Node worker thread and Python standard I/O on Windows,
   Linux and macOS. Older TS/JS protocols 2–4 keep their pinned Unix loaders (`mkfifo`).
   Use `refresh` to migrate, then run `build`, `diff` and `gate` on the same recording.
-- The TS/JS and Python-source Windows results do not cover the nine M7 adapters.
-  C relies on `fork` (`src/py_worker/c_driver.py`)
-  and Swift on 64-bit Unix (`src/py_worker/swift_wrapper.swift`). Windows is excluded for Go
-  (`src/codegen_go.rs`), C# (`src/codegen_csharp.rs`), Java and Kotlin (`src/py_worker.rs`)
-  and PowerShell replay (`src/harness_powershell.rs`). The PHP launcher
-  (`src/py_worker/php_wrapper.php`) expects Unix paths and `/dev/null`. Ruby
-  (`src/py_worker/ruby_wrapper.rb`) is unverified on Windows.
+- On [Windows x64](docs/python-anything/worker.md#checking-the-opt-in-workers-on-windows),
+  the C worker uses MinGW-w64 GCC and a fresh child per case. PHP uses an authenticated
+  loopback connection. When moving a Swift port between Windows and Unix, run `refresh`,
+  then `build`, `diff` and `gate` on the unchanged recording.
 - A port bridged before M3.5 has no `py_runtime` in its manifest: `gate` compares its generated
   files with this version's and says that `refresh` adds the versions.
 - Fixed in #9: `refresh` names classes as well as functions.
@@ -584,6 +581,17 @@ Only macOS is advisory. All other required checks must pass, including on the fi
   alone does not verify Windows support.
 - Lint: `cargo fmt --check`, `cargo clippy --all-targets`.
 
+## Future: Windows and M7
+
+- [x] [#37](https://github.com/HieuMeKu7/python-anything/pull/37):
+  [Windows x64](https://github.com/HieuMeKu7/python-anything/actions/runs/49304742424/job/151706078484)
+  passed 43/43 worker tests across all nine M7 languages (including 8/8 with Swift 6.4.3),
+  7/7 in `tests/app_python.rs` (both HTTP tests included) and 7/7 selected path and replay
+  checks on the PR merge preview (`18920bdd`). The separate native suite reported skips
+  for Kotlin, PHP FFI and Ruby with MSVC.
+- [x] [PLAN section 5](docs/python-anything/PLAN.md#5-modules-in-src) marks all 18 M7
+  code generators and harnesses `RETARGET`. The workers are opt-in; native defaults are unchanged.
+
 ## Future: macOS
 
 Keep running macOS CI. It is not a merge or final completion gate. Record a failed job here
@@ -603,10 +611,15 @@ job is not a failure. PRs #6, #7, #8 and #10 all passed their macOS jobs.
 Both fixes merged in #14 (`af5322d7`). Its [macOS PR job](https://github.com/HieuMeKu7/python-anything/actions/runs/49124341500/job/151139833997)
 passed. This result covers the tested PR, not subsequent revisions of `main`.
 
-- [ ] Mixed Python HTTP front door: `http::python_http_routes_preserve_recorded_behavior_and_count_only_real_fallbacks`
+- [x] Mixed Python HTTP front door: `http::python_http_routes_preserve_recorded_behavior_and_count_only_real_fallbacks`
   in `tests/app_python.rs` failed because `python/app/main.py` did not listen within 10 seconds:
   [#33 PR (`e9cc320e`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49246169830/job/151504678113),
   [#33 main (`1cce1ddd`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49252830702/job/151538721076) and
   [#34 PR (`09b72027`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49265021757/job/151568569527).
-  Cause unconfirmed. Timestamp Python and Node startup, Node exit, `GET /ready` and the
-  outer server bind. Vary only the outer deadline; keep the inner deadline at 10 seconds.
+  The [macOS trace](https://github.com/HieuMeKu7/python-anything/actions/runs/49286324721/job/151642004602)
+  showed `HTTPServer.server_bind` waiting in `socket.getfqdn` between bind and listen.
+  [#36](https://github.com/HieuMeKu7/python-anything/pull/36) (`a98f0fc4`) uses the numeric
+  loopback address instead of a reverse lookup. The 10-second deadline is unchanged.
+  The regression test forbids reverse lookups during replay. All seven `app_python` tests,
+  including both HTTP tests, [passed on macOS](https://github.com/HieuMeKu7/python-anything/actions/runs/49294122330/job/151669035160)
+  on the PR merge preview (`4cd8ae63`).

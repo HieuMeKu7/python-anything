@@ -18,7 +18,8 @@ Java counts UTF-16 units: an emoji such as 😀 has length two. Keep lone
 surrogates as well. Return a signed 32-bit integer, not a Boolean or float.
 Raise the port's own `IllegalArgumentException` for that deliberate Java
 throw. Overloads, nulls, other JVM types or exceptions, external dependencies,
-Android, Windows and automatic rollout are outside this verification path.
+Android and automatic rollout are outside this verification path. Windows CI
+uses JDK 21 with both `java` and `javac`.
 
 ## Native Rust bridge (default)
 
