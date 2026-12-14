@@ -46,7 +46,7 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 | 5. Gate | `python-anything gate <crate>` | fmt, clippy `-D warnings`, tests, `unsafe` audit, port ஆகாதது எதுவும் இல்லாதது, original-ஓட ஒவ்வொரு error path-க்கும் ஒரு record ஆன failing case, original error return பண்ற இடத்துல `unwrap`/`expect`/`panic!` இல்லாதது (`// INFALLIBLE: <why>`-ன்னு குறிச்சிருந்தா தவிர), build, API, behavior (சாதாரண cases original-ஓட output கூட match ஆகணும்; `known-diffs.jsonl`-ல உள்ள cases அவற்றுக்கான ஆவணப்படுத்தப்பட்ட Rust result-ஆக இருந்தா pass ஆகும், ஆனா அந்த வித்தியாசம் இனிமேலும் ஏற்படாம போயிடுச்சுன்னா fail ஆகும்), stale ஆகாம (`record`-க்கு அப்புறம் original மாறல) மற்றும் திருத்தப்படாம (record ஆன case edit ஆகவோ நீக்கப்படவோ இல்ல; `fuzz --keep` பின்னாடி சேர்த்த cases ஓகே) இருக்கிற recording, அளவு (original-ஓட lines-ஐ விட 3x பிளஸ் 50-க்கு மிகாம), மற்றும் [cheat guard](#what-gate-refuses-to-count). இது coverage-ஐயும் (record ஆன cases original-ஓட எத்தனை lines-ஐ run பண்ணுச்சு) report பண்ணும்; `Cargo.lock` இல்லன்னா இல்ல பழசாயிடுச்சுன்னா, மற்றும் `cargo deny` அல்லது `cargo audit` install ஆகியிருக்கும்போது advisories வந்தா fail பண்ணாம warn மட்டும் பண்ணும் |
 | 6. Switch | `python-anything enable <crate>` / `disable <crate>` | Gate ஆன TS/JS, Python அல்லது PowerShell port-ஐ ஒவ்வொரு caller-க்கும் on பண்ணும், மேலும் byte-க்கு-byte திருப்பி off பண்ணும் ([Port-ஐ on மற்றும் off பண்ணுங்க](/docs/concepts/switch)) |
 | 7. Report | `python-anything report <crate>` | Pull request-க்காக `report/REPORT.md` மற்றும் `report/card.svg`: match ஆன recorded cases, `bench`-ல இருந்து speedup, fallback rate, on-ஆ அல்லது off-ஆ, machine மற்றும் அதோட cores |
-| Cache | `python-anything clean` | ஒவ்வொரு port-உம் bridge-உம் share பண்ற build folder-ஐ remove பண்ணும் ([ஒரே build cache](/docs/concepts/switch)) |
+| Cache | `python-anything clean --dry-run` | கருவியின் [பகிரப்பட்ட Python virtual environment cache](/docs/concepts/switch) அளவை மட்டும் காட்டும் |
 | Agents | `python-anything setup` | உங்க coding agents-ல MCP server-ஐயும் (`python-anything mcp`, ஒவ்வொரு step-உம் ஒரு tool-ஆ) workflow skill-ஐயும் ([`skills/python-anything/SKILL.md`](https://github.com/erkamyaman/rust-anything/blob/main/skills/python-anything/SKILL.md)) register பண்ணும் |
 
 ## Hot paths: data-வை Rust-க்குள்ளயே வச்சுக்கோங்க
@@ -106,7 +106,13 @@ Switch பண்றதுக்கான எல்லா வழிகளும�
 
 ## ஒரே build cache
 
-Ports மற்றும் bridges ஒரே cargo target folder-க்குள்ள build ஆகும்: `CARGO_TARGET_DIR` set ஆகியிருந்தா அதுல, இல்லன்னா உங்க cache folder-ல உள்ள `python-anything/target`-ல (macOS-ல `~/Library/Caches`, Linux-ல `$XDG_CACHE_HOME` அல்லது `~/.cache`, Windows-ல `%LOCALAPPDATA%`). napi-rs, PyO3, serde மற்றும் மத்தவை ஒவ்வொரு crate-க்கும் ஒரு தடவைக்குப் பதிலா எல்லா crates-க்கும் சேர்த்து ஒரே தடவை compile ஆகும். `python-anything clean` அந்த folder-ஐ remove பண்ணும் (`--dry-run` அதோட அளவை print பண்ணும்; `CARGO_TARGET_DIR` குறிச்ச folder-க்கு `--force` தேவை, ஏன்னா வேற projects-உம் அங்க build ஆகலாம்).
+முதலில் `python-anything clean --help` பார்க்கவும். பழைய பதிப்புகளில் இந்தக் கட்டளை
+Cargo build cache-ஐ நீக்கும். இப்போது `python-anything clean --dry-run` மூலம் `python-anything/venvs` cache-ஐ
+மட்டும் பார்க்கலாம். `--dry-run` இல்லாமல் இயக்கினால் அதிலுள்ள virtual environment-கள்
+நீக்கப்படும். இந்தக் கட்டளை project-இன் `.venv` அல்லது Cargo build folder-ஐ நீக்காது.
+தற்போதைய `build` இந்த cache-ஐ உருவாக்குவதில்லை.
+
+Ports மற்றும் bridges ஒரே cargo target folder-க்குள்ள build ஆகும்: `CARGO_TARGET_DIR` set ஆகியிருந்தா அதுல, இல்லன்னா உங்க cache folder-ல உள்ள `python-anything/target`-ல (macOS-ல `~/Library/Caches`, Linux-ல `$XDG_CACHE_HOME` அல்லது `~/.cache`, Windows-ல `%LOCALAPPDATA%`). napi-rs, PyO3, serde மற்றும் மத்தவை ஒவ்வொரு crate-க்கும் ஒரு தடவைக்குப் பதிலா எல்லா crates-க்கும் சேர்த்து ஒரே தடவை compile ஆகும்.
 
 Cargo ஒரு crate-ஓட library-க்கு அதோட package பெயரை மட்டுமே வைக்கும், அதனால ஒரே பெயர் கொண்ட ரெண்டு crates ஒரு shared folder-ல ஒண்ணோட library-ஐ இன்னொண்ணு replace பண்ணக்கூடும் (`docs/pitfalls.md` பாருங்க). அங்க ஒவ்வொரு package பெயரும் ஒரு crate folder-க்கு மட்டுமே சொந்தம் (`owners.json`, lock கீழ எழுதப்படுது); அதே பெயர் கொண்ட இன்னொரு crate முன்பு போலவே அதோட சொந்த `target/`-ல build ஆகும், முதல் folder போனதும் அந்த பெயரைத் திரும்பப் பெறும். ஒவ்வொரு crate-ஓட libraries-உம் அதோட சொந்த `target/release`-க்கு copy செய்யப்படும், அங்க இருந்து தான் எல்லா loaders-உம் படிக்கும். Front doors (`rust/app`) தங்களோட சொந்த `target/`-ஐ வச்சிருக்கும், ஏன்னா ஒவ்வொரு app-ஓட binary-க்கும் ஒரே பெயர் இருக்கும்.
 

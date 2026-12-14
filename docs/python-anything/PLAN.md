@@ -175,7 +175,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `gate` | RETARGET | Rust checks replaced by Python ones (section 6, `gate.rs`); behavior, recording, held-out, known diffs and failures, budgets stay. |
 | `selftest` | RETARGET | Plants wrong Python ports instead of wrong Rust ports. |
 | `report` | RETARGET | No speedup line; card shows cases matched, fallback rate, on or off. |
-| `clean` | LATER | Cleans the shared cargo cache. Becomes "remove the shared venv cache" if one is added. |
+| `clean` | RETARGET | Remove only validated entries from the tool-owned shared venv cache. `--dry-run` previews, `--json` reports. No path argument, `--force` or Cargo target cleanup. |
 | `package` | RETARGET | Run gate and build one local pure-Python wheel from the port's `pyproject.toml`. No per-platform builds, downloads or publication. |
 | `app record` / `app replay` / `app drift` / `app shadow` | KEEP | Black-box CLI and HTTP recording; already language-neutral. |
 | `app front-door` / `app wire` / `app lift` | LATER | Generate a Rust binary today; a Python entry point later. |
@@ -223,7 +223,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `batch_check.rs` | 4655 | LATER | Batch classes are a speed feature. |
 | `bench.rs` | 1194 | LATER | |
 | `bridge.rs` | 5708 | RETARGET | Section 6. |
-| `cache.rs` | 817 | LATER | Shared cargo target folder; dead once `build` stops calling cargo. |
+| `cache.rs` | 817 | LATER | Native Cargo target sharing remains independent of the Python venv cache. |
 | `card.rs` | 1114 | RETARGET | Drop speedup and machine cores; keep cases matched and fallback rate. |
 | `card_crab.svg` | | RENAME | New art. |
 | `cases.rs` | 1442 | KEEP | |
@@ -559,6 +559,16 @@ instead of warning.
 **M7. More source languages**, one at a time, each with its wrapper over the worker, its harness's
 diff half and a `selftest` entry. Suggested order by likely demand for a Python target: Ruby,
 PHP, PowerShell, Go, Java and Kotlin, C#, C, Swift.
+
+**Shared virtual environment cache.** `python-anything clean` targets only
+`python-anything/venvs` in the user cache. It does not create a cache or change how
+`build` isolates a port. A future cache producer must keep a regular `.python-anything-venvs`
+marker containing exactly `python-anything/venvs@1` followed by one LF. Hold a shared lock
+on that file throughout use and an exclusive lock for updates. Each key is a real directory
+named with 64 lowercase hex digits, containing a regular `pyvenv.cfg` and at least one of
+`bin/`, `Scripts/`, `lib/` or `Lib/`. On Unix, keep all managed directories on the user cache
+filesystem. The current user must own those directories and the marker; neither group nor
+others may write them. See [cache limits](../how-it-works.md#one-build-cache).
 
 **Local wheels.** For a py-worker project, `package` checks a nonempty exact replay and
 stable package inputs, then writes one `py3-none-any` wheel. The integration test installs

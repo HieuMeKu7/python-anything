@@ -219,6 +219,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/known_failures.rs`: `known-failures.txt` in `diff` and `gate`, the ratchet when a listed
     case starts passing, and `gate`'s progress.
   - `tests/json_output.rs`: the CLI's JSON schemas, metadata and errors.
+  - `tests/clean.rs`: the shared venv cleaner, with per-child cache roots, dry runs, owner
+    and active-use checks, redirects, and project files that must survive.
   - `tests/obligations.rs`: the obligation ledger built from the original's source, and
     `--write` in a folder with nothing to list, and in one whose only source is ignored.
   - `tests/obligations_blocking.rs`: open obligations, attestations and waivers that control lift,
