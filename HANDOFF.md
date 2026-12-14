@@ -27,7 +27,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M4.5. Dates, regular expressions, pinned inputs | Done, merged (PR #11, `ecc2544d`) |
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
-| M7. More source languages | Ruby, PHP and PowerShell verification; Go, Java, Kotlin, C#, C and Swift candidates (task 7) |
+| M7. More source languages | Opt-in `py-worker` verification for the nine language subsets below. Native bridges remain the default. |
 
 ## Ruby verification
 
@@ -55,9 +55,9 @@ as well as the scalar projection. See the [PowerShell example](docs/python-anyth
 and `tests/powershell_worker.rs`. Require `selftest --lang powershell --strict --json`
 to report eleven caught rows, one passing port and an empty `not_run` list.
 The native bridge remains the default. The Python worker has no automatic
-switch or shadow; Windows worker transport and other M7 sources remain pending.
+switch or shadow. Windows worker transport remains out of scope for v1.
 
-## Go verification candidate
+## Go verification
 
 For exported `int64` functions in a standalone package on Unix, use
 `bridge . arithmetic/arithmetic.go --kind py-worker`. Start a new recording:
@@ -67,7 +67,7 @@ and `tests/go_worker.rs`. Require `selftest --lang go --strict --json` to show
 eleven caught rows, one passing port and an empty `not_run` list.
 Native cgo remains the default; the worker does not switch callers.
 
-## Java verification candidate
+## Java verification
 
 For one public class on Unix, use
 `bridge . units/TextUnits.java --kind py-worker` for pure public static methods
@@ -78,7 +78,7 @@ to show nine caught rows, one passing port and an empty `not_run` list.
 The worker uses neither JNI nor automatic switching. Native JNI remains
 the default. This Java path does not cover Android or arbitrary JVM types.
 
-## Kotlin verification candidate
+## Kotlin verification
 
 For a standalone object with one pure `@JvmStatic` method taking and returning
 `Int?`, run `bridge . units/IntStep.kt --kind py-worker` on Unix.
@@ -89,7 +89,7 @@ and `tests/kotlin_worker.rs`. Require `selftest --lang kotlin --strict --json`
 to report eight caught rows, one passing port and an empty `not_run` list.
 JNI remains the default. The worker is for verification, not Android or rollout.
 
-## C# verification candidate
+## C# verification
 
 For pure, dependency-free static methods using `int` and `int?`, request
 `bridge . src/Scores.cs --kind py-worker` on Unix. Make a
@@ -101,7 +101,7 @@ and `tests/csharp_worker.rs`. Require `selftest --lang csharp --strict --json`
 to report eleven caught rows, one passing port and an empty `not_run` list.
 P/Invoke remains the default; a worker pass does not switch callers.
 
-## C verification candidate
+## C verification
 
 For pure fixed-width integers on Unix, request
 `bridge . src/scalar.c --kind py-worker`. Use a fresh recording. Verify
@@ -112,7 +112,7 @@ report eleven caught rows, one passing port and an empty `not_run` list.
 The worker is a per-case verification adapter, not an embedded library.
 Omitting `--kind` keeps the native C ABI.
 
-## Swift verification candidate
+## Swift verification
 
 Use the [scores fixture](docs/python-anything/worker.md#swift-scores) on
 64-bit Unix. Run `selftest --lang swift --strict --json` and require twelve
@@ -219,7 +219,7 @@ Left on purpose:
 
 Generators stay in JS. Rest parameters (including constructors), inherited classes and unsupported regex
 features stay refused. #11 supports async top-level functions, dates, a RegExp subset,
-typed arrays and pinned inputs. Other source languages remain an M7 task.
+typed arrays and pinned inputs. See the M7 sections above for each language's limits.
 
 ## Review of 2026-12-13 (findings P0-01 to P2-18)
 
@@ -253,7 +253,7 @@ a fresh agent can run it with this file, PLAN.md and the repository, and nothing
 
 ### Master checklist
 
-Every item left, with the task that owns it. Tick an item here when its PR is merged.
+Tick items only after merge. The task briefs below describe the original scope and order.
 
 - [x] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
 - [x] Open and merge PR #7 (M3.5, branch `m35-hardening`). Task 1.
@@ -272,7 +272,7 @@ Every item left, with the task that owns it. Tick an item here when its PR is me
 - [x] M4.5: D5 dependency policy in `gate`. Task 4.
 - [x] Typed arrays other than `Uint8Array`: exact round trip (P1-07, #11). Task 4.
 - [x] Async functions supported; rest parameters (including constructors) and inherited classes stay refused with reasons in PLAN.md (#11). Task 4.
-- [ ] Generators stay in JS rather than crossing to Python. Verify the mixed-export regression in a merged PR. Task 4.
+- [x] Mixed exports: `shadow` forwards the original JS generator without a worker call. The ported exports pass `diff` and `gate` with held-out inputs. Task 4.
 - [x] M5: `shadow` for py-worker ports. Task 5.
 - [x] M5: `enable` and `disable` for py-worker ports, with rollback (lift the refusal in `src/enable.rs`). Task 5.
 - [x] M5: `app shadow` and `app replay` checked against a Python port. Task 5.
@@ -282,8 +282,8 @@ Every item left, with the task that owns it. Tick an item here when its PR is me
 - [x] M6: drivers emit typed failures; legacy `Rust panic:` and `RUST_PANIC` markers remain readable. Task 6.
 - [x] M6: website and English docs describe Python ports. Task 6.
 - [x] P2-18: verify manifest and file digests against source-owned versions. Task 6.
-- [ ] M7: more source languages for a Python target (Ruby, PHP, PowerShell, Go, Java and Kotlin, C#, C, Swift). Task 7.
-- [ ] Windows support for the worker (it needs `mkfifo` today; out of scope for v1). Task 7, last.
+- [x] M7: opt-in Python port verification for Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift. Task 7.
+- [ ] Windows worker support (out of scope for v1; the TS/JS loader still needs `mkfifo`). Task 7, last.
 - [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`; `clean` for a shared venv cache. Task 7 lists them; build none without the owner's word.
 
 Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See Future for macOS follow-up.
