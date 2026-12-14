@@ -37,7 +37,7 @@ All 29 functions of x18n's core that can move without an API change were ported:
 
 ## What wins: moving the loop
 
-`profile` finds the loop around a hot function, and `--batch` moves the whole loop into Rust, on all cores. See [Batches and hot paths](/docs/concepts/batches).
+`profile --timing` finds the loop around a hot function, and `--batch` moves the whole loop into Rust, on all cores. See [Batches and hot paths](/docs/concepts/batches).
 
 ::: tip Measure on a quiet machine
 Run `bench` on a quiet machine, run it twice, and name the hardware and core count next to every published number.

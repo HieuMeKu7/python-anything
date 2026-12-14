@@ -22,7 +22,7 @@ Types come from type hints. Untyped parameters used as numbers (`r - g`, `max(r,
 - `-0.0 % 1.0` is `0.0`.
 - Errors returned as `Err("TypeName: message")` become that exception.
 
-Code already compiled by numba, Cython or JAX runs as machine code: `profile` and `analyze` flag it, since porting it buys little speed.
+Code already compiled by numba, Cython or JAX runs as machine code: `profile --timing` and `analyze` flag it, since porting it buys little speed.
 
 ## Speed
 

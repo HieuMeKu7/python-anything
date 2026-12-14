@@ -167,7 +167,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `diff` | RETARGET | The Node driver is unchanged; it loads the new `index.cjs`. Only the "is it built" step and the native-file checks change. |
 | `fuzz` | KEEP | Runs through the same driver once `diff` works. |
 | `bench` | LATER | Speed is not the goal. Possible later use: a "not more than Nx slower" budget in `gate-settings.json`. |
-| `profile` | LATER | Picks hot paths for speed. If it comes back, it should rank units by how often the workload calls them (what callers really use), not by time. |
+| `profile` | RETARGET | Rank TS/JS units by observed Node function calls in the original workload, not by time. Native timing stays behind `--timing`. |
 | `profile --hotpath` | LATER | Rust-only tool (hotpath.rs). Likely deleted. |
 | `go` | RETARGET | Without a workload, use `analyze.start_here`, record a Python unit and write TASK.md; only switch after diff and gate. An explicit workload selects the legacy native loop. |
 | `enable` / `disable` | RETARGET | The marked block in the original files rebinds the unit's exports to `index.cjs` (the Python worker) instead of the `.node` module. |
@@ -289,7 +289,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `pin.rs` | 475 | RETARGET | Section 6. |
 | `port_map.rs` | 1916 | RENAME | |
 | `process.rs`, `process/drain_io.rs` | 1412 + 267 | KEEP | |
-| `profile.rs` | 4564 | LATER | |
+| `profile.rs` | 4564 | RETARGET | `profile/usage.rs` reads V8 call counts. The native loop keeps its timing API. |
 | `profile_hotpath.rs` | 1324 | LATER | Drop. |
 | `recording.rs` | 4548 | RENAME | Fingerprints and known diffs are neutral; messages mention Rust. |
 | `report.rs` | 814 | RENAME | |
@@ -571,8 +571,10 @@ filesystem. The current user must own those directories and the marker; neither 
 others may write them. See [cache limits](../how-it-works.md#one-build-cache).
 
 **Later, by decision:** `package` as a pure-Python wheel; whole apps (front door as a Python entry
-point, `wire`, `lift`); `new` / `spec`; Python as a source; `bench` as a slowdown budget; a
-usage-based `profile`.
+point, `wire`, `lift`); `new` / `spec`; Python as a source; `bench` as a slowdown budget.
+
+**By decision, usage-based `profile`:** rank units in a trusted original Node workload by
+observed calls. This optional step does not reorder `go` or write recordings.
 
 ## 8. Decisions taken (2026-12-13)
 

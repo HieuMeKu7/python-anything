@@ -6,6 +6,8 @@ use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 
 mod common;
+#[path = "profile/usage.rs"]
+mod usage;
 
 use python_anything::lang::Lang;
 use python_anything::profile;
@@ -517,9 +519,15 @@ fn the_workload_hint_names_the_subcommand_and_the_repository() {
     let cases: [(&[&str], String); 5] = [
         (&["go", "py app", "--", "./run.sh"], python("go")),
         (&["go", "--root", "py app", "--", "./run.sh"], python("go")),
-        (&["profile", "py app", "--", "./run.sh"], python("profile")),
+        (
+            &["profile", "--timing", "py app", "--", "./run.sh"],
+            python("profile --timing"),
+        ),
         (&["go", "goapp", "--", "./run.sh"], go_test("go")),
-        (&["profile", "goapp", "--", "./run.sh"], go_test("profile")),
+        (
+            &["profile", "--timing", "goapp", "--", "./run.sh"],
+            go_test("profile --timing"),
+        ),
     ];
     for (args, hint) in cases {
         let stderr = run(args);
@@ -534,7 +542,7 @@ fn the_workload_hint_names_the_subcommand_and_the_repository() {
 fn profile_lang_php_still_names_the_profiler_to_use() {
     let tmp = TempDir::new("profile-lang-php");
     let out = Command::new(env!("CARGO_BIN_EXE_python-anything"))
-        .arg("profile")
+        .args(["profile", "--timing"])
         .arg(tmp.path())
         .args(["--lang", "php", "--", "php", "x.php"])
         .output()
@@ -551,7 +559,7 @@ fn profile_lang_php_still_names_the_profiler_to_use() {
 fn profile_lang_c_names_macos_and_linux_profilers() {
     let tmp = TempDir::new("profile-lang-c");
     let out = Command::new(env!("CARGO_BIN_EXE_python-anything"))
-        .arg("profile")
+        .args(["profile", "--timing"])
         .arg(tmp.path())
         .args(["--lang", "c", "--", "./main"])
         .output()
@@ -611,7 +619,7 @@ fn a_python_workload_beside_a_package_json_is_profiled_as_python() {
 fn a_workload_that_is_not_node_names_the_lang_flag() {
     let tmp = TempDir::new("profile-not-node");
     let out = Command::new(env!("CARGO_BIN_EXE_python-anything"))
-        .arg("profile")
+        .args(["profile", "--timing"])
         .arg(tmp.path())
         .args(["--lang", "ts", "--", "sh", "-c", "true"])
         .output()

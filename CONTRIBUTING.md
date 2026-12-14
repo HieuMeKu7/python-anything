@@ -122,8 +122,8 @@ container. While you work, and when a port you are making needs a fix in python-
     what `log` and the MCP `log` tool read back from it.
   - `tests/sandbox.rs`: `record --sandbox` and `app record --sandbox` (no network, read-only
     source tree); skipped where bubblewrap or sandbox-exec cannot run.
-  - `tests/profile.rs`: `profile` on real Python (cProfile) and Node (`--cpu-prof`) workloads, and
-    the hints `go` and `profile` give for a workload they cannot run.
+  - `tests/profile.rs`: Node call counts by unit (including `tests/profile/usage.rs`), legacy
+    `profile --timing` workloads and hints for a workload the command cannot run.
   - `tests/profile_hotpath.rs`: `profile --hotpath` builds an instrumented copy of a crate and
     replays its recorded cases through hotpath.
   - `tests/js_compat.rs`: `crates/js-compat/src/json.rs` is the generated `src/js.rs`

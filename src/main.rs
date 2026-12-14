@@ -123,7 +123,7 @@ enum Cmd {
         #[arg(long)]
         keep: Vec<String>,
         /// Add a batch class: `function:param` runs `function` over many `param` values kept in
-        /// Rust, on all cores (what `profile` recommends for leaves called in loops). Items are
+        /// Rust, on all cores (what `profile --timing` recommends for leaves called in loops). Items are
         /// strings, numbers or booleans; results are numbers, booleans, `String` or `Vec<u16>`
         /// (napi).
         #[arg(long)]
@@ -492,27 +492,27 @@ enum Cmd {
         #[arg(long = "node-arg", allow_hyphen_values = true)]
         node_args: Vec<String>,
     },
-    /// Run a real workload under the language's profiler and say what to port: hot functions,
-    /// their callers, and loops to batch. `python-anything profile <repo> -- node bench.mjs` (also
-    /// `python3 x.py`, `go test -bench . ./pkg`, `java ...`, `ruby x.rb`). With `--hotpath`,
-    /// time every function of a port instead: `python-anything profile --hotpath <crate>`
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Rank TS/JS units by observed function calls in a trusted Node workload.
+    /// Example: `python-anything profile . -- node workload.mjs`. Runs the command
+    /// in the repository with the original enabled, not in a sandbox.
     Profile {
-        /// Repository root (with `--hotpath`, the crate folder made by `bridge`).
+        /// Repository root.
         root: PathBuf,
-        /// Print the machine-readable report as JSON.
+        /// Include each function's call count in the machine-readable report.
         #[arg(long)]
         json: bool,
-        /// Source language: ts, python, go, java or ruby; detected from the repository when
-        /// omitted. Any other language stops with the profiler to use instead.
+        /// Language (detected by default): ts for call counts; with `--timing`,
+        /// ts, python, go, java or ruby.
         #[arg(long, value_enum, hide_possible_values = true)]
         lang: Option<python_anything::lang::Lang>,
+        /// Use the legacy native CPU/time report instead of call counts.
+        #[arg(long)]
+        timing: bool,
         /// Replay the recorded cases through the port in Rust with hotpath
         /// (https://hotpath.rs) measuring every function of `port.rs`, and print calls, total,
         /// p95 and allocations per function. Builds an instrumented copy in
         /// `target/hotpath`; the crate itself is not changed.
-        #[arg(long, conflicts_with_all = ["lang", "command"])]
+        #[arg(long, hide = true, conflicts_with_all = ["lang", "command", "timing"])]
         hotpath: bool,
         /// The workload, after `--`.
         #[arg(last = true, required_unless_present = "hotpath")]
@@ -2733,6 +2733,21 @@ fn run() -> Result<ExitCode> {
                 say!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 say!("{}", python_anything::profile_hotpath::markdown(&report));
+            }
+        }
+        Cmd::Profile {
+            root,
+            json,
+            lang,
+            command,
+            timing: false,
+            ..
+        } => {
+            let report = python_anything::profile::usage::profile(&root, &command, lang)?;
+            if json {
+                say!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                say!("{}", python_anything::profile::usage::markdown(&report));
             }
         }
         Cmd::Profile {
