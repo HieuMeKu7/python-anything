@@ -28,7 +28,8 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M5. Shadow, then switch over | Done, merged (PR #10, `59c021b1`) |
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
 | M7. More source languages | Opt-in `py-worker` verification for the nine language subsets below. Native bridges remain the default. |
-| Windows worker | TS/JS protocol 5 only. Verify on Windows with `tests/windows_worker.rs` before marking complete. |
+| Windows worker | TS/JS protocol 5, merged in #27 (`5788a098`). All four `tests/windows_worker.rs` tests passed on Windows. |
+| `clean` | Shared Python virtual environment cache only. Preview with `python-anything clean --dry-run`. |
 
 ## Ruby verification
 
@@ -157,7 +158,13 @@ plus 50 lines) and `budgets`. Then the shared ones: `build`, `recording`, `cover
 `bridge` writes, since the other checks skip those files. `literals` also fails on 3 or more
 recorded values excused with `# recorded-literal:` (a marker is for a constant, not a table).
 `doctor` checks Python 3.10+, ruff, pytest and mypy. M6 exposes `go`: without a workload it follows `analyze`, records a unit and can switch it after replay and gate. Legacy commands (`bench`, `profile`,
-`clean`, `package`, `new`, `spec`, `app front-door`/`wire`/`lift`) are hidden and still compile.
+`package`, `new`, `spec`, `app front-door`/`wire`/`lift`) are hidden and still compile.
+
+`python-anything clean --dry-run --json` reports the tool's shared virtual environment cache.
+Without `--dry-run`, `clean` removes only validated entries under `python-anything/venvs`
+in the user cache. It does not clean Cargo targets or project `.venv` folders. A missing cache
+is normal: `build` uses the selected interpreter with `-I -S` and creates no shared venv.
+See [cache ownership and limits](docs/how-it-works.md#one-build-cache).
 
 Try it:
 
@@ -284,8 +291,9 @@ Tick items only after merge. The task briefs below describe the original scope a
 - [x] M6: website and English docs describe Python ports. Task 6.
 - [x] P2-18: verify manifest and file digests against source-owned versions. Task 6.
 - [x] M7: opt-in Python port verification for Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift. Task 7.
-- [ ] Windows: TS/JS `py-worker` verification over standard input/output. Task 7.
-- [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`; `clean` for a shared venv cache. Task 7 lists them; build none without the owner's word.
+- [x] Windows: TS/JS `py-worker` verification over standard input/output (#27). Task 7.
+- [ ] `clean` for the tool's shared virtual environment cache only. Task 7.
+- [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`. Task 7 lists them; build none without the owner's word.
 
 Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See Future for macOS follow-up.
 

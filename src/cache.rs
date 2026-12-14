@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::Serialize;
 
+mod venvs;
+pub use venvs::{VenvCache, clean_venvs};
+
 const OWNERS: &str = "owners.json";
 const LOCK: &str = "owners.lock";
 
@@ -27,11 +30,15 @@ pub fn shared_dir() -> PathBuf {
 }
 
 pub(crate) fn user_cache() -> PathBuf {
-    let home = || {
+    cache_root(|| {
         std::env::var_os("HOME")
             .or_else(|| std::env::var_os("USERPROFILE"))
             .map_or_else(std::env::temp_dir, PathBuf::from)
-    };
+    })
+}
+
+// Destructive cleanup must not fall back to a temporary folder or a Windows profile root.
+fn cache_root(home: impl FnOnce() -> PathBuf) -> PathBuf {
     if cfg!(windows) {
         return std::env::var_os("LOCALAPPDATA").map_or_else(home, PathBuf::from);
     }
@@ -278,7 +285,7 @@ fn crate_types(crate_dir: &Path) -> Option<Vec<String>> {
 #[derive(Debug, Serialize)]
 pub struct Cleaned {
     pub dir: PathBuf,
-    /// Bytes the folder held when `clean` read it, whatever happened next.
+    /// Bytes the folder held before this call.
     pub bytes: u64,
     /// Entries were removed. The folder itself stays, with the owners file and its lock, so
     /// `exists` still holds.
@@ -287,16 +294,14 @@ pub struct Cleaned {
     pub from_env: bool,
     /// The folder was there before this run.
     pub exists: bool,
-    /// `--dry-run` asked to measure only. Without it, `removed: false` and `exists: true` is the
-    /// `CARGO_TARGET_DIR` refusal the text names, not a measurement.
+    /// Whether this call asked to measure only.
     pub dry_run: bool,
-    /// The command that removes the folder now, when nothing was removed because
-    /// `CARGO_TARGET_DIR` names it and `--force` was not passed: the text asks for `--force` at
-    /// that point, so a caller reading `removed: false` learns it instead of passing.
+    /// The explicit Rust call needed to remove a target named by `CARGO_TARGET_DIR`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
 }
 
+/// Legacy Rust API, not the CLI's `clean` (see [`clean_venvs`]).
 /// Empties the shared target folder (or only measures it with `dry_run`), under the owners lock
 /// and keeping the owners, so a build in progress keeps its name. A folder named by
 /// `CARGO_TARGET_DIR` is emptied only with `force`, since other projects may use it.
@@ -314,10 +319,8 @@ pub(crate) fn clean_in(
     let bytes = size(&dir);
     let exists = dir.exists();
     let removed = !dry_run && (!from_env || force) && exists;
-    // The one state the text explains in words: `CARGO_TARGET_DIR` names the folder and `--force`
-    // was not passed, so the run leaves it alone and asks for `--force`. Said here too, or a
-    // caller reading `removed: false` cannot tell it from `--dry-run`.
-    let next = (exists && from_env && !force).then(|| "python-anything clean --force".to_string());
+    let next = (exists && from_env && !force)
+        .then(|| "python_anything::cache::clean(false, true)".to_string());
     if removed {
         let lock = lock(&dir)?;
         for entry in std::fs::read_dir(&dir)? {

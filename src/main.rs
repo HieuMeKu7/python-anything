@@ -607,17 +607,12 @@ enum Cmd {
         #[arg(long, value_parser = absolute)]
         resolve_from: Option<PathBuf>,
     },
-    /// Remove the build cache every port and bridge shares (CARGO_TARGET_DIR when set, else
-    /// python-anything/target in your cache folder). Ports rebuild on their next build.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Remove only python-anything's shared venv cache entries. No cache is created by
+    /// current builds. Never cleans project venvs, pip or Cargo targets.
     Clean {
-        /// Only print the folder and its size.
+        /// Show the shared venv cache location, entry count and size without removing anything.
         #[arg(long)]
         dry_run: bool,
-        /// Remove it even when CARGO_TARGET_DIR names it (other cargo projects may build there).
-        #[arg(long)]
-        force: bool,
         /// Print the machine-readable report as JSON.
         #[arg(long)]
         json: bool,
@@ -2978,37 +2973,22 @@ fn run() -> Result<ExitCode> {
                 );
             }
         }
-        Cmd::Clean {
-            dry_run,
-            force,
-            json,
-        } => {
-            let c = python_anything::cache::clean(dry_run, force)?;
+        Cmd::Clean { dry_run, json } => {
+            let c = python_anything::cache::clean_venvs(dry_run)?;
             if json {
                 say!("{}", serde_json::to_string_pretty(&c)?);
-            } else if !c.exists {
-                say!("nothing to remove: {} does not exist", c.dir.display());
-            } else if c.removed {
-                say!(
-                    "Removed {} ({})",
-                    c.dir.display(),
-                    python_anything::cache::human(c.bytes)
-                );
-            } else if c.from_env && !force {
-                say!(
-                    "{} ({}) is CARGO_TARGET_DIR, which other cargo projects may share; pass --force to remove it",
-                    c.dir.display(),
-                    python_anything::cache::human(c.bytes)
-                );
-            } else if dry_run {
-                say!(
-                    "would remove {} ({})",
-                    c.dir.display(),
-                    python_anything::cache::human(c.bytes)
-                );
+            } else if c.entries == 0 {
+                let why = if c.exists {
+                    "is empty"
+                } else {
+                    "does not exist"
+                };
+                say!("nothing to remove: {} {why}", c.dir.display());
             } else {
                 say!(
-                    "{} ({})",
+                    "{} {} from {} ({})",
+                    if dry_run { "would remove" } else { "Removed" },
+                    counted(c.entries, "shared venv"),
                     c.dir.display(),
                     python_anything::cache::human(c.bytes)
                 );
