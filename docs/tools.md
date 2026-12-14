@@ -584,20 +584,20 @@ Runs the original's code or commands.
 
 Tool `new` · CLI `python-anything new`
 
-Start a new app in Rust, spec first: makes a binary crate in an empty or missing folder with spec/SPEC.md (what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (trycmd cases: <name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example to replace) and a main that fails every case until the app is written. Write SPEC.md and the cases with the user, then ask the user to approve them in a terminal with `python-anything spec approve <dir>`: there is no tool for that step.
+Start a Python CLI, spec first: makes pyproject.toml and src/main.py in an empty or missing folder with spec/SPEC.md (what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (trycmd cases: <name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example to replace) and a placeholder that prevents a passing verdict until the app is written. Write SPEC.md and the cases with the user, then ask the user to approve them in a terminal with `python-anything spec approve <dir>`: there is no tool for that step.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `dir` | string | yes | Folder for the app: empty or not there yet. |
-| `name` | string |  | Package and binary name; defaults to the folder's name. |
+| `name` | string |  | Python project name; defaults to the folder's name. |
 
 ## Check app against spec
 
 Tool `spec_check` · CLI `python-anything spec check`
 
-The verdict for an app made by `new`: builds it, runs every case in spec/cases against the binary, runs fmt, clippy -D warnings, cargo test, the unsafe audit and a todo!/unimplemented! scan, and says whether it is done (`done`): every case approved by the user and passing, none changed or removed since its approval, no open question (`- [ ]`) in spec/SPEC.md. Otherwise `next` names the step. A failing approved case means the code is wrong: never edit an approved case to make it pass. `trend.stalled` means the last changes to src/ gained nothing: stop and ask the user.
+The verdict for a trusted CLI made by `new`: checks Python 3.10+ syntax and direct raise NotImplementedError placeholders in src/, runs src/main.py against the examples in spec/cases (legacy Rust projects retain Cargo checks), and says whether it is done (`done`): full run only, every case approved by the user and passing, none changed or removed since its approval, no open question (`- [ ]`) in spec/SPEC.md. Otherwise `next` names the step. A failing approved case means the code is wrong: never edit an approved case to make it pass. `trend.stalled` means the last changes to src/ gained nothing: stop and ask the user.
 
-Runs cargo and the built app against spec cases.
+Runs the Python CLI or legacy Cargo build and app against spec cases.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

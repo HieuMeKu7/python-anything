@@ -894,25 +894,20 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Start a new app in Rust, spec first: a binary crate with `spec/` (SPEC.md, cases the app
-    /// must pass) and a `main` that fails them until the app is written.
-    /// `python-anything new my-tool`
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Start a Python CLI, spec first: pyproject.toml, a failing src/main.py and examples in
+    /// spec/cases for the user to approve. For example: `python-anything new my-tool`.
     New {
         /// Folder for the app: empty or not there yet.
         #[arg(value_parser = absolute)]
         dir: PathBuf,
-        /// Package and binary name; defaults to the folder's name.
+        /// Python project name; defaults to the folder's name.
         #[arg(long)]
         name: Option<String>,
         /// Print the machine-readable report as JSON.
         #[arg(long)]
         json: bool,
     },
-    /// A new app's spec: the user approves its cases, and `check` says whether the app is done.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// Approve examples or check a new CLI against its spec.
     Spec {
         #[command(subcommand)]
         command: SpecCmd,
@@ -948,9 +943,10 @@ enum SpecCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Build the app, run every case in spec/cases against it, run fmt, clippy, tests and the
-    /// unsafe audit, and say whether it is done: every case approved and passing, none changed
-    /// since its approval, no open question in SPEC.md. Otherwise it names the next step.
+    /// Run a trusted CLI against its examples. Python 3.10+ checks syntax and placeholders in
+    /// src/ and runs src/main.py in a fresh working directory per case. Legacy Rust projects
+    /// retain Cargo checks. Done requires a full run, all cases approved and passing, no edits
+    /// or removals since approval, and no open questions in spec/SPEC.md.
     Check {
         /// The app's folder.
         #[arg(default_value = ".", value_parser = absolute)]
