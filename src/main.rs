@@ -708,17 +708,15 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// 6. Lay out installable packages and a CI workflow for every platform; never publishes.
-    // LATER in python-anything (docs/python-anything/PLAN.md): hidden, kept compiling.
-    #[command(hide = true)]
+    /// 6. Run gate and build one local pure-Python wheel for a py-worker port. Never publishes.
     Package {
-        /// Crate folder made by `bridge`.
+        /// Port folder made by `bridge`. Native targets retain their legacy package layouts.
         #[arg(default_value = ".", value_parser = absolute)]
         crate_dir: PathBuf,
-        /// Package name on npm or PyPI; defaults to the crate name.
+        /// Distribution name; defaults to project.name for a Python worker. Does not rename imports.
         #[arg(long)]
         name: Option<String>,
-        /// Package version; defaults to the original package's.
+        /// MAJOR.MINOR.PATCH; defaults to project.version for a Python worker.
         #[arg(long)]
         version: Option<String>,
         /// Output folder; defaults to `<crate>/package`.
@@ -736,7 +734,7 @@ enum Cmd {
         /// defaults to the one in the repository's node_modules.
         #[arg(long)]
         original: Option<String>,
-        /// List the files, write nothing.
+        /// Preview the files without running gate or writing output.
         #[arg(long)]
         dry_run: bool,
         /// Print the machine-readable report as JSON.

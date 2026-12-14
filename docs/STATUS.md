@@ -17,7 +17,7 @@ ranks analyzed TS/JS units by observed calls from a trusted Node workload.
 - **Per language**: `shadow` is not offered for PHP, C#, PowerShell and Swift; `enable` covers
   TS/JS, Python and PowerShell (wasm units untested); `profile --timing` refuses C, Kotlin, PHP, C#,
   PowerShell and Swift; `--batch` is Verified on TS/JS only and refused for C, PHP, C#,
-  PowerShell and Swift; `package` covers napi, wasm, PyO3 and Node CLI front doors.
+  PowerShell and Swift; `package` builds local py-worker wheels and retains native layouts.
 - **Whole apps** (`app record`, `front-door`, `lift`) are Verified on Node servers and CLIs
   (json-server lifted to Rust, the Prettier and ESLint front doors) and Tested on fixtures in the
   other languages.
@@ -141,7 +141,7 @@ Details of every run: [real-world.md](real-world.md) (TS/JS) and
 | Front door (`front-door`), `wire` | Verified (TS server and CLI) | Prettier: one unit wired, 17,224/17,224 at 7.9% fallback, plus 355 cases from fuzzing and mutation testing (`demo/real-world/prettier-rs/equiv`) (JS, TS, JSX, JSON, GraphQL, YAML, Markdown, CSS, SCSS and Less in Rust), glue declining per case with `original::run_with_stdin`; json-server: reads wired first (22.6% fallback), then every route (0%); a `rust/` that is a symlink in `tests/app_fresh.rs`; servers in eight languages in `tests/http.rs` |
 | `lift` | Verified (TS server), Tested (CLIs) | json-server: pure Rust binary, 514/514; CLIs in all eight languages in `tests/app.rs`. Re-recording a lifted CLI keeps hand-added skips for existing cases and leaves other edits to its trycmd test intact. An app recorded with `--fresh` gets a trycmd test that starts each case from the snapshot, as `app replay` does (unit tests in `src/lift.rs`, and a generated test run by hand through trycmd 1.2.1 on a small CLI, 2026-12-10). |
 | `app drift` | Tested | TS CLI in `tests/app.rs`: a clean run, a changed error message upstream ("original changed, port still old") and a new README example; TS server in `tests/http.rs`: a port regression and a new curl example. The GitHub Actions workflow in `docs/whole-apps.md` has not run yet |
-| `package` | Tested (libraries), Verified (CLI front doors) | napi, wasm and PyO3 demos installed from their packages on macOS arm64 (2000/2000, 2000/2000, 1144/1144); Prettier and ESLint front doors installed from their npm tarballs on macOS arm64 and replayed (17,224/17,224 at 7.9% fallback; 10,492/10,585, the other 93 print ESLint's install path exactly as ESLint 10.15.0 from the same install does); napi tarball install and fallback, and the CLI launcher, postinstall swap and pinned original in `tests/package.rs`; the generated GitHub workflows and `ports-npm.yml` have not run yet |
+| `package` | Tested (py-worker wheel and native libraries), Verified (CLI front doors) | `tests/package_wheel.rs`: TS fixture, offline venv install, import with bundled `_pyjs`, recorded cases unchanged, wrong port refused after a prior pass. Native: napi, wasm and PyO3 demos installed from their packages on macOS arm64 (2000/2000, 2000/2000, 1144/1144); Prettier and ESLint front doors installed from their npm tarballs on macOS arm64 and replayed (17,224/17,224 at 7.9% fallback; 10,492/10,585, the other 93 print ESLint's install path exactly as ESLint 10.15.0 from the same install does); napi tarball install and fallback, and the CLI launcher, postinstall swap and pinned original in `tests/package.rs`; the generated GitHub workflows and `ports-npm.yml` have not run yet |
 | MCP server (`mcp`) | Tested | protocol test in `src/mcp.rs`; on Unix, output capture wakes readers blocked on silent descendant-held pipes (`src/process.rs`, with the app timeout tests in `src/app.rs`); on Windows a blocked reader is still let go only at its next read |
 | The skill (`skills/python-anything`) | Tested (static), Not yet measured (agent runs) | `tests/skill.rs`: front matter, every `python-anything` command and `app` subcommand it names exists, links resolve. `scripts/skill-eval/run.py` A/Bs skill versions by gate pass rate, turns and cost on a fixed task; its harness has not been run end to end with an agent yet and only one task (`py-slug`) exists, so no skill-wording result is claimed |
 | `setup` | Tested | registers the MCP server with Claude Code, Codex, Cursor, Gemini CLI and OpenCode, and the workflow skill where the agent reads one (`~/.claude/skills`, `~/.codex/skills`, `~/.cursor/skills`, `~/.config/opencode/skills`); per-agent tests in `src/setup.rs`, read back in `src/doctor.rs` and `tests/doctor.rs`. The OpenCode entry was also confirmed by OpenCode 2.3.2 itself (`mcp.servers`, `command` as an array). A copy run from npx's cache writes `npx -y python-anything@<version> mcp` (unit test only; not yet run through a real `npx`) |
@@ -185,9 +185,10 @@ prints what to use instead.
 | CUDA | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 | Assembly | no | yes (any program: `app record`/`app replay`) | no | no | no | no | no | no |
 
-A `no` in one column is a scope decision, not a gap in the row: `package` covers napi-rs,
-wasm-bindgen and PyO3 crates plus CLI front doors of Node CLIs only, and says so when handed a
-`c-abi` crate; `enable` switches TS/JS, Python and PowerShell ports in place and points everything
+The `package` column describes native outputs. In addition, every supported py-worker
+port can produce one pure-Python wheel from its generated dependency-free project.
+For native targets `package` covers napi-rs, wasm-bindgen and PyO3 crates plus CLI front
+doors of Node CLIs; `enable` switches TS/JS, Python and PowerShell ports in place and points everything
 else at `shadow`.
 
 Where the cells come from: entry points in `whole_app.rs`, the unit-bridge guard in `lang/mod.rs`,

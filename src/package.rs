@@ -1,7 +1,6 @@
-//! Step 6: turn a gated port into packages end users install, the way maturin and
-//! `@napi-rs/cli` lay them out. Writes files only: it never builds for other platforms (the
-//! generated GitHub Actions workflow does) and never publishes.
+//! Step 6: package a port for local installation. Never publishes.
 //!
+//! - py-worker: run gate, then write one pure-Python wheel from the existing pyproject.toml.
 //! - PyO3: a self-contained maturin project (abi3 wheel, importable under the original's module
 //!   name) and a workflow that builds wheels for macOS, Linux (manylinux) and Windows.
 //! - napi-rs: a main npm package whose loader picks `<name>-<platform>` from its
@@ -21,6 +20,7 @@ use serde_json::json;
 use crate::bridge::{Kind, Manifest};
 
 mod cli;
+mod wheel;
 
 /// Written into the output folder; lists what the last run wrote, so a rerun replaces only that.
 pub const STAMP: &str = "python-anything-package.json";
@@ -28,9 +28,9 @@ const STAMP_SCHEMA: &str = "python-anything/package@1";
 
 pub struct Options<'a> {
     pub crate_dir: &'a Path,
-    /// Package name on npm or PyPI; defaults to the crate name.
+    /// Distribution name; defaults to project.name for a Python worker.
     pub name: Option<String>,
-    /// Package version; defaults to the original package's.
+    /// Version; defaults to project.version for a Python worker.
     pub version: Option<String>,
     /// Output folder; defaults to `<crate>/package`.
     pub out: Option<PathBuf>,
@@ -52,6 +52,7 @@ pub enum Layout {
     Napi,
     Wasm,
     Pyo3,
+    Wheel,
     /// A front door's binary per platform behind an npm command.
     Cli,
 }
@@ -61,6 +62,7 @@ impl From<Kind> for Layout {
         match kind {
             Kind::Wasm => Layout::Wasm,
             Kind::Pyo3 => Layout::Pyo3,
+            Kind::PyWorker => Layout::Wheel,
             _ => Layout::Napi,
         }
     }
@@ -190,7 +192,8 @@ pub fn package(opts: &Options) -> Result<Outcome> {
         Kind::Napi => "napi",
         Kind::Wasm => "wasm",
         Kind::Pyo3 => "PyO3",
-        Kind::CAbi | Kind::Ffi | Kind::PyWorker => {
+        Kind::PyWorker => return wheel::package(&crate_dir, &manifest, opts),
+        Kind::CAbi | Kind::Ffi => {
             let label = manifest
                 .kind
                 .label()
