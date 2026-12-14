@@ -1358,7 +1358,7 @@ fn scratch_dir() -> Result<PathBuf> {
     crate::app::temp_dir("selftest").context("creating the scratch folder")
 }
 
-/// Python gate tools are shared. Only the TS worker uses Node and named pipes.
+/// Python gate tools are shared. Only the TS worker uses Node.
 fn py_missing(lang: Lang) -> Option<String> {
     if lang == Lang::Swift && !cfg!(all(unix, target_pointer_width = "64")) {
         return Some("Swift to Python requires a 64-bit Unix host".into());
@@ -1391,10 +1391,7 @@ fn py_missing(lang: Lang) -> Option<String> {
         };
         (suite.label, vec![(suite.runtime, ready)])
     } else {
-        (
-            PY_LABEL,
-            vec![("node", on_path("node")), ("mkfifo", on_path("mkfifo"))],
-        )
+        (PY_LABEL, vec![("node", on_path("node"))])
     };
     let missing: Vec<&str> = source
         .into_iter()

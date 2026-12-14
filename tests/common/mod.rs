@@ -68,12 +68,15 @@ pub fn have_ruby_3() -> bool {
     )
 }
 
-/// `python3`, else `python` (Windows installs only the latter); required as `python3` or `python`.
+/// Require either spelling; prefer the real Windows installation over the Store's
+/// python3.exe alias. The loader also defaults to python on Windows.
 pub fn python() -> Option<&'static str> {
-    if let Some(found) = ["python3", "python"]
-        .into_iter()
-        .find(|p| runs(p, &["--version"]))
-    {
+    let names = if cfg!(windows) {
+        ["python", "python3"]
+    } else {
+        ["python3", "python"]
+    };
+    if let Some(found) = names.into_iter().find(|p| runs(p, &["--version"])) {
         return Some(found);
     }
     if required("python") {

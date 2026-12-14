@@ -196,7 +196,7 @@ fn rpc(name: &str, args: serde_json::Value) -> serde_json::Value {
 #[test]
 fn python_go_uses_analyze_and_only_switches_matching_code() {
     use serde_json::json;
-    if !common::have("node") || !common::have("mkfifo") || !common::python_gate_tools() {
+    if !common::have("node") || !common::python_gate_tools() {
         return;
     }
     let root = repo("go");

@@ -91,6 +91,9 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/loop.rs`: bridge, record, diff and shadow per language, with stand-ins instead of builds.
   - `tests/py_worker.rs`: Python ports (`py-worker`): bridge, record, diff, a planted bug, and
     `gate` passing a real port and failing ports that run, table or read the original.
+  - `tests/windows_worker.rs`: TS/JS workers on Windows and POSIX, with real CLI
+    replay and gate, bench, sync/async calls, handles, failure deadlines, cleanup
+    and a sibling export kept in JS. Run `cargo test --locked --test windows_worker`.
   - `tests/py_shadow.rs`: Python worker shadow comparisons, guarded switching and rollback,
     and whole-app HTTP replay and shadowing.
   - `tests/py_worker_review.rs`: the review's findings on `py-worker` as planted bugs `diff`
@@ -325,13 +328,16 @@ cargo test
 
 CI runs on Ubuntu, macOS and Windows. The Ubuntu `check` job requires Node, Cargo, C11 `cc`,
 Python 3.13, ruff, pytest, mypy, Go, Ruby 3.4, PHP 8+, JDK 21, kotlinc 2.5.0,
-.NET SDK 10.0.405, Swift 6.4.3 and (for TS/JS workers only) `mkfifo`.
+.NET SDK 10.0.405 and Swift 6.4.3. Current TS/JS workers use standard input
+and output on Windows and POSIX. Older TS/JS workers use `mkfifo` on POSIX;
+refresh those ports to use the current transport on Windows.
 The macOS job also requires `cc`, `pwsh`,
 `swiftc`, PHP, .NET and Kotlin, and installs the wasm-bindgen CLI for the demo gate.
-Windows runs only `cargo test --lib app::tests::shell_words`, the `analyze`, `diff_missing_folder` and
-`doctor` suites (the debug CLI on Windows' 1 MB main-thread stack) and the `native` bridge suite; the
-rest of `cargo test` runs only on Ubuntu and macOS, so check a change to CLI code on Windows yourself
-if you can. The `powershell` job runs the native tests on Ubuntu and Windows.
+Windows requires `tests/windows_worker.rs` with Node 24, CPython, ruff, pytest
+and strict mypy. It also runs `cargo test --lib app::tests::shell_words`, the
+`analyze`, `diff_missing_folder` and `doctor` suites (the debug CLI on Windows'
+1 MB main-thread stack) and the `native` bridge suite. The TS/JS result does
+not certify other languages' worker adapters on Windows. The `powershell` job runs the native tests on Ubuntu and Windows.
 Its Ubuntu lane also requires the Python worker tests with Python 3.13, ruff,
 pytest and strict mypy. The Ubuntu check job requires the .NET SDK for both
 native C# tests and the opt-in C# Python worker

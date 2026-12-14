@@ -11,8 +11,7 @@
 #           plus "after": {"index": value} and "stdout": "printed text" when there are any.
 # Only an intentional `pyjs` exception crosses without a failure kind. A failure never
 # matches a recording, even if its class and message are identical to an original throw.
-# With two paths (named pipes) it reads the first and writes the second, after a first line
-# {"ready": 1}; with none it uses stdin and stdout (`--ping` answers one ping and exits).
+# --stdio writes a ready line, then uses stdin and stdout; --ping answers once and exits.
 from __future__ import annotations
 
 import asyncio
@@ -311,4 +310,11 @@ def encode(pyjs: Any, v: Any) -> Any:
 
 
 if __name__ == "__main__":
+    # Only the JS loader requests a greeting. Other adapters share the version-4
+    # main loop verbatim, and direct stdin callers expect no extra frame.
+    if sys.argv[1:] == ["--stdio"]:
+        sys.stdout.buffer.write(b'{"ready": 1}\n')
+        sys.stdout.buffer.flush()
+    elif sys.argv[1:] not in ([], ["--ping"]):
+        raise SystemExit("expected --stdio or --ping")
     main()

@@ -7,9 +7,10 @@ description: Port TypeScript/JavaScript to pure Python with the python-anything 
 
 ## Port one TypeScript or JavaScript unit to Python
 
-Use Node 22.6+, Python 3.10+ and POSIX FIFOs. Run `python-anything doctor` and read the
-project's `rules` before editing. Use the interpreter selected by `PYTHON_ANYTHING_PYTHON`
-for ruff, pytest and mypy. Never run untrusted code without the user's approval.
+Use Node 22.6+ and Python 3.10+. Windows needs a protocol 5 TS/JS port; earlier versions
+use Unix FIFOs. Run `python-anything doctor` and read the project's `rules` before editing.
+Use the interpreter selected by `PYTHON_ANYTHING_PYTHON` for ruff, pytest and mypy.
+Never run untrusted code without the user's approval.
 
 1. Run `python-anything analyze <repo> --json`. Read the first suitable unit in `start_here`
    order and its risks. This is a readiness ranking, not a speed ranking.

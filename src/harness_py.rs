@@ -36,14 +36,21 @@ pub(crate) fn python() -> Result<std::ffi::OsString> {
     if let Some(configured) = python_override()? {
         return Ok(configured);
     }
-    let mut command = Command::new("python3");
+    // Prefer the same executable as the generated JS loader. On Windows,
+    // python3.exe may be a Store alias even when the real python.exe is installed.
+    let (preferred, fallback) = if cfg!(windows) {
+        ("python", "python3")
+    } else {
+        ("python3", "python")
+    };
+    let mut command = Command::new(preferred);
     command.arg("--version");
     if crate::process::output(&mut command, crate::process::QUICK)
         .is_ok_and(|output| output.success())
     {
-        Ok(std::ffi::OsString::from("python3"))
+        Ok(std::ffi::OsString::from(preferred))
     } else {
-        Ok(std::ffi::OsString::from("python"))
+        Ok(std::ffi::OsString::from(fallback))
     }
 }
 

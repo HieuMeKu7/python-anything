@@ -16,7 +16,8 @@ to make the port faster (profiling hot paths, batching, binary wires, allocators
 gate) is postponed, and the planner ranks units by how safely they port, not by where the time goes.
 
 Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use), whole
-apps (front door, wire, lift), packaging to PyPI, Android, Windows.
+apps (front door, wire, lift), packaging to PyPI and Android. Windows support here covers
+the TS/JS-to-Python worker only, not the other M7 language adapters.
 
 ## 2. How to read the labels
 
@@ -67,10 +68,11 @@ worker failures (`error` with `failure`) distinct from intentional application e
 crash markers remain readable; callers do not infer a crash from a tagged application error.
 
 **D3. Calls stay synchronous for JS callers.** Callers of a sync TS function expect a sync result.
-The wrapper spawns the worker once with pipes and does blocking `fs.writeSync` / `fs.readSync` on
-the pipe file descriptors (works on Linux and macOS). Fallbacks if that proves flaky in the M1
-spike: a `worker_threads` worker plus `Atomics.wait`, or `child_process.spawnSync` per call
-(correct, slow, fine for `diff` only). Async exports (`Promise`) can use plain async I/O.
+On Windows, Linux and macOS, the protocol 5 TS/JS loader delegates Python standard I/O to
+a Node worker thread. Calls stay serial and share one Python process so class handles survive.
+Async exports still return Promises. The worker keeps the typed failures from protocol 4.
+The older TS/JS loaders (protocols 2–4) require Unix FIFOs until `refresh`. Rebuild, diff
+and gate after refreshing. The other M7 adapters retain protocol 4.
 
 **D4. The value mapping (TS/JS source to Python port).** One table, used by stub generation, the
 worker's decoder and the docs. It replaces `docs/types.md`'s Rust column for the Python target.

@@ -33,7 +33,7 @@ use serde_json::Value;
 const GOOD: &str = include_str!("fixtures/py-worker/ports/edge.py");
 
 fn ready() -> bool {
-    common::have("node") && common::python().is_some() && common::have("mkfifo")
+    common::have("node") && common::python().is_some()
 }
 
 /// The bridged, recorded `edge.ts` with the correct port built, and the path of `port.py`.
@@ -365,22 +365,13 @@ process.stdout.write(JSON.stringify(out))
     );
     assert_eq!(out["after_flood"], "OK!", "{out:#}");
 
-    // A worker that opens the request pipe and then does nothing: the old wrapper waited on the
-    // reply pipe for good.
-    let stalled = root.join("stalled-python");
+    // The launcher is real on every platform. In this disposable port only,
+    // a stalled worker never sends its ready frame; no shell shim or FIFO.
     std::fs::write(
-        &stalled,
-        format!(
-            "#!/bin/sh\nexec {} -c 'import sys, time; f = open(sys.argv[-2], \"rb\"); time.sleep(60)' \"$@\"\n",
-            common::python().unwrap()
-        ),
+        dir.join("bridge/worker.py"),
+        "import time\ntime.sleep(60)\n",
     )
     .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&stalled, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
     let first = root.join("first.cjs");
     std::fs::write(
         &first,
@@ -393,13 +384,7 @@ process.stdout.write(JSON.stringify(out))
 "#,
     )
     .unwrap();
-    let out = node(
-        &first,
-        &[
-            ("PYTHON_ANYTHING_PYTHON", stalled.to_str().unwrap()),
-            ("PYTHON_ANYTHING_START_MS", "1500"),
-        ],
-    );
+    let out = node(&first, &[("PYTHON_ANYTHING_START_MS", "1500")]);
     assert!(
         out["call"]
             .as_str()

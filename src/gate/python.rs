@@ -629,7 +629,7 @@ pub fn literals_check(dir: &Path, manifest: &Manifest, analysis: &Analysis) -> O
 /// Both the manifest and the files must match the source-owned release. The
 /// manifest's digests are evidence of what was installed, not a trust root.
 pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>) -> Check {
-    use crate::py_worker::{PROTOCOL, PYJS_VERSION, digest, package, releases};
+    use crate::py_worker::{PYJS_VERSION, digest, package, protocol, releases};
 
     let refresh = format!("python-anything refresh {}", crate::app::cli_path(dir));
     let fail = |detail| Check {
@@ -710,10 +710,11 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
         changed.sort();
         return fail(format!("do not match {version}: {}", changed.join(", ")));
     }
-    if expected.protocol != PROTOCOL || expected.pyjs != PYJS_VERSION {
+    let current = protocol(manifest);
+    if expected.protocol != current || expected.pyjs != PYJS_VERSION {
         notes.push(format!(
             "this port runs {version}; this python-anything writes pyjs {PYJS_VERSION}, \
-             protocol {PROTOCOL}: `{refresh}` updates them, then run `python-anything diff` again"
+             protocol {current}: `{refresh}` updates them, then run `python-anything diff` again"
         ));
     } else if manifest.py_runtime.is_none() {
         notes.push(format!(

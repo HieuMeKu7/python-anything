@@ -1,6 +1,6 @@
-//! Golden manifests from the two historical renderers. The samples use
+//! Golden manifests from the historical renderers. The samples use
 //! different package names, snake-case bindings, a mutable input, void class
-//! methods and (only in p3) an async function. Their digests are fixed, not
+//! methods and (p3 and later) an async function. Their digests are fixed, not
 //! computed with the production code being tested.
 
 use std::fs;
@@ -24,6 +24,14 @@ fn historical_templates_match_their_port_and_nothing_else() {
             py_worker::PYJS_INIT,
             include_str!("../py_worker/releases/p3/worker.py.in"),
             include_str!("../py_worker/releases/p3/index.cjs.in"),
+            include_str!("../py_worker/releases/p3/codec.cjs.in"),
+            r#"["changeValues"]"#,
+        ),
+        (
+            include_str!("../../tests/fixtures/py-worker/releases/p4.json"),
+            py_worker::PYJS_INIT,
+            include_str!("../py_worker/releases/p4/worker.py.in"),
+            include_str!("../py_worker/releases/p4/index.cjs.in"),
             include_str!("../py_worker/releases/p3/codec.cjs.in"),
             r#"["changeValues"]"#,
         ),
