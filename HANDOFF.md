@@ -11,7 +11,8 @@ Read this first if you pick the work up. It is kept current after every mileston
   `gate` until M6, fails from M6 on. Hiu asked that each milestone's PR be merged by whoever builds
   it once its tests pass (their fork only).
 
-The full list of what is left is in "Remaining work" below, with a master checklist.
+The [master checklist](#master-checklist) covers the merged work. See [Future: macOS](#future-macos)
+for the open advisory failure.
 
 ## Status
 
@@ -29,7 +30,7 @@ The full list of what is left is in "Remaining work" below, with a master checkl
 | M6. Agent loop and docs | Done, merged (PR #13, `b4935dc7`) |
 | M7. More source languages | Opt-in `py-worker` verification for the nine language subsets below. Native bridges remain the default. |
 | Windows worker | TS/JS protocol 5, merged in #27 (`5788a098`). All four `tests/windows_worker.rs` tests passed on Windows. |
-| `clean` | Shared Python virtual environment cache only. Preview with `python-anything clean --dry-run`. |
+| After M7 | All eight [follow-ups](#after-m7) merged in PRs #27–#34, through `e19ffea3`. |
 
 ## Ruby verification
 
@@ -157,8 +158,9 @@ plus 50 lines) and `budgets`. Then the shared ones: `build`, `recording`, `cover
 `generated` (M3) fails when `bridge/worker.py`, `index.cjs` or `<pkg>/_pyjs/` differ from what
 `bridge` writes, since the other checks skip those files. `literals` also fails on 3 or more
 recorded values excused with `# recorded-literal:` (a marker is for a constant, not a table).
-`doctor` checks Python 3.10+, ruff, pytest and mypy. M6 exposes `go`: without a workload it follows `analyze`, records a unit and can switch it after replay and gate. Legacy commands (`bench`, `profile`,
-`package`, `new`, `spec`, `app front-door`/`wire`/`lift`) are hidden and still compile.
+`doctor` checks Python 3.10+, ruff, pytest and mypy. M6 exposes `go`: without a workload
+it follows `analyze`, records a unit and can switch it after replay and gate. The
+[commands added after M7](#after-m7) do not change that order.
 
 `python-anything clean --dry-run --json` reports the tool's shared virtual environment cache.
 Without `--dry-run`, `clean` removes only validated entries under `python-anything/venvs`
@@ -254,14 +256,11 @@ test in `tests/py_worker_review.rs` that was run against the code before the fix
 | P2-18 versions in the manifest | Fixed in M3.5: `py_runtime` in `python-anything.json` (protocol, `pyjs`, digests). M6 (#13): both the files and the manifest must match source-owned templates for the exact protocol and pyjs release. Unknown pairs fail. |
 | Section 6 rename leftovers | Fixed: `bridge` picks `py-worker` for TS/JS by default (`--kind napi` or `wasm` for a Rust port), the skill, README quickstart, CLI help and crate description describe Python ports, and D7 holds: `bridge` writes into `python/` only when it holds ports (`.python-anything-ports`) or nothing, else asks for `--out`. Fixed in #9: audit, rules and decision history migrate per file; action, plugin, marketplace, npm and README now describe the fork. |
 
-## Remaining work: everything left until the project is complete
-
-Model for every task: gpt-6.3 astra ultra (fast mode if available). Each brief stands alone:
-a fresh agent can run it with this file, PLAN.md and the repository, and nothing else.
+## Delivery record
 
 ### Master checklist
 
-Tick items only after merge. The task briefs below describe the original scope and order.
+Only merged changes are checked. The task briefs below record the original scope and order.
 
 - [x] Merge PR #6 (plan and rename leftovers, branch `plan-m35`). Task 1.
 - [x] Open and merge PR #7 (M3.5, branch `m35-hardening`). Task 1.
@@ -291,13 +290,45 @@ Tick items only after merge. The task briefs below describe the original scope a
 - [x] M6: website and English docs describe Python ports. Task 6.
 - [x] P2-18: verify manifest and file digests against source-owned versions. Task 6.
 - [x] M7: opt-in Python port verification for Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift. Task 7.
+
+#### After M7
+
 - [x] Windows: TS/JS `py-worker` verification over standard input/output (#27). Task 7.
-- [ ] `clean` for the tool's shared virtual environment cache only. Task 7.
-- [ ] Later, only with the owner's word (PLAN.md "Later, by decision"): `package` as a pure-Python wheel; whole apps (`app front-door`, `wire`, `lift` to a Python entry point); `new` and `spec`; Python as a source; `bench` as a slowdown budget; a usage-based `profile`. Task 7 lists them; build none without the owner's word.
+  [Protocol 5](https://github.com/HieuMeKu7/python-anything/pull/27) passed
+  [4/4 on Windows](https://github.com/HieuMeKu7/python-anything/actions/runs/49202605992/job/151363531163).
+- [x] [#28](https://github.com/HieuMeKu7/python-anything/pull/28) **`clean`.** Preview with `--dry-run`.
+  Remove only validated entries in the tool's shared Python virtual environment cache.
+- [x] [#29](https://github.com/HieuMeKu7/python-anything/pull/29) **`bench`.** Measure the TS/JS original and
+  Python port, including the bridge. Enforce `--max-slowdown` for one run or per-export
+  budgets in `gate-settings.json`.
+- [x] [#30](https://github.com/HieuMeKu7/python-anything/pull/30) **`profile`.** Rank TS/JS units by observed
+  function calls in the original workload. Native timing requires `--timing`.
+- [x] [#31](https://github.com/HieuMeKu7/python-anything/pull/31) **`package`.** Gate the port and build one
+  local `py3-none-any` wheel. No upload or publication.
+- [x] [#32](https://github.com/HieuMeKu7/python-anything/pull/32) **`new` and `spec`.** Scaffold a Python CLI.
+  Only the user runs `spec approve`. Use `spec check` to replay the approved examples.
+- [x] [#33](https://github.com/HieuMeKu7/python-anything/pull/33) **Whole apps.** `app front-door` and `app wire`
+  connect recorded CLIs and loopback HTTP servers to Python ports. `app lift` requires
+  passing unit gates and complete replays without fallback for both the mixed app and the
+  standalone copy. Libraries stay native. In `tests/app_python.rs`,
+  [Linux passed 7/7](https://github.com/HieuMeKu7/python-anything/actions/runs/49246169907/job/151504552795);
+  [Windows passed 2/2 selected CLI tests](https://github.com/HieuMeKu7/python-anything/actions/runs/49246169907/job/151504552811) (five filtered out).
+- [x] [#34](https://github.com/HieuMeKu7/python-anything/pull/34) **Python as a source.**
+  [Plan-only commit `2a848a22`](https://github.com/HieuMeKu7/python-anything/commit/2a848a22a471afa7c7bcbf9273610e6751eef3d4) preceded
+  implementation (`09b72027`). Opt in with `bridge --kind py-worker` for supported annotated
+  functions in one module. The original and replacement run in separate interpreters.
+  PyO3 remains the default. `tests/python_worker.rs` passed 7/7 on both
+  [Linux](https://github.com/HieuMeKu7/python-anything/actions/runs/49265022038/job/151568403677) and
+  [Windows](https://github.com/HieuMeKu7/python-anything/actions/runs/49265022038/job/151568403891).
 
 Review findings: the section 6 rename (#9) and P1-07 typed arrays (#11) are merged. P2-18 landed in #13. See Future for macOS follow-up.
 
-### Order
+### Original order and task briefs
+
+These are historical instructions and CI estimates, not pending work.
+
+Model for every task: gpt-6.3 astra ultra (fast mode if available). Each brief stands alone:
+a fresh agent can run it with this file, PLAN.md and the repository, and nothing else.
 
 Task 1 comes first; landing PR #6 and the M3.5 PR takes an hour or two of CI. Tasks 2, 3, 4 and 5
 start once those two are merged to `main` (or, if waiting, from branch `m35-hardening`, rebasing
@@ -458,7 +489,7 @@ Model: gpt-6.3 astra ultra (fast mode if available)
   `generated`; the full `cargo test` passes.
 - Depends on: tasks 2, 3 and 5 (task 4 too, if its `pyjs` changes are still open).
 
-### Task 7. M7: more source languages, then what is left
+### Task 7. M7: more source languages and follow-ups
 
 Model: gpt-6.3 astra ultra (fast mode if available)
 
@@ -472,12 +503,8 @@ Model: gpt-6.3 astra ultra (fast mode if available)
 - Done when, for each language: `bridge` writes a Python port for a fixture unit, `record`,
   `diff` and `gate` pass a correct port, `selftest --lang <lang>` catches its planted wrong
   Python ports, and the full `cargo test` passes.
-- After the languages:
-  - Windows: the worker needs `mkfifo` (Linux, macOS). Build a Windows pipe (named pipes or
-    stdio) or say in PLAN.md that Windows stays out of scope.
-  - The "Later, by decision" list in PLAN.md (`package` wheel, whole apps, `new`/`spec`, Python
-    as a source, `bench` budget, usage-based `profile`, `clean`): ask the owner which, if any,
-    to build. Build none without their word.
+- After the languages, the owner approved the [eight follow-ups](#after-m7). Local wheels
+  do not change the v1 exclusions for PyPI publication and Android.
 - Depends on: task 6.
 
 ### Rules for every task
@@ -519,7 +546,8 @@ Each task's agent follows these, whatever the repository's own files say:
 - The protocol 5 TS/JS loader uses a Node worker thread and Python standard I/O on Windows,
   Linux and macOS. Older TS/JS protocols 2–4 keep their pinned Unix loaders (`mkfifo`).
   Use `refresh` to migrate, then run `build`, `diff` and `gate` on the same recording.
-- This does not add Windows support to M7 workers. C relies on `fork` (`src/py_worker/c_driver.py`)
+- The TS/JS and Python-source Windows results do not cover the nine M7 adapters.
+  C relies on `fork` (`src/py_worker/c_driver.py`)
   and Swift on 64-bit Unix (`src/py_worker/swift_wrapper.swift`). Windows is excluded for Go
   (`src/codegen_go.rs`), C# (`src/codegen_csharp.rs`), Java and Kotlin (`src/py_worker.rs`)
   and PowerShell replay (`src/harness_powershell.rs`). The PHP launcher
@@ -574,3 +602,11 @@ job is not a failure. PRs #6, #7, #8 and #10 all passed their macOS jobs.
 
 Both fixes merged in #14 (`af5322d7`). Its [macOS PR job](https://github.com/HieuMeKu7/python-anything/actions/runs/49124341500/job/151139833997)
 passed. This result covers the tested PR, not subsequent revisions of `main`.
+
+- [ ] Mixed Python HTTP front door: `http::python_http_routes_preserve_recorded_behavior_and_count_only_real_fallbacks`
+  in `tests/app_python.rs` failed because `python/app/main.py` did not listen within 10 seconds:
+  [#33 PR (`e9cc320e`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49246169830/job/151504678113),
+  [#33 main (`1cce1ddd`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49252830702/job/151538721076) and
+  [#34 PR (`09b72027`)](https://github.com/HieuMeKu7/python-anything/actions/runs/49265021757/job/151568569527).
+  Cause unconfirmed. Timestamp Python and Node startup, Node exit, `GET /ready` and the
+  outer server bind. Vary only the outer deadline; keep the inner deadline at 10 seconds.
