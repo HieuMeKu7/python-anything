@@ -21,6 +21,12 @@ Switch பண்ற எல்லா வழிகளும், ஒரே இட�
 
 ## ஒரே build cache
 
-Ports மற்றும் bridges ஒரே cargo target folder-ல build ஆகும்: `CARGO_TARGET_DIR` set பண்ணியிருந்தா அதுல, இல்லன்னா உங்க cache folder-ல இருக்குற `python-anything/target`-ல (macOS-ல `~/Library/Caches`, Linux-ல `$XDG_CACHE_HOME` அல்லது `~/.cache`, Windows-ல `%LOCALAPPDATA%`). napi-rs, PyO3, serde மற்றும் மத்த எல்லாம் ஒவ்வொரு crate-க்கும் தனித்தனியா compile ஆகுறதுக்கு பதிலா, எல்லா crates-க்கும் சேர்த்து ஒரே தடவை compile ஆகும். `python-anything clean` அந்த folder-ஐ remove பண்ணும் (`--dry-run` அதோட size-ஐ print பண்ணும்; `CARGO_TARGET_DIR` மூலமா வச்ச folder-க்கு `--force` தேவைப்படும், ஏன்னா மத்த projects-உம் அங்க build ஆகலாம்).
+முதலில் `python-anything clean --help` பார்க்கவும். பழைய பதிப்புகளில் இந்தக் கட்டளை
+Cargo build cache-ஐ நீக்கும். இப்போது `python-anything clean --dry-run` மூலம் `python-anything/venvs` cache-ஐ
+மட்டும் பார்க்கலாம். `--dry-run` இல்லாமல் இயக்கினால் அதிலுள்ள virtual environment-கள்
+நீக்கப்படும். இந்தக் கட்டளை project-இன் `.venv` அல்லது Cargo build folder-ஐ நீக்காது.
+தற்போதைய `build` இந்த cache-ஐ உருவாக்குவதில்லை.
+
+Ports மற்றும் bridges ஒரே cargo target folder-ல build ஆகும்: `CARGO_TARGET_DIR` set பண்ணியிருந்தா அதுல, இல்லன்னா உங்க cache folder-ல இருக்குற `python-anything/target`-ல (macOS-ல `~/Library/Caches`, Linux-ல `$XDG_CACHE_HOME` அல்லது `~/.cache`, Windows-ல `%LOCALAPPDATA%`). napi-rs, PyO3, serde மற்றும் மத்த எல்லாம் ஒவ்வொரு crate-க்கும் தனித்தனியா compile ஆகுறதுக்கு பதிலா, எல்லா crates-க்கும் சேர்த்து ஒரே தடவை compile ஆகும்.
 
 Cargo ஒரு crate-ஓட library-க்கு அதோட package பெயரை மட்டும் வச்சுப் பெயர் வைக்கும்; அதனால ஒரே பெயர்ல ரெண்டு crates இருந்தா, shared folder-ல ஒன்னோட library-ஐ இன்னொன்னு replace பண்ணிடும் (`docs/pitfalls.md` பாருங்க). அங்க ஒவ்வொரு package பெயரும் ஒரு crate folder-க்குச் சொந்தமானது (`owners.json`, lock-க்குக் கீழ எழுதப்படும்); அதே பெயர்ல இருக்குற இன்னொரு crate வழக்கம் போல அதோட சொந்த `target/`-ல build ஆகும், முதல் folder போனதும் அந்தப் பெயர் திரும்ப அதுக்குக் கிடைக்கும். ஒவ்வொரு crate-ஓட libraries-உம் அதோட சொந்த `target/release`-க்கு copy செய்யப்படும், அங்க இருந்து தான் எல்லா loaders-உம் படிக்கும். Front doors (`rust/app`) மட்டும் அதோட சொந்த `target/`-ஐ வச்சுக்கும், ஏன்னா எல்லா app-ஓட binary-க்கும் ஒரே பெயர் தான் இருக்கும்.

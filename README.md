@@ -302,6 +302,7 @@ Shopify did not use Python Anything. It is the same approach, packaged for your 
 | `python-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `python-anything enable` / `disable <crate>` | Switch callers to Rust, or back |
 | `python-anything report <crate>` | `REPORT.md` and a card for a pull request |
+| `python-anything clean --dry-run` | Preview the tool's [shared virtual environment cache](docs/how-it-works.md#one-build-cache). Omit `--dry-run` to clear its entries, not project environments or Cargo targets. |
 | `python-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
 | `python-anything obligations <repo>` | What the original offers, and with `--check` what still blocks `app lift` |
 | `python-anything result <id>` | Read part of a result too large to give whole (`--detail summary` or `auto` keeps it), by JSON pointer, `--match` and pages |

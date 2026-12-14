@@ -79,7 +79,7 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 | Selftest | `python-anything selftest` | Checks the checking: plants wrong ports and tampers with a recording of a tiny built-in original in a scratch folder, and requires `diff` or `gate` to refuse each one and to pass a correct port; prints each planted bug and whether it was caught ([Does the checking work?](#does-the-checking-work)) |
 | 6. Switch | `python-anything enable <crate>` / `disable <crate>` | Turns a gated TS/JS, Python or PowerShell port on for every caller, and off again byte for byte ([Switch a port on and off](#switch-a-port-on-and-off)) |
 | 7. Report | `python-anything report <crate>` | `report/REPORT.md` and `report/card.svg` for a pull request: recorded cases matched, speedup from `bench`, fallback rate, on or off, the machine and its cores |
-| Cache | `python-anything clean` | Removes the build folder every port and bridge shares ([One build cache](#one-build-cache)) |
+| Cache | `python-anything clean --dry-run` | Preview the [shared Python virtual environment cache](#one-build-cache). This command does not clean native builds. |
 | Agents | `python-anything setup` | Registers the MCP server (`python-anything mcp`, every step as a tool) and the workflow skill ([`skills/python-anything/SKILL.md`](../skills/python-anything/SKILL.md)) with your coding agents |
 
 ## Fuzz with your own inputs
@@ -351,14 +351,31 @@ last switch.
 
 ## One build cache
 
-Ports and bridges build into one cargo target folder: `CARGO_TARGET_DIR` when it is set, else
-`python-anything/target` in your cache folder (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or
-`~/.cache` on Linux, `%LOCALAPPDATA%` on Windows). napi-rs, PyO3, serde and the rest compile once
-for every crate instead of once per crate. `python-anything clean` removes the folder
-(`--dry-run` prints its size; a folder named by `CARGO_TARGET_DIR` needs `--force`, since other
-projects may build there). `--json` carries the same answer: `removed`, `dry_run` for a
-measurement, and `next` (`python-anything clean --force`) when `CARGO_TARGET_DIR` names the folder
-and `--force` was not passed.
+**Python virtual environments.** Check `python-anything clean --help` first. Older binaries
+used this command for Cargo builds. This version targets only `python-anything/venvs` in your
+user cache (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux,
+`%LOCALAPPDATA%` on Windows).
+
+1. Run `python-anything clean --dry-run` to inspect the path and size without removing anything.
+   A missing cache is a successful no-op. The current `build` checks the isolated worker with
+   `python -I -S` and does not create a shared virtual environment.
+2. To remove the cached environments, run `python-anything clean`. It keeps the cache directory
+   and ownership marker. There is no `--force` or path argument.
+
+Add `--json` to either command for `dir`, `exists`, `entries`, `bytes`, `dry_run` and `removed`.
+An existing but empty cache reports `exists: true` and `removed: false`.
+
+Run the command from outside the cache and deactivate any cached environment first.
+`clean` refuses to run if `VIRTUAL_ENV` or `PYTHON_ANYTHING_PYTHON` points into the cache.
+It also checks the parent directory in case `bin/python` links to an external interpreter.
+An unsafe path, busy lock, missing ownership marker in an existing cache or unexpected
+entry is an error. Do not add the marker yourself. All entries are checked before removal,
+but a later filesystem error cannot undo earlier deletions. The command does not search
+projects for `.venv`, edit port recordings or use `CARGO_TARGET_DIR`.
+
+**Native builds.** Rust ports and bridges use a separate Cargo target folder: `CARGO_TARGET_DIR`
+when set, otherwise `python-anything/target` in your cache folder. napi-rs, PyO3, serde and
+the other shared dependencies compile once across crates.
 
 Cargo names a crate's library after its package name alone, so two crates with one name would
 replace each other's library in a shared folder (see `docs/pitfalls.md`). Each package name, and
@@ -369,8 +386,7 @@ A crate with a path dependency inside its own folder also builds in its own `tar
 cargo would share that dependency's build between crates laid out alike. Each crate's libraries
 are copied to its own `target/release`, where every loader reads them, and only the kinds its
 `crate-type` builds. Front doors (`rust/app`) keep their own `target/`, since every app's binary
-would have the same name. `python-anything clean` empties the shared folder under the owners lock
-and keeps `owners.json` and `owners.lock`, so a build running at the time keeps its name.
+would have the same name.
 
 ## What `bridge` decides
 
