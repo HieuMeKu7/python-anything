@@ -56,12 +56,27 @@ Python bridge. Choose a limit for the actual workload. For a persistent budget, 
 `budget.passed` and `budget.exports` with `bench --json`. Without a budget, the JSON
 is still an array of rows. `--baseline` times the original alone and cannot check a limit.
 
+## Checking the opt-in workers on Windows
+
+Use native x64 tools and a real `python.exe` on `PATH`. For a specific
+interpreter, set `PYTHON_ANYTHING_PYTHON` to its absolute path. Install
+ruff, pytest and mypy for that interpreter. Start with the fixture for your
+source language below. Run its strict self-test with `--json`. Check that
+the expected rows ran and passed: an entry in `not_run` is not a pass.
+
+These workers require `--kind py-worker`. They check the listed functions,
+not the native Rust bridges, and do not switch callers. When a generated
+wrapper changes, review the change, run `python-anything refresh .` inside
+the worker port, then repeat `build`, `diff` and `gate`. Keep the recording
+and its fingerprint intact. Do not reuse a native port's cases.
+
 ## Ruby module functions
 
 Ruby is opt-in; omit `--kind` to keep the native magnus extension. The Python
 verification path needs Ruby 3+, Python 3.10+, ruff, pytest and mypy. The generated
 Ruby wrapper exchanges JSON lines with a persistent Python worker over standard
-input and output. No Node, named pipe or native extension is needed.
+input and output. On Windows, use a native Ruby build. The pipes carry bytes
+without newline conversion. No Node, named pipe or native extension is needed.
 
 For a local exercise, copy `lib/` and `inputs.jsonl` from
 `tests/fixtures/lib/ruby/` into a fresh directory. Run there:
@@ -92,10 +107,13 @@ answers or runtime pins to pass a check.
 ## Typed PHP functions
 
 Use a 64-bit PHP 8+ CLI with `proc_open`, Python 3.10+, ruff, pytest and mypy.
-The PHP worker launcher requires Unix paths; it does not support Windows.
-The PHP wrapper calls an isolated Python worker over standard input and output;
-it needs neither Node, `mkfifo` nor PHP FFI. Omitting `--kind` still selects
-the native FFI bridge.
+On Unix, the PHP wrapper talks to an isolated Python worker over standard
+input and output. On Windows, use a local drive path to `python.exe` and
+check that PHP's built-in stream socket functions are available. The
+wrapper listens on a temporary `127.0.0.1` port, accepts one connection
+and closes the listener. Both ends authenticate with one-use secrets
+passed to the child over standard input before exchanging calls. No Node,
+`mkfifo` or PHP FFI is needed. Omitting `--kind` selects the native FFI bridge.
 
 Copy only `src/` and `inputs.jsonl` from `tests/fixtures/lib/php/` to a fresh
 directory. From that directory:
@@ -132,9 +150,10 @@ switch, shadow or benchmark is provided.
 
 ## PowerShell success streams
 
-Start with a simple `.ps1` function on Unix. Use PowerShell 7.4+ (`pwsh`),
-Python 3.10+, ruff, pytest and mypy. The wrapper calls a persistent Python
-worker over standard input and output. Neither Node nor `mkfifo` is needed.
+Start with a simple `.ps1` function. Use PowerShell 7.4+ (`pwsh`), not Windows
+PowerShell 5.1, with Python 3.10+, ruff, pytest and mypy. The wrapper calls a
+persistent Python worker over standard input and output. Neither Node nor
+`mkfifo` is needed.
 
 Copy only `lib/` and `inputs.jsonl` from `tests/fixtures/lib/powershell/` to
 a fresh directory. Run there:
@@ -179,15 +198,15 @@ supported scalars, scalar arrays or simple objects. Modules, pipeline input,
 other output streams, output before a terminating error, invocation metadata,
 reference mutation and general nested .NET objects are outside this scope.
 Verification does not switch callers, generate a shadow or benchmark the port.
-Windows worker transport is not supported. Omit `--kind` to keep the native
-P/Invoke bridge and its existing switching behavior.
+Omit `--kind` to keep the native P/Invoke bridge and its switching behavior.
 
 ## Go result tuples
 
 Use a standalone non-main package with a `go.mod`, a local Go toolchain
-(1.21 or newer), Unix, Python 3.10+, ruff, pytest and mypy. The Go worker
-uses standard input and output without cgo, Node or named pipes. The driver
-builds with automatic toolchain downloads and the Go module proxy disabled.
+(1.21 or newer), Python 3.10+, ruff, pytest and mypy. On Windows, check
+that `go env GOOS` reports `windows`. The worker uses standard input and
+output without cgo, Node or named pipes. The driver builds with automatic
+toolchain downloads and the Go module proxy disabled.
 
 Copy `go.mod`, `arithmetic/` and `inputs.jsonl` from `tests/fixtures/lib/go/`
 into a fresh directory and run:
@@ -222,15 +241,16 @@ matches, and `sentinel` indicates direct identity. Error messages are always
 compared; `--no-messages` is not a worker option. A fresh error or a wrapped
 error cannot be replaced with a same-text sentinel. Dynamic or aliased errors,
 panic emulation, methods, generics, variadics, reference effects, output and
-other numeric types are not covered. No automatic switch, shadow, benchmark
-or Windows worker transport is provided. Omit `--kind` for native cgo.
+other numeric types are not covered. No automatic switch, shadow or benchmark
+is provided. Omit `--kind` for native cgo.
 
 ## Java text methods
 
-Use a JDK (17+ with both `java` and `javac`), Unix, Python 3.10+, ruff,
-pytest and mypy. A standalone public class can expose pure `public static`
-methods taking one non-null `String` and returning primitive `int`. An overload
-set stays in Java; the worker does not choose a method by argument value.
+Use a JDK (17+ with both `java` and `javac`), Python 3.10+, ruff, pytest
+and mypy. To match the Windows job, use JDK 21. A standalone public class
+can expose pure `public static` methods taking one non-null `String` and
+returning primitive `int`. An overload set stays in Java; the worker does
+not choose a method by argument value.
 
 Copy `units/` and `inputs.jsonl` from `tests/fixtures/lib/java/` into a fresh
 folder and run there:
@@ -260,14 +280,21 @@ identical text is a worker failure.
 
 The worker uses standard input and output, not JNI, Node, named pipes or
 the original classpath. This verification path does not support external
-jars, nulls, boxed types, generics, Android, Windows, automatic switching,
-shadow or benchmarks. Omit `--kind` to keep the native JNI bridge.
+jars, nulls, boxed types, generics, Android, automatic switching, shadow
+or benchmarks. Omit `--kind` to keep the native JNI bridge.
 
 ## Kotlin nullable integers
 
 This host-only path checks a standalone Kotlin object with one pure
-`@JvmStatic` method taking and returning `Int?`. Use Unix, a JDK (17+ with
+`@JvmStatic` method taking and returning `Int?`. Use a JDK (17+ with
 `java` and `javac`), `kotlinc`, Python 3.10+, ruff, pytest and mypy.
+
+On Windows, use JDK 21 and the Kotlin compiler distribution (2.5.0 in CI).
+Set `KOTLIN_HOME` to its absolute directory without a semicolon, or put its
+`bin` directory on `PATH`. The worker locates the distribution but does not
+run `kotlinc.bat`: Java loads `lib/kotlin-preloader.jar` and
+`lib/kotlin-compiler.jar` directly to compile the original.
+
 Copy `units/` and `inputs.jsonl` from `tests/fixtures/lib/kotlin/` into a fresh
 folder. Run there:
 
@@ -294,12 +321,12 @@ and a Kotlin-specific transport, both pinned separately from Java's worker.
 No original jar is needed to replay the recorded calls. Keep the original
 source for the gate's fresh and perturbed calls. This subset does not support
 top-level functions, overloaded or defaulted methods, source exceptions,
-external dependencies, Android, Windows, shadow, switching or benchmarking.
+external dependencies, Android, shadow, switching or benchmarking.
 Omit `--kind` for the native JNI bridge.
 
 ## Checked integer addition
 
-Use a Unix host with the .NET SDK (the Linux job pins 10.0.405), Python
+Use the .NET SDK (10+ on Windows; the Linux job pins 10.0.405), Python
 3.10+, ruff, pytest and mypy. Copy `src/` and `inputs.jsonl` from
 `tests/fixtures/lib/csharp/` to a new folder and run there:
 
@@ -334,14 +361,17 @@ input and output. Keep the source for fresh and perturbed gate calls.
 Use only dependency-free, non-overloaded public static methods with scalar
 `int` or `int?` parameters and results, and simple integer or nullable null
 defaults. No by-reference arguments, async, other application exceptions,
-Windows hosts, shadow, automatic switching or benchmarking. Omit `--kind`
-for the native P/Invoke bridge.
+shadow, automatic switching or benchmarking. Omit `--kind` for the native
+P/Invoke bridge.
 
 ## Fixed-width C integers
 
-Use a Unix host with a C11 compiler (`cc`), Python 3.10+ with `ctypes`
-and `fork`, ruff, pytest and mypy. Copy `src/` and `inputs.jsonl` from
-`tests/fixtures/lib/c-scalar/` into a fresh folder. Run there:
+Use Python 3.10+ with `ctypes`, ruff, pytest and mypy. On Unix, use C11
+`cc` and Python with `fork`. On Windows, use x64 Python and MinGW-w64 GCC
+on `PATH`. Check that `gcc -dumpmachine` prints `x86_64-w64-mingw32`.
+
+Copy `src/` and `inputs.jsonl` from `tests/fixtures/lib/c-scalar/` into a
+fresh folder. Run there:
 
 ```sh
 python-anything bridge . src/scalar.c --kind py-worker --out port
@@ -366,19 +396,27 @@ unchanged. Avoid signed overflow: C leaves that behavior undefined.
 
 Record the original again for this bridge. Only returned values from
 fresh `c_scalar: 1` evidence count; native records and crashes do not.
-Replay compiles `c/wrapper.c.in`, not the original. Each forked case starts
-its own isolated Python process. Keep the source for the gate's fresh and
-perturbed calls. The adapter is for verification, not a deployable library.
+Replay compiles `c/wrapper.c.in`, not the original. Each case runs in a
+separate child. Unix uses `fork`; Windows starts a fresh Python process with
+`-I -S -B` to load the original DLL for recording or the wrapper DLL for
+replay. Keep the source for the gate's fresh and perturbed calls. The
+adapter is for verification, not a deployable library.
 
 No pointers, buffers, mutable state, printed output, plain `int`, variadic
-functions, Windows workers, shadow, automatic switching or benchmarking in
-this subset. Omit `--kind` for the native C ABI bridge.
+functions, shadow, automatic switching or benchmarking in this subset.
+Omitting `--kind` selects the native C ABI bridge, which still needs Unix.
 
 ## Swift scores
 
-Use a 64-bit Unix system with `swiftc`, Python 3.10+, ruff, pytest and
-mypy. Ubuntu CI uses Swift 6.4.3. Copy `Package.swift`, `Sources/` and
-`inputs.jsonl` from `tests/fixtures/lib/swift/` to a fresh folder. Run there:
+Use 64-bit Swift (`swiftc`), Python 3.10+, ruff, pytest and mypy. Ubuntu CI
+uses Swift 6.4.3. To check the Windows x64 path, use Swift 6.4.3, the MSVC
+x64 build tools and the Windows 11 SDK. Set `SDKROOT` to the Swift SDK and
+put the Swift runtime DLLs on `PATH`. The generated wrapper differs between
+Windows and Unix. Run `refresh`, then `build`, `diff` and `gate` after moving
+a port between them.
+
+Copy `Package.swift`, `Sources/` and `inputs.jsonl` from
+`tests/fixtures/lib/swift/` to a fresh folder. Run there:
 
 ```sh
 python-anything bridge . Sources/Scores/Scores.swift --kind py-worker --name scores-py --out port
@@ -424,7 +462,7 @@ separate rule for matching traps.
 Replay compiles the generated Swift wrapper, not the original library.
 This is a verification path, not an automatic switch, shadow, benchmark
 or distribution target. It does not cover overloads, methods, generics,
-async functions, arbitrary enums or Windows.
+async functions or arbitrary enums.
 
 ## Python source: verify an independent replacement
 

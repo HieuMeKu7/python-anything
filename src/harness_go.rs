@@ -135,7 +135,7 @@ fn build_driver(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
         std::fs::write(dir.join("go.sum"), sum)?;
     }
     std::fs::write(dir.join("main.go"), crate::codegen_go::driver(m, &import))?;
-    let bin = dir.join("driver");
+    let bin = dir.join(format!("driver{}", std::env::consts::EXE_SUFFIX));
     remove_stale(crate_dir, m, &bin, rust)?;
     let mut command = go();
     command
@@ -204,7 +204,7 @@ fn py_driver(stage: &Path, m: &Manifest) -> Result<Command> {
     std::fs::create_dir(&driver)?;
     std::fs::write(dir.join("go.mod"), wrapper_go_mod(m))?;
     std::fs::write(driver.join("main.go"), crate::codegen_go::py_diff_driver(m))?;
-    let bin = stage.join("go-driver");
+    let bin = stage.join(format!("go-driver{}", std::env::consts::EXE_SUFFIX));
     run(
         pure_go(&mut go())
             .args(["build", "-o"])
@@ -459,7 +459,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    #[cfg(unix)]
     #[test]
     fn go_worker_checks_every_slot_identity_and_failure_kind() {
         for tools in [&["go"][..], &["python3", "python"][..]] {

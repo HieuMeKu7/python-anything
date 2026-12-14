@@ -1,12 +1,10 @@
 //! Complete Go results including partial returns on errors, under pure Go.
-//! The CLI sees only Go and ruff on PATH, plus an explicit Python interpreter.
-#![cfg(unix)]
+//! On Unix the CLI sees only Go and ruff on PATH, plus an explicit Python interpreter.
 mod common;
 
 use python_anything::bridge::{Kind, Manifest};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -19,13 +17,6 @@ fn ready() -> bool {
     common::have("go") && common::python_gate_tools()
 }
 
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
-}
-
 fn project(name: &str) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
         "python-anything-go-worker-{name}-{}",
@@ -35,24 +26,17 @@ fn project(name: &str) -> common::Scratch {
     fs::write(root.join("go.mod"), MODULE).unwrap();
     fs::write(root.join("arithmetic/arithmetic.go"), ORIGINAL).unwrap();
     fs::write(root.join("inputs.jsonl"), INPUTS).unwrap();
-    let bin = root.join(".tools");
-    fs::create_dir(&bin).unwrap();
-    for tool in ["go", "ruff"] {
-        symlink(find(tool), bin.join(tool)).unwrap();
-    }
+    common::worker_tools(&root, &["go", "ruff"]);
     root
 }
 
 fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root)
-        .env("PATH", root.join(".tools"))
-        .env("CGO_ENABLED", "0")
+    let mut cmd = common::worker_cli(root);
+    cmd.env("CGO_ENABLED", "0")
         .env("GOTOOLCHAIN", "local")
         .env("GOENV", "off")
         .env("GOWORK", "off")
-        .env("GOPROXY", "off")
-        .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
+        .env("GOPROXY", "off");
     cmd
 }
 

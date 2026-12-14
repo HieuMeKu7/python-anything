@@ -75,7 +75,7 @@ namespace PythonAnything {
             return \hrtime(true) / 1e9 + $ms / 1000;
         }
 
-        private static function start(): void
+        private static function start(bool $loopback = \PHP_OS_FAMILY === 'Windows'): void
         {
             $deadline = self::deadline('START', 15000);
             self::$bound = self::limit('MAX_REPLY_BYTES', 128 * 1024 * 1024);
@@ -83,12 +83,15 @@ namespace PythonAnything {
                 throw new PhpWorkerFailure('start', 'PHP worker needs 64-bit PHP, proc_open and a positive reply limit');
             }
             $python = \getenv('PYTHON_ANYTHING_PYTHON');
-            if (!$python || !\str_starts_with($python, '/')) {
+            $windows = \PHP_OS_FAMILY === 'Windows';
+            if (!$python || !($windows
+                ? \preg_match('~^[A-Za-z]:/~D', \str_replace('\\', '/', $python))
+                : \str_starts_with($python, '/'))) {
                 throw new PhpWorkerFailure('start', 'set PYTHON_ANYTHING_PYTHON to an absolute interpreter path');
             }
             $root = \dirname(__DIR__);
-            $argv = [$python, '-I', '-S', $root . '/bridge/worker.py', '--stdio'];
-            $io = [['pipe', 'r'], ['pipe', 'w'], ['file', '/dev/null', 'a']];
+            $argv = [$python, '-I', '-S', $root . '/bridge/worker.py', $loopback ? '--loopback' : '--stdio'];
+            $io = [['pipe', 'rb'], $loopback ? ['null'] : ['pipe', 'w'], ['null']];
             self::$owner = \getmypid();
             self::$process = @\proc_open($argv, $io, $pipes, $root);
             if (!\is_resource(self::$process)) {
@@ -99,9 +102,13 @@ namespace PythonAnything {
                 \register_shutdown_function([self::class, 'close']);
                 self::$registered = true;
             }
-            foreach ($pipes as $pipe) {
-                if (!\stream_set_blocking($pipe, false)) {
-                    throw new PhpWorkerFailure('start', 'cannot make worker pipes nonblocking');
+            if ($loopback) {
+                self::connect($deadline);
+            } else {
+                foreach ($pipes as $pipe) {
+                    if (!\stream_set_blocking($pipe, false)) {
+                        throw new PhpWorkerFailure('start', 'cannot make worker pipes nonblocking');
+                    }
                 }
             }
             if (self::frame($deadline) !== ['ready' => 1]) {
@@ -111,6 +118,51 @@ namespace PythonAnything {
             if (($ping['ok'] ?? null) !== 'pong') {
                 throw new PhpWorkerFailure('protocol', 'invalid worker ping');
             }
+        }
+
+        // Windows PHP 8.4 cannot select on process pipes. Use the fresh stdin
+        // pipe only for one small bootstrap, never for requests or responses.
+        // Neither nonce travels in argv or the environment. Accept one local
+        // peer, stop listening, then authenticate both ends before the ping.
+        private static function connect(float $deadline): void
+        {
+            $listener = @\stream_socket_server('tcp://127.0.0.1:0');
+            if (!$listener) {
+                throw new PhpWorkerFailure('start', 'cannot open local PHP worker channel');
+            }
+            try {
+                $address = \stream_socket_get_name($listener, false);
+                if (!$address || !\preg_match('/^127\.0\.0\.1:(\d+)$/D', $address, $parts)) {
+                    throw new PhpWorkerFailure('start', 'invalid local PHP worker address');
+                }
+                $child = \bin2hex(\random_bytes(32));
+                $parent = \bin2hex(\random_bytes(32));
+                $setup = "$parts[1] $child $parent\n";
+                if (@\fwrite(self::$pipes[0], $setup) !== \strlen($setup)) {
+                    throw new PhpWorkerFailure('start', 'cannot initialize local PHP worker');
+                }
+                \fclose(self::$pipes[0]);
+                do {
+                    $left = $deadline - \hrtime(true) / 1e9;
+                    if ($left <= 0) {
+                        throw new PhpWorkerFailure('timeout', 'Python worker deadline exceeded');
+                    }
+                    $stream = @\stream_socket_accept($listener, \min($left, 0.1), $peer);
+                    if (!$stream && !\proc_get_status(self::$process)['running']) {
+                        throw new PhpWorkerFailure('exited', 'Python worker exited before connecting');
+                    }
+                } while (!$stream);
+            } finally {
+                \fclose($listener);
+            }
+            self::$pipes = [$stream, $stream];
+            if (!\str_starts_with((string) $peer, '127.0.0.1:') || !\stream_set_blocking($stream, false)) {
+                throw new PhpWorkerFailure('start', 'invalid local PHP worker stream');
+            }
+            if (!\hash_equals($child . "\n", self::line($deadline, 65))) {
+                throw new PhpWorkerFailure('protocol', 'PHP worker authentication failed');
+            }
+            self::send($parent . "\n", $deadline);
         }
 
         public static function close(): void
@@ -152,23 +204,29 @@ namespace PythonAnything {
             }
         }
 
-        private static function frame(?float $deadline): array
+        private static function line(?float $deadline, int $bound): string
         {
             $text = '';
             do {
                 self::wait(false, $deadline);
-                $chunk = @\fread(self::$pipes[1], \min(65536, self::$bound - \strlen($text) + 1));
+                $chunk = @\fread(self::$pipes[1], \min(65536, $bound - \strlen($text) + 1));
                 if ($chunk === false || ($chunk === '' && \feof(self::$pipes[1]))) {
                     throw new PhpWorkerFailure('exited', 'worker closed its output');
                 }
                 $text .= $chunk;
-                if (\strlen($text) > self::$bound) {
+                if (\strlen($text) > $bound) {
                     throw new PhpWorkerFailure('reply-size', 'oversize worker reply');
                 }
             } while (!\str_contains($chunk, "\n"));
             if (\strpos($text, "\n") !== \strlen($text) - 1) {
                 throw new PhpWorkerFailure('protocol', 'multiple worker replies');
             }
+            return $text;
+        }
+
+        private static function frame(?float $deadline): array
+        {
+            $text = self::line($deadline, self::$bound);
             try {
                 $reply = \json_decode($text, true, 512, \JSON_THROW_ON_ERROR);
             } catch (\JsonException $e) {
@@ -180,9 +238,8 @@ namespace PythonAnything {
             return $reply;
         }
 
-        private static function exchange(array $request, ?float $deadline): array
+        private static function send(string $bytes, ?float $deadline): void
         {
-            $bytes = \json_encode($request, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION) . "\n";
             for ($pos = 0; $pos < \strlen($bytes); $pos += $written) {
                 self::wait(true, $deadline);
                 $written = @\fwrite(self::$pipes[0], \substr($bytes, $pos, 65536));
@@ -190,6 +247,12 @@ namespace PythonAnything {
                     throw new PhpWorkerFailure('exited', 'worker closed its input');
                 }
             }
+        }
+
+        private static function exchange(array $request, ?float $deadline): array
+        {
+            $bytes = \json_encode($request, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION) . "\n";
+            self::send($bytes, $deadline);
             $reply = self::frame($deadline);
             if (($reply['id'] ?? null) !== $request['id']) {
                 throw new PhpWorkerFailure('protocol', 'wrong worker reply id');

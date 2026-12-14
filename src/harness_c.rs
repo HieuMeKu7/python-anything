@@ -39,6 +39,34 @@ pub(crate) fn compiler() -> &'static str {
     }
 }
 
+// The Windows worker uses MinGW-w64, not MSVC or the native C ABI route.
+pub(crate) fn worker_compiler() -> &'static str {
+    if cfg!(windows) { "gcc" } else { compiler() }
+}
+
+const WORKER_ORIGINAL: &str = if cfg!(windows) {
+    "original.dll"
+} else {
+    "original.so"
+};
+
+fn shared_library(worker: bool) -> Command {
+    let mut cmd = Command::new(if worker {
+        worker_compiler()
+    } else {
+        compiler()
+    });
+    cmd.arg("-shared");
+    if worker && cfg!(windows) {
+        // Export the declared functions and the adapter's one-shot binder.
+        // The original and the generated wrapper remain separate, unedited C.
+        cmd.args(["-static-libgcc", "-Wl,--export-all-symbols"]);
+    } else {
+        cmd.arg("-fPIC");
+    }
+    cmd
+}
+
 /// ctypes signatures: `{ name: { "args": [...], "ret": ... } }`. Pointer parameters are tagged:
 /// `bytes`, `buffer`, `len:<index>:<ctype>` (the length of the buffer at that index, which cases
 /// leave out), `out:<ctype>`, `outptr:<index>` (a `char **` into the parameter at that index);
@@ -103,12 +131,17 @@ fn signatures(manifest: &Manifest) -> Value {
 /// Compiles the project's C sources (without `main` and tests) into one shared library.
 fn build_original(crate_dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
     let (sources, include_dirs) = original_sources(manifest)?;
-    let out = crate_dir.join(WORK_DIR).join("original.so");
+    let worker = manifest.kind == Kind::PyWorker;
+    let out = crate_dir.join(WORK_DIR).join(if worker {
+        WORKER_ORIGINAL
+    } else {
+        "original.so"
+    });
     std::fs::create_dir_all(crate_dir.join(WORK_DIR))?;
-    let mut cmd = Command::new(compiler());
-    cmd.args(["-shared", "-fPIC", "-O1", "-w", "-o"]).arg(&out);
+    let mut cmd = shared_library(worker);
+    cmd.args(["-O1", "-w", "-o"]).arg(&out);
     cmd.args(include_args(&include_dirs));
-    if manifest.kind == Kind::PyWorker {
+    if worker {
         cmd.arg("-std=c11");
     }
     cmd.args(&sources).arg("-lm");
@@ -252,7 +285,6 @@ fn verify_worker_evidence(path: &Path, m: &Manifest) -> Result<()> {
 /// Unlike native replay, the opt-in worker must reject malformed scalar
 /// inputs before ctypes conversion, and never count a crash as a match.
 fn worker_driver(dir: &Path, m: &Manifest) -> Result<(PathBuf, PathBuf)> {
-    forking(cfg!(windows))?;
     if let Some(reason) = crate::codegen_c::py_manifest_reason(m) {
         bail!("unsupported C worker: {reason}");
     }
@@ -311,11 +343,15 @@ fn worker_record(
 fn worker_replay(stage: &Path, script: &Path, sigs: &Path, cases: &Path, out: &Path) -> Result<()> {
     let stage = stage.canonical()?;
     run(
-        Command::new(compiler())
-            .args(["-std=c11", "-shared", "-fPIC", "-O1", "-x", "c"])
+        shared_library(true)
+            .args(["-std=c11", "-O1", "-x", "c"])
             .arg(stage.join(crate::codegen_c::PY_WRAPPER))
             .arg("-o")
-            .arg(stage.join("c/wrapper.so")),
+            .arg(stage.join(if cfg!(windows) {
+                "c/wrapper.dll"
+            } else {
+                "c/wrapper.so"
+            })),
         "cc (staged C worker adapter)",
     )?;
     run(
@@ -1322,10 +1358,14 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn scalar_worker_compares_before_narrowing_never_through_the_original() {
-        for tools in [&["cc", "gcc"][..], &["python3", "python"][..]] {
+        let compilers = if cfg!(windows) {
+            &["gcc"][..]
+        } else {
+            &["cc", "gcc"][..]
+        };
+        for tools in [compilers, &["python3", "python"][..]] {
             if !tools.iter().any(|t| crate::setup::on_path(t)) {
                 let required = std::env::var("PYTHON_ANYTHING_REQUIRE").unwrap_or_default();
                 assert!(
@@ -1371,8 +1411,8 @@ mod tests {
         let before = std::fs::read(&cases).unwrap();
         let (script, sigs) = worker_driver(&dir, &m).unwrap();
         std::fs::rename(
-            dir.join(WORK_DIR).join("original.so"),
-            dir.join("unused.so"),
+            dir.join(WORK_DIR).join(WORKER_ORIGINAL),
+            dir.join("unused-original"),
         )
         .unwrap();
         let stage = crate::app::temp_dir("c-worker-stage").unwrap();

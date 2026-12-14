@@ -1,12 +1,10 @@
 //! Fresh fixed-width C recordings. Replay through the generated adapter, never the original library.
-#![cfg(unix)]
 mod common;
 
 use python_anything::bridge::{Kind, Manifest};
 use python_anything::py_worker::{digest, package};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -28,35 +26,26 @@ fn project(name: &str) -> common::Scratch {
 }
 
 fn ready() -> bool {
-    common::have("cc") && common::python_gate_tools()
-}
-
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|d| d.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
+    let have =
+        common::have(if cfg!(windows) { "gcc" } else { "cc" }) && common::python_gate_tools();
+    assert!(
+        !cfg!(windows) || have,
+        "Windows C worker tests require MinGW-w64 GCC and Python gate tools"
+    );
+    have
 }
 
 fn runtime_tools(root: &Path) {
     // On the required Linux lane restrict PATH to the C toolchain and
     // Ruff. Apple compiler launchers may also require xcrun on other hosts.
     if cfg!(target_os = "linux") {
-        let bin = root.join(".tools");
-        fs::create_dir(&bin).unwrap();
-        for tool in ["cc", "as", "ld", "ruff"] {
-            symlink(find(tool), bin.join(tool)).unwrap();
-        }
+        common::worker_tools(root, &["cc", "as", "ld", "ruff"]);
     }
 }
 
 fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root).env_remove("CFLAGS");
-    if root.join(".tools").is_dir() {
-        cmd.env("PATH", root.join(".tools"))
-            .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
-    }
+    let mut cmd = common::worker_cli(root);
+    cmd.env_remove("CFLAGS");
     cmd
 }
 
@@ -178,7 +167,7 @@ fn c_replays_real_signed_and_unsigned_values_without_the_original_library() {
     if !ready() {
         return;
     }
-    let root = project("oracle");
+    let root = project("oracle with spaces");
     runtime_tools(&root);
     let implementation = bridge(&root);
     let port = root.join("port");
@@ -198,8 +187,12 @@ fn c_replays_real_signed_and_unsigned_values_without_the_original_library() {
     let n = check_recording(&evidence);
     // The worker must not load or silently rebuild the original for diff.
     // Keep its source intact for gate's fresh calls.
-    let original = port.join(".python-anything/original.so");
-    fs::rename(&original, original.with_file_name("record-only.so")).unwrap();
+    let original = port.join(if cfg!(windows) {
+        ".python-anything/original.dll"
+    } else {
+        ".python-anything/original.so"
+    });
+    fs::rename(&original, original.with_file_name("record-only")).unwrap();
     fs::write(implementation, GOOD).unwrap();
     run(&root, &["build", "port"]);
     let diff = report(&root, &["diff", "port", "--json"]);
@@ -318,23 +311,35 @@ fn c_native_remains_default_but_its_untagged_evidence_cannot_qualify() {
     if !ready() {
         return;
     }
-    run(
-        &root,
-        &[
-            "record",
-            "rust/native",
-            "--count",
-            "0",
-            "--inputs",
-            "inputs.jsonl",
-        ],
-    );
-    let old = fs::read_to_string(native.join("cases.jsonl")).unwrap();
-    assert_eq!(old.lines().count(), 11);
-    for line in old.lines() {
-        let row: Value = serde_json::from_str(line).unwrap();
-        assert!(row.get("c_scalar").is_none());
-    }
+    let args = [
+        "record",
+        "rust/native",
+        "--count",
+        "0",
+        "--inputs",
+        "inputs.jsonl",
+    ];
+    let old = if cfg!(windows) {
+        // The separate native CAbi driver still requires fork. Check that
+        // refusal explicitly and use a disposable untagged negative control.
+        let out = cli(&root).args(args).output().unwrap();
+        assert!(!out.status.success(), "{out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("Windows has no fork"),
+            "{out:?}"
+        );
+        assert!(!native.join("cases.jsonl").exists());
+        concat!(r#"{"fn":"mirror","args":[0],"ok":0}"#, "\n").to_owned()
+    } else {
+        run(&root, &args);
+        let old = fs::read_to_string(native.join("cases.jsonl")).unwrap();
+        assert_eq!(old.lines().count(), 11);
+        for line in old.lines() {
+            let row: Value = serde_json::from_str(line).unwrap();
+            assert!(row.get("c_scalar").is_none());
+        }
+        old
+    };
     let fresh = project("untagged");
     runtime_tools(&fresh);
     let implementation = bridge(&fresh);
@@ -342,7 +347,7 @@ fn c_native_remains_default_but_its_untagged_evidence_cannot_qualify() {
     let dest = fresh.join("port/cases.jsonl");
     assert!(!dest.exists());
     // A new disposable destination, never rewriting or marking the native record.
-    fs::copy(native.join("cases.jsonl"), &dest).unwrap();
+    fs::write(&dest, &old).unwrap();
     run(&fresh, &["build", "port"]);
     let out = cli(&fresh).args(["diff", "port"]).output().unwrap();
     assert!(!out.status.success(), "{out:?}");
@@ -352,7 +357,105 @@ fn c_native_remains_default_but_its_untagged_evidence_cannot_qualify() {
         "{error}"
     );
     assert_eq!(fs::read_to_string(dest).unwrap(), old);
-    assert_eq!(fs::read_to_string(native.join("cases.jsonl")).unwrap(), old);
+    if !cfg!(windows) {
+        assert_eq!(fs::read_to_string(native.join("cases.jsonl")).unwrap(), old);
+    }
+}
+
+#[test]
+fn incomplete_c_recording_is_never_committed_after_an_exit_or_timeout() {
+    if !ready() {
+        return;
+    }
+    let (header, delay) = if cfg!(windows) {
+        ("#include <windows.h>", "Sleep(6000);")
+    } else {
+        ("#include <unistd.h>", "sleep(6);")
+    };
+    for (name, problem) in [
+        ("exit", "_Exit(0);"),
+        ("crash", "_Exit(71);"),
+        ("timeout", delay),
+    ] {
+        let root = project(name);
+        runtime_tools(&root);
+        let source = format!("#include <stdlib.h>\n{header}\n{ORIGINAL}").replace(
+            "return x + UINT32_C(1);",
+            &format!("if (x == 1) {{ {problem} }} return x + UINT32_C(1);"),
+        );
+        fs::write(root.join(UNIT), source).unwrap();
+        bridge(&root);
+        // Start with a successful call to ensure partial evidence is rejected.
+        fs::write(
+            root.join("two.jsonl"),
+            INPUTS.lines().take(2).collect::<Vec<_>>().join("\n") + "\n",
+        )
+        .unwrap();
+        let out = cli(&root)
+            .env("PYTHON_ANYTHING_CASE_TIMEOUT", "2")
+            .args(["record", "port", "--count", "0", "--inputs", "two.jsonl"])
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{name}: {out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("refusing incomplete worker evidence"),
+            "{name}: {out:?}"
+        );
+        assert!(!root.join("port/cases.jsonl").exists());
+        assert!(!root.join("port/recorded-from.json").exists());
+    }
+}
+
+#[test]
+fn worker_exit_and_timeout_cannot_be_zero_and_do_not_poison_the_next_case() {
+    if !ready() {
+        return;
+    }
+    let root = project("child failures");
+    runtime_tools(&root);
+    let implementation = bridge(&root);
+    fs::write(
+        root.join("two.jsonl"),
+        concat!(
+            r#"{"fn":"mirror","args":[0]}"#,
+            "\n",
+            r#"{"fn":"bump","args":[4294967295]}"#,
+            "\n",
+        ),
+    )
+    .unwrap();
+    run(
+        &root,
+        &["record", "port", "--count", "0", "--inputs", "two.jsonl"],
+    );
+    let cases = root.join("port/cases.jsonl");
+    let before = fs::read(&cases).unwrap();
+    for (kind, body) in [
+        ("exit", "import os; os._exit(0)"),
+        ("timeout", "import time; time.sleep(4); return x"),
+    ] {
+        fs::write(
+            &implementation,
+            GOOD.replace("return x\n", &format!("{body}\n")),
+        )
+        .unwrap();
+        run(&root, &["build", "port"]);
+        let out = cli(&root)
+            .env("PYTHON_ANYTHING_CALL_MS", "500")
+            .args(["diff", "port", "--json"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let d: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(d["total"], 2, "{d:#}");
+        assert_eq!(d["passed"], 1, "{d:#}");
+        let mismatch = &d["mismatches"][0];
+        assert_eq!(mismatch["fn"], "mirror", "{d:#}");
+        assert_eq!(mismatch["expected"]["ok"], 0, "{d:#}");
+        assert_eq!(mismatch["actual"]["failure"], kind, "{d:#}");
+        assert!(mismatch["actual"].get("ok").is_none());
+        assert_eq!(fs::read(&cases).unwrap(), before);
+    }
 }
 
 #[test]

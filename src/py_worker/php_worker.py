@@ -100,8 +100,41 @@ def call(port: Any, _pyjs: Any, request: dict[str, Any]) -> dict[str, Any]:
     return reply
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["--stdio"]:
-        sys.stdout.buffer.write(b'{"ready": 1}\n')
-        sys.stdout.buffer.flush()
+def stdio() -> None:
+    sys.stdout.buffer.write(b'{"ready": 1}\n')
+    sys.stdout.buffer.flush()
     main()
+
+
+def loopback() -> None:
+    # Only the child of the PHP wrapper receives these one-use credentials.
+    # Do not import the package or accept requests until the parent replies.
+    import hmac
+    import socket
+
+    port, child, parent = sys.stdin.buffer.readline(160).split()
+    if len(child) != 64 or len(parent) != 64 or not port.isdigit():
+        raise SystemExit("invalid PHP worker bootstrap")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as channel:
+        channel.settimeout(15)
+        channel.connect(("127.0.0.1", int(port)))
+        channel.sendall(child + b"\n")
+        with (
+            channel.makefile("r", encoding="ascii") as inp,
+            channel.makefile("w", encoding="ascii") as out,
+        ):
+            if not hmac.compare_digest(inp.buffer.readline(66), parent + b"\n"):
+                raise SystemExit("PHP worker authentication failed")
+            channel.settimeout(None)
+            sys.stdin = inp
+            with contextlib.redirect_stdout(out):
+                stdio()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--loopback"]:
+        loopback()
+    elif sys.argv[1:] == ["--stdio"]:
+        stdio()
+    else:
+        main()

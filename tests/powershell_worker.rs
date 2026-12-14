@@ -1,12 +1,12 @@
 //! Exercise success-stream shape with real PowerShell, not a reconstructed
-//! stream inferred from the scalar assignment. Native Windows has its own suite.
-#![cfg(unix)]
+//! stream inferred from the scalar assignment.
 mod common;
+
+use common::worker_cli as cli;
 
 use python_anything::bridge::{Kind, Manifest};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -28,13 +28,6 @@ fn ready() -> bool {
     ) && common::python_gate_tools()
 }
 
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
-}
-
 fn project(name: &str) -> common::Scratch {
     let root = common::Scratch::new(std::env::temp_dir().join(format!(
         "python-anything-powershell-worker-{name}-{}",
@@ -43,20 +36,8 @@ fn project(name: &str) -> common::Scratch {
     fs::create_dir(root.join("lib")).unwrap();
     fs::write(root.join("lib/Labels.ps1"), ORIGINAL).unwrap();
     fs::write(root.join("inputs.jsonl"), INPUTS).unwrap();
-    let bin = root.join(".tools");
-    fs::create_dir(&bin).unwrap();
-    for tool in ["pwsh", "ruff"] {
-        symlink(find(tool), bin.join(tool)).unwrap();
-    }
+    common::worker_tools(&root, &["pwsh", "ruff"]);
     root
-}
-
-fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root)
-        .env("PATH", root.join(".tools"))
-        .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
-    cmd
 }
 
 fn run(root: &Path, args: &[&str]) -> String {

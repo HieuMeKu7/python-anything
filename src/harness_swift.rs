@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::bridge::{Kind, Manifest};
 use crate::harness::{BenchRow, CASES, DiffOutcome};
 use crate::ts::discover::FileKind;
+use crate::walk::Canonical;
 
 const WORK_DIR: &str = ".python-anything";
 
@@ -434,7 +435,7 @@ fn worker_diff(dir: &Path, m: &Manifest, cases: &[Value]) -> Result<Vec<Ran>> {
     let staged = stage(dir, m)?;
     let result = (|| -> Result<Vec<Ran>> {
         let driver = prepare(&staged, m, true)?;
-        let worker = staged.join(WORKER).canonicalize()?;
+        let worker = staged.join(WORKER).canonical()?;
         run_driver(
             &driver.exe,
             &inputs,
@@ -468,7 +469,11 @@ fn swift_wrapper(crate_dir: &Path, m: &Manifest) -> Result<PathBuf> {
             crate::app::cli_path(crate_dir)
         );
     }
-    Ok(path.canonicalize()?)
+    if m.kind == Kind::PyWorker {
+        Ok(path.canonical()?)
+    } else {
+        Ok(path.canonicalize()?)
+    }
 }
 
 /// Compiles the driver, with the originals or with the wrapper over the Rust library.
@@ -476,8 +481,8 @@ fn prepare(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<Driver> {
     if m.kind == Kind::PyWorker {
         crate::codegen_swift::py_check(m)?;
         anyhow::ensure!(
-            cfg!(all(unix, target_pointer_width = "64")),
-            "Swift worker requires a 64-bit Unix host"
+            cfg!(all(any(unix, windows), target_pointer_width = "64")),
+            "Swift worker requires a 64-bit Unix or Windows host"
         );
     }
     let dir = crate::app::temp_dir(if rust { "swift-rust" } else { "swift-original" })?;
@@ -654,6 +659,17 @@ fn run_driver(
                     None,
                 )
                 .context("cannot find Python for Swift worker")?
+            };
+            // find_on_path models the implicit .exe extension; Foundation
+            // needs the actual executable and a non-verbatim file URL.
+            #[cfg(windows)]
+            let interpreter = {
+                let path = if interpreter.extension().is_none() && !interpreter.is_file() {
+                    interpreter.with_extension("exe")
+                } else {
+                    interpreter
+                };
+                path.canonical()?
             };
             cmd.env("PYTHON_ANYTHING_PYTHON", interpreter)
                 .env("PYTHON_ANYTHING_SWIFT_WORKER", worker);

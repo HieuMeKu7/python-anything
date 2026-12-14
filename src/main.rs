@@ -103,7 +103,7 @@ enum Cmd {
         unit: String,
         /// TS/JS units: py-worker (default), napi or wasm. Request py-worker explicitly for
         /// annotated Python functions (PyO3 by default), supported Ruby module functions,
-        /// typed PHP functions and, on Unix, C scalar
+        /// typed PHP functions, C scalar
         /// functions using int32_t or uint32_t, Go int64 functions, Java (String) -> int
         /// methods, one Kotlin @JvmStatic object method
         /// (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions,

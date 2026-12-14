@@ -1,5 +1,5 @@
 //! Scoped 64-bit Swift verification. Never count a trap or missing result as a throw.
-#![cfg(all(unix, target_pointer_width = "64"))]
+#![cfg(all(any(unix, windows), target_pointer_width = "64"))]
 mod common;
 
 use python_anything::bridge::{Kind, Manifest};
@@ -31,6 +31,22 @@ fn project(name: &str, source: &str) -> common::Scratch {
 
 fn ready() -> bool {
     common::have("swiftc") && common::python_gate_tools()
+}
+
+fn python_executable() -> String {
+    let python = Command::new(common::python().unwrap())
+        .args([
+            "-I",
+            "-S",
+            "-Xutf8",
+            "-c",
+            "import sys; print(sys.executable)",
+        ])
+        .output()
+        .unwrap();
+    assert!(python.status.success());
+    let python = String::from_utf8(python.stdout).unwrap();
+    python.trim().to_owned()
 }
 
 fn cli(root: &Path) -> Command {
@@ -306,16 +322,11 @@ fn swift_default_is_exercised_by_compiled_callers_not_injected_by_record() {
     let implementation = bridge(&root);
     fs::write(implementation, GOOD).unwrap();
     run(&root, &["build", "port"]);
-    let python = Command::new(common::python().unwrap())
-        .args(["-I", "-S", "-c", "import sys; print(sys.executable)"])
-        .output()
-        .unwrap();
-    assert!(python.status.success());
-    let python = String::from_utf8(python.stdout).unwrap();
+    let python = python_executable();
     let port = root.join("port");
     fs::write(root.join("main.swift"), DEFAULTS).unwrap();
     for (name, source) in [("original", root.join(UNIT)), ("replay", port.join(LOADER))] {
-        let exe = root.join(name);
+        let exe = root.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
         let compiled = Command::new(std::env::var_os("SWIFTC").unwrap_or_else(|| "swiftc".into()))
             .arg(source)
             .arg(root.join("main.swift"))
@@ -325,7 +336,7 @@ fn swift_default_is_exercised_by_compiled_callers_not_injected_by_record() {
             .unwrap();
         assert!(compiled.status.success(), "{compiled:?}");
         let out = Command::new(exe)
-            .env("PYTHON_ANYTHING_PYTHON", python.trim())
+            .env("PYTHON_ANYTHING_PYTHON", &python)
             .env(
                 "PYTHON_ANYTHING_SWIFT_WORKER",
                 port.join("bridge/worker.py"),
@@ -333,9 +344,78 @@ fn swift_default_is_exercised_by_compiled_callers_not_injected_by_record() {
             .output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
-        assert_eq!(out.stdout, b"100\ntooHigh(101)\nmissing\n", "{name}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(
+            text.replace("\r\n", "\n"),
+            "100\ntooHigh(101)\nmissing\n",
+            "{name}"
+        );
     }
     assert!(!port.join("cases.jsonl").exists());
+}
+
+/// Exercise the compiled loader directly with disposable peers, not a modified
+/// staged worker. No transport failure may become a score or a typed throw.
+#[test]
+fn swift_pipe_crashes_protocol_and_deadlines_are_distinct() {
+    if !ready() {
+        return;
+    }
+    let root = project("pipe with spaces", ORIGINAL);
+    bridge(&root);
+    let exe = root.join(format!("probe{}", std::env::consts::EXE_SUFFIX));
+    fs::write(
+        root.join("main.swift"),
+        r#"do {
+    print(try checkedScore(nil))
+} catch let failure as SwiftPortFailure {
+    print(failure.kind)
+} catch {
+    print("unexpected throw")
+}
+closeScoreWorker()
+"#,
+    )
+    .unwrap();
+    let compiled = Command::new(std::env::var_os("SWIFTC").unwrap_or_else(|| "swiftc".into()))
+        .arg(root.join("port").join(LOADER))
+        .arg(root.join("main.swift"))
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .unwrap();
+    assert!(compiled.status.success(), "{compiled:?}");
+    let python = python_executable();
+    let peer = root.join("probe peer.py");
+    let handshake = r#"import json, os, time
+print('{"ready":1}', flush=True)
+assert json.loads(input()) == {"id":0, "ping":True}
+print('{"id":0, "ok":"pong"}', flush=True)
+assert json.loads(input()) == {"id":1, "fn":"checkedScore", "args":[None,100]}
+"#;
+    for (response, kind) in [
+        ("os._exit(3)", "exited"),
+        ("os._exit(0)", "exited"),
+        (r#"print('{"id":2,"ok":1}')"#, "protocol"),
+        (r#"print('{"id":1,"id":1,"ok":1}')"#, "protocol"),
+        ("print('x' * 200)", "reply-size"),
+        ("time.sleep(3)", "timeout"),
+    ] {
+        fs::write(&peer, format!("{handshake}{response}\n")).unwrap();
+        let out = Command::new(&exe)
+            .env("PYTHON_ANYTHING_PYTHON", &python)
+            .env("PYTHON_ANYTHING_SWIFT_WORKER", &peer)
+            .env("PYTHON_ANYTHING_CALL_MS", "500")
+            .env("PYTHON_ANYTHING_MAX_REPLY_BYTES", "128")
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{response}: {out:?}");
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap().trim(),
+            kind,
+            "{response}"
+        );
+    }
 }
 
 #[test]

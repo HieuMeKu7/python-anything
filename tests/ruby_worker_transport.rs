@@ -158,7 +158,7 @@ fn ruby_worker_rejects_misframed_replies_and_restarts_after_timeout() {
 import sys
 import time
 print('{"ready":1}', flush=True)
-for line in sys.stdin:
+for line in sys.stdin.buffer:
     call = json.loads(line)
     if call.get('ping'):
         print('{"id":0,"ok":"pong"}', flush=True)
@@ -176,6 +176,9 @@ for line in sys.stdin:
     elif n == 5:
         sys.exit(0)
     print(json.dumps(reply), flush=True)
+    if n == 6:
+        # Stop consuming stdin after acknowledging the previous request.
+        time.sleep(10)
 "#,
     )
     .unwrap();
@@ -194,6 +197,22 @@ require ARGV.fetch(0)
   end
   abort "stale worker" unless Checks.adjust(0) == 0
 end
+text = "Ti\u1ebfng Vi\u1ec7t \u{1F30F}\r\n\x1a"
+abort "changed Unicode or line endings" unless Checks.adjust(text) == text
+
+# A stalled write, not just a missing response, must use the 1s call deadline.
+payload = "x" * (4 * 1024 * 1024)
+abort "peer not ready" unless Checks.adjust(6) == 6
+started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+begin
+  Checks.adjust(payload)
+  abort "accepted a blocked write"
+rescue PythonAnythingRubyWorkerFailure => e
+  abort e.inspect unless e.kind == "timeout"
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  abort "write deadline missed: #{elapsed}s" unless elapsed.between?(0.75, 5)
+end
+abort "stale pipe after blocked write" unless Checks.adjust(0) == 0
 "#,
     );
 }

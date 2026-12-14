@@ -52,6 +52,13 @@ fn app(repo: &Path, args: &[&str], status: i32) -> Value {
 
 fn replay(result: &Value, fallbacks: u64) {
     let r = &result["replay"];
+    // Paths with spaces must stay single argv entries throughout wire and lift.
+    let build = r["build"].as_array().unwrap();
+    assert_eq!(build.len(), 6, "{r}");
+    assert!(Path::new(build[0].as_str().unwrap()).is_absolute(), "{r}");
+    assert_eq!(&build[1..5], ["-I", "-S", "-B", "-Xutf8"]);
+    let entry = Path::new(build[5].as_str().unwrap());
+    assert!(entry.is_absolute() && entry.ends_with("main.py"), "{r}");
     assert_eq!(r["total"], 3, "{result}");
     assert_eq!(r["passed"], 3, "{result}");
     assert_eq!(r["skipped"], 0, "{result}");
@@ -82,7 +89,7 @@ fn lift_rechecks_the_unit_and_runs_standalone_without_the_original() {
     let scratch = common::Scratch::new(
         std::env::temp_dir().join(format!("python-anything-lift-cli-{}", std::process::id())),
     );
-    let repo = &scratch.join("source");
+    let repo = &scratch.join("Nguồn thử");
     fs::create_dir(repo).unwrap();
     fs::write(
         repo.join("package.json"),
@@ -233,17 +240,26 @@ fn lift_rechecks_the_unit_and_runs_standalone_without_the_original() {
     copy_app(&app_dir, &standalone);
     fs::rename(repo, scratch.join("hidden")).unwrap();
     let log = scratch.join("fallback.log");
-    let run = Command::new(common::python().unwrap())
-        .current_dir(&scratch)
-        .args(["-I", "-S", "-B", "-Xutf8"])
-        .arg(standalone.join("main.py"))
-        .args(["width", "a😀b🚀"])
-        .env("PYTHON_ANYTHING_MODE", "old")
-        .env("PYTHON_ANYTHING_FALLBACK_LOG", &log)
-        .output()
-        .unwrap();
-    assert!(run.status.success(), "{run:?}");
-    assert_eq!(run.stdout, b"6\n", "{run:?}");
-    assert!(run.stderr.is_empty(), "{run:?}");
+    let run = |args: &[&str]| {
+        Command::new(common::python().unwrap())
+            .current_dir(&scratch)
+            .args(["-I", "-S", "-B", "-Xutf8"])
+            .arg(standalone.join("main.py"))
+            .args(args)
+            .env("PYTHON_ANYTHING_MODE", "old")
+            .env("PYTHON_ANYTHING_FALLBACK_LOG", &log)
+            .output()
+            .unwrap()
+    };
+    let ok = run(&["width", "a😀b🚀"]);
+    assert!(ok.status.success(), "{ok:?}");
+    assert_eq!(ok.stdout, b"6\n", "{ok:?}");
+    assert!(ok.stderr.is_empty(), "{ok:?}");
+    assert!(fs::read(&log).unwrap().is_empty());
+
+    let unknown = run(&["unwired"]);
+    assert_eq!(unknown.status.code(), Some(2), "{unknown:?}");
+    assert!(unknown.stdout.is_empty(), "{unknown:?}");
+    assert_eq!(unknown.stderr, b"unknown command: unwired\n", "{unknown:?}");
     assert!(fs::read(log).unwrap().is_empty());
 }

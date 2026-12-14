@@ -11,7 +11,7 @@ pub(super) const SUITE: Suite = Suite {
     unit: "src/scalar.c",
     original: include_str!("../../tests/fixtures/lib/c-scalar/src/scalar.c"),
     inputs: include_str!("../../tests/fixtures/lib/c-scalar/inputs.jsonl"),
-    runtime: "cc (C11) on a Unix host with fork",
+    runtime: "C11 compiler (MinGW-w64 gcc on Windows)",
     probe: &["--version"],
     good: include_str!("../../tests/fixtures/lib/c-scalar/ports/scalar.py"),
     trials: TRIALS,

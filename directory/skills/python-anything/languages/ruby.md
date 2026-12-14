@@ -9,8 +9,9 @@ intentional `ArgumentError`; `record --messages` also checks the text. Blocks, s
 computed defaults, printing and mutation stay in Ruby.
 
 Record from Ruby, implement `<package>/port.py`, then run `build`, `diff` and `gate`.
-Use `selftest --lang ruby --strict` to check the verifier. This path has no automatic
-shadow, switch or speed benchmark. Do not change caller routing.
+Use `selftest --lang ruby --strict` to check the verifier. On Windows, use a native
+Ruby 3+ build. The worker uses binary pipes for JSON lines without newline conversion.
+This path has no automatic shadow, switch or speed benchmark. Do not change caller routing.
 
 ## Native Rust extension (default)
 

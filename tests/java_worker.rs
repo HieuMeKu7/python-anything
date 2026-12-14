@@ -1,14 +1,12 @@
 //! Record a real Java class, then replay its calls through the generated
-//! Python worker. The restricted PATH has no Cargo, Node or named pipe tools.
-#![cfg(unix)]
+//! Python worker. On Unix the restricted PATH omits Cargo, Node and named pipe tools.
 mod common;
 
+use common::worker_cli as cli;
 use python_anything::bridge::{Kind, Manifest};
 use serde_json::{Value, json};
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const UNIT: &str = "units/TextUnits.java";
 const ORIGINAL: &str = include_str!("fixtures/lib/java/units/TextUnits.java");
@@ -16,14 +14,12 @@ const INPUTS: &str = include_str!("fixtures/lib/java/inputs.jsonl");
 const GOOD: &str = include_str!("fixtures/lib/java/ports/text_units.py");
 
 fn ready() -> bool {
-    common::have("java") && common::have("javac") && common::python_gate_tools()
-}
-
-fn find(name: &str) -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join(name))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {name}"))
+    let have = common::have("java") && common::have("javac") && common::python_gate_tools();
+    assert!(
+        !cfg!(windows) || have,
+        "Windows Java worker tests require the JDK and Python gate tools"
+    );
+    have
 }
 
 fn project(name: &str) -> common::Scratch {
@@ -34,20 +30,8 @@ fn project(name: &str) -> common::Scratch {
     fs::create_dir(root.join("units")).unwrap();
     fs::write(root.join(UNIT), ORIGINAL).unwrap();
     fs::write(root.join("inputs.jsonl"), INPUTS).unwrap();
-    let bin = root.join(".tools");
-    fs::create_dir(&bin).unwrap();
-    for tool in ["java", "javac", "ruff"] {
-        symlink(find(tool), bin.join(tool)).unwrap();
-    }
+    common::worker_tools(&root, &["java", "javac", "ruff"]);
     root
-}
-
-fn cli(root: &Path) -> Command {
-    let mut cmd = common::cli();
-    cmd.current_dir(root)
-        .env("PATH", root.join(".tools"))
-        .env("PYTHON_ANYTHING_PYTHON", find(common::python().unwrap()));
-    cmd
 }
 
 fn run(root: &Path, args: &[&str]) -> String {
@@ -154,7 +138,7 @@ fn java_replays_utf16_units_and_checks_held_out_calls_without_jni() {
     if !ready() {
         return;
     }
-    let root = project("oracle");
+    let root = project("oracle with spaces");
     let implementation = bridge(&root);
     let port = root.join("port");
     run(

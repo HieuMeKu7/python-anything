@@ -54,7 +54,6 @@ fn compile(crate_dir: &Path, m: &Manifest, rust: bool) -> Result<PathBuf> {
     let work = crate_dir.canonical()?.join(WORK_DIR);
     let worker = m.kind == Kind::PyWorker;
     let driver = if worker {
-        anyhow::ensure!(!cfg!(windows), "the Java worker needs a Unix host");
         crate::codegen_java::py_driver(m, rust)?
     } else {
         crate::codegen_java::DRIVER_JAVA.to_owned()
@@ -438,7 +437,6 @@ public final class TextUnits {
         assert!(py_check(&m).is_err());
     }
 
-    #[cfg(unix)]
     #[test]
     fn java_worker_replays_utf16_and_keeps_worker_failures_distinct() -> Result<()> {
         use crate::codegen_java::wrapper_path;

@@ -6,6 +6,9 @@ Use `bridge ROOT UNIT --kind py-worker` for supported typed top-level functions.
 Record from PHP with `--messages`, implement `<package>/port.py`, then run
 `build`, `diff` and `gate`. Check `selftest --lang php --strict`. The worker
 uses 64-bit PHP 8+ CLI with `proc_open` and Python gate tools, not PHP FFI.
+On Windows, use a local drive path to `python.exe` and PHP stream sockets.
+One authenticated connection on `127.0.0.1` carries calls instead of Unix
+process pipes. No fixed port or external listener is needed.
 
 Keep key order and scalar types. PHP binds omitted arguments and passes null
 as `None`. A PHPDoc map is distinct from a list. Raise `ValueError` for

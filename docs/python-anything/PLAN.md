@@ -15,8 +15,10 @@ a service into an existing Python codebase. Speed is not the reason. So every fe
 to make the port faster (profiling hot paths, batching, binary wires, allocators) is postponed. An optional
 slowdown budget checks regressions without using speed to rank what to port.
 
-Out of scope for v1: packaging to PyPI and Android. Windows support here covers
-the TS/JS-to-Python worker only, not the other M7 language adapters.
+Out of scope for v1: packaging to PyPI and Android. Windows CI covers the TS/JS and
+opt-in Python workers, the supported Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C and Swift
+signatures, and the Python whole-app CLI and HTTP paths through lift. This does not extend
+native Rust backends or enable automatic switching for M7 ports.
 
 ## 2. How to read the labels
 

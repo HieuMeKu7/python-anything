@@ -2,15 +2,18 @@
 
 ## Python verification
 
-Use `bridge . Sources/Scores/Scores.swift --kind py-worker` on 64-bit Unix
-only for the tested shape: one public `checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int`
+Use `bridge . Sources/Scores/Scores.swift --kind py-worker` with 64-bit Swift
+only for this shape: one public `checkedScore(_ n: Int?, max limit: Int = 100) throws -> Int`
 and `ScoreError.missing` or `ScoreError.tooHigh(Int)`. Record both arguments
 explicitly. Keep `nil` as `None`, zero as zero and signed Int values exact.
 Define `ScoreError(Exception)` in `port.py`; raise `ScoreError("missing")` or
 `ScoreError("tooHigh", n)`. The associated integer always matters, even with
 `--no-messages`. A trap, malformed result or worker exit fails verification.
 Compiled defaults are a separate check. Run `selftest --lang swift --strict`.
-Do not deploy or automatically switch the Python verification wrapper.
+On Windows x64, use Swift 6.4.3, MSVC x64 build tools and the Windows 11 SDK.
+Set `SDKROOT` to the Swift SDK and put its runtime DLLs on `PATH`. When moving
+between Unix and Windows, `refresh` the wrapper and rerun `build`, `diff` and
+`gate`. Do not deploy or automatically switch the verification wrapper.
 
 ## Native FFI (default)
 

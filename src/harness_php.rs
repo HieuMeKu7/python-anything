@@ -101,6 +101,17 @@ fn driver_command(
             )
             .context("cannot find the Python interpreter for the PHP worker")?
         };
+        // An absolute override may omit .exe. Pass the real file to proc_open.
+        #[cfg(windows)]
+        let interpreter = {
+            let file = if interpreter.extension().is_none() && !interpreter.is_file() {
+                interpreter.with_extension("exe")
+            } else {
+                interpreter
+            };
+            file.canonical()
+                .context("resolving the PHP worker interpreter")?
+        };
         cmd.args(["-d", "ffi.enable=0"])
             .env_remove("PYTHON_ANYTHING_PHP_AUTOLOAD")
             .env_remove("PYTHON_ANYTHING_PHP_PORTED")
@@ -362,7 +373,6 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
-    #[cfg(unix)]
     #[test]
     fn php_worker_cannot_count_a_transport_failure_as_a_recorded_exception() {
         for tools in [&["php"][..], &["python3", "python"][..]] {

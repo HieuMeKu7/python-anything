@@ -777,32 +777,33 @@ of `int32_t`, unsigned addition through `UINT32_MAX` and a real zero.
 Results must be exact and in range before any C cast. A worker exception,
 missing result or Boolean cannot stand in for zero. The control with a
 wrong Python annotation has to pass replay and fail only strict mypy.
-Use a C11 compiler and Python with `ctypes` and `fork`.
+Use a C11 compiler and Python with `ctypes`. On Windows, x64 MinGW-w64 GCC
+builds a DLL and each source call runs in a fresh Python child instead of `fork`.
 
 For Go, `python-anything selftest --lang go --strict` checks signed integer
 precision, division, result count and types, partial results, and different
 exported errors with the same message. A wrong type annotation must pass
 replay but fail strict mypy; the correct port must match held-out inputs too.
-This verification path uses Go on Unix without cgo, not the native shadow.
+This verification path uses Go without cgo, not the native shadow.
 
 For Java, `python-anything selftest --lang java --strict` checks lengths and
 the first UTF-16 unit, including both kinds of lone surrogate. It distinguishes
 a declared `IllegalArgumentException` from a same-text Python worker failure
 and rejects floats, Booleans and out-of-range results for primitive `int`.
 The one wrong annotation must fail only strict mypy. This opt-in worker
-needs a JDK on Unix, not JNI.
+needs a JDK, not JNI.
 
 For Kotlin, `python-anything selftest --lang kotlin --strict` distinguishes
 null from zero, checks signed 32-bit wraparound and rejects invalid results
 and unexpected exceptions. A wrong annotation must pass replay but fail
 strict mypy, and the good port must pass fresh and perturbed calls. This
-Unix worker requires `kotlinc` and a JDK.
+worker requires `kotlinc` and a JDK.
 
 For C#, `python-anything selftest --lang csharp --strict` exercises explicit
 nulls, the difference between an omitted step and zero, and checked overflow
 in both directions. A Python failure cannot stand in for `System.OverflowException`.
 It tests the exception message separately and requires a type-only failure
-to pass replay but fail strict mypy. This Unix worker needs the .NET SDK.
+to pass replay but fail strict mypy. This worker needs the .NET SDK.
 
 The Ruby worker has a separate, smaller table. Run
 `python-anything selftest --lang ruby --strict` to verify that `diff` catches a
@@ -818,7 +819,7 @@ insertion order, exception messages and typed worker failures. A return-type
 error must fail only strict mypy. The correct port must pass replay and held-out
 checks. This opt-in worker uses a 64-bit PHP 8+ CLI with `proc_open`, not FFI.
 
-On Unix, `python-anything selftest --lang powershell --strict` rejects returning
+`python-anything selftest --lang powershell --strict` rejects returning
 a single null instead of no output and one array instead of two items, in both
 directions, even when scalar assignment gives the same result. It checks
 switches, case, property order, error text, typed failures and strict mypy.

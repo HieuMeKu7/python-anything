@@ -329,3 +329,122 @@ fn php_keeps_the_native_ffi_default() {
         ORIGINAL
     );
 }
+
+#[test]
+fn php_worker_loopback_authenticates_and_enforces_limits() {
+    if !ready() {
+        return;
+    }
+    let root = project("transport");
+    run(
+        &root,
+        &[
+            "bridge",
+            ".",
+            "src/totals.php",
+            "--kind",
+            "py-worker",
+            "--name",
+            "totals-py",
+            "--out",
+            "test port",
+        ],
+    );
+    let stage = root.join("test port");
+    let m = Manifest::load(&stage).unwrap();
+    let wrapper = stage.join(python_anything::codegen_php::wrapper_path(&m));
+    let implementation = stage.join("totals_py/port.py");
+    fs::write(&implementation, GOOD).unwrap();
+    let python = Command::new(common::python().unwrap())
+        .args([
+            "-I",
+            "-S",
+            "-c",
+            "import sys; sys.stdout.buffer.write(sys.executable.encode())",
+        ])
+        .output()
+        .unwrap();
+    assert!(python.status.success());
+    let interpreter = String::from_utf8(python.stdout).unwrap();
+
+    // Also exercise the actual Windows channel on Unix, without a production
+    // switch or a test-only environment variable in the generated wrapper.
+    let probe = root.join("probe.php");
+    fs::write(
+        &probe,
+        r#"<?php
+require $argv[1];
+$worker = \PythonAnything\WorkerTotalsPy::class;
+$start = new ReflectionMethod($worker, 'start');
+if (PHP_VERSION_ID < 80100) $start->setAccessible(true);
+try {
+    $start->invoke(null, true);
+    if (\Fx\totals(['b' => 2, 'a' => 1], 9007199254740993, 0)
+        !== ['b' => 2, 'a' => 1, 'z' => 9007199254740993]) exit(1);
+    $key = str_repeat("\u{1ebf}", 36000);
+    if (\Fx\totals([], null, 7, $key) !== [$key => 7]) exit(2);
+    try {
+        \Fx\totals([], null, -1);
+        exit(3);
+    } catch (InvalidArgumentException $e) {
+        if ($e->getMessage() !== 'negative step') exit(4);
+    }
+    echo 'ok';
+} catch (\PythonAnything\PhpWorkerFailure $e) {
+    echo $e->kind, ':', $e->getMessage();
+} finally {
+    $worker::close();
+}
+"#,
+    )
+    .unwrap();
+    let check = |limits: &[(&str, &str)], expected: &str| {
+        let out = Command::new("php")
+            .args(["-n", "-d", "ffi.enable=0"])
+            .arg(&probe)
+            .arg(&wrapper)
+            .env("PYTHON_ANYTHING_PYTHON", &interpreter)
+            .envs(limits.iter().copied())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert!(out.stderr.is_empty(), "{out:?}");
+        assert_eq!(String::from_utf8(out.stdout).unwrap(), expected);
+    };
+    check(&[], "ok");
+    check(
+        &[("PYTHON_ANYTHING_MAX_REPLY_BYTES", "128")],
+        "reply-size:oversize worker reply",
+    );
+    fs::write(
+        &implementation,
+        "import time\ndef totals(*args): time.sleep(3)\n",
+    )
+    .unwrap();
+    check(
+        &[("PYTHON_ANYTHING_CALL_MS", "200")],
+        "timeout:Python worker deadline exceeded",
+    );
+
+    // No recording here. Use disposable peers to test the pre-request channel.
+    let worker = stage.join("bridge/worker.py");
+    fs::write(
+        &worker,
+        r#"import os, socket, sys
+port, child, parent = sys.stdin.buffer.readline(160).split()
+assert len(child) == len(parent) == 64 and child != parent
+for token in child, parent:
+    assert token.decode() not in repr((sys.argv, dict(os.environ)))
+with socket.create_connection(("127.0.0.1", int(port)), timeout=5) as sock:
+    sock.sendall(b"!" * 64 + b"\n")
+    sock.recv(1)
+"#,
+    )
+    .unwrap();
+    check(&[], "protocol:PHP worker authentication failed");
+    fs::write(&worker, "import time\ntime.sleep(3)\n").unwrap();
+    check(
+        &[("PYTHON_ANYTHING_START_MS", "200")],
+        "timeout:Python worker deadline exceeded",
+    );
+}

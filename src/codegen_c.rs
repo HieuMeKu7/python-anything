@@ -328,8 +328,8 @@ pub fn py_manifest_reason(m: &Manifest) -> Option<String> {
     {
         return Some("expected a scalar C worker manifest".into());
     }
-    if cfg!(windows) || m.exports.is_empty() {
-        return Some("the C worker requires a scalar unit and a host with fork".into());
+    if m.exports.is_empty() {
+        return Some("the C worker requires a scalar unit".into());
     }
     let mut names = std::collections::HashSet::new();
     for f in &m.exports {

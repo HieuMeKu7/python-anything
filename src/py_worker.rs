@@ -268,8 +268,8 @@ fn unsupported(m: &Manifest) -> Option<String> {
             return crate::codegen_go::py_manifest_reason(m);
         }
         if m.language == Lang::Swift {
-            if !cfg!(all(unix, target_pointer_width = "64")) {
-                return Some("the Swift worker needs a 64-bit Unix host".into());
+            if !cfg!(all(any(unix, windows), target_pointer_width = "64")) {
+                return Some("the Swift worker needs a 64-bit Unix or Windows host".into());
             }
             return crate::codegen_swift::py_check(m)
                 .err()
@@ -282,9 +282,6 @@ fn unsupported(m: &Manifest) -> Option<String> {
             return crate::codegen_csharp::py_manifest_reason(m);
         }
         if matches!(m.language, Lang::Java | Lang::Kotlin) {
-            if cfg!(windows) {
-                return Some(format!("the {language} worker needs a Unix host"));
-            }
             let check = if m.language == Lang::Java {
                 crate::codegen_java::py_check(m)
             } else {

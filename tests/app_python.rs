@@ -335,17 +335,23 @@ fn lift_only_exempts_the_pinned_regexp_runtime() {
     };
     let good = check(PYJS_INIT);
     assert!(good.status.success(), "{good:?}");
+    // CRLF checkout is allowed, but it must not hide an edit to the runtime.
+    let windows = PYJS_INIT.replace("\r\n", "\n").replace('\n', "\r\n");
+    let crlf = check(&windows);
+    assert!(crlf.status.success(), "{crlf:?}");
+    let edited = format!("{windows}\r\n# edited\r\n");
     for bad in [
+        edited.as_str(),
         "self.exec(text)",
         "exec(text)",
         "import builtins as b; b.exec(text)",
         "import subprocess",
     ] {
         let result = check(bad);
-        assert!(!result.status.success(), "{bad}: {result:?}");
+        assert!(!result.status.success(), "{bad:.48}: {result:?}");
         assert!(
             String::from_utf8_lossy(&result.stderr).contains("remove placeholder"),
-            "{bad}: {result:?}"
+            "{bad:.48}: {result:?}"
         );
     }
 }

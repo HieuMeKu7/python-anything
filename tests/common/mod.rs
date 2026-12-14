@@ -99,6 +99,40 @@ pub fn python_gate_tools() -> bool {
             || missing("mypy", "is not installed in isolated Python"))
 }
 
+// Unix suites deliberately expose only the adapter's own toolchain. On Windows,
+// SDKs need their normal PATH (including DLLs); do not require symlink privileges.
+pub fn worker_tools(root: &std::path::Path, names: &[&str]) {
+    #[cfg(unix)]
+    {
+        let bin = root.join(".tools");
+        std::fs::create_dir(&bin).unwrap();
+        for name in names {
+            std::os::unix::fs::symlink(worker_find(name), bin.join(name)).unwrap();
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (root, names);
+}
+
+#[cfg(unix)]
+fn worker_find(name: &str) -> std::path::PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| panic!("no {name}"))
+}
+
+pub fn worker_cli(root: &std::path::Path) -> Command {
+    let mut cmd = cli();
+    cmd.current_dir(root);
+    #[cfg(unix)]
+    if root.join(".tools").is_dir() {
+        cmd.env("PATH", root.join(".tools"))
+            .env("PYTHON_ANYTHING_PYTHON", worker_find(python().unwrap()));
+    }
+    cmd
+}
+
 /// Marks a bridged crate as built for tests that swap the compiled module for a stand-in.
 ///
 /// `diff`, `bench` and `fuzz` stop before starting node or python when the crate has no built
