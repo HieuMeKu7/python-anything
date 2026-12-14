@@ -41,11 +41,7 @@ const GLUE: &str = r#"def handle(port, route, params, request):
 "#;
 
 fn run(repo: &Path, args: &[&str]) -> Value {
-    let mut cmd = common::cli();
-    if cfg!(target_os = "macos") && args == ["app", "front-door", ".", "--json"] {
-        cmd.env("PYTHON_ANYTHING_TEST_HTTP_TRACE", "1");
-    }
-    let result = cmd.current_dir(repo).args(args).output().unwrap();
+    let result = common::cli().current_dir(repo).args(args).output().unwrap();
     assert!(result.status.success(), "{args:?}: {result:?}");
     if args.contains(&"--json") {
         serde_json::from_slice(&result.stdout).unwrap()
@@ -149,6 +145,25 @@ fn python_http_routes_preserve_recorded_behavior_and_count_only_real_fallbacks()
         wired["replay"]["fallback"]["names"],
         json!(["method", "redirect"])
     );
+    // A slow resolver must not prevent the mixed server from listening.
+    // Block reverse lookups only in this replay's Python process.
+    fs::write(
+        repo.join("no-dns.py"),
+        r#"import runpy
+import socket
+
+def forbidden(*args, **kwargs):
+    raise AssertionError("unexpected reverse lookup on loopback")
+
+socket.getfqdn = socket.gethostbyaddr = forbidden
+runpy.run_path("python/app/main.py", run_name="__main__")
+"#,
+    )
+    .unwrap();
+    let build = format!("{py} -I -S -B -Xutf8 no-dns.py");
+    let replay = run(&repo, &["app", "replay", ".", "--build", &build, "--json"]);
+    assert_eq!(replay["passed"], 5, "{replay}");
+    assert_eq!(replay["fallback"]["names"], json!(["method", "redirect"]));
     // A unit can be switched back without rewiring or changing the app cases.
     let switched = common::cli()
         .current_dir(&repo)
