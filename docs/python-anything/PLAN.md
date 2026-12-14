@@ -12,8 +12,8 @@ port against the recording, gate it, switch callers over. The tool itself stays 
 Why people port to Python is different from why they port to Rust. They want to drop a runtime
 (Node, Ruby, PHP, PowerShell, the JVM), get code that more people can read and maintain, or merge
 a service into an existing Python codebase. Speed is not the reason. So every feature that exists
-to make the port faster (profiling hot paths, batching, binary wires, allocators, benchmarks as a
-gate) is postponed, and the planner ranks units by how safely they port, not by where the time goes.
+to make the port faster (profiling hot paths, batching, binary wires, allocators) is postponed. An optional
+slowdown budget checks regressions without using speed to rank what to port.
 
 Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use), whole
 apps (front door, wire, lift), packaging to PyPI and Android. Windows support here covers
@@ -166,7 +166,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `build` | RETARGET | No compiler or per-port venv: the staged package has no third-party dependencies. Run the selected interpreter with `-I -S` as at replay, import the port and check the worker answers a ping. Avoid bytecode caches so fast edits cannot replay stale code. Revisit isolation if D5 adds dependencies. |
 | `diff` | RETARGET | The Node driver is unchanged; it loads the new `index.cjs`. Only the "is it built" step and the native-file checks change. |
 | `fuzz` | KEEP | Runs through the same driver once `diff` works. |
-| `bench` | LATER | Speed is not the goal. Possible later use: a "not more than Nx slower" budget in `gate-settings.json`. |
+| `bench` | RETARGET | Compare TS/JS to its Python worker including the bridge. Check per-export limits in `gate-settings.json` and an optional one-run `--max-slowdown`. |
 | `profile` | RETARGET | Rank TS/JS units by observed Node function calls in the original workload, not by time. Native timing stays behind `--timing`. |
 | `profile --hotpath` | LATER | Rust-only tool (hotpath.rs). Likely deleted. |
 | `go` | RETARGET | Without a workload, use `analyze.start_here`, record a Python unit and write TASK.md; only switch after diff and gate. An explicit workload selects the legacy native loop. |
@@ -221,7 +221,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `app_shadow.rs` | 650 | KEEP | |
 | `audit.rs` | 839 | RENAME | Path `python/audit.jsonl`. |
 | `batch_check.rs` | 4655 | LATER | Batch classes are a speed feature. |
-| `bench.rs` | 1194 | LATER | |
+| `bench.rs` | 1194 | RETARGET | Python slowdown budgets; keep native and baseline reports. |
 | `bridge.rs` | 5708 | RETARGET | Section 6. |
 | `cache.rs` | 817 | LATER | Native Cargo target sharing remains independent of the Python venv cache. |
 | `card.rs` | 1114 | RETARGET | Drop speedup and machine cores; keep cases matched and fallback rate. |
@@ -357,7 +357,7 @@ switch from calling a C symbol to writing a JSON line to the worker. Decode `ok`
 **`harness.rs`.** Case generation, `record_cases`, recording safety, secrets checks and the JS
 drivers stay. `build`, `ensure_built`, `stale_build` and the wasm and linker helpers become
 "stage the package and check the isolated worker answers". `run_diff_driver` keeps its Node path and drops
-the `ensure_built` native checks for `py-worker`. Bench code moves out with `bench`.
+the `ensure_built` native checks for `py-worker`. Keep TS/JS measurements and replay together under the recording lock.
 
 **`harness_py.rs`.** As a source-language harness it is LATER. Its `DRIVER_PY` (the `enc` / `dec`
 codec with `$int`, `$float`, `$tuple` and friends) is the starting point for `worker.py`'s codec.
@@ -575,7 +575,7 @@ stable package inputs, then writes one `py3-none-any` wheel. The integration tes
 it offline and imports the port from an isolated environment.
 
 **Later, by decision:** whole apps (front door as a Python entry
-point, `wire`, `lift`); `new` / `spec`; Python as a source; `bench` as a slowdown budget.
+point, `wire`, `lift`); `new` / `spec`; Python as a source.
 
 **By decision, usage-based `profile`:** rank units in a trusted original Node workload by
 observed calls. This optional step does not reorder `go` or write recordings.

@@ -59,13 +59,26 @@ python-anything gate <crate> --history          # the counts of the last runs, w
 
 ## Budgets
 
-`gate-settings.json` in the crate sets how slow the port may be. Each budget names a function or class, and `*` covers functions and classes without a named budget:
+`gate-settings.json` in the port folder sets how slow the port may be. Each budget names a function or class, and `*` covers functions and classes without a named budget:
 
 ```json
 { "budgets": { "slugify": { "max_times_original": 1.5, "max_ms": 0.05 }, "*": { "max_times_original": 2 } } }
 ```
 
-Class budgets use the class name. Gate reports a class budget as untimed if the saved bench has no row for that class. `max_times_original` is the port's time over the original's and `max_ms` the port's time per call in milliseconds, both with the bridge included. `bench` saves its rows in `.python-anything/last-bench.json`, and `gate` checks the budgets against them when they were timed on the same port version. Gate never runs `bench` itself: without a current run it says the budgets were not checked. A misspelled field or a budget for a function or class the unit does not port fails the check.
+Class budgets use the class name. `max_times_original` is the port's time divided by
+the original's and `max_ms` is the port's time in milliseconds. Both are positive,
+finite, inclusive limits per call or class scenario, bridge included. Unknown fields
+and names fail the check.
+
+For **TS/JS Python workers**, [bench](/docs/concepts/bench) enforces the configured limits
+immediately and saves the timings in `.python-anything/last-bench.json`. Gate checks those
+timings, never runs the benchmark itself, and fails if the results are missing, stale,
+invalid or do not cover every budgeted export with matching cases. Run `bench` again
+after changing the port or its recording. Other Python source adapters do not provide
+benchmark timings. With no configured budgets there is no extra gate requirement.
+
+For **native targets**, missing, stale or untimed results remain advisory. Gate checks
+matching timings from the same port version.
 
 ## Standard-library copies
 

@@ -1,5 +1,7 @@
 //! Exercise the real TS/JS loader on Windows and POSIX. No shell, mocked worker, or FIFO.
 //! The Windows CI lane runs this target explicitly and requires all four tests.
+#[path = "windows_worker/budget.rs"]
+mod budget;
 mod common;
 
 use python_anything::bridge::{Kind, Manifest};
@@ -190,6 +192,8 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
         "{held:#}"
     );
 
+    budget::check(&root, &selected, total);
+
     // Legacy JSON names are public, even for a Python worker. No speed threshold.
     let bench = || {
         report(
@@ -229,6 +233,7 @@ fn cli_gates_a_real_port_and_flags_wrong_benchmark_rows() {
         "{wrong:#}"
     );
     assert_eq!(bench()[0]["failing"], true);
+    budget::wrong(&root, total);
 
     // The Rust watchdog stops Node without letting its exit hook run.
     // Capture the live stage from inside Python before it blocks.
