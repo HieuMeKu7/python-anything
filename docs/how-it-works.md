@@ -11,7 +11,11 @@ choosing `enable`; `disable` removes the switch. With no workload, `go` uses the
 Typed worker failures fail replay even when their text matches a recorded error. Older
 untagged crash markers remain failures. A deliberate JS exception is a separate outcome.
 
-The diagram below describes the optional **legacy native Rust** workflow.
+To see what the original Node workload actually calls, run
+`python-anything profile . --json -- node workload.mjs` with a trusted script. This
+usage ranking does not change the plan or run a port.
+
+The diagram below describes the optional **legacy native Rust** workflow (`profile --timing`).
 
 ```
 profile ──> analyze ──> bridge ──> record ──> port.rs ──> diff ──> bench ──> shadow ──> gate
@@ -58,7 +62,7 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 | Step | Command | What it does |
 | --- | --- | --- |
 | All in one | `python-anything go --agent claude -- python3 app.py` | The hot-path loop end to end: profile, pick the outermost portable function (batched where `profile` says so), bridge it into `rust/<function>-rs`, record generated cases plus the calls the run makes, hand `src/port.rs` to the agent (`claude`, `codex`, or any command reading a prompt on stdin; without `--agent` it writes `TASK.md` and stops), then build, diff, gate and bench, and `enable` only when all pass and the port is not slower as its callers call it (otherwise it says where the speed is: the batch class to call from the loop, or the caller to port with it). Run it again after porting by hand: finished steps are kept |
-| 0. Profile | `python-anything profile <repo> -- node bench.mjs` | Runs a real workload under the language's profiler (node, cProfile, `go test` pprof, JFR, a Ruby tracer): hot functions by inclusive time, their callers, and which loops to batch; flags code that is already compiled (numba, Cython, JAX), where Rust gains little, and time spent waiting (child processes, and in Python sleeps, sockets, locks, queues and thread joins), which porting does not shorten; it says how long the run was and warns when it is short, and a function under 5% of the run, or any function of a run under 100 ms, is not advised as "port it" |
+| 0. Profile | `python-anything profile <repo> --timing -- node bench.mjs` | Runs a real workload under the language's profiler (node, cProfile, `go test` pprof, JFR, a Ruby tracer): hot functions by inclusive time, their callers, and which loops to batch; flags code that is already compiled (numba, Cython, JAX), where Rust gains little, and time spent waiting (child processes, and in Python sleeps, sockets, locks, queues and thread joins), which porting does not shorten; it says how long the run was and warns when it is short, and a function under 5% of the run, or any function of a run under 100 ms, is not advised as "port it" |
 | 1. Plan | `python-anything analyze <repo>` | Units, port order, risks with `file:line`, bridge per unit, dependency-to-crate fit, best first ports with why each was picked, the public API; the published code by default, `--package`, `--include`, `--exclude` to choose; `--whole-app` adds entry points and shape, every dependency (imported or declared) with its crate, pieces (units that import each other move together) and numbered decisions with a recommended answer |
 | 2. Bridge | `python-anything bridge <repo> <unit>` | Crate with the bindings (`lib.rs`, plus the wrapper the source language loads) and stubs to port (`port.rs`); `--batch fn:param` adds a class that keeps many `param` values in Rust; `--as-json T` bridges a type parameter the app only fills with data as JSON values |
 | 3. Record | `python-anything record <crate>` | Runs the original on generated edge cases (non-ASCII, emoji, `-0`, `NaN`, ints where floats are expected, ...) and on every semantic trap in every parameter (string length and case, signed division, overflow edges, float printing, map and sort order), and saves `cases.jsonl`; a string argument of an `--inputs` case that holds JSON, or base64 or base64url JSON, also gets cases with each inner value changed and encoded back the same way (dates in the shapes JS, Python and others parse, numbers, strings); `--from-tests -- npx jest` (or `-- pytest`) also records every call the original's own test suite makes; `--float-tolerance 1e-9` lets floats match within that share for numeric code; `--pin-clock` (TS/JS with napi, Python) sets `TZ=UTC` for the original and the port and fixes the clock and random numbers during record and diff (`Date.now()`, `new Date()`, `Math.random` in JS; `time.time()`, `time.time_ns()`, `datetime.now()`/`today()`, `datetime.utcnow()`, `date.today()` and `random` in Python), and `src/port/pinned.rs` gives the port the same ones (`pinned::now_ms()`, `pinned::now_secs()`, `pinned::random()` for `random.random()`, and `pinned::randbelow()`/`getrandbits()` for `randint`, `randrange`, `choice` and `shuffle`). For TS/JS, Python, Ruby, Go, Java, Kotlin, PHP and C# functions it also keeps what each call did besides returning: the arguments after it (`args_after`, only when they changed) and what it wrote to standard output (`stdout`), marked `"post": true` ([What a call is compared on](#what-a-call-is-compared-on)); a TS/JS or Python class is explored: every method is called in every state the class reaches, and each transition is recorded followed by the calls that tell the state it reaches from every other state (`--explore-states`, `--explore-depth`; [Every state of a class](#every-state-of-a-class)). It prints, per function, its cases, how many threw and its three most frequent errors, and warns about a function that threw on more than a third of its cases. `recorded-from.json` keeps the command line and the folder it ran from (`invocation`), the runtime (for TS/JS also V8, ICU, Unicode, tz and CLDR versions and the `Intl` locale), the time zone and the locale variables; `record --again <crate>` runs that command again; each case it did not generate keeps where it came from in a `from` field (the `--inputs` file and line, the test name and file:line for `--from-tests`, which also captures Ruby suites with `-- bundle exec rspec`, or the `fuzz` seed and round) |
@@ -255,11 +259,11 @@ of a mutator and a printer and expects `diff` to fail (`src/lang/effects.rs`, `o
 ## Hot paths: keep the data in Rust
 
 A port called once per item pays the bridge once per item, and loses to a JIT. What wins is
-moving the loop: `profile` finds it, and `--batch` generates a class that takes the items once
+moving the loop: `profile --timing` finds it, and `--batch` generates a class that takes the items once
 and runs the function over all of them per call, on all cores, with typed-array results.
 
 ```sh
-python-anything profile ../x18n -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
+python-anything profile ../x18n --timing -- node --experimental-strip-types $PWD/demo/x18n-search/search.ts .
 # -> fuzzyScore: a quarter of the run, called per key by `matched`: batch it
 python-anything bridge ../x18n packages/core/src/fuzzy.ts --batch fuzzyScore:text
 ```

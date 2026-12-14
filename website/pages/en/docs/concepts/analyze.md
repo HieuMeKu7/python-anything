@@ -1,27 +1,41 @@
 ---
 title: Profile and analyze
-description: Use start_here to choose a Python port by readiness, or profile a native workload.
+description: Choose TS/JS units by readiness or by observed calls in a real Node workload.
 ---
 
 # Profile and analyze
 
 Run `python-anything analyze . --json` and review `start_here` in order. The default
-[Python loop](/docs/concepts/go) uses this order, not a timing profile. The profiler
-below belongs to the legacy native workflow.
+[Python loop](/docs/concepts/go) uses this order. To see which units a trusted workload
+actually uses, run:
 
-## Profile: find what is worth moving
+```sh
+python-anything profile . --json -- node workload.mjs
+```
+
+`profile` runs a real workload in the repository, outside a sandbox, with
+`PYTHON_ANYTHING_MODE=old`. It ranks analyzed TS/JS units by observed Node function calls
+(including internal calls), not by time. Python, Go, Java, Ruby, C, Kotlin, PHP, C#,
+PowerShell and Swift have no call-count mode. The report does not change `go` or record cases.
+
+Run the original sources directly. The JSON lists calls by unit and function, units with
+no observed calls and repository scripts outside the analysis. It does not map bundles back
+to source. A failed workload, missing or invalid V8 coverage, or no attributed calls stops
+the command. No observed calls does not mean the unit is unused.
+
+## Native timing
 
 When the goal is speed, measure before choosing anything:
 
 ```sh
-python-anything profile <repo> -- node bench.mjs      # or: python3 bench.py, ruby bench.rb,
+python-anything profile <repo> --timing -- node bench.mjs      # or: python3 bench.py, ruby bench.rb,
                                                     #     java -cp out Main, go test -run X -bench . ./pkg
 ```
 
-`profile` runs a real workload under the language's profiler (node, cProfile, `go test` pprof, JFR, a Ruby tracer) and lists hot functions by inclusive time, their callers, and which loops to batch. It runs TS/JS, Python, Go, Java and Ruby workloads; Go profiles only through `go test`. For the others it stops and names the profiler to use instead: Instruments' Time Profiler on macOS or `perf record -g` on Linux for C, JFR (`jfr print --stack-depth 256`) for Kotlin, SPX or Xdebug's profiler for PHP, `dotnet-trace` for C#, `Measure-Command` for PowerShell (time one `pwsh` start first: when a tool starts a shell per command, start-up is the slow part), and Instruments' Time Profiler (or `perf record -g` on Linux) for Swift.
+`profile --timing` runs a real workload under the language's profiler (node, cProfile, `go test` pprof, JFR, a Ruby tracer) and lists hot functions by inclusive time, their callers, and which loops to batch. It runs TS/JS, Python, Go, Java and Ruby workloads; Go profiles only through `go test`. For the others it stops and names the profiler to use instead: Instruments' Time Profiler on macOS or `perf record -g` on Linux for C, JFR (`jfr print --stack-depth 256`) for Kotlin, SPX or Xdebug's profiler for PHP, `dotnet-trace` for C#, `Measure-Command` for PowerShell (time one `pwsh` start first: when a tool starts a shell per command, start-up is the slow part), and Instruments' Time Profiler (or `perf record -g` on Linux) for Swift.
 
 - A small function called once per item is **not** worth porting alone: one call into Rust costs more than its work, and JITs (V8, the JVM, Go) run it in nanoseconds. Port it together with its callers, or [batch it](/docs/concepts/batches). The advice line says which, with the exact command.
-- Code that is already compiled (numba `@njit`, Cython, `@jax.jit`) runs as machine code: a Rust port gains little speed. `profile` lists it under "Already compiled".
+- Code that is already compiled (numba `@njit`, Cython, `@jax.jit`) runs as machine code: a Rust port gains little speed. `profile --timing` lists it under "Already compiled".
 
 ## Analyze: plan the port
 

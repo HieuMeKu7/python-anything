@@ -35,7 +35,7 @@ python-anything go --agent claude -- python3 app.py
 | Step | What `go` does |
 | --- | --- |
 | Profile | Runs the command under the language's profiler ([Profile and analyze](/docs/concepts/analyze)) |
-| Pick | The outermost exported function of a portable unit that takes arguments: the loop, not the small call inside it. Where `profile` advises a batch, it bridges with `--batch` ([Batches and hot paths](/docs/concepts/batches)). `--function` picks another |
+| Pick | The outermost exported function of a portable unit that takes arguments: the loop, not the small call inside it. Where `profile --timing` advises a batch, it bridges with `--batch` ([Batches and hot paths](/docs/concepts/batches)). `--function` picks another |
 | Bridge | That function alone, into `rust/<function>-rs`; the unit's other functions stay in the original |
 | Record | Generated cases plus the real calls the command makes |
 | Port | Writes `TASK.md` and hands `src/port.rs` to the agent: `claude`, `codex`, or any command that reads a prompt on stdin. Failing cases go back to it, up to `--rounds` turns. Without `--agent` it stops here; port it yourself and run the same command again |

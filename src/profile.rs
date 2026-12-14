@@ -1,4 +1,5 @@
-//! `profile`: run a real workload under the language's own profiler and say what to port.
+//! `profile` ranks observed calls in [`usage`]. `profile --timing` and the legacy
+//! native loop run a real workload under the language's own profiler.
 //!
 //! Porting a leaf function rarely pays: each call into Rust costs more than the leaf's work.
 //! What pays is moving a hot loop with its callers, keeping data on the Rust side, and using all
@@ -14,6 +15,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::lang::Lang;
+
+pub mod usage;
 
 pub const SCHEMA: &str = "python-anything/profile@1";
 
@@ -429,7 +432,12 @@ pub fn profile_for(
 ) -> Result<Report> {
     // The command to suggest, with the repository as the person gave it: copied as printed, it
     // runs the same subcommand on the same folder.
-    let rerun = format!("python-anything {caller} {}", crate::app::cli_path(root));
+    let sub = if caller == "profile" {
+        "profile --timing"
+    } else {
+        caller
+    };
+    let rerun = format!("python-anything {sub} {}", crate::app::cli_path(root));
     if command.is_empty() {
         bail!("give the workload to run after `--`, e.g. `{rerun} -- node bench.mjs`");
     }
@@ -486,7 +494,29 @@ pub fn profile_for(
 /// each on its own thread) never read each other's profiles. It goes when dropped, on an error
 /// too.
 fn work_dir() -> Result<crate::harness::Scratch> {
-    Ok(crate::harness::Scratch(crate::app::temp_dir("profile")?))
+    // Coverage can contain source maps with embedded source code. Create a
+    // private directory atomically and never remove an existing directory.
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    let base = std::path::absolute(std::env::temp_dir())?;
+    loop {
+        let dir = base.join(format!(
+            "python-anything-profile-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match builder.create(&dir) {
+            Ok(()) => return Ok(crate::harness::Scratch(dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e).context("creating the private profile directory"),
+        }
+    }
 }
 
 /// A frame's file: repository-relative, or absolute for user code elsewhere (a workload

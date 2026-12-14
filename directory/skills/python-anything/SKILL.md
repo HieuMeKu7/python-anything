@@ -14,6 +14,9 @@ Never run untrusted code without the user's approval.
 
 1. Run `python-anything analyze <repo> --json`. Read the first suitable unit in `start_here`
    order and its risks. This is a readiness ranking, not a speed ranking.
+   To compare usage, run `python-anything profile <repo> --json -- node workload.mjs`
+   only with an approved, trusted workload. This ranks units by observed calls in original
+   TS/JS, including internal calls. Missing counts do not prove code is unused.
 2. For a manual rollout, `python-anything bridge <repo> <unit> --kind py-worker` (the default)
    creates `python/<unit>-py/`. Use `--out` if the project already owns `python/`.
    Run `python-anything record <port>` **before** editing. Cases are evidence, not a test
@@ -100,7 +103,7 @@ python-anything go -- python3 app.py          # build, diff, gate, and enable wh
 ```
 
 It picks the outermost exported function of a portable unit that takes arguments, batched where
-`profile` advises it (`--function` picks another), and records generated cases plus the calls the
+`profile --timing` advises it (`--function` picks another), and records generated cases plus the calls the
 workload makes. You are the agent: port only that function, and do not pass `--agent` (that hands
 the port to another agent process). `go` switches the unit on only when every case matches, gate
 passes and `bench` shows it is not slower as its callers call it; a `slower` stage names the
@@ -113,19 +116,19 @@ to the user. `python-anything report <crate>` then writes
 When the goal is speed, measure before choosing anything:
 
 ```sh
-python-anything profile <repo> -- node bench.mjs      # or: python3 bench.py, ruby bench.rb,
+python-anything profile <repo> --timing -- node bench.mjs      # or: python3 bench.py, ruby bench.rb,
                                                 #     java -cp out Main, go test -run X -bench . ./pkg
 ```
 
 It runs a real workload under the runtime's own profiler and lists hot functions with their
 callers and advice. Go profiles only through `go test`. C, Kotlin, PHP, C#, PowerShell and Swift
-are not supported: `profile` refuses them and names the profiler to use instead (`perf` for C).
+are not supported: `profile --timing` refuses them and names the profiler to use instead (`perf` for C).
 
 - A small function called once per item is **not** worth porting alone: one call into Rust costs
   more than its work, and JITs (V8, the JVM, Go) run it in nanoseconds. Port it together with its
   callers, or batch it (step 2b). The advice line says which, with the exact command.
 - Code that is already compiled (numba `@njit`, Cython, `@jax.jit`) runs as machine code: a Rust
-  port gains little speed. `profile` lists it under "Already compiled" and says so in the advice of
+  port gains little speed. `profile --timing` lists it under "Already compiled" and says so in the advice of
   every hot function that calls it; tell the user before porting it for speed.
 - If the user only wants a migration, skip to step 1.
 
