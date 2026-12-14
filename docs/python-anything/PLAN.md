@@ -176,7 +176,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `selftest` | RETARGET | Plants wrong Python ports instead of wrong Rust ports. |
 | `report` | RETARGET | No speedup line; card shows cases matched, fallback rate, on or off. |
 | `clean` | LATER | Cleans the shared cargo cache. Becomes "remove the shared venv cache" if one is added. |
-| `package` | LATER | Becomes a pure-Python wheel (one `pyproject.toml`, no per-platform builds), much simpler than today. |
+| `package` | RETARGET | Run gate and build one local pure-Python wheel from the port's `pyproject.toml`. No per-platform builds, downloads or publication. |
 | `app record` / `app replay` / `app drift` / `app shadow` | KEEP | Black-box CLI and HTTP recording; already language-neutral. |
 | `app front-door` / `app wire` / `app lift` | LATER | Generate a Rust binary today; a Python entry point later. |
 | `mcp` | RENAME | Tool names and descriptions. |
@@ -284,7 +284,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `mismatch.rs` | 1962 | KEEP | Add "Python int vs float" and "code points vs UTF-16" to the likely-cause groups later. |
 | `nested.rs` | 604 | KEEP | |
 | `node_engines.rs` | 302 | KEEP | |
-| `package.rs`, `package/cli.rs` | 1426 + 905 | LATER | |
+| `package.rs`, `package/cli.rs` | 1426 + 905 | RETARGET | `package/wheel.rs` and `package/wheel.py` handle py-worker; keep the native layouts. |
 | `path_params.rs` | 60 | KEEP | |
 | `pin.rs` | 475 | RETARGET | Section 6. |
 | `port_map.rs` | 1916 | RENAME | |
@@ -560,7 +560,11 @@ instead of warning.
 diff half and a `selftest` entry. Suggested order by likely demand for a Python target: Ruby,
 PHP, PowerShell, Go, Java and Kotlin, C#, C, Swift.
 
-**Later, by decision:** `package` as a pure-Python wheel; whole apps (front door as a Python entry
+**Local wheels.** For a py-worker project, `package` checks a nonempty exact replay and
+stable package inputs, then writes one `py3-none-any` wheel. The integration test installs
+it offline and imports the port from an isolated environment.
+
+**Later, by decision:** whole apps (front door as a Python entry
 point, `wire`, `lift`); `new` / `spec`; Python as a source; `bench` as a slowdown budget; a
 usage-based `profile`.
 

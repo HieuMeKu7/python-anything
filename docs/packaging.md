@@ -1,5 +1,33 @@
 # Ship a port as a package
 
+## Pure Python (py-worker)
+
+`package` runs gate again on the current port, including tests and the original's held-out
+checks. Use a trusted project. The replay must be nonempty and exact under the recording's
+error-message policy: no float tolerance, ignored key order, known differences, listed
+failures or dropped inputs. Changed package inputs during verification stop the build.
+`--dry-run` previews the filename without running gate or writing files.
+
+```sh
+python-anything package python/text-py
+# In a fresh virtual environment:
+python -m pip install --no-index --no-deps python/text-py/package/text_py-0.1.0-py3-none-any.whl
+python -I -c 'import text_py; print(text_py.__file__)'
+```
+
+The port's existing `pyproject.toml` supplies its distribution name, version, summary and
+Python requirement. `--name` changes only the distribution name, not the import. Change
+`--version` (MAJOR.MINOR.PATCH) or `--out` to keep a different wheel of the same name.
+Unlike native outputs, the only artifact is one wheel, with no per-platform build,
+project build hook, install, download or upload.
+
+This path supports the generated static, dependency-free project (`>=3.10`). It includes
+the import package's Python modules and typing markers and the pinned `_pyjs` runtime,
+not test infrastructure, the worker, wrappers or recordings. Hidden files and bytecode
+caches are skipped. Links, native libraries and unsupported package data are refused.
+
+## Native targets
+
 Once a port passes `gate`, `python-anything package <crate>` lays it out the way end users install
 Rust extensions: maturin wheels for Python, napi-rs's per-platform npm packages for Node, one npm
 package for wasm, and for a whole Node CLI's front door, an npm command backed by a binary per
@@ -30,7 +58,7 @@ that only panics (`--dry-run` still lists what it would write). For napi and was
 recorded cases through the package it just wrote, with `PYTHON_ANYTHING_MODE=new` so the loader
 cannot fall back to the original, and fails on a case that differs; the printed notes say
 `Verified: all N recorded cases ...`, or `Not verified: ...` when there are no recorded cases or no
-binary for this machine. A wheel is not built or run by `package`; its note says so.
+binary for this machine. For PyO3 a wheel is not built or run by `package`; its note says so.
 
 ## Python (PyO3)
 

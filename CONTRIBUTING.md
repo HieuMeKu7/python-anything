@@ -129,7 +129,8 @@ container. While you work, and when a port you are making needs a fix in python-
   - `tests/js_compat.rs`: `crates/js-compat/src/json.rs` is the generated `src/js.rs`
     (`UPDATE_JS_COMPAT=1` copies it).
   - `tests/switch.rs`: `enable` and `disable` on real source files.
-  - `tests/package.rs`: `package` layouts and an installed napi port.
+  - `tests/package.rs`: native `package` layouts and an installed napi port.
+  - `tests/package_wheel.rs`: local py-worker wheels, installed offline in a disposable venv.
   - `tests/doctor.rs`: `doctor --json` and its exit code.
   - `tests/report.rs`: what the plan says about units you cannot start with.
   - `tests/card.rs`: `report` (`card::report`) end to end on a built N-API crate.

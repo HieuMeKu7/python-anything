@@ -41,6 +41,11 @@ holds the audit log, project rules, map and obligations. Until a file exists the
 reads its previous copy in `rust/`. The first append preserves that history and leaves the
 old file alone. A custom `--out` does not claim the repository’s `python/` folder.
 
+For a trusted port, `python-anything package python/text-py` runs gate again and writes
+`python/text-py/package/text_py-0.1.0-py3-none-any.whl` with the import package and its
+pinned `_pyjs`. [Install the wheel locally](docs/packaging.md#pure-python-py-worker)
+without the worker, Node or the original project. Nothing is published.
+
 ## Check a Ruby module function
 
 Use Ruby 3+, Python 3.10+ and the same Python gate tools. Request
@@ -295,6 +300,7 @@ Shopify did not use Python Anything. It is the same approach, packaged for your 
 | `python-anything bench <crate>` | Time the original and Rust on the recorded cases, bridge included; names the load average and Node version and warns when either is off |
 | `python-anything fuzz <crate>` | Fresh inputs through both sides: what the recording did not cover |
 | `python-anything gate <crate>` | Check the recording, behavior, build, tests and review decisions |
+| `python-anything package <crate>` | Gate a Python worker and build a local pure-Python wheel |
 | `python-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `python-anything enable` / `disable <crate>` | Switch callers to Rust, or back |
 | `python-anything report <crate>` | `REPORT.md` and a card for a pull request |
