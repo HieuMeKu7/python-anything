@@ -1,13 +1,13 @@
 > **python-anything** is a fork of [rust-anything](https://github.com/erkamyaman/rust-anything)
 > by Erkam Yaman (MIT). It keeps the same loop (record the original, port one unit, diff, gate)
-> but writes pure Python for TS/JS and, on request, supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions.
+> but writes pure Python for TS/JS and, on request, supported Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions.
 > Work in progress: see
 > [HANDOFF.md](HANDOFF.md) for what works today and
 > [docs/python-anything/PLAN.md](docs/python-anything/PLAN.md) for the plan.
 
 <h1 align="center">Python Anything</h1>
 
-<p align="center"><b>Check a Python port against the original TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift.</b></p>
+<p align="center"><b>Check a Python port against the original TS/JS, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift.</b></p>
 
 Your coding agent writes Python. Python Anything records how the original behaves, replays the same
 inputs against the port and shows you where the two differ. It runs locally, with no account or
@@ -49,6 +49,15 @@ without the worker, Node or the original project. Nothing is published.
 To choose a TS/JS unit by use, run `python-anything profile . --json -- node workload.mjs`
 with a trusted workload. It ranks analyzed units by observed function calls in the original,
 not CPU time. [How counts work](docs/python-anything/profile.md) explains what is included.
+
+## Check a replacement for a Python function
+
+`python-anything bridge . arithmetic.py --kind py-worker` verifies an independent
+Python implementation of supported annotated functions. Record the original
+before editing the port. Distinguish bool, int and float results, signed zero,
+and the exact class and arguments of built-in exceptions. The default remains
+PyO3; the Python worker does not switch callers. See the
+[example and limits](docs/python-anything/worker.md#python-source-verify-an-independent-replacement).
 
 ## Check a Ruby module function
 

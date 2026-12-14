@@ -237,7 +237,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `codegen_kotlin.rs` | 11 | LATER | |
 | `codegen_php.rs` | 1239 | LATER | |
 | `codegen_powershell.rs` | 705 | LATER | |
-| `codegen_py.rs` | 3445 | LATER | PyO3 bindings for a Python source; Python source is out of scope. |
+| `codegen_py.rs` | 3445 | KEEP | Native PyO3 stays the default. The explicit Python source worker uses `py_worker/python.rs`. |
 | `codegen_ruby.rs` | 1903 | LATER | |
 | `codegen_swift.rs` | 1098 | LATER | |
 | `codegen_tswire.rs` | 1117 | LATER | Binary wire, a speed feature. |
@@ -388,7 +388,7 @@ source language.
 **`enable.rs`.** The marked block it inserts in each original TS/JS file rebinds the exports to
 the unit's `index.cjs`, which starts the Python worker. `disable` still removes exactly those
 lines. `original_only` (which keeps the original's side unpatched during `record` and `diff`) is
-unchanged. PowerShell and Python sources are LATER.
+unchanged. The explicit PowerShell and Python workers verify replacements without switching callers.
 
 **`shadow.rs`.** The generated drop-in imports the original and `index.cjs`, returns the
 original's result, and logs mismatches; `--sample`, `--until`, `--side-effects` and the journal
@@ -596,6 +596,8 @@ Python unit with an independent, pure Python implementation. Keep PyO3 as the de
 3. Verify through the CLI: unchanged evidence, fresh held-out calls, gate and selftest,
    deliberate wrong implementations and native regressions. Document the supported subset;
    do not imply arbitrary Python, side effects or application switching are covered.
+
+See the [Python-source example and exact limits](worker.md#python-source-verify-an-independent-replacement).
 
 **By decision, usage-based `profile`:** rank units in a trusted original Node workload by
 observed calls. This optional step does not reorder `go` or write recordings.

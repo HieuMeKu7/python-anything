@@ -47,7 +47,7 @@ impl Default for Pin {
 /// native port that can read environment variables.
 pub fn supported(m: &Manifest) -> bool {
     match m.language {
-        Lang::Python => true,
+        Lang::Python => m.kind == Kind::Pyo3,
         Lang::Ts => matches!(m.kind, Kind::Napi | Kind::PyWorker),
         _ => false,
     }

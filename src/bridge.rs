@@ -2014,6 +2014,7 @@ fn parse_batches(specs: &[String], flag: &str) -> Result<Vec<crate::codegen_batc
 fn ensure_batch_support(lang: crate::lang::Lang, kind: Kind, flag: &str) -> Result<()> {
     use crate::lang::Lang;
     let unsupported = match lang {
+        Lang::Python if kind == Kind::PyWorker => Some("Python worker"),
         Lang::C | Lang::Php | Lang::Csharp | Lang::Powershell | Lang::Swift => Some(lang.name()),
         _ if kind == Kind::CAbi => Some(Lang::C.name()),
         _ => None,
@@ -2921,6 +2922,12 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         | Bridge::SwiftFfi => Kind::Ffi,
         _ => Kind::Napi,
     });
+    if kind == Kind::PyWorker && lang == crate::lang::Lang::Python {
+        anyhow::ensure!(
+            unit.files.len() == 1,
+            "the Python worker needs one source file: name a single .py module"
+        );
+    }
     if !opts.batch.is_empty() {
         ensure_batch_support(lang, kind, batch_flag)?;
     }
@@ -2969,6 +2976,13 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
             };
             if kind == Kind::PyWorker {
                 match lang {
+                    crate::lang::Lang::Python => {
+                        anyhow::ensure!(
+                            foreign_classes.is_empty(),
+                            "the Python worker does not bridge classes"
+                        );
+                        crate::py_worker::python::prepare(&text, &mut functions)?;
+                    }
                     crate::lang::Lang::Php => crate::codegen_php::py_source(&mut functions, &text),
                     crate::lang::Lang::Powershell => {
                         crate::codegen_powershell::py_source(&mut functions, &text);
@@ -3276,7 +3290,7 @@ pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
         allocator: opts.allocator,
         float_tolerance: None,
         ignore_key_order: false,
-        messages: false,
+        messages: lang == crate::lang::Lang::Python && kind == Kind::PyWorker,
         no_messages: false,
         end_state: None,
         domain: Default::default(),

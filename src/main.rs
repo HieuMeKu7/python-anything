@@ -30,8 +30,8 @@ use python_anything::{
     // usage line and error, and the saved website help would differ by platform.
     bin_name = "python-anything",
     version,
-    about = "Rewrite TypeScript/JavaScript or supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions in pure Python, one verified piece at a time",
-    after_help = "Python ports (TS/JS by default, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
+    about = "Rewrite TypeScript/JavaScript or supported Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift functions in pure Python, one verified piece at a time",
+    after_help = "Python ports (TS/JS by default, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift with --kind py-worker): bridge -> record -> port <name>_py/port.py -> build -> diff -> gate\nThe Rust targets (`--kind napi` or `wasm`, other source languages) keep rust-anything's loop: port src/port.rs, then shadow"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ struct Cli {
 enum KindArg {
     Napi,
     Wasm,
-    /// A pure-Python port of a TS/JS unit or supported C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift functions.
+    /// A pure-Python port of a TS/JS unit or supported Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift functions.
     PyWorker,
 }
 
@@ -95,14 +95,15 @@ enum Cmd {
         #[arg(long, value_name = "GLOB")]
         exclude: Vec<String>,
     },
-    /// 2. Scaffold a port for one unit: a Python package for TS/JS, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift, or a Rust crate.
+    /// 2. Scaffold a port for one unit: a Python package for TS/JS, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift, or a Rust crate.
     Bridge {
         /// Repository root.
         root: PathBuf,
         /// Unit id from `analyze`, or a source file inside a unit to bridge on its own.
         unit: String,
         /// TS/JS units: py-worker (default), napi or wasm. Request py-worker explicitly for
-        /// supported Ruby module functions, typed PHP functions and, on Unix, C scalar
+        /// annotated Python functions (PyO3 by default), supported Ruby module functions,
+        /// typed PHP functions and, on Unix, C scalar
         /// functions using int32_t or uint32_t, Go int64 functions, Java (String) -> int
         /// methods, one Kotlin @JvmStatic object method
         /// (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions,
@@ -166,7 +167,7 @@ enum Cmd {
         #[arg(long, default_value_t = 200)]
         count: usize,
         /// Extra cases: JSONL of `{"fn": name, "args": [...]}`, plus `"kwargs": {...}` for Python
-        /// and Ruby arguments passed by keyword.
+        /// and Ruby arguments passed by keyword. Python source workers are positional only.
         #[arg(long)]
         inputs: Option<PathBuf>,
         /// Import the original from this JS module (e.g. built output) instead of the TS source.
@@ -201,7 +202,8 @@ enum Cmd {
         /// Save "do not compare error text", undoing an earlier `--messages`. In Go and C an error
         /// then matches any error the port returns for the same case (a Go sentinel still has to
         /// be the same one). Native Swift still checks type and enum case. Swift Python
-        /// workers also check the associated integer. Elsewhere errors match on their class.
+        /// workers also check the associated integer. Python source workers always compare
+        /// exception classes, messages and typed arguments and refuse this flag.
         #[arg(long, overrides_with = "messages")]
         no_messages: bool,
         /// Also record every call the original's own test suite makes to the unit's functions:
@@ -1868,6 +1870,15 @@ fn run() -> Result<ExitCode> {
             let float_tolerance = float_tolerance
                 .map(|t| python_anything::tolerance::check_bounded(t, allow_large_tolerance))
                 .transpose()?;
+            if let Ok(m) = bridge::Manifest::load(&crate_dir) {
+                python_anything::py_worker::check_record_policy(
+                    &m,
+                    no_messages,
+                    float_tolerance,
+                    ignore_key_order,
+                    from_tests,
+                )?;
+            }
             let mut _run_inputs = python_anything::from_tests::RunInputsGuard::new(&crate_dir);
             let mut captured_inputs = None;
             let inputs = if from_tests {

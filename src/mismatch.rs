@@ -733,7 +733,9 @@ fn locate_result(expected: &Value, actual: &Value) -> At {
         },
         (_, _, Some(e), Some(a)) => {
             fn class(side: &Value) -> Option<&str> {
-                side.get("error_type").and_then(Value::as_str)
+                side.get("error_type")
+                    .or_else(|| side.get("exception"))
+                    .and_then(Value::as_str)
             }
             if let Some(want) = class(expected)
                 && !class_agrees(
@@ -749,6 +751,18 @@ fn locate_result(expected: &Value, actual: &Value) -> At {
                     expected_type: Some(want.into()),
                     actual_type: Some(class(actual).unwrap_or("none").into()),
                     ..At::new("value")
+                };
+            }
+            // Python worker exceptions can have identical wording even when
+            // their typed arguments differ. Serialization preserves -0.0 too.
+            if let (Some(want), Some(got)) =
+                (expected.get("exception_args"), actual.get("exception_args"))
+                && serde_json::to_vec(want).ok() != serde_json::to_vec(got).ok()
+            {
+                return At {
+                    channel: "throw".into(),
+                    cause: Some("exception arguments".into()),
+                    ..locate_in(want, got)
                 };
             }
             let at = locate_in(e, a);

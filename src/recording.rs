@@ -1548,6 +1548,8 @@ pub(crate) fn csharp_worker(m: &Manifest) -> bool {
 
 pub(crate) fn case_field(name: &str, manifest: Option<&Manifest>) -> bool {
     CASE_FIELDS.contains(&name)
+        || (matches!(name, "python_source" | "exception" | "exception_args")
+            && manifest.is_some_and(crate::py_worker::python::active))
         || (name == "c_scalar" && manifest.is_some_and(c_worker))
         || (name == "cs_int" && manifest.is_some_and(csharp_worker))
         || (matches!(name, "ps_pipeline" | "ps_stream") && manifest.is_some_and(powershell_worker))
@@ -1747,6 +1749,11 @@ fn go_tuple_problem(case: &Value, m: &Manifest) -> Option<&'static str> {
 pub(crate) fn field_problem(case: &Value, manifest: Option<&Manifest>) -> Option<String> {
     if let Some(field) = unknown_field_for(case, manifest) {
         return Some(unknown_field_message(&field));
+    }
+    if let Some(m) = manifest.filter(|m| crate::py_worker::python::active(m)) {
+        return crate::py_worker::python::observation(m, case)
+            .err()
+            .map(|e| e.to_string());
     }
     if let Some(m) = manifest.filter(|m| swift_worker(m)) {
         return crate::harness_swift::worker_observation(m, case)
@@ -2000,11 +2007,18 @@ pub fn verify(crate_dir: &Path, m: &Manifest, opts: VerifyOptions) -> Verificati
     };
     let dir = crate::app::cli_path(crate_dir);
     inspect_cases(&text, &mut v, m, opts.per_export, &dir);
-    let legacy = legacy_marked(crate_dir);
+    // Python-source workers have never had a legacy recording format.
+    let python_source = crate::py_worker::python::active(m);
+    let legacy = !python_source && legacy_marked(crate_dir);
     let saved: Option<Value> = std::fs::read_to_string(crate_dir.join(RECORDED_FROM))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok());
     let unverifiable = |what: &str| {
+        if python_source {
+            return format!(
+                "{what}; Python source workers require a fresh fingerprint and case hash: run `python-anything record {dir}`"
+            );
+        }
         format!(
             "{what}, so the recording cannot be verified: the original may have changed or \
              {} may have been edited. Run `python-anything record {dir}` again; only a recording \
@@ -2050,6 +2064,12 @@ pub fn verify(crate_dir: &Path, m: &Manifest, opts: VerifyOptions) -> Verificati
                 }
             } else {
                 match saved_snapshot(m, saved) {
+                    // An isolated diff may run without the original. A gate
+                    // must check it even when all finite inputs were recorded.
+                    None if python_source && opts.per_export => v.problems.push(format!(
+                        "Python source {} is unavailable; cannot verify the recording",
+                        m.unit
+                    )),
                     // `try_exists`: a parent folder that denies access makes `exists()` say
                     // false, which would read as an absent unit; only `Ok(false)` is absent.
                     None if !matches!(m.root.join(&m.unit).try_exists(), Ok(false)) => v.problems.push(format!(

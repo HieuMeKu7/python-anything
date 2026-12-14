@@ -32,7 +32,7 @@ const STATELESS_PROTOCOL_VERSION: &str = "2026-07-28";
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 const SERVER_INFO_KEY: &str = "io.modelcontextprotocol/serverInfo";
-const INSTRUCTIONS: &str = "Port TypeScript/JavaScript units to pure Python. For supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, select kind py-worker explicitly; verify without switching callers. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. For TypeScript/JavaScript use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.";
+const INSTRUCTIONS: &str = "Port TypeScript/JavaScript units to pure Python. For annotated Python functions (PyO3 by default), supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, select kind py-worker explicitly; verify without switching callers. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. For TypeScript/JavaScript use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.";
 
 pub fn serve() -> Result<()> {
     serve_io(std::io::stdin().lock(), std::io::stdout())
@@ -1047,11 +1047,11 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "bridge",
-            "description": "Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.",
+            "description": "Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For annotated Python functions (PyO3 by default), supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.",
             "inputSchema": { "type": "object", "properties": {
                 "root": { "type": "string", "description": "Repository root." },
                 "unit": { "type": "string", "description": "Unit id from analyze, or a source file inside a unit to bridge on its own." },
-                "kind": { "type": "string", "enum": ["py-worker", "napi", "wasm"], "description": "TS/JS: py-worker (default), napi or wasm. C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift: py-worker for Python verification; omit for the native bridge." },
+                "kind": { "type": "string", "enum": ["py-worker", "napi", "wasm"], "description": "TS/JS: py-worker (default), napi or wasm. Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift: py-worker for Python verification; omit for the native bridge." },
                 "out": { "type": "string", "description": "Output folder: <root>/python/<name> for py-worker, otherwise <root>/rust/<name>." },
                 "name": { "type": "string", "description": "Port name: <unit>-py for py-worker, otherwise <unit>-rs." },
                 "force": { "type": "boolean", "description": "Bridge a unit the plan marks blocked or keep." },
@@ -1077,13 +1077,13 @@ fn tool_schemas() -> Value {
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "count": { "type": "integer", "description": "Generated cases per function (default 200)." },
-                "inputs": { "type": "string", "description": "JSONL file of extra cases: {\"fn\": name, \"args\": [...]}, plus \"kwargs\": {...} for Python and Ruby arguments passed by keyword." },
+                "inputs": { "type": "string", "description": "JSONL file of extra cases: {\"fn\": name, \"args\": [...]}, plus \"kwargs\": {...} for native Python and Ruby arguments passed by keyword. Python source workers are positional only." },
                 "module": { "type": "string", "description": "JS only: import the original from this JS module instead of the TS source." },
                 "resolve_from": { "type": "string", "description": "Resolve npm packages from this folder's node_modules." },
                 "float_tolerance": { "type": "number", "description": "Numeric code: floats match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the crate for diff and gate; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding." },
                 "allow_large_tolerance": { "type": "boolean", "description": "Allow a float_tolerance above 1e-6." },
                 "ignore_key_order": { "type": "boolean", "description": "Compare objects regardless of key order, now and in every later diff, gate, enable and report; false saves the opposite." },
-                "messages": { "type": "boolean", "description": "Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only, except in Go, C and Swift, whose errors match on their text. false saves the opposite, and in Go also lets an error match any error (a recorded sentinel still has to agree) and in native Swift compares the type and enum case only. Swift Python workers still compare the associated integer. Ask the user before setting it to false." },
+                "messages": { "type": "boolean", "description": "Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only, except in Go, C and Swift, whose errors match on their text. false saves the opposite, and in Go also lets an error match any error (a recorded sentinel still has to agree) and in native Swift compares the type and enum case only. Swift Python workers still compare the associated integer. Python source workers always compare the exception class, message and typed arguments and refuse false. Ask the user before setting it to false." },
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
                 "test_command": { "type": "array", "items": { "type": "string" }, "description": "TS/JS, Python or Ruby: also record every call the original's own test suite makes to the unit's functions, e.g. [\"npx\", \"jest\"], [\"pytest\"] or [\"bundle\", \"exec\", \"rspec\"]. Runs in the original's folder." },
                 "profile": { "type": "string", "enum": ["host", "android"], "description": "Record on this machine (default) or on a connected Android device (JVM crates)." },
@@ -1795,6 +1795,15 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 !sandbox || test_command.is_empty(),
                 crate::from_tests::not_sandboxed("sandbox", "test_command")
             );
+            if let Ok(m) = bridge::Manifest::load(&crate_dir) {
+                crate::py_worker::check_record_policy(
+                    &m,
+                    messages == Some(false),
+                    float_tolerance,
+                    ignore_key_order == Some(true),
+                    !test_command.is_empty(),
+                )?;
+            }
             let mut _run_inputs = crate::from_tests::RunInputsGuard::new(&crate_dir);
             let mut captured_inputs = None;
             let captured = if test_command.is_empty() {
@@ -2755,7 +2764,7 @@ mod tests {
         );
         assert_eq!(
             instructions,
-            "Port TypeScript/JavaScript units to pure Python. For supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, select kind py-worker explicitly; verify without switching callers. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. For TypeScript/JavaScript use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift."
+            "Port TypeScript/JavaScript units to pure Python. For annotated Python functions (PyO3 by default), supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, select kind py-worker explicitly; verify without switching callers. Read rules, then analyze -> bridge (py-worker) -> record -> implement <package>/port.py -> build -> diff -> gate. Use brief and explain for signatures and JS semantics. Never edit evidence or mark a port done before gate passes. For TypeScript/JavaScript use shadow before enable; disable rolls back. go without a workload prepares the next unit and switches it on only after verification. Legacy Rust targets: TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift."
         );
     }
 

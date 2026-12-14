@@ -1,6 +1,6 @@
 //! Source-language fixtures run against real, immutable recordings.
 //! Change only the Python implementation, and verify each specific mismatch.
-use super::{Crate, Options, Row, Status, judge, setup, spec};
+use super::{Crate, Options, Row, Status, judge, setup, worker_spec};
 use crate::{harness, lang::Lang};
 use anyhow::{Result, ensure};
 use serde_json::Value;
@@ -101,7 +101,7 @@ fn trial(c: &Crate, suite: &Suite, t: &Trial) -> Result<(String, String)> {
         .iter()
         .find(|k| k.name == "held-out" && k.passed && matched_inputs.is_match(&k.detail))
         .ok_or_else(|| anyhow::anyhow!("no matching held-out inputs: {g:?}"))?;
-    if t.id == "wrong-types" && g.failed == ["types"] {
+    if matches!(t.id, "wrong-types" | "py-source-wrong-types") && g.failed == ["types"] {
         ensure!(
             g.checks
                 .iter()
@@ -117,7 +117,7 @@ fn trial(c: &Crate, suite: &Suite, t: &Trial) -> Result<(String, String)> {
 }
 
 pub(super) fn run(suite: &Suite, scratch: &Path, opts: &Options) -> Result<Vec<Row>> {
-    let c = setup(scratch, &spec(suite.lang))?;
+    let c = setup(scratch, &worker_spec(suite))?;
     let mut rows = Vec::new();
     for t in suite.trials {
         if !opts.only.is_empty() && !opts.only.iter().any(|id| id == t.id) {

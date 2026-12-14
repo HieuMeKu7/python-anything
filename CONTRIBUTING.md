@@ -199,6 +199,7 @@ container. While you work, and when a port you are making needs a fix in python-
     native recording refusal, strict selftest and nonempty held-out comparisons on Unix.
   - `tests/powershell.rs`: a PowerShell module bridged, recorded, diffed, gated and enabled;
     skipped without `pwsh` 7.4+.
+  - `tests/python_worker.rs`: Python source to a separate Python implementation; exact values, typed failures, isolation and held-out replay.
   - `tests/swift_worker.rs`: opt-in Swift scores worker, explicit bindings,
     compiled defaults, exact integer and enum results, typed failures, native
     trap isolation, strict selftest and a seeded Python gate.

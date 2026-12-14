@@ -1,5 +1,20 @@
 # Python ports
 
+## Opt in to a pure Python replacement
+
+For one trusted module with annotated synchronous, pure functions, run
+`python-anything bridge <repo> <file.py> --kind py-worker`. Keep the default
+PyO3 path below for native callers. Use positional calls only: signed 64-bit
+int, finite float, bool, str, None, nullable scalars and one-level typed
+lists. No classes, mutation, printing, decorators, defaults or keyword calls.
+Record the original first, then implement only the generated package's
+`port.py` and write tests. Do not delegate to the original or edit evidence.
+Run build, diff and gate. Match exact types, including bool vs int and the
+sign of zero, and the built-in exception class, message and typed arguments.
+Never use the worker to switch callers. See `python-anything explain worker`.
+
+## Native Python bridge
+
 The bridge is PyO3, and `enable` can switch the unit on in place. Types come from the hints; an
 unhinted parameter takes its default's type, else `f64` when the body uses it as a number, else
 `serde_json::Value`. These count: `-`, `/`, `//` and `**` with it; a comparison with a number literal

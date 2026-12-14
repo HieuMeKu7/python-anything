@@ -1,4 +1,4 @@
-//! The `py-worker` bridge: a TS/JS, Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C or Swift unit ported to pure Python.
+//! The `py-worker` bridge: a TS/JS, Python, Ruby, PHP, PowerShell, Go, Java, Kotlin, C#, C or Swift unit ported to pure Python.
 //!
 //! `bridge` writes a Python package with typed stubs (`<pkg>/port.py`), a pinned copy of `pyjs`
 //! (`<pkg>/_pyjs/`), a generated worker (`bridge/worker.py`) and a wrapper in the source
@@ -16,7 +16,27 @@ use crate::bridge::{JsOnly, Manifest, Outcome};
 use crate::lang::Lang;
 use crate::ts::exports::{ExportedClass, ExportedFn, Param};
 
+pub(crate) mod python;
 pub(crate) mod releases;
+
+/// Reject unsupported comparison overrides before editing a saved manifest
+/// or capturing inputs through the native test adapter.
+pub fn check_record_policy(
+    m: &Manifest,
+    no_messages: bool,
+    tolerance: Option<f64>,
+    ignore_order: bool,
+    from_tests: bool,
+) -> Result<()> {
+    if python::active(m)
+        && (no_messages || tolerance.is_some_and(|t| t != 0.0) || ignore_order || from_tests)
+    {
+        bail!(
+            "Python source workers require exact types, values and exception messages: omit --no-messages, --float-tolerance, --ignore-key-order and --from-tests; use positional --inputs"
+        );
+    }
+    Ok(())
+}
 
 /// The generated worker; `__PACKAGE__` and `__FUNCTIONS__` are filled in per port.
 const WORKER_PY: &str = include_str!("py_worker/worker.py");
@@ -162,7 +182,8 @@ pub(crate) fn class_reason(c: &ExportedClass) -> Option<&str> {
 pub(crate) fn stdio(language: Lang) -> bool {
     matches!(
         language,
-        Lang::Ruby
+        Lang::Python
+            | Lang::Ruby
             | Lang::Php
             | Lang::Powershell
             | Lang::Go
@@ -239,6 +260,9 @@ fn unsupported(m: &Manifest) -> Option<String> {
         let language = m.language.name();
         if !m.classes.is_empty() {
             return Some(format!("the {language} worker does not bridge classes"));
+        }
+        if m.language == Lang::Python {
+            return python::check(m).err().map(|e| e.to_string());
         }
         if m.language == Lang::Go {
             return crate::codegen_go::py_manifest_reason(m);
@@ -500,7 +524,9 @@ fn param_hint(p: &Param) -> String {
 
 /// `<pkg>/port.py`: one typed stub per export, to fill in.
 pub fn port_py(m: &Manifest) -> String {
-    let mut out = if m.language == Lang::Swift {
+    let mut out = if m.language == Lang::Python {
+        "\"\"\"Implement the pure Python functions here, without importing the original.\n\nPreserve exact scalar and list types and the original exception class and arguments.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\n\n".to_owned()
+    } else if m.language == Lang::Swift {
         format!(
             "\"\"\"The Python port of {}.\n\nSwift binds max before replay. Int? uses None for nil.\n\
              Return a signed 64-bit int, or raise ScoreError with the original case and payload.\n\"\"\"\n\n\
@@ -673,7 +699,9 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         .params
         .iter()
         .map(|p| {
-            let hint = if language == Lang::Swift && p.native_type.as_deref() == Some("Int") {
+            let hint = if language == Lang::Python {
+                python::hint(p.native_type.as_deref())
+            } else if language == Lang::Swift && p.native_type.as_deref() == Some("Int") {
                 // The only supported labeled parameter is max: Int = 100.
                 "int = 100".into()
             } else if language == Lang::Go {
@@ -697,7 +725,9 @@ fn stub(f: &ExportedFn, language: Lang) -> String {
         },
         py_name(&f.name),
         params.join(", "),
-        if language == Lang::Go {
+        if language == Lang::Python {
+            python::hint(f.native_return.as_deref())
+        } else if language == Lang::Go {
             crate::codegen_go::py_return(f)
         } else if language == Lang::Powershell {
             "list[object]".into()
@@ -742,6 +772,7 @@ fn classes_json(m: &Manifest) -> String {
 /// `bridge/worker.py`, generated from the manifest.
 pub fn worker_py(m: &Manifest) -> String {
     match m.language {
+        Lang::Python => python::worker(m),
         Lang::Ruby => crate::codegen_ruby::py_worker(m),
         Lang::Php => crate::codegen_php::py_worker(m),
         Lang::Powershell => crate::codegen_powershell::py_worker(m),
@@ -758,6 +789,7 @@ pub fn worker_py(m: &Manifest) -> String {
 /// The loader is part of the generated, pinned runtime and the port's replay fingerprint.
 pub(crate) fn loader_path(m: &Manifest) -> String {
     match m.language {
+        Lang::Python => python::DRIVER.into(),
         Lang::Ruby => crate::harness_ruby::wrapper_path(m),
         Lang::Php => crate::codegen_php::wrapper_path(m),
         Lang::Powershell => crate::codegen_powershell::wrapper_path(m),
@@ -773,6 +805,7 @@ pub(crate) fn loader_path(m: &Manifest) -> String {
 
 fn loader(m: &Manifest) -> (String, String) {
     let text = match m.language {
+        Lang::Python => python::driver(m),
         Lang::Ruby => crate::codegen_ruby::py_wrapper(m),
         Lang::Php => crate::codegen_php::py_wrapper(m),
         Lang::Powershell => crate::codegen_powershell::py_wrapper(m),
@@ -1008,6 +1041,9 @@ pub fn generated(m: &Manifest) -> Vec<(String, String)> {
 /// `refresh` on a py-worker port: rewrites [`generated`] from the manifest. The port, its tests
 /// and `pyproject.toml` stay as they are.
 pub fn refresh(crate_dir: &Path, m: &Manifest) -> Result<crate::bridge::Refreshed> {
+    if python::active(m) {
+        python::check(m)?;
+    }
     let files = generated(m);
     for (path, text) in &files {
         let path = crate_dir.join(path);
@@ -1113,6 +1149,9 @@ pub fn bridge(
 /// A copy of what the worker may import, as `index.cjs` makes it: the package (without hidden
 /// folders and `__pycache__`) and `bridge/worker.py`, in a new temporary folder.
 pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
+    if python::active(manifest) {
+        python::check(manifest)?;
+    }
     fn copy_tree(from: &Path, to: &Path) -> Result<()> {
         std::fs::create_dir_all(to)?;
         for e in std::fs::read_dir(from).with_context(|| format!("reading {}", from.display()))? {
@@ -1151,11 +1190,11 @@ pub fn stage(dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
             std::fs::copy(dir.join(&path), target).with_context(|| format!("staging {path}"))?;
         }
     }
-    // Compiled adapters must validate every staged byte against this release,
+    // Pinned adapters must validate every generated file against this release,
     // not just a digest supplied by the port's manifest.
     if matches!(
         manifest.language,
-        Lang::Java | Lang::Kotlin | Lang::Csharp | Lang::C | Lang::Swift
+        Lang::Python | Lang::Java | Lang::Kotlin | Lang::Csharp | Lang::C | Lang::Swift
     ) {
         let expected = runtime(manifest);
         if manifest.py_runtime.as_ref() != Some(&expected)

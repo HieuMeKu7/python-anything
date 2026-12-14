@@ -425,3 +425,85 @@ Replay compiles the generated Swift wrapper, not the original library.
 This is a verification path, not an automatic switch, shadow, benchmark
 or distribution target. It does not cover overloads, methods, generics,
 async functions, arbitrary enums or Windows.
+
+## Python source: verify an independent replacement
+
+Use this path for a trusted, deterministic Python function you want to rewrite, for
+example to simplify a pure computation without changing its errors. The ordinary
+Python bridge still produces a PyO3 extension. Request **`--kind py-worker`**
+explicitly, with Python 3.10+, ruff, pytest and mypy installed.
+
+For example, start with a file `arithmetic.py`:
+
+```python
+def distance(left: int, right: int) -> int:
+    result = abs(left - right)
+    if result >= 2**63:
+        raise ValueError("out of range")
+    return result
+```
+
+```sh
+python-anything bridge . arithmetic.py --kind py-worker --out port --name distance-py
+python-anything record port --inputs examples.jsonl
+```
+
+Make `examples.jsonl` first. Include both successful and failing calls:
+
+```jsonl
+{"fn":"distance","args":[9007199254740993,0]}
+{"fn":"distance","args":[-9223372036854775808,1]}
+```
+
+Implement `port/distance_py/port.py`, not the generated bridge:
+
+```python
+def distance(left: int, right: int) -> int:
+    result = max(left, right) - min(left, right)
+    if result > 9223372036854775807:
+        raise ValueError("out of range")
+    return result
+```
+
+```sh
+python-anything build port
+python-anything diff port
+python-anything gate port --held-out-seed 7
+python-anything selftest --lang python --only py-source-good --strict
+```
+
+The recorder runs the original module with a driver supplied by the tool, not by
+the candidate. Replay runs a generated driver and worker from a staged copy of the
+package, without the repository or the recordings on the worker's import path.
+The four generated files (driver, worker and bundled `_pyjs` files) must match
+this release. A missing import, failure to start, invalid reply or wrong type is
+not a matching Python exception. A fresh gate also checks the source fingerprint,
+the candidate's tests, strict type checking and held-out calls. A saved diff
+can run without the original, but a gate still needs the source file. Do not edit
+`cases.jsonl` or its fingerprint to fix a mismatch.
+
+### Supported boundary
+
+- One standalone Python module. Use undecorated, annotated synchronous functions
+  with required positional parameters. Use plain snake_case names; inspect the
+  generated stubs before implementing the replacements. No classes, defaults,
+  keyword arguments, variadics, generators or asynchronous functions.
+- Values: exact `bool`, signed 64-bit `int`, finite `float` (including the sign
+  of zero), Unicode `str` without lone surrogates, and `None`. A scalar may be
+  nullable (`int | None`, for example). A one-level `list[T]` uses a non-null
+  scalar element type. No numeric coercions, arbitrary objects, dictionaries,
+  tuples, bytes, nested lists or native PyO3 codec markers. The wire is
+  by value. Do not rely on object identity or aliasing. Returning an input
+  list is refused, even when the result has the correct contents.
+- Raise ordinary built-in exceptions with supported scalar arguments.
+  The class, message and typed arguments must match. Custom exceptions,
+  import failures, memory, recursion and system errors and unimplemented
+  stubs are not accepted as application exceptions. In particular
+  `ValueError(1)` and `ValueError("1")` differ. Use a fresh recording:
+  a PyO3 case is not evidence for this worker. Do not request `--no-messages`,
+  tolerance, clock pinning, test-suite capture, batching or key-order overrides.
+- Keep both sides pure. No argument mutation, printing, I/O, reliance on module
+  state or side effects. Import isolation and the gate are **not a sandbox**.
+  Neither passing examples nor held-out checks prove untested behavior.
+  This path verifies the replacement; it does not provide `bench`, `shadow`,
+  `enable`, or automatic switching of Python callers.

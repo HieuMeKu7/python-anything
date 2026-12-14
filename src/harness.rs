@@ -389,7 +389,10 @@ pub(crate) fn generate_cases_salted(
         let csharp = crate::recording::csharp_worker(manifest);
         let c_scalar = crate::recording::c_worker(manifest);
         let swift = crate::recording::swift_worker(manifest);
-        let mut all = if swift {
+        let python = crate::py_worker::python::active(manifest);
+        let mut all = if python {
+            crate::py_worker::python::generate(&f.params, opts.count, salt)
+        } else if swift {
             crate::codegen_swift::py_check(manifest)?;
             crate::harness_swift::worker_args(opts.count, salt)
         } else if c_scalar {
@@ -416,7 +419,9 @@ pub(crate) fn generate_cases_salted(
         } else {
             Vec::new()
         };
-        let edges = if swift {
+        let edges = if python {
+            crate::py_worker::python::edges(&f.params, &base)
+        } else if swift {
             if base.is_empty() {
                 Vec::new()
             } else {
@@ -456,7 +461,7 @@ pub(crate) fn generate_cases_salted(
         for (i, mut args) in all.into_iter().enumerate() {
             // Python callers pass ints where floats are expected, and int-ness can leak into
             // results: every fourth case passes integral `number` arguments as ints.
-            if manifest.language == crate::lang::Lang::Python && i % 4 == 3 {
+            if manifest.kind == Kind::Pyo3 && i % 4 == 3 {
                 intify(&f.params, &mut args);
             }
             in_domain(&manifest.domain, f, &mut args, &mut within);
@@ -496,7 +501,14 @@ pub(crate) fn generate_cases_salted(
     }
     let local = crate::pin::supported(manifest)
         && crate::pin::load(opts.crate_dir).ok().flatten().is_some();
-    let seeds = if salt == 0 { &inputs[..] } else { seeds };
+    let seeds = if crate::py_worker::python::active(manifest) {
+        // Generic nested probes can change an exact Python type.
+        &[][..]
+    } else if salt == 0 {
+        &inputs[..]
+    } else {
+        seeds
+    };
     let mut nested = 0;
     for mut case in crate::nested::cases(seeds, opts.count, salt, local) {
         let Some(f) = manifest
@@ -1093,7 +1105,9 @@ pub(crate) fn record_with(
     cases: &[Value],
 ) -> Result<PathBuf> {
     let sandbox = opts.sandbox.then_some(manifest.root.as_path());
-    Ok(if manifest.language == crate::lang::Lang::Python {
+    Ok(if crate::py_worker::python::active(manifest) {
+        crate::py_worker::python::record(opts.crate_dir, manifest, cases, sandbox)?
+    } else if manifest.language == crate::lang::Lang::Python {
         crate::harness_py::record(opts.crate_dir, cases, sandbox)?
     } else if manifest.kind == Kind::CAbi || crate::recording::c_worker(manifest) {
         crate::harness_c::record(opts.crate_dir, manifest, cases, sandbox)?
@@ -2205,6 +2219,10 @@ fn time_functions(opts: &BenchOptions, manifest: &Manifest, counts: bool) -> Res
         ..*opts
     };
     if manifest.language == crate::lang::Lang::Python {
+        anyhow::ensure!(
+            !crate::py_worker::python::active(manifest),
+            "bench does not support Python source workers"
+        );
         return crate::harness_py::bench(opts.crate_dir, manifest, opts.min_ms);
     }
     if manifest.kind == Kind::CAbi || crate::recording::c_worker(manifest) {
@@ -2556,6 +2574,12 @@ pub fn wording_line(
     if n == 0 {
         return None;
     }
+    if crate::py_worker::python::active(m) {
+        return Some(
+            "Python source workers compare exception classes, typed arguments and text exactly."
+                .into(),
+        );
+    }
     if crate::recording::swift_worker(m) {
         return Some("Swift enum cases and associated integers are values, not error wording. Return the original case and payload.".into());
     }
@@ -2886,6 +2910,9 @@ pub(crate) fn settle_replay(
         let tolerance = crate::tolerance::check(t)?;
         let any_order = ignores_key_order(opts) || !preserve_key_order;
         outcome = match manifest.as_ref() {
+            Some(m) if crate::py_worker::python::active(m) => {
+                bail!("Python source workers require exact numbers; omit --float-tolerance")
+            }
             // Every Go worker slot is an int64 or an exact error observation.
             // In particular, native Go panic parity is not a worker outcome.
             Some(m) if crate::recording::go_worker(m) => outcome,
@@ -3089,6 +3116,13 @@ fn run_diff_driver(
             return crate::harness_c::diff_from(crate_dir, manifest, cases);
         }
         match manifest.language {
+            Lang::Python if crate::py_worker::python::active(manifest) => {
+                anyhow::ensure!(
+                    !opts.ignore_key_order,
+                    "Python source workers do not take --ignore-key-order"
+                );
+                return crate::py_worker::python::diff(crate_dir, manifest, &cases);
+            }
             Lang::Python => {
                 return crate::harness_py::diff_from(
                     crate_dir,

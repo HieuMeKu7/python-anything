@@ -49,7 +49,7 @@ Read-only.
 
 Tool `bridge` · CLI `python-anything bridge`
 
-Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
+Scaffold a Python package in python/<unit>-py with typed stubs in <package>/port.py. TS/JS defaults to py-worker. For annotated Python functions (PyO3 by default), supported Ruby module functions, typed PHP functions and, on Unix, fixed-width C int32_t/uint32_t functions, Go int64 functions, Java (String) -> int methods, one Kotlin @JvmStatic object method (Int?) -> Int?, static C# int/int? methods, scalar PowerShell .ps1 functions or one Swift (_: Int?, max: Int = 100) throws -> Int function with ScoreError, request py-worker explicitly to verify without switching callers. Legacy native targets use src/port.rs: napi-rs or wasm-bindgen for TS/JS (with UTF-16 helpers for string offsets), PyO3 for Python, the C ABI for C, cgo for Go, a magnus extension for Ruby, JNI for Java and Kotlin, and a JSON dispatcher with wrappers for PHP, C#, PowerShell, and Swift. Never overwrites an existing folder. `kept` lists the exports that stay in the original, each with its file, line and reason: tell the user which stayed and why. Read the repository's port rules (`rules`) before writing the port.
 
 Runs rustfmt and gofmt on the generated code.
 
@@ -57,7 +57,7 @@ Runs rustfmt and gofmt on the generated code.
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
 | `unit` | string | yes | Unit id from analyze, or a source file inside a unit to bridge on its own. |
-| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift: py-worker for Python verification; omit for the native bridge. |
+| `kind` | string |  | TS/JS: py-worker (default), napi or wasm. Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift: py-worker for Python verification; omit for the native bridge. |
 | `out` | string |  | Output folder: <root>/python/<name> for py-worker, otherwise <root>/rust/<name>. |
 | `name` | string |  | Port name: <unit>-py for py-worker, otherwise <unit>-rs. |
 | `force` | boolean |  | Bridge a unit the plan marks blocked or keep. |
@@ -93,13 +93,13 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `crate` | string | yes | Folder of the generated port (holds python-anything.json). |
 | `count` | integer |  | Generated cases per function (default 200). |
-| `inputs` | string |  | JSONL file of extra cases: {"fn": name, "args": [...]}, plus "kwargs": {...} for Python and Ruby arguments passed by keyword. |
+| `inputs` | string |  | JSONL file of extra cases: {"fn": name, "args": [...]}, plus "kwargs": {...} for native Python and Ruby arguments passed by keyword. Python source workers are positional only. |
 | `module` | string |  | JS only: import the original from this JS module instead of the TS source. |
 | `resolve_from` | string |  | Resolve npm packages from this folder's node_modules. |
 | `float_tolerance` | number |  | Numeric code: floats match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the crate for diff and gate; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `ignore_key_order` | boolean |  | Compare objects regardless of key order, now and in every later diff, gate, enable and report; false saves the opposite. |
-| `messages` | boolean |  | Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only, except in Go, C and Swift, whose errors match on their text. false saves the opposite, and in Go also lets an error match any error (a recorded sentinel still has to agree) and in native Swift compares the type and enum case only. Swift Python workers still compare the associated integer. Ask the user before setting it to false. |
+| `messages` | boolean |  | Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only, except in Go, C and Swift, whose errors match on their text. false saves the opposite, and in Go also lets an error match any error (a recorded sentinel still has to agree) and in native Swift compares the type and enum case only. Swift Python workers still compare the associated integer. Python source workers always compare the exception class, message and typed arguments and refuse false. Ask the user before setting it to false. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `test_command` | string[] |  | TS/JS, Python or Ruby: also record every call the original's own test suite makes to the unit's functions, e.g. ["npx", "jest"], ["pytest"] or ["bundle", "exec", "rspec"]. Runs in the original's folder. |
 | `profile` | string |  | Record on this machine (default) or on a connected Android device (JVM crates). |
