@@ -399,6 +399,9 @@ pub fn brief(crate_dir: &Path) -> Result<String> {
     }
     let mut compared = vec![
         match m.language {
+            _ if crate::py_worker::python::active(&m) => {
+                "errors by class, typed arguments and message"
+            }
             _ if m.messages => "errors by class and message",
             Lang::Go if m.no_messages => {
                 "errors by outcome only (a recorded sentinel still has to agree)"

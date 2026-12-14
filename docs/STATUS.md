@@ -18,6 +18,9 @@ ranks analyzed TS/JS units by observed calls from a trusted Node workload.
   TS/JS, Python and PowerShell (wasm units untested); `profile --timing` refuses C, Kotlin, PHP, C#,
   PowerShell and Swift; `--batch` is Verified on TS/JS only and refused for C, PHP, C#,
   PowerShell and Swift; `package` builds local py-worker wheels and retains native layouts.
+- **Python as source**: PyO3 remains the native default. The opt-in Python worker
+  verifies a restricted, annotated, positional function boundary on fixtures
+  (`tests/python_worker.rs`); no automatic caller switching.
 - **Whole apps**: Python CLI and loopback HTTP entry points are tested on Node fixtures
   (`tests/app_python.rs`). The native Rust front doors are Verified on Node servers and CLIs
   (json-server lifted to Rust, the Prettier and ESLint front doors) and Tested on fixtures in the

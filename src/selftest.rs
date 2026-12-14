@@ -29,6 +29,7 @@ mod java;
 mod kotlin;
 mod php;
 mod powershell;
+mod python_worker;
 mod ruby;
 mod swift;
 mod worker;
@@ -320,17 +321,21 @@ struct Spec {
     unit: &'static str,
 }
 
+fn worker_spec(suite: &worker::Suite) -> Spec {
+    Spec {
+        lang: suite.lang,
+        label: suite.label,
+        py: true,
+        dir: suite.dir,
+        num: "i64",
+        error_prefix: "",
+        unit: suite.unit,
+    }
+}
+
 fn spec(lang: Lang) -> Spec {
     if let Some(suite) = worker::suite(lang) {
-        return Spec {
-            lang,
-            label: suite.label,
-            py: true,
-            dir: suite.dir,
-            num: "i64",
-            error_prefix: "",
-            unit: suite.unit,
-        };
+        return worker_spec(suite);
     }
     match lang {
         Lang::Python => Spec {
@@ -384,6 +389,10 @@ impl Spec {
             }
             std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
         };
+        if self.py && self.lang == Lang::Python {
+            write("inputs.jsonl", python_worker::SUITE.inputs)?;
+            return write(self.unit, python_worker::SUITE.original);
+        }
         if let Some(suite) = worker::suite(self.lang) {
             if self.lang == Lang::Go {
                 write("go.mod", go::MODULE)?;
@@ -1002,7 +1011,7 @@ fn setup(scratch: &Path, spec: &Spec) -> Result<Crate> {
     })
     .context("bridging the built-in original")?;
     let inputs = root.join("inputs.jsonl");
-    let custom = worker::suite(spec.lang).is_some();
+    let custom = spec.py && spec.lang != Lang::Ts;
     if custom {
         // Same comparison policy as record --messages, set before fingerprinting.
         let mut manifest = Manifest::load(&dir)?;
@@ -1379,7 +1388,8 @@ fn py_missing(lang: Lang) -> Option<String> {
             .output()
             .is_ok_and(|o| o.status.success())
     };
-    let (label, source) = if let Some(suite) = worker::suite(lang) {
+    let suite = worker::suite(lang).or((lang == Lang::Python).then_some(&python_worker::SUITE));
+    let (label, source) = if let Some(suite) = suite {
         let ready = if lang == Lang::Java {
             java::jdk(suite.probe)
         } else {
@@ -1425,7 +1435,16 @@ pub fn selftest(opts: &Options) -> Result<Report> {
     if native {
         ids.extend(native_ids);
     }
-    for suite in wanted.iter().copied().filter_map(worker::suite) {
+    // Python has two independent oracles. Keep the native rows for PyO3.
+    let python_source = wanted
+        .contains(&Lang::Python)
+        .then_some(&python_worker::SUITE);
+    for suite in wanted
+        .iter()
+        .copied()
+        .filter_map(worker::suite)
+        .chain(python_source)
+    {
         for t in suite.trials {
             if !ids.contains(&t.id) {
                 ids.push(t.id);
@@ -1507,6 +1526,33 @@ pub fn selftest(opts: &Options) -> Result<Report> {
                 by: "the selftest itself".into(),
                 detail: format!("{e:#}"),
             }),
+        }
+    }
+    if let Some(suite) = python_source
+        && !crate::mcp::cancelled()
+        && (opts.only.is_empty()
+            || suite
+                .trials
+                .iter()
+                .any(|t| opts.only.iter().any(|id| id == t.id)))
+    {
+        if let Some(reason) = py_missing(Lang::Python) {
+            not_run.push(NotRun {
+                language: suite.label,
+                reason,
+            });
+        } else {
+            match worker::run(suite, &scratch, opts) {
+                Ok(r) => rows.extend(r),
+                Err(e) => rows.push(Row {
+                    language: suite.label,
+                    id: "setup",
+                    bug: "bridge and record the built-in original",
+                    status: Status::Unexpected,
+                    by: "the selftest itself".into(),
+                    detail: format!("{e:#}"),
+                }),
+            }
         }
     }
     for lang in to_run {

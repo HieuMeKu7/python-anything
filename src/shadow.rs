@@ -284,6 +284,10 @@ pub fn shadow_with(crate_dir: &Path, out: Option<&Path>, mirror: &Mirror) -> Res
         mirror.check_names(&manifest)?;
     }
     if manifest.language == crate::lang::Lang::Python {
+        anyhow::ensure!(
+            !crate::py_worker::python::active(&manifest),
+            "Python source workers verify without switching callers; shadow requires the native PyO3 bridge"
+        );
         return shadow_python(&crate_dir, &manifest, out, mirror);
     }
     if manifest.kind == crate::bridge::Kind::CAbi {

@@ -502,6 +502,7 @@ fn original_code(dir: &Path, manifest: &Manifest) -> String {
 
 fn without_comments(path: &Path, text: &str) -> String {
     let language = match path.extension().and_then(|s| s.to_str()) {
+        Some("py") => Some(tree_sitter_python::LANGUAGE.into()),
         Some("rb") => Some(tree_sitter_ruby::LANGUAGE.into()),
         Some("php") => Some(tree_sitter_php::LANGUAGE_PHP.into()),
         Some("ps1") => Some(tree_sitter_powershell::LANGUAGE.into()),
@@ -655,6 +656,7 @@ pub fn generated_check(dir: &Path, manifest: &Manifest, notes: &mut Vec<String>)
             crate::harness_ruby::wrapper_path(manifest),
             crate::codegen_php::wrapper_path(manifest),
             crate::codegen_powershell::wrapper_path(manifest),
+            crate::py_worker::python::DRIVER.to_owned(),
             crate::py_worker::GO_LOADER.to_owned(),
             crate::py_worker::JVM_TRANSPORT.to_owned(),
             crate::codegen_kotlin::TRANSPORT.to_owned(),

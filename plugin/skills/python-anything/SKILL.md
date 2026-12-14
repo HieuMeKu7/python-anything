@@ -5,6 +5,10 @@ description: Port TypeScript/JavaScript to pure Python with the python-anything 
 
 # Porting with python-anything
 
+For a Python source, use the [Python guide](languages/python.md).
+Explicit `--kind py-worker` verifies an independent Python replacement for a
+small, typed function boundary; omit it for the default native PyO3 bridge.
+
 ## Port one TypeScript or JavaScript unit to Python
 
 Use Node 22.6+ and Python 3.10+. Windows needs a protocol 5 TS/JS port; earlier versions

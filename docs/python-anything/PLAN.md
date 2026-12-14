@@ -15,8 +15,7 @@ a service into an existing Python codebase. Speed is not the reason. So every fe
 to make the port faster (profiling hot paths, batching, binary wires, allocators) is postponed. An optional
 slowdown budget checks regressions without using speed to rank what to port.
 
-Out of scope for v1: Python as a source language (a Python-to-Python port has no clear use),
-packaging to PyPI and Android. Windows support here covers
+Out of scope for v1: packaging to PyPI and Android. Windows support here covers
 the TS/JS-to-Python worker only, not the other M7 language adapters.
 
 ## 2. How to read the labels
@@ -238,7 +237,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `codegen_kotlin.rs` | 11 | LATER | |
 | `codegen_php.rs` | 1239 | LATER | |
 | `codegen_powershell.rs` | 705 | LATER | |
-| `codegen_py.rs` | 3445 | LATER | PyO3 bindings for a Python source; Python source is out of scope. |
+| `codegen_py.rs` | 3445 | KEEP | Native PyO3 stays the default. The explicit Python source worker uses `py_worker/python.rs`. |
 | `codegen_ruby.rs` | 1903 | LATER | |
 | `codegen_swift.rs` | 1098 | LATER | |
 | `codegen_tswire.rs` | 1117 | LATER | Binary wire, a speed feature. |
@@ -389,7 +388,7 @@ source language.
 **`enable.rs`.** The marked block it inserts in each original TS/JS file rebinds the exports to
 the unit's `index.cjs`, which starts the Python worker. `disable` still removes exactly those
 lines. `original_only` (which keeps the original's side unpatched during `record` and `diff`) is
-unchanged. PowerShell and Python sources are LATER.
+unchanged. The explicit PowerShell and Python workers verify replacements without switching callers.
 
 **`shadow.rs`.** The generated drop-in imports the original and `index.cjs`, returns the
 original's result, and logs mismatches; `--sample`, `--until`, `--side-effects` and the journal
@@ -584,7 +583,21 @@ reuse `rust/app-cases` without rewriting the recording. Wire commands or routes 
 ports behind kill switches. Lift requires settled obligations, fresh unit gates and complete
 zero-fallback replays of both the mixed app and its standalone Python copy.
 
-**Later, by decision:** Python as a source.
+**Python as a source: implementation plan.** Use this opt-in path to replace a trusted
+Python unit with an independent, pure Python implementation. Keep PyO3 as the default.
+
+1. Add explicit `bridge --kind py-worker` for annotated, synchronous, module-level functions
+   in one Python file. Start with positional calls and a bounded set of scalar and container
+   types. Refuse unsupported signatures and observations rather than guessing conversions.
+2. Record the original in a separate interpreter. Replay the same calls in a pinned,
+   isolated worker that imports the new package, never the original. Compare types as well as
+   values, and exception classes separately from their messages. Treat protocol errors as
+   infrastructure failures, not as matching exceptions.
+3. Verify through the CLI: unchanged evidence, fresh held-out calls, gate and selftest,
+   deliberate wrong implementations and native regressions. Document the supported subset;
+   do not imply arbitrary Python, side effects or application switching are covered.
+
+See the [Python-source example and exact limits](worker.md#python-source-verify-an-independent-replacement).
 
 **By decision, usage-based `profile`:** rank units in a trusted original Node workload by
 observed calls. This optional step does not reorder `go` or write recordings.
