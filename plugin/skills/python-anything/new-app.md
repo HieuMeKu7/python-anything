@@ -1,4 +1,4 @@
-# A new app in Rust, spec first
+# A new Python CLI, spec first
 
 There is no original to record, so the user's approved examples are the ground truth. You write
 the cases and the code; `spec check` decides when the app is done, and only the user approves
@@ -7,12 +7,12 @@ cases. CLIs today; libraries and servers come later.
 ## 1. Start it
 
 ```sh
-python-anything new <dir>                # a binary crate with spec/ (or --name <bin>)
+python-anything new <dir>                # empty or missing folder; optional --name <project>
 ```
 
 ```
 <dir>/
-  Cargo.toml, src/main.rs     main fails every case until you write the app
+  pyproject.toml, src/main.py Python 3.10+, with a placeholder to replace
   spec/SPEC.md                what it does, what it does not, open questions
   spec/RULES.md               corrections (`python-anything rules <dir> --add "..."`)
   spec/cases/                 the cases: <name>.toml, <name>.stdout, <name>.stderr, <name>.stdin
@@ -66,10 +66,16 @@ Its expected output goes beside it: `add-two.stdout` (`5` and a newline), `add-t
 python-anything spec check <dir>              # or the spec_check tool; --case <name> for one case
 ```
 
-It builds the app, runs every case against the binary, runs fmt, clippy with warnings as errors,
-`cargo test`, the `unsafe` audit and a `todo!`/`unimplemented!` scan, and prints `Next:` with the
-one step to take. It is the only verdict: run it after each change, and do not tell the user the
-app works until it says done.
+Use only with a trusted project. Each case runs `src/main.py` with Python 3.10+ in a fresh
+working directory. This is not a security sandbox. The interpreter comes from
+`PYTHON_ANYTHING_PYTHON` or PATH. It runs with `-I -S -B` and imports from the standard library
+and `src/`, not the case directory, site-packages or `PYTHONPATH`. Text streams use UTF-8 and
+LF, including on Windows. There is no install step.
+
+The check compiles Python sources in `src/` without writing bytecode and flags direct
+`raise NotImplementedError` placeholders. It does not lint, type-check or run a separate unit
+test suite. A selected `--case` is diagnostic only; run the full check before reporting done.
+A failed verdict prints `Next:`. Older Rust projects retain their original Cargo checks.
 
 - A failing approved case means the code is wrong. Fix the code, never the case.
 - If you think an approved case is wrong, show the user why. Only they change it: after an edit,
@@ -79,13 +85,12 @@ app works until it says done.
   a case for it, and ask them to approve the case.
 - When `spec check` says stalled (the last 3 changes to `src/` passed no more approved cases),
   stop editing. Show the user what still fails and ask: they may know the rule you are missing.
-- Pick crates the way a port does: well-known, maintained, and say which and why.
-- Add Rust unit tests for the logic you reason about; the cases are the proof, the tests help you
-  get there.
+- Use the standard library. Keep any helper modules under `src/`. Run additional unit tests
+  separately; the approved cases define the behavior being checked.
 
 ## 5. Report
 
-Tell the user: what the app does now, `spec check`'s counts, the crates you added, the open
+Tell the user: what the app does now, `spec check`'s counts, what the examples cover, the open
 questions answered, and anything you could not check with a case (timing, a network service,
 a terminal UI). Then wait for their go-ahead before the next feature: each one starts again at
 step 2 with new cases.

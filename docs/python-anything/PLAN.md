@@ -187,7 +187,7 @@ Every subcommand in `src/main.rs` (and `explain.rs`'s `brief` and `explain`).
 | `obligations` (+ `waive`, `attest`, `fallbacks`) | KEEP | Reads what the original offers; only the `rust/` paths become `python/`. |
 | `result` | KEEP | |
 | `doctor` | RETARGET | Checks Python 3.10+, ruff, pytest and mypy for Python ports instead of cargo, rustup and linkers. |
-| `new` / `spec approve` / `spec check` | LATER | "Start a new app in Rust, spec first" becomes the same for Python later. |
+| `new` / `spec approve` / `spec check` | RETARGET | Start a Python 3.10+ CLI in an empty folder. The user approves examples; check runs `src/main.py` against those examples. Legacy Rust specs keep their Cargo checks. |
 | `rules` | RENAME | `python/RULES.md`. |
 
 ## 5. Modules in `src/`
@@ -299,7 +299,7 @@ So about 57% is reusable as it is or with renames. The RETARGET share overstates
 | `setup.rs` | 1781 | RENAME | |
 | `shadow.rs` | 1928 | RETARGET | Section 6. |
 | `sourcemap.rs` | 585 | LATER | Only `profile` uses it. |
-| `spec.rs` | 1319 | LATER | |
+| `spec.rs` | 1319 | RETARGET | Python CLI scaffold and approved-case replay; Python preflight in `spec/python.rs`. |
 | `state.rs` | 369 | KEEP | |
 | `stdlib_copies.rs` | 635 | RETARGET | Section 6. |
 | `tolerance.rs` | 419 | KEEP | |
@@ -570,8 +570,13 @@ named with 64 lowercase hex digits, containing a regular `pyvenv.cfg` and at lea
 filesystem. The current user must own those directories and the marker; neither group nor
 others may write them. See [cache limits](../how-it-works.md#one-build-cache).
 
+**Spec-first Python CLIs.** `new` creates a stdlib-only Python project, not a port or a wheel.
+Only the user runs `spec approve`. A full `spec check` requires approved, unchanged, passing
+examples, no unresolved questions, and Python syntax and placeholder checks. See the
+[CLI guide](../../skills/python-anything/new-app.md) for the format and limits.
+
 **Later, by decision:** `package` as a pure-Python wheel; whole apps (front door as a Python entry
-point, `wire`, `lift`); `new` / `spec`; Python as a source; `bench` as a slowdown budget; a
+point, `wire`, `lift`); Python as a source; `bench` as a slowdown budget; a
 usage-based `profile`.
 
 ## 8. Decisions taken (2026-12-13)

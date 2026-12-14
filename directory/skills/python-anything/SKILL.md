@@ -1,6 +1,6 @@
 ---
 name: python-anything
-description: Port TypeScript/JavaScript to pure Python with the python-anything CLI, one verified unit at a time - plan, bridge a unit as a Python package, record the original's behavior, write the port, diff and gate it. It keeps rust-anything's Rust targets for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift (TS/JS with --kind napi or wasm), whole apps and new CLI apps included. Use when asked to port, rewrite or migrate code to Python or to Rust, or to plan such a migration.
+description: Port TypeScript/JavaScript to pure Python with the python-anything CLI, one verified unit at a time - plan, bridge a unit as a Python package, record the original's behavior, write the port, diff and gate it. It keeps rust-anything's Rust targets for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift (TS/JS with --kind napi or wasm), whole apps included. It also starts spec-first Python CLIs. Use when asked to port, rewrite or migrate code to Python or to Rust, or to plan such a migration.
 ---
 
 # Porting with python-anything
@@ -47,8 +47,13 @@ for time and random inputs. Leave unsupported shapes (generators, rest parameter
 classes, sparse arrays, unsupported regexes) in the original; explain any kept exports.
 Never implement an unsupported value as a guessed substitute.
 
+**A new CLI in Python** (nothing to port: the user wants a new command-line tool): read
+[new-app.md](new-app.md) and follow it. The user's approved cases stand in for the original:
+`python-anything new` starts the app with a spec, the user approves its cases, and `spec check`
+decides when it is done.
+
 **Everything below is rust-anything's Rust workflow**, kept as it was: TS/JS with `--kind napi` or
-`wasm`, every other source language, whole apps and new apps.
+`wasm`, every other source language and whole-app ports.
 
 python-anything gives you ground truth; you write the Rust. Port one unit at a time, even when the
 goal is the whole app, and call a unit's port done only when `gate` passes. A whole app is done
@@ -59,11 +64,6 @@ only as reference): read [whole-app.md](whole-app.md) first and follow it. It gr
 the decisions, researches the dependencies, records the whole app, puts a Rust front door in front
 of the original, runs the steps below for every unit, then lifts the app to a standalone Rust
 binary (or, for a library, one pure Rust crate). CLIs, HTTP servers and libraries.
-
-**A new app in Rust** (nothing to port: the user wants a new command-line tool): read
-[new-app.md](new-app.md) and follow it. The user's approved cases stand in for the original:
-`python-anything new` starts the app with a spec, the user approves its cases, and `spec check`
-decides when it is done.
 
 The language is detected; `--lang` overrides it. The steps are the same for every language; the
 bridge and the traps differ, and the original's callers keep their API. **Before writing a port,
